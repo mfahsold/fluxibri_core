@@ -1,9 +1,9 @@
-# T14s Hexagon NPU Workers (`:8087`, `:8098`)
+# T14s Hexagon NPU & ARM64 Workers (`:8087`, `:8098`, `:8089`, `:8096`)
 
 ThinkPad T14s Gen 6 (Snapdragon X Elite, Ubuntu ARM64) running
-`LFM3-1.7B-QAD-Q4_0` on the Qualcomm Hexagon HTP v73 NPU as an
-OpenAI-compatible `llama-server` channel behind the workstation Powergate
-(`:8091`), plus an optional on-demand Qwen3-8B lane on the same NPU.
+`LFM3-1.7B-QAD-Q4_0` and optional `Qwen3-8B` on the Qualcomm Hexagon HTP v73
+NPU plus optional `Qwen4-35B-A3B` and `Dust` CPU lanes behind the workstation
+Powergate (`:8091`).
 
 ## Role in the Fleet
 
@@ -28,13 +28,23 @@ never committed) instead of passing `HOST` every time:
 
 Then `make install-t14s` alone resolves the host from that file.
 
-This syncs the committed tree to `~/fluxibri_core`, writes a
-`.fluxibri-release` stamp, installs the user-level systemd unit
-`~/.config/systemd/user/fluxibri-lfm3.service`, reloads `systemctl --user`,
-and probes `http://127.0.0.1:8087/health`.
+This syncs the committed tree to `~/fluxibri_core`, streams the static
+`aarch64-unknown-linux-musl` bare-metal binaries (`fluxibri-on-demand`,
+`fluxibri-ax-vision`, `fluxibri-control`) into
+`~/fluxibri_core/build/cargo.noindex/release/` (falling back to native Cargo on
+the host if cross-compilation is skipped), writes `.fluxibri-release`, installs
+the user-level systemd units (`fluxibri-cdsprpcd.service`,
+`fluxibri-lfm3.service`, `fluxibri-npu-8b.service`, `fluxibri-qwen4.service`,
+and `fluxibri-dust.service`), reloads `systemctl --user`, and probes
+`http://127.0.0.1:8087/health`.
+
+All four worker units invoke
+`%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand` directly as
+their primary process — no Python interpreter or shell wrapper sits in front of
+the standby ports.
 
 Prepare the Linux ARM64 Hexagon build, model and launcher on the T14s before
-starting the unit. By default the unit uses
+starting the unit. By default `fluxibri-lfm3.service` uses
 `~/llama.cpp/abmod/lfm3-npu-server.sh` in the service user's home. To select a
 launcher in another directory, put its absolute path in that user's
 `~/.fluxibri/t14s.env`.
@@ -45,7 +55,7 @@ FLUXIBRI_HEXAGON_LAUNCHER="/path/to/hexagon/lfm3-npu-server.sh"
 
 The reference launcher passes `FLUXIBRI_HEXAGON_CONTEXT` to llama.cpp's
 `-c` flag and `FLUXIBRI_HEXAGON_PORT` to `--port` (default `8087`; the unit
-sets the loopback backend port to `18087` behind the on-demand proxy). For an
+sets the loopback backend port to `18087` behind `fluxibri-on-demand`). For an
 existing launcher, replace the fixed context and port arguments with
 `-c "${FLUXIBRI_HEXAGON_CONTEXT:-16384}"` and
 `--port "${FLUXIBRI_HEXAGON_PORT:-8087}"`. The reference T14s qualified
@@ -58,10 +68,13 @@ unit with `systemctl --user restart fluxibri-lfm3` after editing it. If the
 launcher is missing, the unit records the setting to fix in the journal and
 waits for a manual restart.
 
-Both NPU launchers share one `cdsprpcd` daemon. Start it with `setsid` only
-when `pgrep -x cdsprpcd` is empty; do not `pkill` it on every wake, because
-stopping one on-demand backend kills its process group and would take the
-other active NPU lane down with it.
+Both NPU units (`fluxibri-lfm3.service` and `fluxibri-npu-8b.service`) declare
+`Wants=fluxibri-cdsprpcd.service` and `After=fluxibri-cdsprpcd.service`, so one
+dedicated user systemd unit (`fluxibri-cdsprpcd.service`) supervises the shared
+Qualcomm FastRPC CDSP daemon (`cdsprpcd`) cleanly under `journald` rather than
+ad-hoc `pgrep`/`setsid` shell backgrounding. Keep any legacy `pgrep -x cdsprpcd`
+check in custom launchers as a no-op guard, and never `pkill cdsprpcd` from a
+worker launcher.
 
 Ensure user lingering is enabled once on the host so the service stays up
 across SSH logouts:
@@ -118,12 +131,14 @@ errors and warnings:
 - The listener thread exits quietly when a domain is already deinitialised
   during shutdown, and unsupported PM QoS is logged only at RPC-high verbosity.
 
-Both NPU launchers start the patched `fastrpc-qm-install/sbin/cdsprpcd` with
-`LD_LIBRARY_PATH` pointing at `fastrpc-qm-install/lib` so the daemon loads the
-same patched library as `llama-server`. Stop both units before stopping the
-shared `cdsprpcd`; killing the daemon under an active backend can leave CDSP
-IOVA mappings allocated. If a later start fails with `fastrpc_mmap failed ...
-Cannot allocate memory`, stop the units and reset CDSP once:
+`fluxibri-cdsprpcd.service` runs the patched `fastrpc-qm-install/sbin/cdsprpcd`
+directly in the foreground with `LD_LIBRARY_PATH` pointing at
+`fastrpc-qm-install/lib` so the daemon loads the same patched library as
+`llama-server`. Unload or stop both NPU units before restarting
+`fluxibri-cdsprpcd.service`; stopping the daemon under an active backend can
+leave CDSP IOVA mappings allocated. If a later start fails with
+`fastrpc_mmap failed ... Cannot allocate memory`, stop the units and reset CDSP
+once:
 
 ```bash
 echo stop  | sudo tee /sys/class/remoteproc/remoteproc1/state
@@ -137,26 +152,20 @@ tokens through Powergate.
 
 ## On-demand second NPU lane: `Qwen3-8B` (`:8098`)
 
-`fluxibri-npu-8b.service` wraps `~/llama.cpp/abmod/qwen3-8b-npu-server.sh`
-in `workers/on_demand.py`: the public `:8098` proxy starts the backend on
-`:18098` on the first admitted request and stops it after 900 s idle. The
+`fluxibri-npu-8b.service` fronts `~/llama.cpp/abmod/qwen3-8b-npu-server.sh`
+directly with `fluxibri-on-demand`: the public `:8098` proxy starts the backend
+on `:18098` on the first admitted request and stops it after 900 s idle. The
 pack is operator-provisioned at
 `~/models/qwen3-8b-q4_k_m/Qwen3-8B-Q4_K_M.gguf` (4.68 GiB); the installer
 does not download weights and the first request fails until the file and
 launcher exist.
 
-The reference launcher uses three virtual HTP sessions with layer split:
+The reference launcher uses three virtual HTP sessions with layer split (while
+`fluxibri-cdsprpcd.service` already owns `cdsprpcd`):
 
 ```bash
 #!/bin/bash
 set -euo pipefail
-if ! pgrep -x cdsprpcd >/dev/null 2>&1; then
-  ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp \
-  LD_LIBRARY_PATH="$HOME/llama.cpp/abmod/fastrpc-qm-install/lib:/opt/fastrpc/lib" \
-    setsid "$HOME/llama.cpp/abmod/fastrpc-qm-install/sbin/cdsprpcd" \
-    >/tmp/cdsp-qwen8.log 2>&1 </dev/null &
-  sleep 0.8
-fi
 export GGML_HEXAGON_BACKEND=1 GGML_HEXAGON_HTP_ARCH=v73
 export GGML_HEXAGON_OPPOLL=1 GGML_HEXAGON_OPBATCH=512
 export GGML_HEXAGON_POWER_MODE=sustained_high_performance
@@ -185,7 +194,7 @@ failed mapping. The 8B lane stays explicit; use model `qwen3-8b` or
 `t14s-npu:qwen3-8b` through Powergate.
 
 ```bash
-systemctl --user status fluxibri-npu-8b
+systemctl --user status fluxibri-cdsprpcd fluxibri-npu-8b
 curl -s http://127.0.0.1:8098/healthz
 ```
 
@@ -195,7 +204,7 @@ a failed map can leave the DSP or memory unavailable until reset or reboot.
 ## Health & Logs
 
 ```bash
-systemctl --user status fluxibri-lfm3
+systemctl --user status fluxibri-cdsprpcd fluxibri-lfm3
 journalctl --user -u fluxibri-lfm3 -f
 curl -s http://127.0.0.1:8087/health
 curl -s http://127.0.0.1:8087/v1/models
@@ -204,13 +213,12 @@ curl -s http://127.0.0.1:8087/v1/models
 ## On-demand CPU lane: `Qwen4-35B-A3B` (`:8089`)
 
 `fluxibri-qwen4.service` runs the 35B MoE on the Oryon CPU with the engram
-shard lazy-mapped from NVMe. Its unit wraps `~/llama.cpp-vulkan/qwen4-server.sh`
-in `workers/on_demand.py`: the public `:8089` port stays as the proxy, the
-backend wakes on the first admitted request and stops after 900 s idle. The
-reference script should honor `QWEN4_PORT` (default `8089`) so the unit can
-pass the loopback backend port `18089`. The T14s installer manages the NPU
-services. Operators who have provisioned the optional CPU unit can start it
-on demand.
+shard lazy-mapped from NVMe (`--no-mmap` keeps experts lazy-paged). The unit
+invokes `fluxibri-on-demand` on `:8089` directly and launches
+`~/llama.cpp-vulkan/build-cpu/bin/llama-server` on loopback `:18089` (`QWEN4_BIN`,
+`QWEN4_MODEL`, `QWEN4_CONTEXT`, and `QWEN4_THREADS` can be overridden via
+`~/.fluxibri/t14s.env`) without an intermediate shell script. The backend wakes
+on the first admitted request and stops after 900 s idle.
 
 ```bash
 systemctl --user start fluxibri-qwen4     # stop / status likewise

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Optional Unsloth Core MLX text pilot on :8099. The on-demand proxy stays
+  Optional Unsloth Core MLX text pilot on :8099. The native on-demand proxy stays
   resident; the backend wakes on an admitted request, loads the local model
   offline and stops after an idle window. No Unsloth Studio/Desktop is used.
 -->
@@ -11,8 +11,7 @@
     <string>@LABEL@</string>
     <key>ProgramArguments</key>
     <array>
-        <string>@PYTHON@</string>
-        <string>@PROXY@</string>
+        <string>@PROXY_BIN@</string>
         <string>--host</string>
         <string>127.0.0.1</string>
         <string>--port</string>

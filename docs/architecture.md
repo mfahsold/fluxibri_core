@@ -511,15 +511,16 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8099` | Mac (optional loopback pilot) | Unsloth Core MLX text worker behind `on_demand` (`workers/unsloth-text/`) |
 | `8185` | Pi 5 | Phonon 40M German (TTS) |
 | `8186` | Pi 5 | sanoTTS `de-nano` (TTS) |
-| `8191` | spare Pi 5 (loopback) | Optional Tarkh CPU text worker for qualification |
-| `8192` | spare Pi 5 (loopback) | Tarkh engine behind the optional on-demand socket on `:8191` |
+| `8191` | spare Pi 5 (loopback) | Optional Tarkh CPU text worker (`fluxibri-on-demand` standby proxy) |
+| `8192` | spare Pi 5 (loopback) | on-demand Tarkh `quanta_core` engine behind the `:8191` proxy |
 | `8290` | workstation loopback | on-demand Unsloth Core MLX backend behind the `:8090` proxy |
 | `8294` | workstation loopback | on-demand MFLUX backend behind the `:8094` proxy |
 | `8295` | workstation loopback | on-demand GGUF backend behind the `:8095` proxy |
 | `8296` | workstation loopback | on-demand pixel-art backend behind the `:8096` proxy |
 | `8299` | workstation loopback | on-demand Unsloth Core MLX backend behind the `:8099` pilot proxy |
 | `18080` | Jetson loopback | on-demand llama.cpp backend behind the `:8080` proxy |
-| `18082` | Pi 5 loopback | on-demand AX650 vision backend behind the `:8082` proxy |
+| `18082` | Pi 5 loopback | on-demand native `fluxibri-ax-vision` AX650 backend behind the `:8082` proxy |
+| `18085` | Pi 5 loopback | on-demand tiny-voca-de TTS backend behind the `:8085` proxy |
 | `18087` | T14s loopback | on-demand Hexagon NPU backend behind the `:8087` proxy |
 | `18089` | T14s loopback | on-demand Qwen4 CPU backend behind the `:8089` proxy |
 | `18096` | T14s loopback | on-demand Dust backend behind the `:8096` proxy |
@@ -529,8 +530,11 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8789` | workstation loopback (optional) | Tachyon place lookup for local 3D maps |
 
 Model worker ports (`:8090`, `:8080`, `:8082`, `:8085`, `:8087`, `:8089`,
-`:8094`, `:8095`, `:8096`, `:8098`, `:8185`, `:8186`) are served by the small resident
-on-demand proxy (`workers/on_demand.py`). The proxy answers `/healthz` itself;
+`:8094`, `:8095`, `:8096`, `:8098`, `:8185`, `:8186`, `:8191`) run the bare-metal
+`fluxibri-on-demand` Rust binary directly across macOS LaunchAgents and static
+`aarch64-unknown-linux-musl` systemd units (`workers/on_demand.py` remains
+installed alongside as the dependency-free stdlib rollback, and Pi 5 NPU vision
+runs the native `fluxibri-ax-vision` binary on `:18082` behind `:8082`). The proxy answers `/healthz` itself;
 it also answers `/health` except for tiny-voca, where `/health` wakes the
 backend and returns its version. The proxy starts the real backend on loopback (`82xx`/`180xx`) on the
 first admitted request, and stops it after an idle window. Powergate remains

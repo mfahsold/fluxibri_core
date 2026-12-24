@@ -91,7 +91,7 @@ class PortCheckTest(unittest.TestCase):
             self.assertEqual(check_ports.on_demand_problems(root), [])
             worker.write_text("[Service]\nExecStart=/usr/bin/python3 /opt/other/on_demand.py --port 8082\n")
             problems = check_ports.on_demand_problems(root)
-            self.assertTrue(any("Pi 5 units must all use /opt/npu-vision/on_demand.py" in item
+            self.assertTrue(any("Pi 5 units must all use /opt/npu-vision/fluxibri-on-demand or /opt/npu-vision/on_demand.py" in item
                             for item in problems), problems)
             asr.write_text("[Service]\nExecStart=/usr/bin/python3 /opt/npu-vision/on_demand.py --port 8086\n")
             problems = check_ports.on_demand_problems(root)

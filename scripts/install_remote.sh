@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install or update Fluxibri on a remote Linux host from its device profile.
-# Ship the committed tree, install any systemd units the profile manages,
-# and preserve existing operator configuration.
+# Ship the committed tree, stage bare-metal ARM64 binaries, install any systemd
+# units the profile manages, and preserve existing operator configuration.
 #
 #   scripts/install_remote.sh --device jetson --host user@ip [--key PATH]
 #   scripts/install_remote.sh --device pi     --host user@ip --dry-run
@@ -74,6 +74,8 @@ root_owner=$(field owner)
 systemd_scope=$(field scope)
 sudo=""
 [ "$(field sudo)" = "1" ] && sudo="sudo -n"
+owner_sudo="$sudo"
+[ -n "$root_owner" ] && [ -n "$sudo" ] && owner_sudo="$sudo -u ${root_owner%%:*}"
 files=$(field files)
 units=$(field units)
 env_src=$(field env_source)
@@ -97,12 +99,6 @@ if [ -z "$host" ]; then
   exit 2
 fi
 
-run() {  # echo, then run unless dry
-  echo "+ $*"
-  [ "$dry" = 1 ] && return 0
-  "$@"
-}
-
 remote() {
   echo "+ ssh $host $*"
   [ "$dry" = 1 ] && return 0
@@ -118,6 +114,16 @@ fi
 commit_ref=$(git -C "$repo" rev-parse HEAD)
 commit_sha=$(git -C "$repo" rev-parse --short "$commit_ref")
 echo "== fluxibri install: $device at $host ($commit_sha)"
+
+# 0. Pre-build static bare-metal Linux ARM64 binaries on the workstation when
+#    a musl cross-target is installed, so edge SBCs need no Rust compiler.
+cross_dir="$repo/build/linux-arm64"
+have_cross=0
+if [ "$dry" = 0 ] && [ "${FLUXIBRI_SKIP_CROSS_BUILD:-0}" != "1" ]; then
+  if bash "$repo/scripts/build_linux_arm64.sh" --if-available --quiet; then
+    [ -x "$cross_dir/fluxibri-on-demand" ] && have_cross=1
+  fi
+fi
 
 # 1. Prepare and lock the install root before reading its deployment stamp.
 if [ -n "$root_owner" ]; then
@@ -176,9 +182,32 @@ if [ -n "$env_src" ]; then
   fi
 fi
 
-# 3b. Build the optional Rust on-demand worker proxy when Cargo is available;
-#     nodes without a Rust toolchain keep the stdlib Python fallback.
-remote "if command -v cargo >/dev/null 2>&1 && [ -w $src_dir ] && [ -f $src_dir/workers/on-demand-rust/Cargo.toml ]; then (cd $src_dir && cargo build --locked --release --manifest-path workers/on-demand-rust/Cargo.toml) || echo 'note: fluxibri-on-demand build skipped; keeping Python fallback'; fi"
+# 3b. Stage bare-metal Rust binaries on the target node:
+#     1) Upload static aarch64-unknown-linux-musl ELF binaries when cross-built.
+#     2) Otherwise build natively on the node if Cargo is installed.
+#     3) Ensure executable stdlib Python fallbacks exist when no binary was built.
+shipped_cross=0
+if [ "$dry" = 0 ] && [ "$have_cross" = 1 ]; then
+  remote_arch=$("${ssh_cmd[@]}" -- "$host" "uname -s -m" 2>/dev/null || true)
+  if [ "$remote_arch" = "Linux aarch64" ]; then
+    echo "+ ship static Linux ARM64 bare-metal binaries -> $src_dir/build/cargo.noindex/release"
+    remote "$owner_sudo mkdir -p $src_dir/build/cargo.noindex/release $src_dir/build/control-rust/release"
+    tar -C "$cross_dir" -cf - fluxibri-on-demand fluxibri-ax-vision | \
+      "${ssh_cmd[@]}" -- "$host" "$owner_sudo tar -C $src_dir/build/cargo.noindex/release -xf - && $owner_sudo chmod 0755 $src_dir/build/cargo.noindex/release/fluxibri-on-demand $src_dir/build/cargo.noindex/release/fluxibri-ax-vision"
+    if [ -x "$cross_dir/fluxibri-control" ]; then
+      tar -C "$cross_dir" -cf - fluxibri-control | \
+        "${ssh_cmd[@]}" -- "$host" "$owner_sudo tar -C $src_dir/build/control-rust/release -xf - && $owner_sudo chmod 0755 $src_dir/build/control-rust/release/fluxibri-control"
+    fi
+    shipped_cross=1
+  fi
+elif [ "$dry" = 1 ]; then
+  echo "+ stage static Linux ARM64 bare-metal binaries (fluxibri-on-demand, fluxibri-ax-vision, fluxibri-control) (dry)"
+fi
+
+if [ "$shipped_cross" = 0 ]; then
+  remote "if command -v cargo >/dev/null 2>&1 && [ -f $src_dir/workers/on-demand-rust/Cargo.toml ]; then (cd $src_dir && $owner_sudo cargo build --locked --release --manifest-path workers/on-demand-rust/Cargo.toml) || echo 'note: fluxibri-on-demand build skipped; keeping Python fallback'; fi"
+  remote "$owner_sudo mkdir -p $src_dir/build/cargo.noindex/release && test -x $src_dir/build/cargo.noindex/release/fluxibri-on-demand || $owner_sudo install -m 0755 $src_dir/workers/on_demand.py $src_dir/build/cargo.noindex/release/fluxibri-on-demand && test -x $src_dir/build/cargo.noindex/release/fluxibri-ax-vision || $owner_sudo install -m 0755 $src_dir/workers/pi-vision/npu_server.py $src_dir/build/cargo.noindex/release/fluxibri-ax-vision"
+fi
 
 # 4. Managed runtime files must be present before their units can start.
 for pair in $files; do
@@ -186,7 +215,10 @@ for pair in $files; do
   remote "$sudo install -D -m 0644 $src_dir/$file_src $file_dst"
   if [ "$file_src" = "workers/on_demand.py" ]; then
     bin_dst="$(dirname "$file_dst")/fluxibri-on-demand"
-    remote "if [ -x $src_dir/build/cargo.noindex/release/fluxibri-on-demand ]; then $sudo install -D -m 0755 $src_dir/build/cargo.noindex/release/fluxibri-on-demand $bin_dst; fi"
+    remote "if [ -x $src_dir/build/cargo.noindex/release/fluxibri-on-demand ]; then $sudo install -D -m 0755 $src_dir/build/cargo.noindex/release/fluxibri-on-demand $bin_dst; else $sudo install -D -m 0755 $src_dir/workers/on_demand.py $bin_dst; fi"
+  elif [ "$file_src" = "workers/pi-vision/npu_server.py" ]; then
+    bin_dst="$(dirname "$file_dst")/fluxibri-ax-vision"
+    remote "if [ -x $src_dir/build/cargo.noindex/release/fluxibri-ax-vision ]; then $sudo install -D -m 0755 $src_dir/build/cargo.noindex/release/fluxibri-ax-vision $bin_dst; else $sudo install -D -m 0755 $src_dir/workers/pi-vision/npu_server.py $bin_dst; fi"
   fi
 done
 

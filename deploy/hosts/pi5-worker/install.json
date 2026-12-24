@@ -2,8 +2,10 @@
   "device": "pi-worker",
   "root": "$HOME/fluxibri_core",
   "owner": "",
-  "scope": "system",
+  "scope": "user",
   "sudo": false,
-  "units": [],
-  "probe": "hostname"
+  "units": [
+    "deploy/hosts/pi5-worker/fluxibri-tarkh-qwen.service:fluxibri-tarkh-qwen.service"
+  ],
+  "probe": "curl -fsS -m 3 http://127.0.0.1:8191/healthz"
 }

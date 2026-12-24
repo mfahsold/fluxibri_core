@@ -1,0 +1,17 @@
+[Unit]
+Description=Fluxibri T14s Qualcomm FastRPC CDSP daemon for Hexagon HTP v73
+After=network.target
+ConditionFileIsExecutable=%h/llama.cpp/abmod/fastrpc-qm-install/sbin/cdsprpcd
+
+[Service]
+Type=simple
+Environment="ADSP_LIBRARY_PATH=/usr/lib/dsp/cdsp"
+Environment="LD_LIBRARY_PATH=%h/llama.cpp/abmod/fastrpc-qm-install/lib:/opt/fastrpc/lib"
+EnvironmentFile=-%h/.fluxibri/t14s.env
+ExecStart=%h/llama.cpp/abmod/fastrpc-qm-install/sbin/cdsprpcd
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

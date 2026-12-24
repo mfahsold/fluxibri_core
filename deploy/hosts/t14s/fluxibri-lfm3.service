@@ -1,6 +1,7 @@
 [Unit]
 Description=Fluxibri T14s Hexagon NPU — LFM3-1.7B-QAD-Q4_0 (:8087)
-After=network-online.target
+After=network-online.target fluxibri-cdsprpcd.service
+Wants=fluxibri-cdsprpcd.service
 
 [Service]
 Type=simple
@@ -13,7 +14,7 @@ ExecStartPre=/bin/sh -c '\
     esac; \
     printf "Set FLUXIBRI_HEXAGON_LAUNCHER in ~/.fluxibri/t14s.env to an executable absolute path (current: %%s).\\n" "$FLUXIBRI_HEXAGON_LAUNCHER" >&2; \
     exit 78'
-ExecStart=/usr/bin/python3 %h/fluxibri_core/workers/on_demand.py \
+ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --host 0.0.0.0 --port 8087 \
     --backend-host 127.0.0.1 --backend-port 18087 \
     --idle-seconds 900 --start-timeout 120 \

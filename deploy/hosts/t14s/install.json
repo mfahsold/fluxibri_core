@@ -5,6 +5,7 @@
   "scope": "user",
   "sudo": false,
   "units": [
+    "deploy/hosts/t14s/fluxibri-cdsprpcd.service:fluxibri-cdsprpcd.service",
     "deploy/hosts/t14s/fluxibri-lfm3.service:fluxibri-lfm3.service",
     "deploy/hosts/t14s/fluxibri-npu-8b.service:fluxibri-npu-8b.service",
     "deploy/hosts/t14s/fluxibri-qwen4.service:fluxibri-qwen4.service",

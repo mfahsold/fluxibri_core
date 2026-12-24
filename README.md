@@ -78,7 +78,7 @@ Fluxibri deliberately avoids a distributed cluster orchestrator or runtime web d
    - Emits bounded, prompt-free `gate.request` / `gate.forward` / `gate.session` logs recording `candidate_count`, `rejected`, `warm`, and `score`.
 3. **Rust On-Demand Worker Proxy (`workers/on-demand-rust/`, `fluxibri-on-demand`):**
    - Minimal-dependency Rust standby proxy (**0.6–1.7 MiB RSS** on macOS arm64; **3.8 MiB RSS** on Linux arm64 — 11–30× smaller than a Python interpreter) with full HTTP, SSE, and chunked-transfer streaming, process-group idle reaping, target-redacted logs, and `POST /_fluxibri/unload`.
-   - `workers/on_demand.py` transparently `exec`s the compiled Rust binary when present and serves as a zero-dependency Python fallback on nodes without Cargo (or when `FLUXIBRI_ON_DEMAND_PYTHON=1` is set).
+   - macOS LaunchAgents and Linux ARM64 systemd units execute `fluxibri-on-demand` directly (cross-compiled as zero-dependency static `aarch64-unknown-linux-musl` binaries via `make build-linux-arm64` so edge nodes need no Rust toolchain); `workers/on_demand.py` remains in 100% parity as a dependency-free stdlib fallback.
 
 ### 2. Heterogeneous Native Silicon Fleet
 
@@ -89,7 +89,7 @@ Instead of forcing disparate hardware into a lowest-common-denominator container
 | **Workstation (Apple Silicon Mac)** | Unsloth Core MLX (`workers/unsloth-text/`), MFLUX (`:8094`), XPixel (`:8096`), isolated Docker Sand3D/Blender (`:8097`) | Unified Gemma 4 12B text + vision (`:8090`), local image generation/editing, composable 128–2048 px pixel-art & RGBA cutouts, validated GLB 3D export, `fluxibri-sessiond`, and Powergate `:8091` |
 | **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` (`deploy/hosts/jetson/`) | Low-watt fast text & tool calling (Unsloth Gemma 4 E2B QAT GGUF, `:8080`, 20 W budget) |
 | **ThinkPad T14s Gen 6 (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + ARM64 CPU `llama.cpp` (`deploy/hosts/t14s/`) | Ultra-efficient 15 W NPU text (`lfm3-1.7b` `:8087`, `qwen3-8b` `:8098`) and on-demand 35B-A3B MoE reasoning (`:8089`) |
-| **Raspberry Pi 5** | AX8850 PCIe NPU + CPU audio (`deploy/hosts/pi5/`) | 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), and adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`) |
+| **Raspberry Pi 5** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio (`deploy/hosts/pi5/`) | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`), and optional Tarkh CPU text (`:8191`) |
 
 ### 3. Formal Verification with Lean 4 (`verification/`)
 

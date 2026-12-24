@@ -1,24 +1,29 @@
 #!/usr/bin/env python3
-"""OpenAI-compatible vision front for the Axera AX650 NPU hat.
+"""OpenAI-compatible vision front for the Axera AX650 / AX8850 NPU HAT.
 
 Wraps the prebuilt AXCL sample binaries. A lock serializes image requests,
 matching the gate's capacity. Detection and classification overlap for that image.
 Images arrive as data-URLs in chat content parts; the answer describes what
-the hat sees, with boxes and confidence. Stdlib only.
+the hat sees, with boxes and confidence. Stdlib only. When the compiled
+``fluxibri-ax-vision`` Rust binary is present (and ``FLUXIBRI_AX_VISION_PYTHON``
+is not enabled), the CLI entrypoint hands off via ``os.execv`` while preserving
+instant stdlib Python rollback.
 """
 import base64
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE = os.path.abspath(os.environ.get("NPU_BASE", os.path.expanduser("~/axcl_tests")))
-LIB = "/usr/lib/axcl"
-CFG = "/usr/local/axcl/axcl.json"
+LIB = os.environ.get("NPU_LIB", "/usr/lib/axcl")
+CFG = os.environ.get("NPU_CFG", "/usr/local/axcl/axcl.json")
 DETECT = os.path.join(BASE, "cv_demo", "axcl_sample_yolov5s")
 DETECT_MODEL = os.path.join(BASE, "cv_demo", "yolov5s.axmodel")
 CLASSIFY = os.path.join(BASE, "cv_demo", "axcl_sample_classification")
@@ -30,6 +35,26 @@ REQUEST_IDLE_TIMEOUT_S = 5
 LOCK = threading.Lock()
 BOX = re.compile(r"^(\d+):\s+(\d+)%,\s*\[\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+)\],\s*(.+)$")
 TOP = re.compile(r"^(\d+):\s+([\d.]+)%,\s+(.+)$")
+
+
+def native_binary(script_path=None):
+    """Return an executable fluxibri-ax-vision Rust binary, or None for Python fallback."""
+    if os.environ.get("FLUXIBRI_AX_VISION_PYTHON", "").strip().lower() in ("1", "true", "yes"):
+        return None
+    override = os.environ.get("FLUXIBRI_AX_VISION_BIN", "").strip()
+    here = Path(script_path or __file__).resolve()
+    candidates = []
+    if override:
+        candidates.append(Path(override))
+    candidates.append(here.with_name("fluxibri-ax-vision"))
+    if len(here.parents) > 2:
+        candidates.append(
+            here.parents[2] / "build" / "cargo.noindex" / "release" / "fluxibri-ax-vision"
+        )
+    for candidate in candidates:
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate
+    return None
 
 
 def run(argv, image_path):
@@ -105,10 +130,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path.rstrip("/") in ("/v1/models", "/models"):
+        clean = self.path.split("?", 1)[0].rstrip("/")
+        if clean in ("/v1/models", "/models"):
             self._json(200, {"object": "list", "data": [
                 {"id": MODEL_ID, "object": "model", "owned_by": "ax650-npu"}]})
-        elif self.path.rstrip("/") == "/health":
+        elif clean in ("/health", "/healthz"):
             self._json(200, {"status": "ok", "device": "/dev/axcl_host"})
         else:
             self._json(404, {"error": {"message": "not found"}})
@@ -173,6 +199,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    binary = native_binary()
+    if binary is not None:
+        os.execv(str(binary), [str(binary), *sys.argv[1:]])
     port = int(os.environ.get("NPU_PORT", "8082"))
     bind = os.environ.get("NPU_BIND", "0.0.0.0")
     ThreadingHTTPServer((bind, port), Handler).serve_forever()

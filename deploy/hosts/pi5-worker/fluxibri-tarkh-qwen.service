@@ -1,0 +1,34 @@
+[Unit]
+Description=Fluxibri Pi 5 worker — Tarkh Qwen4-35B-A3B on-demand bare-metal worker (:8191)
+Documentation=https://github.com/RubenTorney/tarkh/tree/v2.1.4
+After=network.target
+ConditionFileIsExecutable=%h/.local/share/fluxibri/tarkh/2.1.4/quanta_core
+
+[Service]
+Type=simple
+Environment=TARKH_MODEL=%h/.local/share/fluxibri/tarkh/2.1.4/models/Qwen4-35B-A3B-Tarkh-v2-M.tarkh
+Environment=TARKH_ALIAS=qwen4-35b-a3b-tarkh
+Environment=TARKH_CONTEXT=4096
+Environment=TARKH_THREADS=4
+Environment=TARKH_BACKEND_PORT=8192
+EnvironmentFile=-%h/.fluxibri/tarkh.env
+ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
+    --host 127.0.0.1 --port 8191 \
+    --backend-host 127.0.0.1 --backend-port 8192 \
+    --idle-seconds 900 --start-timeout 180 \
+    -- \
+    %h/.local/share/fluxibri/tarkh/2.1.4/quanta_core --serve --compute-mode cpu --no-spec \
+    --host 127.0.0.1 --port ${TARKH_BACKEND_PORT} --model ${TARKH_MODEL} \
+    --alias ${TARKH_ALIAS} --ctx ${TARKH_CONTEXT} --threads ${TARKH_THREADS}
+Nice=10
+CPUWeight=25
+CPUQuota=400%
+MemoryHigh=10G
+MemoryMax=12G
+MemorySwapMax=0
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

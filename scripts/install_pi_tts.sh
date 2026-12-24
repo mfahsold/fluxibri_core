@@ -18,6 +18,7 @@ VOCOS_BIG_SHA256="0ffd6cd0078dc1bff4e6bc3ac1f5e31d4a981df7458beec5902787ee03035e
 VOCOS_SMALL_SHA256="e8a72c5d43f00c534049eb73a1c3602e4368e7309684005c45d3dd9193c1fedd"
 SERVICE="pi-tts.service"
 ON_DEMAND_PROXY="/opt/npu-vision/on_demand.py"
+ON_DEMAND_BIN="/opt/npu-vision/fluxibri-on-demand"
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 
 usage() {
@@ -225,6 +226,11 @@ install -o "$owner" -g "$group" -m 0644 "$repo/deploy/hosts/pi5/pi-tts.py" "$ROO
 # One resident proxy copy serves all Pi model/speech units. The vision
 # profile installs the same path from install.json.
 install -D -o root -g root -m 0644 "$repo/workers/on_demand.py" "$ON_DEMAND_PROXY"
+if [[ -x "$repo/build/cargo.noindex/release/fluxibri-on-demand" ]]; then
+  install -D -o root -g root -m 0755 "$repo/build/cargo.noindex/release/fluxibri-on-demand" "$ON_DEMAND_BIN"
+elif [[ ! -x "$ON_DEMAND_BIN" ]]; then
+  install -D -o root -g root -m 0755 "$repo/workers/on_demand.py" "$ON_DEMAND_BIN"
+fi
 cat > "$stage/release.json" <<EOF
 {"code":"$CODE_TAG","model":"$MODEL_TAG","model_sha256":"$MODEL_SHA256","vocos":"big"}
 EOF

@@ -25,10 +25,16 @@ fi
 if [[ "${FLUXIBRI_IMAGE_LOW_RAM:-1}" = "0" ]]; then
     worker_args+=(--no-low-ram)
 fi
-exec "${FLUXIBRI_PYTHON:-python3}" "$repo/workers/on_demand.py" \
-    --host 127.0.0.1 --port "$port" \
-    --backend-host 127.0.0.1 --backend-port "$backend_port" \
-    --idle-seconds "${FLUXIBRI_ON_DEMAND_IDLE_SECONDS:-900}" \
-    --start-timeout "${FLUXIBRI_ON_DEMAND_START_TIMEOUT:-300}" \
-    -- \
+proxy_bin="$repo/build/cargo.noindex/release/fluxibri-on-demand"
+proxy_args=(
+    --host 127.0.0.1 --port "$port"
+    --backend-host 127.0.0.1 --backend-port "$backend_port"
+    --idle-seconds "${FLUXIBRI_ON_DEMAND_IDLE_SECONDS:-900}"
+    --start-timeout "${FLUXIBRI_ON_DEMAND_START_TIMEOUT:-300}"
+    --
     "$worker/.venv/bin/python" "$worker/server.py" "${worker_args[@]}"
+)
+if [[ -x "$proxy_bin" && "${FLUXIBRI_ON_DEMAND_PYTHON:-0}" != "1" ]]; then
+    exec "$proxy_bin" "${proxy_args[@]}"
+fi
+exec "${FLUXIBRI_PYTHON:-python3}" "$repo/workers/on_demand.py" "${proxy_args[@]}"

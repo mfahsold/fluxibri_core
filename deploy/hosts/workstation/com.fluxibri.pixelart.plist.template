@@ -11,8 +11,7 @@
     <string>@LABEL@</string>
     <key>ProgramArguments</key>
     <array>
-        <string>@PYTHON@</string>
-        <string>@PROXY@</string>
+        <string>@PROXY_BIN@</string>
         <string>--host</string>
         <string>127.0.0.1</string>
         <string>--port</string>

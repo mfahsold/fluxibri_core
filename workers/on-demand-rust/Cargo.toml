@@ -8,6 +8,10 @@ publish = false
 name = "fluxibri-on-demand"
 path = "src/main.rs"
 
+[[bin]]
+name = "fluxibri-ax-vision"
+path = "src/bin/fluxibri-ax-vision.rs"
+
 [dependencies]
 libc = "0.2"
 serde_json = "1"

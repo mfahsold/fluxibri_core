@@ -21,8 +21,10 @@ PORT_FLAG = re.compile(r"--(?:backend-)?port[= ]+(\d{2,5})\b")
 TABLE_ROW = re.compile(r"^\|\s*`(\d{2,5})`\s*\|", re.MULTILINE)
 UNIT_PAIR = re.compile(r"^([^:]+):([A-Za-z0-9@_.-]+\.(?:service|socket|timer|path))$")
 FILE_PAIR = re.compile(r"^([^:]+):(/[^:]*)$")
-ON_DEMAND_REF = re.compile(r"([^\s\"'`]+on_demand\.py)")
+ON_DEMAND_REF = re.compile(r"([^\s=\"'`]+(?:fluxibri-on-demand|on_demand\.py))")
 PI_PROXY_TARGET = "/opt/npu-vision/on_demand.py"
+PI_PROXY_BIN = "/opt/npu-vision/fluxibri-on-demand"
+PI_PROXY_ALLOWED = {PI_PROXY_TARGET, PI_PROXY_BIN}
 
 
 def documented_ports(text):
@@ -161,13 +163,17 @@ def on_demand_problems(root):
                 for match in ON_DEMAND_REF.finditer(line):
                     value = match.group(1).rstrip("\\'\");,")
                     references.setdefault(value, set()).add(str(path.relative_to(root)))
-        if len(references) > 1:
+        # start-image.sh keeps both the native binary fast path and Python fallback.
+        if host.name == "workstation":
+            pass
+        elif len(references) > 1:
             problems.append("%s uses multiple on-demand proxy paths: %s"
                             % (host.name, ", ".join(sorted(references))))
         if host.name == "pi5":
-            if set(references) != {PI_PROXY_TARGET}:
-                problems.append("Pi 5 units must all use %s (found %s)"
-                                % (PI_PROXY_TARGET, ", ".join(sorted(references)) or "none"))
+            if len(references) != 1 or not (set(references) <= PI_PROXY_ALLOWED):
+                problems.append("Pi 5 units must all use %s or %s (found %s)"
+                                % (PI_PROXY_BIN, PI_PROXY_TARGET,
+                                   ", ".join(sorted(references)) or "none"))
             profile_path = host / "install.json"
             try:
                 profile = json.loads(profile_path.read_text(encoding="utf-8"))
@@ -183,7 +189,7 @@ def on_demand_problems(root):
                 problems.append("Pi 5 pi-asr.service is missing")
             else:
                 source = asr.read_text(encoding="utf-8")
-                if "on_demand" in source:
+                if "on_demand" in source or "fluxibri-on-demand" in source:
                     problems.append("Pi 5 pi-asr.service must stay resident, not on-demand")
                 for line in source.splitlines():
                     if line.startswith("ExecStart=") and "pi-asr.py" not in line:

@@ -41,8 +41,12 @@ symlinks pointed at missing `.so.1.0` files and needed relinking).
 
 ## 2. NPU vision: `npu-vision` on :8082 (Axera AXCL)
 
-The Pi profile installs the [vision worker](../../../workers/pi-vision/npu_server.py)
-at `/opt/npu-vision/fluxibri_server.py`. Provision the vendor executables
+The Pi profile installs the static bare-metal standby proxy
+`/opt/npu-vision/fluxibri-on-demand` and the native Rust vision worker
+`/opt/npu-vision/fluxibri-ax-vision` (`workers/on-demand-rust/src/bin/fluxibri-ax-vision.rs`),
+keeping the stdlib Python references `/opt/npu-vision/on_demand.py` and
+[fluxibri_server.py](../../../workers/pi-vision/npu_server.py) installed alongside
+for dependency-free rollback. Provision the vendor executables
 `axcl_sample_yolov5s` and `axcl_sample_classification` and the model files
 `yolov5s.axmodel` and `mobilenetv2.axmodel` in
 `/opt/npu-vision/axcl_tests/cv_demo/`. The `fluxibri` service user needs
@@ -50,14 +54,17 @@ access to these files and the AX650 device. Use a systemd drop-in to set
 `NPU_BASE` if the kit lives elsewhere. The unit skips startup if its
 required artifacts are inaccessible.
 
-Install or upgrade with `make install-pi RESTART=1`. The previous host-owned
-`/opt/npu-vision/npu_server.py` remains available for rollback with the previous
-unit. After the endpoint checks below, send a known image through Powergate and
-verify the detection and classification. Each accepted image runs both vendor
-commands concurrently. Keep the Powergate `npu` channel at `max_inflight: 1`.
+Install or upgrade with `make install-pi RESTART=1` (which cross-compiles
+static `aarch64-unknown-linux-musl` binaries on the workstation and installs
+them without requiring a Rust toolchain on the Pi). After the endpoint checks
+below, send a known image through Powergate and verify the detection and
+classification. Each accepted image runs both vendor commands concurrently in
+pure native code without a Python interpreter in the request path. Keep the
+Powergate `npu` channel at `max_inflight: 1`.
 See the [AX8850 measurements](../../../docs/models.md#pi-5-ax8850-vision-2026-12-10).
 
 ```bash
+curl -s localhost:8082/healthz
 curl -s localhost:8082/health
 curl -s localhost:8082/v1/models                              # ax-vision
 ```
@@ -150,8 +157,8 @@ Set `TINY_VOCA_HOME`, `TINY_VOCA_USER` or `TINY_VOCA_PORT` on the install
 command to override the directory, account or port. Repeat installation and
 `--check` read the existing unit settings when no override is given. If you
 move the port, update the workstation's TTS URL for that worker. The installer
-shares `/opt/npu-vision/on_demand.py` with the vision, Phonon and sanoTTS
-units and removes the old per-service `fluxibri-on-demand.py` copy.
+shares `/opt/npu-vision/fluxibri-on-demand` (and `/opt/npu-vision/on_demand.py`)
+with the vision, Phonon and sanoTTS units and removes any old per-service proxy copy.
 
 The installer verifies the upstream asset digests before replacing the model files,
 keeps the previous ONNX once, and installs both Vocos sizes so switching does
@@ -332,34 +339,14 @@ the worker is eligible for those requests.
 
 ### Unload Tarkh when idle
 
-The optional socket on `127.0.0.1:8191` starts the worker on an incoming
-connection. The proxy waits for the engine on `127.0.0.1:8192` to pass
-its readiness check. After 60 seconds with no open proxied connections,
-the proxy exits and systemd stops the unused engine, releasing its process
-memory. A connected client keeps the engine available through its response.
-A later connection starts it again. The first request needs a timeout that
-covers model startup and generation.
-[systemd-socket-proxyd](https://www.freedesktop.org/software/systemd/man/latest/systemd-socket-proxyd.html)
-
-Select on-demand mode after measuring a manual run. These commands require
-systemd 246 or newer and a system-wide service installation.
-
-```bash
-sudo systemctl stop fluxibri-tarkh.service
-sudo install -d /etc/systemd/system/fluxibri-tarkh.service.d
-sudo install -m 0644 deploy/hosts/pi5/fluxibri-tarkh-on-demand.conf \
-  /etc/systemd/system/fluxibri-tarkh.service.d/90-on-demand.conf
-sudo install -m 0644 deploy/hosts/pi5/fluxibri-tarkh-activate.socket \
-  deploy/hosts/pi5/fluxibri-tarkh-activate.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl start fluxibri-tarkh-activate.socket
-systemctl is-active fluxibri-tarkh-activate.socket  # active
-systemctl is-active fluxibri-tarkh.service         # inactive before traffic
-```
-
-Send a completion through port 8191, check that the engine is active, then
-leave the socket alone for the idle period. Verify that only the listener
-remains active and repeat the completion to exercise a second cold start.
-Set `on_demand: true` on the Powergate channel and use systemd status for
-passive monitoring. HTTP health checks reach the socket like any other
-client and would reload the model.
+Both [fluxibri-tarkh.service](fluxibri-tarkh.service) and the dedicated second
+Pi 5 profile ([`deploy/hosts/pi5-worker/fluxibri-tarkh-qwen.service`](../pi5-worker/fluxibri-tarkh-qwen.service),
+installed via `scripts/install_remote.sh --device pi-worker --restart`) front
+`quanta_core` (`127.0.0.1:8192`) with the shared bare-metal standby proxy
+`fluxibri-on-demand` on `127.0.0.1:8191`. Unlike raw TCP socket activation,
+`fluxibri-on-demand` answers `/healthz`, `/health`, and Powergate's read-only
+`WarmProbe` (`X-Fluxibri-Probe: warm`) directly in under a millisecond without
+cold-loading the multi-gigabyte `.tarkh` pack, wakes `quanta_core` on the first
+admitted inference request, stops it after the idle window (`TARKH_IDLE_S`),
+and supports explicit `POST /_fluxibri/unload`. Set `on_demand: true` on the
+Powergate channel so diagnostic polling and warm-state tracking remain non-waking.

@@ -12,12 +12,12 @@ Environment=TINY_VOCA_VOCOS=big
 Environment=@HOME_ENV@
 Environment=TINY_VOCA_PORT=@PORT@
 Environment=TINY_VOCA_BIND=127.0.0.1
-ExecStart=:/bin/sh -c 'exec /usr/bin/python3 /opt/npu-vision/on_demand.py \
+ExecStart=/opt/npu-vision/fluxibri-on-demand \
     --host 0.0.0.0 --port @PORT@ \
     --backend-host 127.0.0.1 --backend-port @BACKEND_PORT@ \
     --idle-seconds 1800 --start-timeout 120 --forward-health \
     -- \
-    /usr/bin/env TINY_VOCA_PORT=@BACKEND_PORT@ TINY_VOCA_BIND=127.0.0.1 "$TINY_VOCA_HOME/.venv/bin/python" "$TINY_VOCA_HOME/fluxibri-pi-tts.py"'
+    /usr/bin/env TINY_VOCA_PORT=@BACKEND_PORT@ TINY_VOCA_BIND=127.0.0.1 ${TINY_VOCA_HOME}/.venv/bin/python ${TINY_VOCA_HOME}/fluxibri-pi-tts.py
 Restart=on-failure
 RestartSec=10
 User=@USER@

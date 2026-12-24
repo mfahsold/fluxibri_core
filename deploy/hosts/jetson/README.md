@@ -52,10 +52,17 @@ sudo cp /opt/fluxibri/src/deploy/hosts/jetson/llama.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now llama
 ```
 
-`llama.service` runs two `ExecStartPre` guards before binding `:8080`: it
-checks that `/opt/fluxibri/models/gemma4-e2b.gguf` exists and waits up to 60 s
-for `--list-devices` to report CUDA. A missing weight or driver race fails
-cleanly instead of silently falling back to CPU.
+`make install-jetson RESTART=1` cross-compiles the static
+`aarch64-unknown-linux-musl` `fluxibri-on-demand` binary on the workstation and
+installs it at `/opt/fluxibri/fluxibri-on-demand` alongside
+`/opt/fluxibri/on_demand.py` (rollback reference), without requiring a Rust
+toolchain on JetPack. `llama.service` runs two `ExecStartPre` guards before
+binding `:8080` directly with `/opt/fluxibri/fluxibri-on-demand` (zero resident
+Python process on the Jetson): it checks that
+`/opt/fluxibri/models/gemma4-e2b.gguf` exists and waits up to 60 s for
+`--list-devices` to report CUDA, then wakes `/opt/fluxibri/llama-server` on
+loopback `:18080` on demand. A missing weight or driver race fails cleanly
+instead of silently falling back to CPU.
 
 For an existing deployment, update the channel estimate on the workstation,
 then run `make install-jetson RESTART=1` from the workstation after committing
@@ -72,7 +79,7 @@ Powergate.
 On the Jetson (worker health only):
 
 ```bash
-curl -s http://127.0.0.1:8080/health
+curl -s http://127.0.0.1:8080/healthz
 curl -s http://127.0.0.1:8080/v1/models | python3 -m json.tool
 python3 /opt/fluxibri/src/scripts/doctor.py --url http://127.0.0.1:8080
 ```

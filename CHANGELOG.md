@@ -12,6 +12,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Fleet-wide bare-metal harmonization & static ARM64 delivery.** Added
+  `scripts/build_linux_arm64.sh` (`make build-linux-arm64`) to cross-compile
+  zero-dependency static `aarch64-unknown-linux-musl` binaries
+  (`fluxibri-on-demand`, `fluxibri-ax-vision`, `fluxibri-control`) and stream
+  them via `scripts/install_remote.sh` to every Linux ARM64 node (`jetson`,
+  `pi`, `pi-worker`, `t14s`) without requiring edge Rust toolchains. All macOS
+  LaunchAgents and Linux systemd units now execute `fluxibri-on-demand`
+  directly (retiring `systemd-socket-proxyd` on Tarkh `:8191` so `WarmProbe`
+  never cold-loads `.tarkh` packs), Pi 5 `:8082` runs the new bare-metal Rust
+  Axera NPU worker `fluxibri-ax-vision` (parity-tested with
+  `workers/pi-vision/npu_server.py`), and T14s supervises Qualcomm FastRPC
+  `cdsprpcd` under `fluxibri-cdsprpcd.service`.
 - **Rust on-demand worker proxy (`fluxibri-on-demand`).** Added
   `workers/on-demand-rust`, a minimal-dependency Rust standby proxy with full
   HTTP, SSE/chunked streaming, process-group idle reaping, `POST /_fluxibri/unload`,

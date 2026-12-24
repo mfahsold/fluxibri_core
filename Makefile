@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         app config check-exporter up down \
-        install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust
+        install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -211,5 +211,8 @@ release: verify-local rust-gate on-demand-rust ## Verify, build, push, and roll 
 rust-gate: ## Build the production Rust Powergate
 	cargo build --locked --release --manifest-path rust-gate/Cargo.toml
 
-on-demand-rust: ## Build the Rust on-demand worker proxy
+on-demand-rust: ## Build the Rust on-demand worker proxy and Axera vision worker
 	cargo build --locked --release --manifest-path workers/on-demand-rust/Cargo.toml
+
+build-linux-arm64: ## Cross-build static bare-metal Linux ARM64 worker and control binaries
+	bash scripts/build_linux_arm64.sh

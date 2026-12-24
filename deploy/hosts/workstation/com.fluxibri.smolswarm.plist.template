@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Rendered by the gate installer into ~/Library/LaunchAgents.
-  Keeps the GGUF swarm worker proxy on :8095; llama-server wakes on an
+  Keeps the native GGUF swarm worker proxy on :8095; llama-server wakes on an
   admitted swarm request and stops after an idle window.
 -->
 <plist version="1.0">
@@ -11,8 +11,7 @@
     <string>@LABEL@</string>
     <key>ProgramArguments</key>
     <array>
-        <string>@PYTHON@</string>
-        <string>@PROXY@</string>
+        <string>@PROXY_BIN@</string>
         <string>--host</string>
         <string>127.0.0.1</string>
         <string>--port</string>

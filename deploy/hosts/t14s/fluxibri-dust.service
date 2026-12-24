@@ -4,7 +4,7 @@ Description=Fluxibri optional Sandflow Dust 9B worker (on demand)
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/fluxibri/models/dust-research-v1-9b
-ExecStart=/usr/bin/python3 %h/fluxibri_core/workers/on_demand.py \
+ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --host 127.0.0.1 --port 8096 \
     --backend-host 127.0.0.1 --backend-port 18096 \
     --idle-seconds 900 --start-timeout 120 \

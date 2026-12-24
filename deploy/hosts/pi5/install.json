@@ -4,8 +4,15 @@
   "owner": "",
   "scope": "system",
   "sudo": true,
-  "files": ["workers/pi-vision/npu_server.py:/opt/npu-vision/fluxibri_server.py",
-            "workers/on_demand.py:/opt/npu-vision/on_demand.py"],
-  "units": ["deploy/hosts/pi5/npu-vision.service:npu-vision.service"],
+  "files": [
+    "workers/pi-vision/npu_server.py:/opt/npu-vision/fluxibri_server.py",
+    "workers/on_demand.py:/opt/npu-vision/on_demand.py"
+  ],
+  "units": [
+    "deploy/hosts/pi5/npu-vision.service:npu-vision.service",
+    "deploy/hosts/pi5/fluxibri-phonon.service:fluxibri-phonon.service",
+    "deploy/hosts/pi5/fluxibri-sanotts.service:fluxibri-sanotts.service",
+    "deploy/hosts/pi5/pi-asr.service:pi-asr.service"
+  ],
   "probe": "curl -fsS -m 3 http://127.0.0.1:8082/healthz"
 }

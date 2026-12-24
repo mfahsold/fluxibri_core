@@ -22,22 +22,12 @@ ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>
 # cross-host by design: the workstation gate reaches this box over the LAN.
 # The gate owns the budget decision; this server trusts the household LAN.
 #
-# 2026-12-08, fleet consolidation A/B on Jetson Orin Nano Super (7.4 GiB RAM):
-# Gemma 4 E2B QAT (unsloth/gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL, 2.5 GiB) beat
-# bonsai-9b (17.2 tok/s, 15.3 W, 1.13 tok/J, 3.71 GiB RSS) and Gemma 4 E4B
-# UD-Q4_K_XL (19.0 tok/s, 14.2 W, 4.89 GiB RSS -> 97 MiB free, OOM risk) with
-# 33.6-37.1 tok/s, 12.4-16.3 W, 2.23-2.72 tok/J, 0.39 s tool_call wall time,
-# and 3.41 GiB RSS (~1.71 GiB available RAM) at 16384 ctx with q8_0 KV cache.
-# 2026-12-10: two separate 16384-token KV slots lifted aggregate throughput
-# from 36.83 to 61.64 tok/s at concurrency 2. Each slot kept its full context.
-# 2026-12-16: two 20480-token slots passed concurrent ground-truth lookups
-# with about 17.8K prompt tokens each and no observed system swap growth.
-# llama-server is owned by the on-demand proxy on :8080. The proxy answers
-# /health and /healthz itself without loading the model; the first admitted
-# request starts llama-server on loopback :18080 and after the idle window the
-# proxy stops it again, releasing GPU and unified memory. Powergate remains
-# the admission authority; the proxy only starts a worker after admission.
-ExecStart=/usr/bin/python3 /opt/fluxibri/src/workers/on_demand.py \
+# llama-server is owned by the native bare-metal fluxibri-on-demand proxy on
+# :8080. The proxy answers /health and /healthz itself without loading the
+# model; the first admitted request starts llama-server on loopback :18080 and
+# after the idle window the proxy stops it again, releasing GPU and unified
+# memory. Powergate remains the admission authority.
+ExecStart=/opt/fluxibri/fluxibri-on-demand \
     --host 0.0.0.0 --port 8080 \
     --backend-host 127.0.0.1 --backend-port 18080 \
     --idle-seconds 900 --start-timeout 180 \

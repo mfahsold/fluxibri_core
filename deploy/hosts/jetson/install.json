@@ -4,6 +4,9 @@
   "owner": "fluxibri:fluxibri",
   "scope": "system",
   "sudo": true,
+  "files": [
+    "workers/on_demand.py:/opt/fluxibri/on_demand.py"
+  ],
   "units": [
     "deploy/hosts/jetson/llama.service:llama.service"
   ],

@@ -53,8 +53,10 @@ GATE_LOG = Path.home() / "Library/Logs/powergate.log"
 PLANT_LOG = Path.home() / "Library/Logs/plant-sim.log"
 GATE_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.powergate.plist.template"
 GATE_BINARY = REPO / "build/cargo.noindex/release/fluxibri-gate"
+ON_DEMAND_BINARY = REPO / "build/cargo.noindex/release/fluxibri-on-demand"
 RUST_GATE_MANIFEST = REPO / "rust-gate/Cargo.toml"
 ON_DEMAND_RUST_MANIFEST = REPO / "workers/on-demand-rust/Cargo.toml"
+CONTROL_RUST_MANIFEST = REPO / "clients/control/Cargo.toml"
 PLANT_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.plant-sim.plist.template"
 VISION_LABEL = "com.fluxibri.vision"
 VISION_PLIST = PLIST_DIR / (VISION_LABEL + ".plist")
@@ -464,6 +466,7 @@ def install_vision(args, model, allow_download=False):
         return 2
     render_plist_generic(VISION_TEMPLATE, VISION_PLIST, {
         "@LABEL@": VISION_LABEL,
+        "@PROXY_BIN@": str(REPO / "build/cargo.noindex/release/fluxibri-on-demand"),
         "@PYTHON@": str(VISION_PYTHON),
         "@PROXY@": str(ON_DEMAND_PROXY),
         "@SERVER@": str(VISION_SERVER),
@@ -513,6 +516,7 @@ def install_local_workers(args):
     if UNSLOTH_PYTHON.is_file() and os.environ.get("FLUXIBRI_INSTALL_UNSLOTH", "1") != "0":
         render_plist_generic(UNSLOTH_TEMPLATE, UNSLOTH_PLIST, {
             "@LABEL@": UNSLOTH_LABEL,
+            "@PROXY_BIN@": str(REPO / "build/cargo.noindex/release/fluxibri-on-demand"),
             "@PYTHON@": sys.executable,
             "@PROXY@": str(ON_DEMAND_PROXY),
             "@PORT@": str(UNSLOTH_PORT),
@@ -540,6 +544,7 @@ def install_local_workers(args):
     if pixelart_python.is_file():
         render_plist_generic(PIXELART_TEMPLATE, PIXELART_PLIST, {
             "@LABEL@": PIXELART_LABEL,
+            "@PROXY_BIN@": str(REPO / "build/cargo.noindex/release/fluxibri-on-demand"),
             "@PYTHON@": sys.executable,
             "@PROXY@": str(ON_DEMAND_PROXY),
             "@PORT@": str(PIXELART_PORT),
@@ -562,6 +567,7 @@ def install_local_workers(args):
     if llama_server and SMOLSWARM_MODEL.is_file():
         render_plist_generic(SMOLSWARM_TEMPLATE, SMOLSWARM_PLIST, {
             "@LABEL@": SMOLSWARM_LABEL,
+            "@PROXY_BIN@": str(REPO / "build/cargo.noindex/release/fluxibri-on-demand"),
             "@PYTHON@": sys.executable,
             "@PROXY@": str(ON_DEMAND_PROXY),
             "@PORT@": str(SMOLSWARM_PORT),

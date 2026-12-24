@@ -6,6 +6,44 @@ updated: 2026-12-24
 
 # Decisions
 
+## 2026-12-24 — Fleet-wide bare-metal component harmonization and static ARM64 delivery
+
+- **Shape.** Every node profile (`workstation`, `jetson`, `pi5`, `pi5-worker`,
+  `t14s`) runs the compiled `fluxibri-on-demand` binary directly as its standby
+  process without intermediate Python boot wrappers, `/bin/sh -c` shims, or
+  `systemd-socket-proxyd` units. `scripts/build_linux_arm64.sh` (`make
+  build-linux-arm64`) cross-compiles zero-dependency static
+  `aarch64-unknown-linux-musl` binaries (`fluxibri-on-demand`,
+  `fluxibri-ax-vision`, `fluxibri-control`) via `rust-lld`, and
+  `scripts/install_remote.sh` streams them to every `Linux aarch64` node before
+  falling back to native `cargo` or a stdlib Python shim. On the Pi 5,
+  `workers/on-demand-rust/src/bin/fluxibri-ax-vision.rs` replaces the Python
+  HTTP wrapper around `axcl_sample_yolov5s` and `axcl_sample_classification`
+  with a native bare-metal Rust worker (`workers/pi-vision/npu_server.py` keeps
+  100% contract parity and `FLUXIBRI_AX_VISION_PYTHON=1` rollback). On the
+  second Pi 5 (`pi5-worker`) and primary Pi Tarkh profile, `fluxibri-on-demand`
+  replaces `systemd-socket-proxyd` so `/healthz` and Powergate `WarmProbe`
+  never cold-boot `quanta_core`. On the T14s, `fluxibri-cdsprpcd.service`
+  supervises the shared Qualcomm FastRPC CDSP daemon under systemd instead of
+  ad-hoc `setsid` backgrounding, and `fluxibri-qwen4.service` invokes
+  `llama-server` directly.
+- **Why.** Divergent activation layers (`systemd-socket-proxyd` waking a 14 GB
+  Tarkh pack on `/health`, SBCs falling back to 19 MiB Python standby
+  interpreters for lack of a local Rust compiler, Python HTTP wrappers over C++
+  NPU binaries, and unmanaged `setsid` daemons) wasted edge RAM and broke
+  uniform `WarmProbe` semantics. Cross-compiling static musl binaries once on
+  the workstation harmonizes every node onto identical bare-metal executables
+  regardless of host `glibc` (`2.35`–`2.43`) without installing compilers on
+  edge boards.
+- **Tests.** `tests/session/test_pi_vision.py` (Python/Rust parity for
+  `fluxibri-ax-vision`), `tests/session/test_on_demand.py`,
+  `scripts/test_check_ports.py`, `scripts/test_pi_tts.py`,
+  `scripts/test_setup_unsloth.py`, `scripts/test_release_audit.py`, and
+  `cargo test --locked` all pass.
+- **Boundary.** `workers/on_demand.py` and `workers/pi-vision/npu_server.py`
+  remain dependency-free stdlib rollback implementations; Powergate remains the
+  sole admission authority.
+
 ## 2026-12-24 — Rust on-demand worker proxy with transparent Python rollback
 
 - **Shape.** `workers/on-demand-rust` builds a standalone, minimal-dependency

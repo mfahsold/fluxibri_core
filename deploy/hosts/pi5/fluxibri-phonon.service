@@ -5,7 +5,7 @@ After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 /opt/npu-vision/on_demand.py \
+ExecStart=/opt/npu-vision/fluxibri-on-demand \
     --host 0.0.0.0 --port 8185 \
     --backend-host 127.0.0.1 --backend-port 18185 \
     --idle-seconds 1800 --start-timeout 120 \

@@ -3,9 +3,9 @@
 <!--
   Rendered by the gate installer into ~/Library/LaunchAgents.
   Serves unified Gemma 4 12B (text + vision) via bare-metal Unsloth Core MLX
-  on :8090 through the on-demand worker proxy. The proxy stays resident and
-  starts/stops the Unsloth backend on request and after an idle window.
-  Weights stay in the Hugging Face cache; the venv is workers/unsloth-text/.venv.
+  on :8090 through the native fluxibri-on-demand worker proxy. The proxy stays
+  resident and starts/stops the Unsloth backend on request and after an idle
+  window. Weights stay in the Hugging Face cache; the venv is workers/unsloth-text/.venv.
 -->
 <plist version="1.0">
 <dict>
@@ -13,8 +13,7 @@
     <string>@LABEL@</string>
     <key>ProgramArguments</key>
     <array>
-        <string>@PYTHON@</string>
-        <string>@PROXY@</string>
+        <string>@PROXY_BIN@</string>
         <string>--host</string>
         <string>127.0.0.1</string>
         <string>--port</string>
