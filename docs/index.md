@@ -14,6 +14,28 @@ single local admission and routing authority for a heterogeneous fleet of Mac,
 Jetson, Snapdragon, Pi and specialist workers — fail-closed, inspectable, with
 no cloud fallback, cluster control plane or runtime web UI.
 
+!!! tip "Quickstart in 60 seconds"
+
+    1. Clone the repository and start the simulated solar meter plus
+       Powergate — no models, weights or API keys needed:
+
+        ```bash
+        git clone https://github.com/mfahsold/fluxibri_core.git
+        cd fluxibri_core
+        make up
+        ```
+
+    2. Ask the gate for the live energy decision and watch `decision.allowed`
+       and `decision.reason` follow the simulated solar day:
+
+        ```bash
+        curl -fsS http://localhost:8091/power
+        ```
+
+    3. Stop the demo with `make down`. For the full local assistant, follow
+       [Install on Apple Silicon](install.md#workstation-macos-apple-silicon)
+       and the [household guide](guide.md).
+
 <div class="grid cards" markdown>
 
 -   :material-lightning-bolt:{ .lg .middle } **See every capability**
@@ -42,7 +64,7 @@ no cloud fallback, cluster control plane or runtime web UI.
     Opt-in household dataset export, Unsloth LoRA/QLoRA training, MLX/GGUF
     artifacts and hash-verified node promotion with rollback.
 
-    [Unsloth workflow](operations.md#run-the-unsloth-core-mlx-workers-unified-gemma-text-pilot)
+    [Unsloth workflow](unsloth-workflow.md)
 
 -   :material-home-heart:{ .lg .middle } **Use Fluxibri at home**
 
@@ -66,7 +88,7 @@ no cloud fallback, cluster control plane or runtime web UI.
 |---|---|---|
 | **Energy-gated routing (`powergate/`)** | Stdlib-only, fail-closed OpenAI-compatible gateway (`:8091`) that admits, defers or refuses work from live PV, load and battery signals. Lean-proved dynamic fleet arbitration handles nodes joining/dropping, slots, cold starts, latency and voice yield. | [Energy signals](power-signals.md) · [Architecture](architecture.md) · [Lean proofs](architecture.md#migration-architecture-python-authority-to-rust) |
 | **Unsloth Core MLX + GGUF fleet** | Unified Gemma 4 12B text+vision runs on bare-metal Unsloth Core MLX behind an on-demand proxy. Unsloth GGUF packs serve Jetson CUDA and T14s Hexagon/CPU; specialist Pi and Mac engines stay native behind the same worker contract. | [Fleet runtime map](operations.md#fleet-runtime-map-after-the-unsloth-core-migration) · [Models](models.md) |
-| **Fine-tune → verify → promote** | Central opt-in export from durable sessions and feedback, LoRA/QLoRA on MLX, `artifact.json` with hashes, and verified GGUF promotion/rollback on node profiles. Pure promotion decisions are Lean-proved. | [Unsloth workflow](operations.md#run-the-unsloth-core-mlx-workers-unified-gemma-text-pilot) · [Worker README](https://github.com/mfahsold/fluxibri_core/blob/main/workers/unsloth-text/README.md) |
+| **Fine-tune → verify → promote** | Central opt-in export from durable sessions and feedback, LoRA/QLoRA on MLX, `artifact.json` with hashes, and verified GGUF promotion/rollback on node profiles. Pure promotion decisions are Lean-proved. | [Unsloth workflow](unsloth-workflow.md) · [Worker README](https://github.com/mfahsold/fluxibri_core/blob/main/workers/unsloth-text/README.md) |
 | **Text, vision, documents & memory** | Interactive Q&A, local document inspection, cited web research with resumable dossiers, and two-tier local memory with review. | [Household guide](guide.md) · [Examples](user-journey.md) |
 | **Fluxibri Voice (`voice/`)** | Split local ASR → brain → TTS across devices with adaptive speech tiers and energy-bounded voice grants. | [Talk to the house](guide.md#talk-to-the-house) |
 | **Solar scheduler & durable tasks** | Queue background work (reports, receipt comparison, reflections) to run when a solar window opens, with crash-safe checkpoints. | [Tasks for later](guide.md#tasks-for-later) |

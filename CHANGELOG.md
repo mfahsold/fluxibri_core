@@ -12,6 +12,18 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Pages quickstart and dedicated Unsloth workflow.** The site home now has
+  a compact "Quickstart in 60 seconds" box (solar demo without models), and
+  `docs/unsloth-workflow.md` collects the Unsloth Core MLX worker, opt-in
+  dataset export, MLX/GGUF training, verified promotion/rollback and Lean
+  proof path in one page linked from README, index, features and MkDocs.
+- **Bounded local OCR for scanned PDFs and compressed page counts.** The
+  local document reader now falls back to `pdftoppm` + `tesseract` when
+  `pdftotext` returns no selectable text (or for empty pages in hybrid PDFs),
+  capped at 8 pages, 150 dpi, 16 MiB/page and 180 s, and uses `pdfinfo` for
+  compressed page trees. Tool timeouts become clean document refusals.
+  Add `scripts/benchmark_pdf.py` and M2 Pro measurements for short, long,
+  dense, extreme and scanned PDFs in `docs/models.md`.
 - **PxlTshirt print preset and explicit print feedback.** Add
   `preset: "pxltshirt-print"` to the pixel-art worker: one call selects the
   largest exact native grid for a `4000x4000` (or custom) target, requires a

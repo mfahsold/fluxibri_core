@@ -305,14 +305,19 @@ can inspect the simulated readings.
 `document_read` reads a local file named in the current request. The executor
 checks the tool argument against the original request before opening the file.
 Use quotes around paths with spaces. The built-in path covers text and
-CSV/TSV, PDF through `pdftotext`, and pictures through `tesseract`. An
-optional `runtime.document_converter` adds a local Rust reader for PDF,
+CSV/TSV, PDF through `pdftotext`, and pictures through `tesseract`. When a
+PDF has no selectable text (or hybrid pages are empty), the local reader
+falls back to `pdftoppm` + `tesseract` page OCR, bounded to 8 pages, 150 dpi,
+16 MiB per page image and 180 s; page count falls back to `pdfinfo` for
+compressed PDFs. Missing OCR helpers keep the explicit Vision-tier refusal.
+An optional `runtime.document_converter` adds a local Rust reader for PDF,
 DOCX, XLSX and PPTX. It reads a byte snapshot offline and returns pages,
 paragraphs, spreadsheet ranges or slides. The built-in reader supplies
 pages, rows or lines where available. Local extraction uses no model call.
 Its CPU and storage power draw is unmeasured. A path outside the house roots
 (home, platform temp, `/Volumes`, `FLUXIBRI_DOCUMENT_ROOTS`) or a binary
-file is refused. Image-only PDFs need a separate OCR step. An explicit image
+file is refused. Image-only PDFs use the bounded local OCR fallback when
+`pdftoppm` and `tesseract` are installed. An explicit image
 description in Ask sends the selected JPEG, PNG or WebP (up to 16 MiB) to
 Powergate as an image part. The gate selects a local vision worker and
 applies its vision budget. Ask collects the streamed completion and shares

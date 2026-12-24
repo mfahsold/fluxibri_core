@@ -52,6 +52,7 @@ nav:
   - Capabilities & pipelines:
       - Media pipelines (images, pixel-art & 3D): pixelart-pipeline.md
       - PxlTshirt print workflow & feedback: pxltshirt-integration.md
+      - Unsloth MLX, training & artifacts: unsloth-workflow.md
       - Energy signals & policy: power-signals.md
       - Hardware, models & measurements: models.md
       - Resource footprint & tuning: resource-hotspots.md

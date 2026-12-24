@@ -160,9 +160,11 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
    their own execution paths.
 6. A person can ask about a named local file through the text client.
    Extraction uses an allowed path and local tools. Plain text and tables
-   work directly. PDF text extraction and text recognition in images need
-   their respective installed converters. Output identifies the extraction
-   method and marks an excerpt when the page or text budget is exceeded.
+   work directly. PDF text extraction, bounded local OCR of image-only PDF
+   pages and text recognition in images use their installed local converters
+   (`pdftotext`, `pdftoppm`, `tesseract`; `pdfinfo` fallback for compressed
+   page trees). Output identifies the extraction method and marks an excerpt
+   when the page or text budget is exceeded.
    Reading printed words from an image and interpreting a picture are
    separate capabilities. [Document journey](user-journey.md#j-hand-over-a-document-from-disk)
 7. The optional Photo Booth can preview a camera frame or local file, isolate

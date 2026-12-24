@@ -32,6 +32,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 from .config import ConfigError, load
@@ -61,6 +62,9 @@ _VERSION = re.compile(r"[a-f0-9]{64}")
 OCR_LANGUAGE = "deu"
 OCR_TIMEOUT_S = 180
 PDF_TIMEOUT_S = 60
+PDF_OCR_DPI = 150
+PDF_OCR_MAX_PAGES = 8
+PDF_OCR_MAX_IMAGE_BYTES = 16 * 1024 * 1024
 _CONTROL = re.compile(r"[\x00-\x08\x0e-\x1f]")
 _DOCUMENT_PATH = re.compile(
     r"""(?:^|[\s(])(?:«(?P<guillemet>(?:~/|/)[^»\r\n]+)»|"""
@@ -236,8 +240,26 @@ def _pdf_page_count(data: bytes) -> int:
     return pages
 
 
+def _pdfinfo_pages(payload: bytes) -> int:
+    pdfinfo = converter("pdfinfo")
+    if not pdfinfo:
+        return 0
+    try:
+        code, out, _err = _run([pdfinfo, "-"], PDF_TIMEOUT_S, payload)
+    except (OSError, subprocess.TimeoutExpired):
+        return 0
+    if code != 0:
+        return 0
+    match = re.search(r"^Pages:\s*(\d+)\s*$", out, re.MULTILINE)
+    if not match:
+        return 0
+    pages = int(match.group(1))
+    return pages if 0 < pages <= 20000 else 0
+
+
 def pdf_pages(path: Path) -> int:
-    return _pdf_page_count(path.read_bytes())
+    payload = path.read_bytes()
+    return _pdf_page_count(payload) or _pdfinfo_pages(payload)
 
 
 def _pdf_text(payload: bytes, wanted: int) -> Tuple[str, str]:
@@ -248,36 +270,156 @@ def _pdf_text(payload: bytes, wanted: int) -> Tuple[str, str]:
     argv = [pdftotext, "-enc", "UTF-8"]
     if wanted:
         argv += ["-l", str(wanted)]
-    code, out, err = _run(argv + ["-", "-"], PDF_TIMEOUT_S, payload)
+    try:
+        code, out, err = _run(argv + ["-", "-"], PDF_TIMEOUT_S, payload)
+    except subprocess.TimeoutExpired as error:
+        raise DocumentError(model_text("documents.tool_error.converter", engine="pdftotext",
+                                       detail="timeout")) from error
     if code != 0:
         raise DocumentError(model_text("documents.tool_error.converter", engine="pdftotext",
                                        detail=(err.strip() or "ohne Meldung")[:200]))
-    if not out.strip():
-        raise DocumentError(model_text("documents.tool_error.no_pdf_text"))
     return out, "pdftotext"
 
 
 def ocr_languages(tesseract: str) -> Set[str]:
-    code, out, _err = _run([tesseract, "--list-langs"], 30)
+    try:
+        code, out, _err = _run([tesseract, "--list-langs"], 30)
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
     if code != 0:
         return set()
     return {line.strip() for line in out.splitlines()
             if line.strip() and not line.lower().startswith("list of")}
 
 
-def _ocr(payload: bytes) -> Tuple[str, str]:
-    tesseract = converter("tesseract")
+def _ocr_language(tesseract: str) -> str:
+    languages = ocr_languages(tesseract)
+    return (OCR_LANGUAGE if OCR_LANGUAGE in languages
+            else "eng" if "eng" in languages
+            else sorted(languages)[0] if languages else OCR_LANGUAGE)
+
+
+def _ocr(payload: bytes, *, tesseract: Optional[str] = None,
+         language: Optional[str] = None, timeout: int = OCR_TIMEOUT_S) -> Tuple[str, str]:
+    tesseract = tesseract or converter("tesseract")
     if not tesseract:
         raise DocumentError(model_text("documents.tool_error.no_ocr"))
-    languages = ocr_languages(tesseract)
-    language = (OCR_LANGUAGE if OCR_LANGUAGE in languages
-                else "eng" if "eng" in languages
-                else sorted(languages)[0] if languages else OCR_LANGUAGE)
-    code, out, err = _run([tesseract, "stdin", "stdout", "-l", language], OCR_TIMEOUT_S, payload)
+    if language is None:
+        language = _ocr_language(tesseract)
+    try:
+        code, out, err = _run([tesseract, "stdin", "stdout", "-l", language], timeout, payload)
+    except subprocess.TimeoutExpired as error:
+        raise DocumentError(model_text("documents.tool_error.converter", engine="tesseract",
+                                       detail="timeout")) from error
     if code != 0:
         raise DocumentError(model_text("documents.tool_error.converter", engine="tesseract",
                                        detail=(err.strip() or "ohne Meldung")[:200]))
     return out, "tesseract %s" % language
+
+
+def _pdf_ocr_pages(payload: bytes, pages: List[int]) -> Tuple[List[Tuple[str, str]], str, int]:
+    """OCR selected pages of a PDF locally, bounded in pages and time."""
+    pdftoppm = converter("pdftoppm")
+    tesseract = converter("tesseract")
+    if not pdftoppm or not tesseract:
+        raise DocumentError(model_text("documents.tool_error.no_pdf_text"))
+    language = _ocr_language(tesseract)
+    engine = "pdftoppm+tesseract %s" % language
+    deadline = time.monotonic() + OCR_TIMEOUT_S
+    located: List[Tuple[str, str]] = []
+    processed = 0
+    with tempfile.TemporaryDirectory(prefix="fluxibri-pdf-ocr-") as temporary:
+        folder = Path(temporary)
+        source = folder / "input.pdf"
+        source.write_bytes(payload)
+        for page in pages[:PDF_OCR_MAX_PAGES]:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            prefix = folder / ("page-%d" % page)
+            try:
+                code, _out, err = _run([
+                    pdftoppm, "-png", "-r", str(PDF_OCR_DPI),
+                    "-f", str(page), "-l", str(page), "-singlefile",
+                    str(source), str(prefix),
+                ], max(1, min(PDF_TIMEOUT_S, int(remaining))))
+            except subprocess.TimeoutExpired as error:
+                if located:
+                    break
+                raise DocumentError(model_text("documents.tool_error.converter",
+                                               engine="pdftoppm", detail="timeout")) from error
+            image = prefix.with_suffix(".png")
+            if code != 0 or not image.is_file():
+                if located:
+                    break
+                raise DocumentError(model_text("documents.tool_error.converter",
+                                               engine="pdftoppm",
+                                               detail=(err.strip() or "no page image")[:200]))
+            if image.stat().st_size > PDF_OCR_MAX_IMAGE_BYTES:
+                if located:
+                    break
+                raise DocumentError(model_text("documents.tool_error.converter",
+                                               engine="pdftoppm", detail="page image too large"))
+            processed += 1
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            try:
+                text, _engine = _ocr(image.read_bytes(), tesseract=tesseract,
+                                     language=language,
+                                     timeout=max(1, min(OCR_TIMEOUT_S, int(remaining))))
+            except DocumentError:
+                if located:
+                    break
+                raise
+            if text.strip():
+                located.append(("PDF p. %d" % page, text))
+    if not located:
+        raise DocumentError(model_text("documents.tool_error.no_pdf_text"))
+    return located, engine, processed
+
+
+def _pdf_extract(payload: bytes, pages: int, pages_limit: int):
+    """Return located PDF pages, engine name and an optional pages_read cap."""
+    pdftotext = converter("pdftotext")
+    if not pdftotext:
+        raise DocumentError(model_text("documents.tool_error.no_pdf"))
+    text, engine = _pdf_text(payload, pages_limit)
+    page_texts = text.split("\f")
+    limit = pages_limit or pages or len(page_texts)
+    if pages and limit > pages:
+        limit = pages
+    located: List[Tuple[str, str]] = []
+    missing: List[int] = []
+    for index, part in enumerate(page_texts[:limit], 1):
+        if part.strip():
+            located.append(("PDF p. %d" % index, part))
+        else:
+            missing.append(index)
+    if text.strip():
+        # A hybrid PDF: OCR only empty pages within the requested read window.
+        if missing:
+            try:
+                extra, _ocr_engine, _processed = _pdf_ocr_pages(payload, missing)
+                located = sorted(located + extra,
+                                 key=lambda item: int(item[0].rsplit(" ", 1)[1]))
+            except DocumentError:
+                pass
+        return located, engine, None
+    # No selectable text at all: use local page rendering plus OCR, bounded.
+    if pages_limit:
+        candidates = list(range(1, min(pages_limit, pages or pages_limit) + 1))
+    elif pages:
+        candidates = list(range(1, pages + 1))
+    else:
+        candidates = list(range(1, PDF_OCR_MAX_PAGES + 1))
+    try:
+        located, engine, processed = _pdf_ocr_pages(payload, candidates)
+    except DocumentError as error:
+        if str(error) != model_text("documents.tool_error.no_pdf_text"):
+            raise
+        raise DocumentError(model_text("documents.tool_error.no_pdf_text")) from error
+    return located, engine, processed
 
 
 def _decode_text(payload: bytes) -> str:
@@ -416,8 +558,10 @@ def extract(raw_path: str, pages_limit: int = 0, char_limit: int = 4000, *,
         raise DocumentChanged(model_text("documents.tool_error.changed"))
     suffix = path.suffix.lower()
     engine = "Textdatei"
-    pages = _pdf_page_count(payload) if suffix in PDF_SUFFIXES else 0
+    pages = ((_pdf_page_count(payload) or _pdfinfo_pages(payload))
+             if suffix in PDF_SUFFIXES else 0)
     located = []
+    pdf_read = None
     executable = configured_converter()
     if executable and suffix in OFFICE_SUFFIXES | PDF_SUFFIXES:
         try:
@@ -432,10 +576,7 @@ def extract(raw_path: str, pages_limit: int = 0, char_limit: int = 4000, *,
             raise DocumentError(model_text("documents.tool_error.office_failed" if executable
                                            else "documents.tool_error.no_office"))
     elif suffix in PDF_SUFFIXES and not located:
-        text, engine = _pdf_text(payload, pages_limit)
-        extracted = text.split("\f")
-        located = [(f"PDF p. {index}", part) for index, part in enumerate(extracted, 1)
-                   if not pages_limit or index <= pages_limit]
+        located, engine, pdf_read = _pdf_extract(payload, pages, pages_limit)
     elif suffix in OCR_SUFFIXES:
         text, engine = _ocr(payload)
         located = [("OCR image", text)]
@@ -455,7 +596,11 @@ def extract(raw_path: str, pages_limit: int = 0, char_limit: int = 4000, *,
     segments = _select_segments(located, char_limit, query)
     excerpt = "\n".join(segment["text"] for segment in segments)
     chars = sum(len(value) + 1 for _, value in located) - 1
-    pages_read = pages if not pages_limit else min(pages, pages_limit)
+    if suffix in PDF_SUFFIXES:
+        pages_read = (pdf_read if pdf_read is not None
+                      else pages if not pages_limit else min(pages, pages_limit))
+    else:
+        pages_read = pages if not pages_limit else min(pages, pages_limit)
     return {
         "path": str(path),
         "name": path.name,

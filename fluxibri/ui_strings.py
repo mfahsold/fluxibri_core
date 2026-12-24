@@ -755,7 +755,7 @@ MODEL_TEXT = {
     "documents.tool_error.no_office": "werkzeug-fehler: Zum Lesen von Office-Dateien muss der lokale Dokumentkonverter eingerichtet sein.",
     "documents.tool_error.office_failed": "werkzeug-fehler: Der lokale Dokumentkonverter konnte keinen Text aus dieser Office-Datei lesen.",
     "documents.tool_error.changed": "werkzeug-fehler: Die Datei hat sich seit dem Lesen geändert. Bitte öffne sie erneut.",
-    "documents.tool_error.no_pdf_text": "werkzeug-fehler: Aus diesem PDF laesst sich kein Text lesen (keine Textebene). Ein Bild-PDF gehoert in den Vision-Tier.",
+    "documents.tool_error.no_pdf_text": "werkzeug-fehler: Aus diesem PDF laesst sich kein Text lesen. Fluxibri versucht lokale Seiten-OCR mit pdftoppm und tesseract; fehlen sie, gehoert ein Bild-PDF in den Vision-Tier.",
     "documents.tool_error.no_ocr": "werkzeug-fehler: Hier liegt kein tesseract, ich kann Bilder nicht lesen. Ein Bild gehoert in den Vision-Tier.",
     "documents.tool_error.binary": "werkzeug-fehler: Das ist eine Binaerdatei, kein lesbarer Text. Dafuer habe ich hier kein Werkzeug.",
 }

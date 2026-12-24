@@ -164,14 +164,134 @@ class ExtractionTest(unittest.TestCase):
                 documents.extract(str(path))
         self.assertIn("kein pdftotext", str(caught.exception))
 
-    def test_a_pdf_without_a_text_layer_points_to_the_vision_tier(self):
+    def test_a_pdf_without_a_text_layer_points_to_the_vision_tier_without_ocr_helpers(self):
         path = self.write("scan.pdf", b"%PDF-1.7\n/Type /Page\n/Count 1\n")
         empty = mock.Mock(returncode=0, stdout=b"", stderr=b"")
-        with mock.patch.object(documents, "converter", return_value="/usr/bin/pdftotext"), \
+
+        def helper(name):
+            return "/usr/bin/pdftotext" if name == "pdftotext" else None
+
+        with mock.patch.object(documents, "converter", side_effect=helper), \
                 mock.patch.object(documents.subprocess, "run", return_value=empty):
             with self.assertRaises(documents.DocumentError) as caught:
                 documents.extract(str(path))
         self.assertIn("Vision-Tier", str(caught.exception))
+
+    def test_image_only_pdf_falls_back_to_bounded_local_page_ocr(self):
+        path = self.write("scan.pdf", b"%PDF-1.7\n/Type /Page\n/Count 2\n")
+        calls = []
+
+        def helper(name):
+            return "/fake/" + name
+
+        def run(argv, timeout, payload=None):
+            calls.append((argv[0], argv[1:]))
+            if argv[0] == "/fake/pdftotext":
+                return 0, "\f\f", ""
+            if argv[0] == "/fake/pdftoppm":
+                page = int(argv[argv.index("-f") + 1])
+                prefix = Path(argv[-1])
+                prefix.with_suffix(".png").write_bytes(bytes([page]))
+                return 0, "", ""
+            if argv[0] == "/fake/tesseract":
+                if argv[1] == "--list-langs":
+                    return 0, "List of available languages (2):\ndeu\neng\n", ""
+                page = payload[0]
+                return 0, "Gedruckte Seite %d" % page, ""
+            raise AssertionError(argv)
+
+        with mock.patch.object(documents, "converter", side_effect=helper), \
+                mock.patch.object(documents, "_run", side_effect=run):
+            result = documents.extract(str(path))
+        self.assertEqual(result["engine"], "pdftoppm+tesseract deu")
+        self.assertEqual(result["pages"], 2)
+        self.assertEqual(result["pages_read"], 2)
+        self.assertEqual(result["text"], "Gedruckte Seite 1\nGedruckte Seite 2")
+        self.assertEqual([segment["location"] for segment in result["segments"]],
+                         ["PDF p. 1", "PDF p. 2"])
+        self.assertIn("PDF gelesen mit pdftoppm+tesseract deu", documents.receipt(result))
+        self.assertEqual(sum(1 for argv, _ in calls if argv == "/fake/pdftoppm"), 2)
+
+    def test_pdf_ocr_is_capped_and_respects_page_limit(self):
+        path = self.write("many-scan.pdf", b"%PDF-1.7\n/Type /Page\n/Count 20\n")
+
+        def helper(name):
+            return "/fake/" + name
+
+        def run(argv, timeout, payload=None):
+            if argv[0] == "/fake/pdftotext":
+                return 0, "\f" * 20, ""
+            if argv[0] == "/fake/pdftoppm":
+                page = int(argv[argv.index("-f") + 1])
+                Path(argv[-1] + ".png").write_bytes(bytes([page]))
+                return 0, "", ""
+            if argv[0] == "/fake/tesseract":
+                if argv[1] == "--list-langs":
+                    return 0, "List of available languages (1):\neng\n", ""
+                return 0, "OCR page %d" % payload[0], ""
+            raise AssertionError(argv)
+
+        with mock.patch.object(documents, "converter", side_effect=helper), \
+                mock.patch.object(documents, "_run", side_effect=run):
+            result = documents.extract(str(path))
+        self.assertEqual(result["pages"], 20)
+        self.assertEqual(result["pages_read"], documents.PDF_OCR_MAX_PAGES)
+        self.assertEqual(len(result["segments"]), documents.PDF_OCR_MAX_PAGES)
+        self.assertIn("davon 8 gelesen", documents.receipt(result))
+        self.assertNotIn("OCR page 9", result["text"])
+
+        with mock.patch.object(documents, "converter", side_effect=helper), \
+                mock.patch.object(documents, "_run", side_effect=run):
+            limited = documents.extract(str(path), pages_limit=2)
+        self.assertEqual((limited["pages_read"], len(limited["segments"])), (2, 2))
+        self.assertNotIn("OCR page 3", limited["text"])
+
+    def test_hybrid_pdf_ocrs_only_missing_pages(self):
+        path = self.write("hybrid.pdf", b"%PDF-1.7\n/Type /Page\n/Count 3\n")
+        rendered = []
+
+        def helper(name):
+            return "/fake/" + name
+
+        def run(argv, timeout, payload=None):
+            if argv[0] == "/fake/pdftotext":
+                return 0, "Text Seite 1\f\fText Seite 3\f", ""
+            if argv[0] == "/fake/pdftoppm":
+                page = int(argv[argv.index("-f") + 1])
+                rendered.append(page)
+                Path(argv[-1] + ".png").write_bytes(bytes([page]))
+                return 0, "", ""
+            if argv[0] == "/fake/tesseract":
+                if argv[1] == "--list-langs":
+                    return 0, "List of available languages (1):\ndeu\n", ""
+                return 0, "OCR Seite %d" % payload[0], ""
+            raise AssertionError(argv)
+
+        with mock.patch.object(documents, "converter", side_effect=helper), \
+                mock.patch.object(documents, "_run", side_effect=run):
+            result = documents.extract(str(path), pages_limit=3)
+        self.assertEqual(rendered, [2])
+        self.assertEqual([segment["location"] for segment in result["segments"]],
+                         ["PDF p. 1", "PDF p. 2", "PDF p. 3"])
+        self.assertIn("OCR Seite 2", result["text"])
+
+    def test_pdf_pages_uses_pdfinfo_fallback_for_compressed_pdfs(self):
+        path = self.write("compressed.pdf", b"%PDF-1.7\n% no plain page tree\n")
+        self.assertEqual(documents._pdf_page_count(path.read_bytes()), 0)
+        with mock.patch.object(documents, "converter", return_value="/fake/pdfinfo"), \
+                mock.patch.object(documents, "_run",
+                                  return_value=(0, "Title: X\nPages: 12\nEncrypted: no\n", "")):
+            self.assertEqual(documents.pdf_pages(path), 12)
+
+    def test_pdf_tool_timeout_is_a_clean_document_refusal(self):
+        path = self.write("slow.pdf", b"%PDF-1.7\n/Type /Page\n/Count 1\n")
+        with mock.patch.object(documents, "converter", return_value="/fake/pdftotext"), \
+                mock.patch.object(documents, "_run",
+                                  side_effect=documents.subprocess.TimeoutExpired("pdftotext", 60)):
+            with self.assertRaises(documents.DocumentError) as caught:
+                documents.extract(str(path))
+        self.assertIn("werkzeug-fehler", str(caught.exception))
+        self.assertIn("timeout", str(caught.exception))
 
     def test_pdftotext_output_is_bounded_by_pages(self):
         path = self.write("bericht.pdf", b"%PDF-1.7\n/Type /Page\n/Count 3\n")

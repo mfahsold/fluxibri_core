@@ -1618,7 +1618,8 @@ unchanged.
 
 ### Central fine-tuning data and the Unsloth artifact path
 
-Unsloth is the model loading/training layer, not a fleet telemetry backend:
+See the dedicated [Unsloth MLX, training and artifact workflow](unsloth-workflow.md)
+for the condensed path. Unsloth is the model loading/training layer, not a fleet telemetry backend:
 it has no central logging service and Fluxibri keeps `HF_HUB_DISABLE_TELEMETRY=1`
 and training `report_to="none"`. Routing/energy telemetry stays content-free
 in Powergate logs and `scripts/stats.py`; prompts and answers stay in the

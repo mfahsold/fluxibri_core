@@ -169,7 +169,8 @@ and [Vision](vision.md).
   hash, atomically replaces it, can run contract qualification and rolls back
   automatically on failure. The pure decisions in
   `fluxibri/artifact_promotion.py` are mirrored and proved in
-  `verification/ArtifactPromotion.lean`.
+  `verification/ArtifactPromotion.lean`. See the
+  [Unsloth workflow](unsloth-workflow.md).
 - **Native specialists stay native:** Pi AX8850 vision, Vosk ASR, TTS,
   MFLUX, XPixel pixel-art and Sand3D keep their hardware engines behind the
   same Powergate and worker contracts.

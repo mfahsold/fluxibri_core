@@ -108,8 +108,9 @@ printed text with OCR. Describing an image uses the vision power budget.
 In the terminal, choose `2`, type what you want to find and drag the file
 from Finder into the input. Check that the input contains its path before
 sending. Plain text and CSV work directly. A PDF
-with selectable text requires the local PDF tool `pdftotext`, and reading printed
-words in a photo requires Tesseract. The answer's
+with selectable text uses the local PDF tool `pdftotext`; scanned or image-only
+PDFs fall back to bounded page OCR with `pdftoppm` and `tesseract` (up to 8
+pages). Reading printed words in a photo requires Tesseract. The answer's
 receipt describes what was read. A long document can be limited to an
 excerpt, so check that it includes the passage you need.
 [Supported documents and limits](user-journey.md#j-hand-over-a-document-from-disk)

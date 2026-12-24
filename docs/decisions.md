@@ -6,6 +6,30 @@ updated: 2026-12-23
 
 # Decisions
 
+## 2026-12-24 — Bounded PDF page OCR and compressed page-count fallback
+
+- **Shape.** `fluxibri/documents.py` now: falls back to `pdfinfo` when the
+  plain page-tree regex finds no page count (compressed/object-stream PDFs);
+  when `pdftotext` returns no selectable text, renders pages with `pdftoppm`
+  at 150 dpi and OCRs them with the existing local `tesseract` path; for
+  hybrid PDFs OCRs only empty pages within the requested read window. OCR is
+  capped at `PDF_OCR_MAX_PAGES = 8`, `PDF_OCR_MAX_IMAGE_BYTES = 16 MiB` per
+  page, `PDF_TIMEOUT_S = 60 s` per command and `OCR_TIMEOUT_S = 180 s` total;
+  page images live in a private temporary directory and are removed with it.
+  Tool timeouts become clean `DocumentError` refusals (no raw
+  `TimeoutExpired`), and `pages_read` reflects the capped OCR work. Missing
+  `pdftoppm`/`tesseract` keeps the explicit no-text/Vision-tier refusal.
+- **Why.** The earlier reader only handled selectable PDF text; image-only
+  tax/invoice PDFs stopped at the vision-tier hint, and compressed PDFs could
+  lose their page count. Local page OCR closes the document-reading gap
+  while staying bounded for extreme PDFs; vision interpretation remains a
+  separate capability with its own Powergate budget.
+- **Tests and measurements.** `harness/test_documents.py` covers page-count
+  fallback, scanned OCR, page cap/limit, hybrid missing pages, timeout
+  refusal and missing-OCR refusal. `scripts/benchmark_pdf.py` and the table in
+  `docs/models.md#local-pdf-and-ocr-extraction-benchmark-2026-12-24` record
+  short/long/dense/extreme text and scanned PDF timings on the M2 Pro.
+
 ## 2026-12-23 — PxlTshirt print preset, explicit cutout failures and print metadata
 
 - **Shape.** Add `preset: "pxltshirt-print"` to the pixel-art worker. It

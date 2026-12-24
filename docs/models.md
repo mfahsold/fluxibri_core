@@ -426,6 +426,29 @@ The actual detail is the native grid, not the canvas: use a base render at
 least as large as `native_size` and inspect `render_settings.source_grid` /
 `source_limited`.
 
+## Local PDF and OCR extraction benchmark (2026-12-24)
+
+Measured on the **M2 Pro, 16 GB** with the installed local tools
+(`pdftotext`, `pdfinfo`, `pdftoppm`, `tesseract`). Fixtures are generated
+temporarily by `python3 scripts/benchmark_pdf.py` (text PDFs with optional
+Flate-compressed streams; scanned PDFs are rasterized text images); each row
+extracts with `pages_limit=0`, `char_limit=4000` and reports the bounded
+excerpt, not full model input. No model call or network transfer occurs.
+
+| Case | Bytes | Tool path | Pages read | Chars extracted | Time |
+|---|---:|---|---:|---:|---:|
+| Short text (1 page) | 928 | `pdftotext` | 1/1 | 228 | **0.021 s** |
+| Long text (50 pages, 30 lines/page) | 130,206 | `pdftotext` | 50/50 | 72,029 | **0.031 s** |
+| Dense text (100 pages, 45 lines/page, compressed) | 69,919 | `pdftotext` | 100/100 | 217,739 | **0.050 s** |
+| Extreme text (500 pages, compressed) | 191,101 | `pdftotext` | 500/500 | 118,959 | **0.050 s** |
+| Scanned 2 pages (large print) | 112,702 | `pdftoppm+tesseract deu` | 2/2 | 67 | **0.633 s** |
+
+The short/long/dense cases exercise page-count and character bounds;
+extreme exercises 500-page page-tree handling. Scanned OCR is capped at
+**8 pages / 150 dpi / 16 MiB per page / 180 s** and reports the capped
+`pages_read`. Hybrid PDFs OCR only empty pages in the requested window.
+These are local CPU smoke measurements, not an energy or OCR-quality claim.
+
 ## Jetson Orin Nano Super 4-way A/B (2026-12-08)
 
 All four candidates were measured on **Jetson Orin Nano Super (7.4 GiB usable
