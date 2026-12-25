@@ -183,3 +183,46 @@ Measured live on the heterogeneous fleet (`~/Library/Logs/powergate.log`) during
 ## 8. Related Technical Pages
 
 - [Architecture &amp; Routing](architecture.md) · [Models &amp; Hardware](models.md) · [Formal Proofs (Lean 4)](invariants.md) · [Resource Footprint](resource-hotspots.md) · [Operations &amp; Troubleshooting](operations.md)
+
+## Multi-model placement & burst-swarm campaign (2026-12-25)
+
+Measured live after a clean uninstall and fresh reinstall of the workstation
+and all 5 remote nodes (`0f33a78eb`), with `POWERGATE_MODE=off` (development
+mode; energy gating bypassed — not a metered solar claim).
+
+### Placement panel (`scripts/benchmark_placement.py --pairs 2`)
+
+| Candidate | Cold start | Warm lookup (p50) | Warm forced-tool (p50, thinking-off) | Correctness |
+|---|---:|---:|---:|---|
+| `rocm:qwen3.5-9b-unimerge` | `1.44 s` | `0.130 s` | `0.231 s` | `8/8` |
+| `jetson:qwen3.5-2b-unimerge` | `17.37 s` | `0.307 s` | `0.626 s` | `8/8` |
+| `text:mlx-community/gemma-4-12B-it-4bit` | `15.71 s` | `0.675 s` | `0.892 s` | `8/8` |
+| `t14s-lfm3:qwen3.5-4b` | `2.46 s` | `0.756 s` | `1.431 s` | `8/8` |
+| `pi-worker:qwen4-35b-a3b-tarkh` | `3.18 s` | `0.501 s` | HTTP 400 (`text_only`) | Lookup OK; tools rejected as configured |
+
+### 3-stage burst-swarm optimization (`harness/ask.py`, real travel research prompt)
+
+| Metric | Run 1 (baseline) | Run 2 (umlauts + range + stages) | Run 3 (verifier trim + URL hygiene) | Delta (1 -> 3) |
+|---|---:|---:|---:|---:|
+| Total (`elapsed_ms`) | `70 162 ms` | `72 483 ms` | **`41 809 ms`** | **`-40.4 %`** |
+| `draft` (`rocm`) | *(not logged)* | `6 068 ms` | `4 383 ms` | `-27.8 %` |
+| `verify` (`text` Mac MLX) | *(not logged)* | `57 947 ms` | `32 208 ms` | `-44.4 %` |
+| `synth` (`rocm`) | *(not logged)* | `8 375 ms` | `5 065 ms` | `-39.5 %` |
+| Out-of-range citations | `[4]` | `[]` | **`[]`** | fixed |
+| Unverified inline URLs | `0` (phantom `[4]`) | `7` | **`0`** | `-100 %` |
+| `tools_ran` telemetry | `[]` | `["web_search"]` | `["web_search"]` | fixed |
+
+**Remaining bottleneck / quality note:**
+- Even after trimming verifier inputs, Mac MLX `verify` still represents
+  **77 %** of the burst turn (`32.2 s / 41.8 s`).
+- URL/citation hygiene is clean (`0` fake URLs, `0` out-of-range citations),
+  but a 9B synthesizer filling a 14-day itinerary from only 3 short search
+  snippets still occasionally leaks ungrounded place names. The next high-value
+  step is fetching full excerpts for the top 2 retrieved pages during Stage 1
+  and benchmarking `gemma-4-12b` on `rocm` / `35B` MoE for synthesis.
+
+### Self-hosted EdgeEver RAM measurement (`fluxibri-server`, `v2.43.0`)
+
+- Native Linux Docker container (`self-hosted-bun` + SQLite, `mem_limit: 512m`):
+  **`61.94 MiB / 512 MiB` (`12.10 %`, `0.52 % CPU`)** — **0 MiB Docker VM RAM**
+  on macOS.

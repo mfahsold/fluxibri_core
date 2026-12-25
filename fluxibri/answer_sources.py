@@ -100,6 +100,9 @@ def source_url(value):
     else:
         if not is_public_address(address):
             return ""
+    if (host in ("youtube.com", "www.youtube.com", "m.youtube.com")
+            and parsed.path == "/watch" and not parsed.query.removeprefix("v=").split("&")[0]):
+        return ""
     return value
 
 
@@ -567,3 +570,18 @@ def find_unverified_urls(answer: str, *, verified_sources=(), allowed_text: str 
         seen.update(keys)
         unverified.append(cleaned)
     return unverified
+
+
+def find_out_of_range_citations(answer: str, max_source: int) -> list[int]:
+    """Return sorted citation numbers like ``[4]`` that exceed ``max_source``."""
+    ceiling = max(0, int(max_source or 0))
+    bad: set[int] = set()
+    for match in _SOURCE_NUMBERS.finditer(str(answer or "")):
+        for raw_num in match.group(1).split(","):
+            raw_num = raw_num.strip()
+            if not raw_num.isdigit():
+                continue
+            num = int(raw_num)
+            if num < 1 or num > ceiling:
+                bad.add(num)
+    return sorted(bad)

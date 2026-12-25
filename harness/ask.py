@@ -33,7 +33,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from fluxibri.api import ApiError, ControlClient
-from fluxibri.answer_sources import (
+from fluxibri.answer_sources import (find_out_of_range_citations,
     SourceCollector, clean_sources, find_unverified_urls, map_places,
 )
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
@@ -940,7 +940,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             "elapsed_ms": burst.elapsed_ms,
         })
         if arguments.progress:
-            stages = ", ".join(f"{w['stage']}={w['channel']}:{w['model']}" for w in burst.workers_used)
+            from harness.burst_swarm import _qualify_model
+            stages = ", ".join(f"{w['stage']}={_qualify_model(w['channel'], w['model'])}" for w in burst.workers_used)
             print(f"Swarm burst: {stages} ({len(burst.queries)} queries, {burst.evidence_count} sources)",
                   file=sys.stderr, flush=True)
     elif arguments.runner == "pi":
@@ -1410,14 +1411,25 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                        "summary": "" if recalled or document_evidence else answer[:300]})
     burst_meta = None
     if burst_result is not None:
+        if burst_result.queries and "web_search" not in tools_ran:
+            tools_ran.append("web_search")
         burst_meta = {
             "worker_count": len(burst_result.workers_used),
+            "stages": [
+                {
+                    "stage": str(w.get("stage") or ""),
+                    "channel": str(w.get("channel") or ""),
+                    "duration_ms": int(w.get("duration_ms") or 0),
+                }
+                for w in burst_result.workers_used
+            ],
             "verified_by": burst_result.verified_by,
             "verifier_skipped": bool(burst_result.verifier_skipped),
             "evidence_count": int(burst_result.evidence_count),
             "surplus_w": burst_result.surplus_w,
             "elapsed_ms": int(burst_result.elapsed_ms),
         }
+    out_of_range = find_out_of_range_citations(answer, len(cards)) if status == 200 else []
     if turn_id:
         append_ask_event({
             "turn_id": turn_id,
@@ -1434,6 +1446,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             "tools_ran": list(tools_ran),
             "sources_count": len(cards),
             "unverified_urls_count": len(unverified_urls),
+            "out_of_range_citations": out_of_range,
             "workspace_note": bool(workspace_note_exported),
             **({"swarm_burst": burst_meta} if burst_meta is not None else {}),
         })

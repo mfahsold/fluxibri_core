@@ -209,5 +209,55 @@ class BurstSwarmTest(unittest.TestCase):
         self.assertEqual([w["stage"] for w in result.workers_used], ["draft", "synth"])
 
 
+
+
+    def test_qualify_model_avoids_duplicate_channel_prefix(self):
+        from harness.burst_swarm import _qualify_model
+        self.assertEqual(_qualify_model("rocm", "rocm:qwen3.5-9b-unimerge"), "rocm:qwen3.5-9b-unimerge")
+        self.assertEqual(_qualify_model("text", "mlx-community/gemma-4-12B-it-4bit"), "text:mlx-community/gemma-4-12B-it-4bit")
+
+    def test_find_out_of_range_citations_flags_phantom_numbers(self):
+        from fluxibri.answer_sources import find_out_of_range_citations
+        self.assertEqual(find_out_of_range_citations("Fakten [1], Preis [4], Liste [2, 5].", 3), [4, 5])
+        self.assertEqual(find_out_of_range_citations("Nur [1] und [2,3].", 3), [])
+        self.assertEqual(find_out_of_range_citations("Unbelegt [1].", 0), [1])
+
+    def test_decompose_search_queries_keeps_umlauts_and_drops_filler_words(self):
+        question = (
+            "Wir wollen im August mit unserem T4 Camper nach Südwestschweden fahren, "
+            "2 Wochen, Göteborg, Natur und Kultur."
+        )
+        queries = decompose_search_queries(question)
+        joined = " | ".join(queries)
+        self.assertIn("Sehenswürdigkeiten", joined)
+        self.assertNotIn("Sehenswuerdigkeiten", joined)
+        self.assertNotIn("August", joined)
+        self.assertNotIn("fahren", joined)
+
+    def test_select_plan_allows_text_only_worker_for_pure_text_burst(self):
+        channels = {
+            "channels": [
+                {"name": "pi-worker", "host_group": "pi2", "capability": "text", "text_only": True,
+                 "circuit_open": False, "draw_w": 27.0, "context_window": 0, "max_inflight": 1,
+                 "backend_running": True, "models": ["qwen4-35b-a3b-tarkh"]},
+                {"name": "text", "host_group": "local", "capability": "text", "text_only": False,
+                 "circuit_open": False, "draw_w": 35.0, "context_window": 8192, "max_inflight": 1,
+                 "backend_running": False, "models": ["mlx-community/gemma-4-12B-it-4bit"]},
+            ]
+        }
+        plan = select_burst_plan(_sunny_power(), channels)
+        self.assertIsNotNone(plan)
+        self.assertIn("pi-worker", {plan.draft.channel, plan.synth.channel})
+        self.assertEqual(plan.verifier.channel, "text")
+
+
+
+
+    def test_source_url_rejects_empty_youtube_watch_link(self):
+        from fluxibri.answer_sources import source_url
+        self.assertEqual(source_url("https://www.youtube.com/watch?v="), "")
+        self.assertEqual(source_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+
+
 if __name__ == "__main__":
     unittest.main()

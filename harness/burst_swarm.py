@@ -58,7 +58,8 @@ _NOISE_WORDS = frozenset(
     "kartenausschnitten kartneausschnitten katenauschnitt recherche suche websuche "
     "anreichern zusammenfassen zusammengefasst muesstest dafuer tools haben "
     "unser unserem unserer unsere mein meinem meiner meine dein deinem deiner deine "
-    "tagen tage wochen woche monat jahr kilometer km dann dort hier".split()
+    "tagen tage wochen woche monat jahr kilometer km dann dort hier "
+    "fahren reisen reise august juli juni september mai april oktober november dezember januar februar maerz".split()
 )
 _CAMPING_RE = re.compile(r"\b(?:c(?:am|ma)ping\w*|stellpl(?:ae|a)tz\w*|wohnmobile?|camper)\b")
 _CULTURE_NATURE_RE = re.compile(r"\b(?:kultur|natur|museum|museen|sehenswuerdigkeit\w*|wander\w*|nationalpark\w*|ausflug\w*)\b")
@@ -103,10 +104,10 @@ class BurstPlan:
 
     @property
     def worker_summary(self) -> str:
-        parts = [f"draft={self.draft.channel}:{self.draft.model}"]
+        parts = [f"draft={_qualify_model(self.draft.channel, self.draft.model)}"]
         if self.verifier:
-            parts.append(f"verify={self.verifier.channel}:{self.verifier.model}")
-        parts.append(f"synth={self.synth.channel}:{self.synth.model}")
+            parts.append(f"verify={_qualify_model(self.verifier.channel, self.verifier.model)}")
+        parts.append(f"synth={_qualify_model(self.synth.channel, self.synth.model)}")
         return ", ".join(parts)
 
 
@@ -137,7 +138,7 @@ def _parse_workers(channels_payload: Dict[str, Any]) -> List[BurstWorker]:
     for item in channels_payload.get("channels") or ():
         if not isinstance(item, dict):
             continue
-        if item.get("capability") != "text" or item.get("text_only") or item.get("circuit_open"):
+        if item.get("capability") != "text" or item.get("circuit_open"):
             continue
         channel = str(item.get("name") or "").strip()
         models = [str(m).strip() for m in (item.get("models") or ()) if str(m).strip()]
@@ -187,6 +188,7 @@ def select_burst_plan(
         key=lambda w: (
             0 if not w.is_npu else 1,
             0 if w.draw_w >= 100.0 else 1,
+            0 if w.warm else 1,
             w.latency_ms if w.latency_ms > 0.0 else 1_000_000.0,
             -w.size_score,
             -w.max_inflight,
@@ -221,6 +223,7 @@ def select_burst_plan(
             0 if not w.is_npu else 1,
             0 if not verifier_group or w.host_group != verifier_group else 1,
             0 if w.draw_w >= 100.0 else 1,
+            0 if w.warm else 1,
             w.latency_ms if w.latency_ms > 0.0 else 1_000_000.0,
             -w.context_window,
             -w.size_score,
@@ -303,7 +306,7 @@ def decompose_search_queries(question: str, *, max_queries: int = DEFAULT_MAX_QU
     if _CAMPING_RE.search(folded) and len(queries) < max_queries:
         _add([*anchors, "Campingplatz", "Region"])
     if _CULTURE_NATURE_RE.search(folded) and len(queries) < max_queries:
-        _add([*anchors, "Sehenswuerdigkeiten", "Natur", "Kultur"])
+        _add([*anchors, "Sehenswürdigkeiten", "Natur", "Kultur"])
     elif _ROUTE_RE.search(folded) and len(queries) < max_queries:
         _add([*anchors, "Reiseroute", "Tipps"])
     return queries[:max_queries]
@@ -323,13 +326,18 @@ def _fetch_json(url: str, *, timeout: float = 2.5) -> Dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _format_evidence(excerpts: Sequence[Tuple[str, str]], *, max_chars: int = 9000) -> str:
+def _format_evidence(excerpts: Sequence[Tuple[str, str]], *, max_chars: int = 7500) -> str:
     blocks: List[str] = []
+    seen_blocks: set[str] = set()
     total = 0
     for query, text in excerpts:
         snippet = text.strip()
         if not snippet:
             continue
+        dedup_key = " ".join(snippet.lower().split())[:220]
+        if dedup_key in seen_blocks:
+            continue
+        seen_blocks.add(dedup_key)
         block = f"### Suchanfrage: {query}\n{snippet}"
         if total + len(block) > max_chars:
             remaining = max(0, max_chars - total)
@@ -345,14 +353,14 @@ def _draft_prompt(question: str) -> str:
     return (
         "Erstelle einen klaren, strukturierten ersten Entwurf für die folgende Anfrage "
         "(antworte in derselben Sprache wie die Anfrage). "
-        "Erfinde KEINE URLs und kennzeichne unsichere Orts-/Preisangaben als zu prüfen.\n\n"
+        "Schreibe KEINE URLs und keine Liste von Webseiten — halte den Entwurf kurz (max. 300 Wörter) und kennzeichne unsichere Orts-/Preisangaben als zu prüfen.\n\n"
         f"Anfrage:\n{question}"
     )
 
 
 def _verifier_prompt(question: str, draft: str, evidence: str) -> str:
     return (
-        "Du bist ein unabhängiger Fakten- und Geografie-Prüfer (Cross-Check). "
+        "Du bist ein knapper, strenger Fakten- und Geografie-Prüfer (Cross-Check). "
         "Prüfe den folgenden ENTWURF ausschließlich anhand der echten WEB-BELEGE. "
         "Liste kurz und präzise:\n"
         "1. Geografie-, Regions-, Entfernungs- oder Faktfehler im Entwurf\n"
@@ -364,13 +372,42 @@ def _verifier_prompt(question: str, draft: str, evidence: str) -> str:
     )
 
 
-def _synth_prompt(question: str, draft: str, critique: str, evidence: str, *, has_sources: bool) -> str:
-    citation_rule = (
-        "Nutze für jede belegte Aussage die exakten Quellen-Nummern [1], [2], [3] aus den Web-Belegen. "
-        "Erfinde KEINE zusätzlichen URLs oder nicht belegte Namen."
-        if has_sources
-        else "Es liegen keine verifizierten Web-Seiten vor. Erfinde KEINE URLs und kennzeichne unsichere Angaben offen."
-    )
+def _qualify_model(channel: str, model: str) -> str:
+    chan = str(channel or "").strip()
+    mod = str(model or "").strip()
+    if not mod:
+        return chan
+    if chan and mod.startswith(chan + ":"):
+        return mod
+    return f"{chan}:{mod}" if chan else mod
+
+
+def _synth_prompt(
+    question: str,
+    draft: str,
+    critique: str,
+    evidence: str,
+    *,
+    has_sources: bool,
+    source_count: int = 0,
+) -> str:
+    if has_sources:
+        upper = max(1, int(source_count or 1))
+        allowed = ", ".join(f"[{i}]" for i in range(1, upper + 1))
+        citation_rule = (
+            f"STRIKTE QUELLENREGEL: Erlaubte Quellen-Nummern sind ausschließlich {allowed}. "
+            f"Nutze NIEMALS höhere Nummern (z. B. [{upper + 1}]). "
+            "Nenne KEINE Stadtteile, Burgen, Klöster, Inseln, Campingplätze oder Fährpreise, "
+            "die nicht durch die Web-Belege oder den Prüfer bestätigt wurden — lasse Unbelegtes weg "
+            "oder kennzeichne es ausdrücklich als ungeprüft. "
+            "Schreibe KEINE URLs (kein http:// oder https://) in den Antworttext — "
+            "nutze nur [1]..[N]; die echten Quellen-Links werden automatisch unter der Antwort angehängt."
+        )
+    else:
+        citation_rule = (
+            "Es liegen keine verifizierten Web-Seiten vor. Erfinde KEINE URLs, keine Nummern [1] "
+            "und kennzeichne unsichere Orts-/Preisangaben offen."
+        )
     parts = [
         "Erstelle die finale, gut lesbare und faktentreue Antwort in derselben Sprache wie die Anfrage.",
         citation_rule,
@@ -433,7 +470,7 @@ def run_burst_swarm(
     emit(
         kind="stage",
         stage="swarm_burst",
-        label=f"Swarm burst: {len(queries)} parallel searches + {plan.draft.channel}:{plan.draft.model}",
+        label=f"Swarm burst: {len(queries)} parallel searches + {_qualify_model(plan.draft.channel, plan.draft.model)}",
         requested_tier="large",
         channel=plan.draft.channel,
         model=plan.draft.model,
@@ -463,7 +500,7 @@ def run_burst_swarm(
     draft_started = time.monotonic()
     with ThreadPoolExecutor(max_workers=len(queries) + 1) as pool:
         search_futures = {pool.submit(run_search, q, sources): q for q in queries}
-        draft_future = pool.submit(_call_worker, plan.draft, _draft_prompt(question), timeout_s, max_tokens=2048)
+        draft_future = pool.submit(_call_worker, plan.draft, _draft_prompt(question), timeout_s, max_tokens=700)
         for fut in as_completed(search_futures):
             q = search_futures[fut]
             try:
@@ -499,7 +536,7 @@ def run_burst_swarm(
         emit(
             kind="stage",
             stage="swarm_verify",
-            label=f"Cross-check ({plan.verifier.family}): {plan.verifier.channel}:{plan.verifier.model}",
+            label=f"Cross-check ({plan.verifier.family}): {_qualify_model(plan.verifier.channel, plan.verifier.model)}",
             requested_tier="large",
             channel=plan.verifier.channel,
             model=plan.verifier.model,
@@ -509,13 +546,13 @@ def run_burst_swarm(
         try:
             v_status, v_text, v_chan, v_model = _call_worker(
                 plan.verifier,
-                _verifier_prompt(question, draft_text, evidence),
+                _verifier_prompt(question, draft_text[:2200], evidence[:3600]),
                 min(timeout_s, DEFAULT_VERIFIER_TIMEOUT_S),
-                max_tokens=1024,
+                max_tokens=384,
             )
             if v_status == 200 and v_text:
                 critique = v_text
-                verified_by = f"{v_chan}:{v_model}"
+                verified_by = _qualify_model(v_chan, v_model)
                 workers_used.append({
                     "stage": "verify",
                     "channel": v_chan,
@@ -534,7 +571,7 @@ def run_burst_swarm(
     emit(
         kind="stage",
         stage="swarm_synth",
-        label=f"Synthesis: {plan.synth.channel}:{plan.synth.model}",
+        label=f"Synthesis: {_qualify_model(plan.synth.channel, plan.synth.model)}",
         requested_tier="large",
         channel=plan.synth.channel,
         model=plan.synth.model,
@@ -547,8 +584,16 @@ def run_burst_swarm(
     try:
         s_status, s_text, s_chan, s_model = _call_worker(
             plan.synth,
-            _synth_prompt(question, draft_text, critique, evidence, has_sources=bool(evidence_count)),
+            _synth_prompt(
+                question,
+                draft_text,
+                critique,
+                evidence,
+                has_sources=bool(evidence_count),
+                source_count=evidence_count,
+            ),
             timeout_s,
+            max_tokens=1200,
         )
         if s_status == 200 and s_text:
             final_answer = s_text
@@ -616,7 +661,7 @@ def format_workspace_note(
             lines.append(f"- **[{number}] [{title}]({url})** — {excerpt}" if excerpt else f"- **[{number}] [{title}]({url})**")
     else:
         lines.append("- Keine externen Webseiten verifiziert.")
-    worker_labels = [f"`{w.get('stage')}`: {w.get('channel')}:{w.get('model')} ({w.get('duration_ms', 0)} ms)"
+    worker_labels = [f"`{w.get('stage')}`: {_qualify_model(str(w.get('channel') or ''), str(w.get('model') or ''))} ({w.get('duration_ms', 0)} ms)"
                      for w in result.workers_used]
     verifier_line = (
         f"Cross-Family-Check durch `{result.verified_by}`"
