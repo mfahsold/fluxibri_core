@@ -100,7 +100,7 @@ HELP_SECTIONS = (
         ("fluxibri acp", "ACP editor bridge over stdio"),
         ("fluxibri mcp [--socket PATH]", "read-only status and queue tools over MCP stdio"),
         ("fluxibri desktop status|setup|doctor|config|run|ui|mcp", "DeskDive desktop bridge through Powergate"),
-        ("fluxibri workspace status|install|resolve", "optional EdgeEver collaborative workspace"),
+        ("fluxibri workspace status|install|login|resolve", "optional EdgeEver collaborative workspace"),
         ("fluxibri tui", "start the terminal menu explicitly"),
     )),
     ("Service and configuration", (

@@ -474,7 +474,8 @@ outside MIT-licensed `fluxibri_core`, connected only over HTTP/MCP
 (`/mcp`) with a least-privilege notebook-scoped token:
 
 ```bash
-fluxibri workspace install                       # guided setup (warns about macOS Docker Desktop VM)
+fluxibri workspace install                       # guided setup: container, notebook, MCP token & login
+fluxibri workspace login --copy                  # copy saved password from Keychain (or click "Login kopieren" in Fluxibri.app)
 make install-edgeever DEVICE=fluxibri-server DRY=1
 make install-edgeever DEVICE=fluxibri-server INSTALL_DOCKER=1
 ```

@@ -1,7 +1,12 @@
 """Tests for the optional MIT-clean EdgeEver MCP bridge and @fluxibri comments."""
 
+from contextlib import redirect_stdout
+import io
 import json
+import os
 from pathlib import Path
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,10 +18,15 @@ from fluxibri.edgeever_bridge import (
     EdgeEverClient,
     EdgeEverConfig,
     EdgeEverError,
+    _extract_memo_id,
     load_edgeever_config,
+    load_edgeever_login,
+    load_edgeever_login_meta,
+    main,
     parse_fluxibri_comments,
     process_note_comments,
     resolve_fluxibri_comment,
+    save_edgeever_login,
 )
 from harness.burst_swarm import BurstResult, export_to_edgeever, format_workspace_note
 
@@ -63,6 +73,61 @@ class EdgeEverBridgeTest(unittest.TestCase):
             with mock.patch.dict("os.environ", {"EDGEEVER_URL": "", "EDGEEVER_TOKEN": ""}, clear=False):
                 cfg = load_edgeever_config(cfg_path)
                 self.assertEqual(cfg.token, "file-tok")
+
+    def test_save_and_load_login_file_fallback_sets_0600(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            login_file = Path(tmp) / "edgeever.login.json"
+            store = save_edgeever_login("admin", "s3cr3t-test", login_path=login_file, use_keychain=False)
+            self.assertEqual(store, str(login_file))
+            self.assertEqual(stat.S_IMODE(os.stat(login_file).st_mode), 0o600)
+            self.assertEqual(load_edgeever_login_meta(login_path=login_file, use_keychain=False), {
+                "has_login": True,
+                "username": "admin",
+                "store": str(login_file),
+            })
+            self.assertEqual(load_edgeever_login(login_path=login_file, use_keychain=False), ("admin", "s3cr3t-test"))
+
+    def test_save_and_load_login_keychain_via_stdin(self):
+        calls = []
+
+        def fake_run(cmd, input=None, text=None, capture_output=None):
+            calls.append((cmd, input))
+            if cmd == ["security", "-i"]:
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            if cmd == ["security", "find-generic-password", "-s", "fluxibri-edgeever"]:
+                return subprocess.CompletedProcess(cmd, 0, '    "acct"<blob>="owner"\n', "")
+            if cmd == ["security", "find-generic-password", "-s", "fluxibri-edgeever", "-w"]:
+                return subprocess.CompletedProcess(cmd, 0, "pw-from-kc\n", "")
+            raise AssertionError(f"unexpected command: {cmd}")
+
+        with mock.patch("fluxibri.edgeever_bridge.subprocess.run", side_effect=fake_run):
+            self.assertEqual(save_edgeever_login("owner", 'pw"\\1', use_keychain=True), "keychain")
+            self.assertNotIn('pw"\\1', " ".join(calls[0][0]))
+            self.assertIn('add-generic-password -U -s "fluxibri-edgeever" -a "owner" -w "pw\\"\\\\1"\n', calls[0][1])
+
+            meta = load_edgeever_login_meta(use_keychain=True)
+            self.assertEqual(meta, {"has_login": True, "username": "owner", "store": "keychain"})
+            self.assertTrue(all("-w" not in c[0] for c in calls))
+
+            self.assertEqual(load_edgeever_login(use_keychain=True), ("owner", "pw-from-kc"))
+
+    def test_cli_login_copy_and_json_never_prints_password(self):
+        buf = io.StringIO()
+        copied = []
+        with mock.patch("fluxibri.edgeever_bridge.load_edgeever_login_meta",
+                        return_value={"has_login": True, "username": "admin", "store": "keychain"}), \
+             mock.patch("fluxibri.edgeever_bridge.load_edgeever_login",
+                        return_value=("admin", "super-secret-pw")), \
+             mock.patch("fluxibri.edgeever_bridge._copy_to_clipboard",
+                        side_effect=lambda s: copied.append(s) or True), \
+             redirect_stdout(buf):
+            code = main(["login", "--copy", "--json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(copied, ["super-secret-pw"])
+        raw = buf.getvalue()
+        self.assertNotIn("super-secret-pw", raw)
+        parsed = json.loads(raw)
+        self.assertEqual(parsed, {"ok": True, "has_login": True, "username": "admin", "store": "keychain", "copied": True})
 
     def test_sse_and_json_mcp_roundtrip_and_expected_revision(self):
         transport = FakeMcpTransport([
@@ -165,19 +230,21 @@ class EdgeEverBridgeTest(unittest.TestCase):
         self.assertEqual(meta["notebook"], "Fluxibri Workspace")
 
     def test_cli_status_and_extract_memo_id(self):
-        import io
-        from contextlib import redirect_stdout
-        from fluxibri.edgeever_bridge import _extract_memo_id, main
         self.assertEqual(_extract_memo_id("http://127.0.0.1:8787/memos/abc-123"), "abc-123")
         self.assertEqual(_extract_memo_id("http://127.0.0.1:8787/"), "")
         buf = io.StringIO()
         with mock.patch("fluxibri.edgeever_bridge.load_edgeever_config", return_value=None), \
+             mock.patch("fluxibri.edgeever_bridge.load_edgeever_login_meta",
+                        return_value={"has_login": True, "username": "admin", "store": "keychain"}), \
              redirect_stdout(buf):
             code = main(["status"])
         self.assertEqual(code, 0)
         parsed = json.loads(buf.getvalue())
         self.assertFalse(parsed["configured"])
         self.assertFalse(parsed["reachable"])
+        self.assertTrue(parsed["has_login"])
+        self.assertEqual(parsed["username"], "admin")
+        self.assertNotIn("password", parsed)
 
 
 if __name__ == "__main__":

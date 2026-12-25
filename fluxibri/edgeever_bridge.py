@@ -15,7 +15,10 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import platform
 import re
+import shutil
+import subprocess
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import urllib.error
 import urllib.parse
@@ -23,8 +26,12 @@ import urllib.request
 
 DEFAULT_NOTEBOOK = "Fluxibri Workspace"
 DEFAULT_CONFIG_PATH = Path.home() / ".fluxibri" / "edgeever.json"
+DEFAULT_LOGIN_PATH = Path.home() / ".fluxibri" / "edgeever.login.json"
+DEFAULT_LOGIN_USER = "admin"
+KEYCHAIN_SERVICE = "fluxibri-edgeever"
 DEFAULT_TIMEOUT_S = 15.0
 
+_KEYCHAIN_ACCT_RE = re.compile(r'"acct"<blob>="([^"]*)"')
 _COMMENT_RE = re.compile(
     r"^(?P<indent>[ \t]*)(?P<bullet>[-*]\s+)?\[\s\]\s*@fluxibri\s*:\s*(?P<text>.+?)\s*$",
     re.IGNORECASE,
@@ -58,6 +65,148 @@ class NoteComment:
     bullet: str
     instruction: str
     raw_line: str
+
+
+def _has_macos_keychain() -> bool:
+    return platform.system() == "Darwin" and shutil.which("security") is not None
+
+
+def _quote_security_arg(value: str) -> str:
+    cleaned = str(value).replace("\r", "").replace("\n", "")
+    escaped = cleaned.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def _write_login_file(username: str, password: str, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"username": username, "password": password}
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(path)
+    os.chmod(path, 0o600)
+    return path
+
+
+def _read_login_file(path: Path) -> Optional[Tuple[str, str]]:
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    password = str(raw.get("password") or "")
+    if not password:
+        return None
+    username = str(raw.get("username") or DEFAULT_LOGIN_USER).strip() or DEFAULT_LOGIN_USER
+    return username, password
+
+
+def save_edgeever_login(
+    username: str,
+    password: str,
+    *,
+    login_path: Optional[Path] = None,
+    use_keychain: Optional[bool] = None,
+) -> str:
+    """Persist EdgeEver web login credentials in macOS Keychain or a ``0600`` JSON fallback.
+
+    Passes credentials to macOS ``security -i`` via stdin so the password never
+    appears on argv, stdout, or logs. Returns ``"keychain"`` or the file path.
+    """
+    user = str(username or DEFAULT_LOGIN_USER).strip() or DEFAULT_LOGIN_USER
+    pw = str(password or "")
+    if not pw:
+        raise EdgeEverError("EdgeEver login password must not be empty")
+    want_keychain = _has_macos_keychain() if use_keychain is None else bool(use_keychain)
+    if want_keychain:
+        cmd = (
+            f"add-generic-password -U -s {_quote_security_arg(KEYCHAIN_SERVICE)} "
+            f"-a {_quote_security_arg(user)} -w {_quote_security_arg(pw)}\n"
+        )
+        res = subprocess.run(["security", "-i"], input=cmd, text=True, capture_output=True)
+        if res.returncode != 0:
+            raise EdgeEverError("Could not store EdgeEver login in macOS Keychain")
+        return "keychain"
+    target = login_path or DEFAULT_LOGIN_PATH
+    _write_login_file(user, pw, target)
+    return str(target)
+
+
+def load_edgeever_login_meta(
+    *,
+    login_path: Optional[Path] = None,
+    use_keychain: Optional[bool] = None,
+) -> Dict[str, Any]:
+    """Return login presence metadata (``has_login``, ``username``, ``store``) without reading the password."""
+    want_keychain = _has_macos_keychain() if use_keychain is None else bool(use_keychain)
+    if want_keychain:
+        meta = subprocess.run(
+            ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE],
+            text=True,
+            capture_output=True,
+        )
+        if meta.returncode == 0:
+            match = _KEYCHAIN_ACCT_RE.search(meta.stdout or "")
+            user = match.group(1).strip() if match else DEFAULT_LOGIN_USER
+            return {"has_login": True, "username": user or DEFAULT_LOGIN_USER, "store": "keychain"}
+        if use_keychain is True:
+            return {"has_login": False, "username": "", "store": ""}
+    target = login_path or DEFAULT_LOGIN_PATH
+    creds = _read_login_file(target)
+    if creds is not None:
+        return {"has_login": True, "username": creds[0], "store": str(target)}
+    return {"has_login": False, "username": "", "store": ""}
+
+
+def load_edgeever_login(
+    *,
+    login_path: Optional[Path] = None,
+    use_keychain: Optional[bool] = None,
+) -> Optional[Tuple[str, str]]:
+    """Load ``(username, password)`` from macOS Keychain or ``0600`` JSON fallback."""
+    want_keychain = _has_macos_keychain() if use_keychain is None else bool(use_keychain)
+    if want_keychain:
+        meta = subprocess.run(
+            ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE],
+            text=True,
+            capture_output=True,
+        )
+        if meta.returncode == 0:
+            pw_res = subprocess.run(
+                ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"],
+                text=True,
+                capture_output=True,
+            )
+            if pw_res.returncode == 0:
+                match = _KEYCHAIN_ACCT_RE.search(meta.stdout or "")
+                user = (match.group(1).strip() if match else "") or DEFAULT_LOGIN_USER
+                pw = (pw_res.stdout or "").rstrip("\r\n")
+                if pw:
+                    return user, pw
+        if use_keychain is True:
+            return None
+    return _read_login_file(login_path or DEFAULT_LOGIN_PATH)
+
+
+def _copy_to_clipboard(secret: str) -> bool:
+    candidates: List[List[str]] = []
+    if platform.system() == "Darwin" and shutil.which("pbcopy"):
+        candidates.append(["pbcopy"])
+    if shutil.which("wl-copy"):
+        candidates.append(["wl-copy"])
+    if shutil.which("xclip"):
+        candidates.append(["xclip", "-selection", "clipboard"])
+    for cmd in candidates:
+        try:
+            res = subprocess.run(cmd, input=secret, text=True, capture_output=True)
+            if res.returncode == 0:
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def load_edgeever_config(path: Optional[Path] = None) -> Optional[EdgeEverConfig]:
@@ -510,6 +659,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Fluxibri EdgeEver MCP bridge CLI")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status", help="Check EdgeEver configuration and health (no secrets printed)")
+    login = sub.add_parser("login", help="Inspect stored EdgeEver login or copy password to clipboard")
+    login.add_argument("--copy", action="store_true", help="Copy password straight to clipboard without printing it")
+    login.add_argument("--json", action="store_true", help="Emit JSON metadata (never includes password)")
     res = sub.add_parser("resolve", help="Process open [ ] @fluxibri: comments on a note")
     res.add_argument("--memo", default="", help="EdgeEver memo ID")
     res.add_argument("--url", default="", help="EdgeEver memo URL (/memos/<id>)")
@@ -518,8 +670,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     cfg = load_edgeever_config()
     if args.command == "status":
+        login_meta = load_edgeever_login_meta()
         if cfg is None:
-            print(json.dumps({"configured": False, "reachable": False, "url": "", "notebook": DEFAULT_NOTEBOOK}))
+            print(json.dumps({
+                "configured": False,
+                "reachable": False,
+                "url": "",
+                "notebook": DEFAULT_NOTEBOOK,
+                "has_login": login_meta["has_login"],
+                "username": login_meta["username"],
+                "login_store": login_meta["store"],
+            }))
             return 0
         reachable = check_health(cfg.base_url)
         print(json.dumps({
@@ -527,8 +688,50 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "reachable": reachable,
             "url": cfg.base_url,
             "notebook": cfg.notebook,
+            "has_login": login_meta["has_login"],
+            "username": login_meta["username"],
+            "login_store": login_meta["store"],
         }))
         return 0
+
+    if args.command == "login":
+        meta = load_edgeever_login_meta()
+        copied = False
+        if not meta["has_login"]:
+            if args.json:
+                print(json.dumps({"ok": False, "has_login": False, "username": "", "store": "", "copied": False}))
+            else:
+                print("Kein EdgeEver-Login gespeichert. Führe `fluxibri workspace install` aus.")
+            return 1
+        if args.copy:
+            creds = load_edgeever_login()
+            if creds is None:
+                if args.json:
+                    print(json.dumps({"ok": False, "has_login": False, "username": "", "store": "", "copied": False}))
+                else:
+                    print("EdgeEver-Passwort konnte nicht aus dem Speicher gelesen werden.")
+                return 1
+            copied = _copy_to_clipboard(creds[1])
+            if not copied and not args.json:
+                print("Zwischenablage nicht verfügbar. Nutze den Button „Login kopieren“ in Fluxibri.app.")
+                return 1
+        if args.json:
+            print(json.dumps({
+                "ok": True if (not args.copy or copied) else False,
+                "has_login": True,
+                "username": meta["username"],
+                "store": meta["store"],
+                "copied": copied,
+            }))
+        else:
+            store_label = "macOS-Schlüsselbund" if meta["store"] == "keychain" else meta["store"]
+            print(f"Benutzername: {meta['username']}")
+            print(f"Speicherort:  {store_label}")
+            if copied:
+                print("Passwort in die Zwischenablage kopiert (nicht angezeigt).")
+            else:
+                print("Passwort kopieren: `fluxibri workspace login --copy` oder „Login kopieren“ in Fluxibri.app.")
+        return 0 if (not args.copy or copied) else 1
 
     if cfg is None:
         print(json.dumps({"ok": False, "error": "EdgeEver is not configured (~/.fluxibri/edgeever.json missing)."}))

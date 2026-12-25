@@ -44,7 +44,8 @@ What the installer does automatically:
 - If Docker is missing on Linux, offers an explicit `--install-docker` option (never installs system packages silently).
 - Generates a strong random `EDGE_EVER_AUTH_PASSWORD` on first install and preserves existing `.env` files on re-runs.
 - Copies `compose.yaml` with `mem_limit: 512m` and bounded log rotation (`10m × 3`).
-- Starts EdgeEver, waits for `/api/health`, and writes `~/.fluxibri/edgeever.json` (`0600`) once you provide your notebook-scoped MCP token.
+- Starts EdgeEver, waits for `/api/health`, saves web-login credentials locally (**macOS Keychain** or `~/.fluxibri/edgeever.login.json` `0600` on Linux — never echoed to logs), and automatically creates the `Fluxibri Workspace` notebook plus a write-scoped MCP token in `~/.fluxibri/edgeever.json` (`0600`).
+- Inside **Fluxibri.app**, click **Login kopieren** in the Workspace toolbar to copy the saved password directly to the clipboard (`fluxibri workspace login --copy` on the CLI).
 
 ## 2. Wire Fluxibri's inference cluster into EdgeEver
 
@@ -54,7 +55,7 @@ endpoint pointing at your local gate:
 - **Base URL:** `http://<mac-or-gate-host>:8091/v1`
 - **Model:** `agent` (or `swarm` for parallel fleet dispatch)
 
-## 3. Create a notebook-scoped MCP token (least privilege)
+## 3. Manual MCP token fallback (only if MFA is enabled)
 
 1. In EdgeEver, create a dedicated notebook (e.g. **`Fluxibri Workspace`**).
 2. Open **Profile → API / MCP** and create a token with **Custom access**

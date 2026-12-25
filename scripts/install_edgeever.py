@@ -5,7 +5,9 @@ EdgeEver (AGPL-3.0) runs strictly outside MIT-licensed ``fluxibri_core`` as a
 separate lightweight container (single Bun + SQLite process). This routine
 follows ``scripts/install_remote.sh`` conventions: SSH targets come from
 ``~/.fluxibri/hosts.json`` (never committed), existing ``.env`` passwords are
-preserved, and ``--dry-run`` prints every action without changing anything.
+preserved, web-login credentials are saved locally in macOS Keychain (or a
+``0600`` JSON fallback on Linux), and ``--dry-run`` prints every action
+without changing anything.
 
 Examples:
     python3 scripts/install_edgeever.py
@@ -38,6 +40,11 @@ import urllib.parse
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from fluxibri.edgeever_bridge import EdgeEverError, save_edgeever_login
+
 COMPOSE_SOURCE = REPO / "deploy" / "optional" / "edgeever" / "compose.yaml"
 DEFAULT_HOSTS_FILE = Path.home() / ".fluxibri" / "hosts.json"
 DEFAULT_CONFIG_PATH = Path.home() / ".fluxibri" / "edgeever.json"
@@ -382,6 +389,24 @@ def _parse_env_text(raw: str) -> Dict[str, str]:
     return values
 
 
+def _store_login_and_report(username: str, password: str, *, dry_run: bool = False) -> None:
+    """Save EdgeEver login securely without printing the raw password."""
+    user = str(username or "admin").strip() or "admin"
+    if dry_run:
+        print("+ (dry-run) speichere Login lokal (macOS-Schlüsselbund / 0600-Datei, kein Passwort-Log)")
+        return
+    if not password:
+        return
+    try:
+        store = save_edgeever_login(user, password)
+    except EdgeEverError:
+        print("! Login konnte nicht lokal gespeichert werden (bitte in Fluxibri.app prüfen).")
+        return
+    label = "macOS-Schlüsselbund" if store == "keychain" else store
+    print(f"✓ Login gespeichert ({label} · Benutzer: {user}).")
+    print("  Abruf jederzeit in Fluxibri.app über „Login kopieren“ oder per CLI: fluxibri workspace login --copy")
+
+
 def auto_provision_mcp(
     base_url: str,
     *,
@@ -475,8 +500,8 @@ def _prompt_mcp_and_write_config(
     chosen_token = token.strip()
     if not chosen_token and existing.get("token") and existing.get("url", "").rstrip("/") == base_url.rstrip("/"):
         chosen_token = str(existing["token"])
-    print("\n── Nächster Schritt: Fluxibri verbinden (nur 1× nötig) ──")
-    print(f"1. Öffne im Browser: {base_url}")
+    print("\n── Nächster Schritt: Fluxibri verbinden (nur 1× nötig, z. B. bei aktivem MFA) ──")
+    print(f"1. Öffne im Browser: {base_url} (Login: in Fluxibri.app auf „Login kopieren“ oder `fluxibri workspace login --copy`)")
     print(f"2. Erstelle ein Notizbuch namens: {notebook}")
     print("3. Öffne Profile → API / MCP → Custom access (Read/write) → nur dieses Notizbuch.")
     print("4. Optional: Settings → AI / Provider → Base URL = http://<dein-mac>:8091/v1, Model = agent")
@@ -509,7 +534,7 @@ def _choose_target_interactively(hosts: Dict[str, str]) -> Tuple[str, str]:
             tag = " (Achtung: Docker Desktop VM belegt 2–4+ GiB RAM)"
         print(f"  {idx}) {name}{tag}")
     while True:
-        raw = input(f"Auswahl [1]: ").strip() or "1"
+        raw = input("Auswahl [1]: ").strip() or "1"
         if raw.isdigit() and 1 <= int(raw) <= len(options):
             kind, name, target = options[int(raw) - 1]
             return kind, (name if kind == "remote" else "")
@@ -579,6 +604,7 @@ def _run_remote_install(
         if install_docker:
             print(f"+ ssh {device} {docker_install_command()}")
         print(f"+ ssh {device} 'cd {remote_dir} && docker compose up -d'")
+        _store_login_and_report("admin", "", dry_run=True)
         host_display = hostname_from_ssh_target(target)
         _prompt_mcp_and_write_config(
             base_url=f"http://{host_display}:{port}",
@@ -634,20 +660,19 @@ def _run_remote_install(
         print(f"! Healthcheck unter {base_url}/api/health hat nach 90 s noch nicht geantwortet.")
         print(f"  Prüfe auf dem Node: cd {remote_dir} && docker compose logs --tail=40")
 
-    if created_env:
-        print("\nLogin-Passwort (nur bei Erstinstallation angezeigt — bitte sicher speichern):")
-        print(f"  {password}")
+    env_pw = password
+    env_user = "admin"
+    if not created_env:
+        probe_env = subprocess.run([*ssh, f"cat {remote_dir}/.env"], capture_output=True, text=True)
+        if probe_env.returncode == 0:
+            parsed_env = _parse_env_text(probe_env.stdout)
+            env_pw = parsed_env.get("EDGE_EVER_AUTH_PASSWORD", "")
+            env_user = parsed_env.get("EDGE_EVER_AUTH_USERNAME", "") or "admin"
+
+    _store_login_and_report(env_user, env_pw)
 
     auto_ok = False
     if not token.strip():
-        env_pw = password
-        env_user = "admin"
-        if not created_env:
-            probe_env = subprocess.run([*ssh, f"cat {remote_dir}/.env"], capture_output=True, text=True)
-            if probe_env.returncode == 0:
-                parsed_env = _parse_env_text(probe_env.stdout)
-                env_pw = parsed_env.get("EDGE_EVER_AUTH_PASSWORD", "")
-                env_user = parsed_env.get("EDGE_EVER_AUTH_USERNAME", "") or "admin"
         cfg_written = auto_provision_mcp(base_url, password=env_pw, username=env_user, notebook=notebook)
         if cfg_written is not None:
             print(f"✓ Notizbuch '{notebook}' und MCP-Token automatisch eingerichtet: {cfg_written} (mode 0600)")
@@ -695,6 +720,7 @@ def _run_local_install(
         print("== EdgeEver lokaler Dry-Run ==")
         print(f"+ (dry-run) erstelle {env_path} (0600, mem_limit={mem_limit}, bind=127.0.0.1, port={port}) falls fehlend")
         print(f"+ (dry-run) docker compose -f {COMPOSE_SOURCE} up -d")
+        _store_login_and_report("admin", "", dry_run=True)
         _prompt_mcp_and_write_config(
             base_url=base_url,
             notebook=notebook,
@@ -731,18 +757,17 @@ def _run_local_install(
     else:
         print(f"! Healthcheck antwortet noch nicht. Logs: docker compose -f {COMPOSE_SOURCE} logs --tail=40")
 
-    if created_env:
-        print("\nLogin-Passwort (nur bei Erstinstallation angezeigt — bitte sicher speichern):")
-        print(f"  {password}")
+    env_pw = password
+    env_user = "admin"
+    if not created_env and env_path.is_file():
+        parsed_env = _parse_env_text(env_path.read_text(encoding="utf-8"))
+        env_pw = parsed_env.get("EDGE_EVER_AUTH_PASSWORD", "")
+        env_user = parsed_env.get("EDGE_EVER_AUTH_USERNAME", "") or "admin"
+
+    _store_login_and_report(env_user, env_pw)
 
     auto_ok = False
     if not token.strip():
-        env_pw = password
-        env_user = "admin"
-        if not created_env and env_path.is_file():
-            parsed_env = _parse_env_text(env_path.read_text(encoding="utf-8"))
-            env_pw = parsed_env.get("EDGE_EVER_AUTH_PASSWORD", "")
-            env_user = parsed_env.get("EDGE_EVER_AUTH_USERNAME", "") or "admin"
         cfg_written = auto_provision_mcp(base_url, password=env_pw, username=env_user, notebook=notebook)
         if cfg_written is not None:
             print(f"✓ Notizbuch '{notebook}' und MCP-Token automatisch eingerichtet: {cfg_written} (mode 0600)")

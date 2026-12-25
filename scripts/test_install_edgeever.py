@@ -110,6 +110,25 @@ class InstallEdgeEverTest(unittest.TestCase):
         self.assertEqual(probe.mem_avail_mb, 42179)
         self.assertFalse(probe.has_docker)
 
+    def test_store_login_and_report_never_prints_password(self):
+        buf = io.StringIO()
+        with mock.patch.object(inst, "save_edgeever_login", return_value="keychain") as save_mock, \
+             redirect_stdout(buf):
+            inst._store_login_and_report("admin", "very-secret-pw")
+        save_mock.assert_called_once_with("admin", "very-secret-pw")
+        out = buf.getvalue()
+        self.assertIn("macOS-Schlüsselbund", out)
+        self.assertIn("Login kopieren", out)
+        self.assertNotIn("very-secret-pw", out)
+
+        buf_dry = io.StringIO()
+        with mock.patch.object(inst, "save_edgeever_login") as save_mock, \
+             redirect_stdout(buf_dry):
+            inst._store_login_and_report("admin", "very-secret-pw", dry_run=True)
+        save_mock.assert_not_called()
+        self.assertIn("dry-run", buf_dry.getvalue())
+        self.assertNotIn("very-secret-pw", buf_dry.getvalue())
+
     def test_remote_dry_run_does_not_spawn_ssh(self):
         buf = io.StringIO()
         with mock.patch("subprocess.run") as run_mock, redirect_stdout(buf):
@@ -137,8 +156,6 @@ class InstallEdgeEverTest(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn("lokaler Dry-Run", out)
         self.assertIn("Docker Desktop", out)
-
-
 
     def test_auto_provision_mcp_creates_notebook_scoped_token_and_0600_config(self):
         calls = []

@@ -6,6 +6,8 @@ public typealias WorkspaceResolveCallback = @convention(c) (
     UnsafePointer<UInt8>?, Int, UnsafePointer<UInt8>?, Int
 ) -> Void
 
+private let keychainService = "fluxibri-edgeever"
+
 private func utf8String(_ pointer: UnsafePointer<UInt8>?, _ length: Int) -> String {
     guard let pointer, length > 0 else { return "" }
     let buffer = UnsafeBufferPointer(start: pointer, count: length)
@@ -30,16 +32,66 @@ private func escapeHTML(_ text: String) -> String {
     return out
 }
 
+private func runSecurity(_ arguments: [String]) -> (status: Int32, stdout: String) {
+    let proc = Process()
+    proc.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+    proc.arguments = arguments
+    let outPipe = Pipe()
+    let errPipe = Pipe()
+    proc.standardOutput = outPipe
+    proc.standardError = errPipe
+    do {
+        try proc.run()
+        let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
+        proc.waitUntilExit()
+        return (proc.terminationStatus, String(data: outData, encoding: .utf8) ?? "")
+    } catch {
+        return (-1, "")
+    }
+}
+
+private func parseKeychainAccount(_ output: String) -> String {
+    guard let regex = try? NSRegularExpression(pattern: "\"acct\"<blob>=\"([^\"]*)\""),
+          let match = regex.firstMatch(in: output, range: NSRange(output.startIndex..., in: output)),
+          let range = Range(match.range(at: 1), in: output) else {
+        return "admin"
+    }
+    let user = String(output[range]).trimmingCharacters(in: .whitespacesAndNewlines)
+    return user.isEmpty ? "admin" : user
+}
+
+private func readStoredEdgeEverLogin() -> (username: String, password: String)? {
+    let meta = runSecurity(["find-generic-password", "-s", keychainService])
+    if meta.status == 0 {
+        let pwRes = runSecurity(["find-generic-password", "-s", keychainService, "-w"])
+        if pwRes.status == 0 {
+            let pw = pwRes.stdout.trimmingCharacters(in: CharacterSet(charactersIn: "\r\n"))
+            if !pw.isEmpty {
+                return (parseKeychainAccount(meta.stdout), pw)
+            }
+        }
+    }
+    let fallbackURL = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".fluxibri/edgeever.login.json")
+    if let data = try? Data(contentsOf: fallbackURL),
+       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+       let pw = json["password"] as? String, !pw.isEmpty {
+        let rawUser = (json["username"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return (rawUser.isEmpty ? "admin" : rawUser, pw)
+    }
+    return nil
+}
+
 private func onboardingHTML(url: String, status: String) -> String {
-    let safeStatus = escapeHTML(status.isEmpty ? "EdgeEver not configured" : status)
-    let safeURL = escapeHTML(url.isEmpty ? "~/.fluxibri/edgeever.json" : url)
+    let safeStatus = escapeHTML(status.isEmpty ? "EdgeEver noch nicht eingerichtet" : status)
+    let safeURL = escapeHTML(url.isEmpty ? "Automatische Einrichtung" : url)
     let stateClass = url.isEmpty ? "setup" : "offline"
     let headline = url.isEmpty
-        ? "Living Notes Ready to Connect"
-        : "EdgeEver Workspace Unreachable"
+        ? "Notizen bereit zum Verbinden"
+        : "EdgeEver gerade nicht erreichbar"
     let lead = url.isEmpty
-        ? "Solar-burst research answers export automatically into editable collaborative EdgeEver notebooks once your local Docker service is connected."
-        : "Fluxibri tried to reach your configured EdgeEver server, but it did not respond yet."
+        ? "Fluxibri legt deine Recherche-Ergebnisse automatisch in editierbaren EdgeEver-Notizbüchern ab — Server, Token und Login werden in einem Schritt eingerichtet."
+        : "Fluxibri konnte deinen EdgeEver-Server nicht erreichen. Prüfe kurz, ob der Dienst läuft, und lade neu."
     return """
     <!doctype html>
     <html lang="de">
@@ -108,7 +160,7 @@ private func onboardingHTML(url: String, status: String) -> String {
           -webkit-background-clip: text;
           color: transparent;
         }
-        p { margin: 0 0 18px; font-size: 14px; line-height: 1.62; color: #cce6ee; }
+        p { margin: 0 0 16px; font-size: 14px; line-height: 1.62; color: #cce6ee; }
         .meta {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
           font-size: 12px;
@@ -139,17 +191,13 @@ private func onboardingHTML(url: String, status: String) -> String {
         <h1>\(headline)</h1>
         <p>\(lead)</p>
         <div class="meta">\(safeURL)</div>
-        <h2>1. Run the guided installer (prefers Linux nodes · 0 MB Mac VM RAM)</h2>
-        <pre>fluxibri workspace install
-    # or preview first: make install-edgeever DEVICE=fluxibri-server DRY=1</pre>
-        <h2>2. Connect Fluxibri (~/.fluxibri/edgeever.json)</h2>
-        <pre>{
-      "url": "http://127.0.0.1:8787",
-      "token": "&lt;notebook-scoped-mcp-token&gt;",
-      "notebook": "Fluxibri Workspace"
-    }</pre>
-        <h2>3. Collaborative @fluxibri comments</h2>
-        <p>Write <code>- [ ] @fluxibri: bitte Preise vergleichen</code> directly inside any note, then click <strong>Kommentare abarbeiten</strong> in the toolbar above.</p>
+        <h2>1. Ein-Schritt-Einrichtung (bevorzugt Linux-Nodes · 0 MB Mac-VM-RAM)</h2>
+        <pre>fluxibri workspace install</pre>
+        <p style="margin-top:8px;">Der Assistent richtet Container, Notizbuch, MCP-Verbindung und deinen Login automatisch ein — kein manuelles Token-Kopieren oder JSON-Bearbeiten nötig.</p>
+        <h2>2. Login ohne Suchen</h2>
+        <p>Deine Zugangsdaten liegen sicher im <strong>macOS-Schlüsselbund</strong> (Linux: <code>~/.fluxibri/edgeever.login.json</code>). Klicke in der Leiste oben auf <strong>Login kopieren</strong> und füge das Passwort mit <code>⌘V</code> ein.</p>
+        <h2>3. Gemeinsam in Notizen arbeiten</h2>
+        <p>Schreibe <code>- [ ] @fluxibri: bitte Preise vergleichen</code> direkt in eine Notiz und klicke oben auf <strong>Kommentare abarbeiten</strong>.</p>
       </div>
     </body>
     </html>
@@ -164,6 +212,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
     private var webView: WKWebView?
     private var statusLabel: NSTextField?
     private var urlLabel: NSTextField?
+    private var loginButton: NSButton?
     private var resolveButton: NSButton?
     private var openButton: NSButton?
     private var copyButton: NSButton?
@@ -173,7 +222,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
     private func ensureWindow() {
         if window != nil { return }
-        let frame = NSRect(x: 0, y: 0, width: 920, height: 700)
+        let frame = NSRect(x: 0, y: 0, width: 980, height: 700)
         let win = NSWindow(
             contentRect: frame,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -181,7 +230,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             defer: false
         )
         win.title = "Fluxibri Workspace · EdgeEver"
-        win.minSize = NSSize(width: 620, height: 460)
+        win.minSize = NSSize(width: 780, height: 480)
         win.isReleasedWhenClosed = false
         win.delegate = self
         win.center()
@@ -216,6 +265,13 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         reloadBtn.toolTip = "Neu laden"
         reloadBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(reloadBtn)
+
+        let loginBtn = NSButton(title: "Login kopieren", target: self, action: #selector(copyLoginAction))
+        loginBtn.bezelStyle = .rounded
+        loginBtn.toolTip = "EdgeEver-Passwort aus dem macOS-Schlüsselbund in die Zwischenablage kopieren"
+        loginBtn.translatesAutoresizingMaskIntoConstraints = false
+        toolbar.addSubview(loginBtn)
+        self.loginButton = loginBtn
 
         let copyBtn = NSButton(title: "Kopieren", target: self, action: #selector(copyAction))
         copyBtn.bezelStyle = .rounded
@@ -259,7 +315,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
             badge.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 14),
             badge.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
-            badge.widthAnchor.constraint(lessThanOrEqualToConstant: 210),
+            badge.widthAnchor.constraint(lessThanOrEqualToConstant: 240),
 
             urlPill.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: 10),
             urlPill.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
@@ -274,7 +330,10 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             copyBtn.trailingAnchor.constraint(equalTo: openBtn.leadingAnchor, constant: -8),
             copyBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            reloadBtn.trailingAnchor.constraint(equalTo: copyBtn.leadingAnchor, constant: -8),
+            loginBtn.trailingAnchor.constraint(equalTo: copyBtn.leadingAnchor, constant: -8),
+            loginBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+
+            reloadBtn.trailingAnchor.constraint(equalTo: loginBtn.leadingAnchor, constant: -8),
             reloadBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
             hairline.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
@@ -318,7 +377,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
     func setStatus(_ status: String, reload: Bool) {
         statusLabel?.stringValue = "● \(status)"
         let lower = status.lowercased()
-        if lower.contains("live") || lower.contains("done") || lower.contains("erledigt") || lower.contains("ready") {
+        if lower.contains("live") || lower.contains("done") || lower.contains("erledigt") || lower.contains("ready") || lower.contains("kopiert") {
             statusLabel?.textColor = NSColor(calibratedRed: 0.0, green: 0.72, blue: 0.54, alpha: 1.0)
         } else if lower.contains("work") || lower.contains("check") || lower.contains("läuf") {
             statusLabel?.textColor = NSColor(calibratedRed: 0.9, green: 0.55, blue: 0.0, alpha: 1.0)
@@ -339,6 +398,24 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             webView?.load(URLRequest(url: target))
         } else {
             webView?.loadHTMLString(onboardingHTML(url: currentURL, status: statusLabel?.stringValue ?? "Not configured"), baseURL: nil)
+        }
+    }
+
+    @objc private func copyLoginAction() {
+        loginButton?.isEnabled = false
+        DispatchQueue.global(qos: .userInitiated).async {
+            let creds = readStoredEdgeEverLogin()
+            DispatchQueue.main.async {
+                self.loginButton?.isEnabled = true
+                guard let creds else {
+                    self.setStatus("Kein Login gespeichert", reload: false)
+                    return
+                }
+                let board = NSPasteboard.general
+                board.clearContents()
+                board.setString(creds.password, forType: .string)
+                self.setStatus("Login kopiert · \(creds.username) + ⌘V", reload: false)
+            }
         }
     }
 
