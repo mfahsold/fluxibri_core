@@ -7,6 +7,7 @@ public typealias WorkspaceResolveCallback = @convention(c) (
 ) -> Void
 
 private let keychainService = "fluxibri-edgeever"
+private let companionGap: CGFloat = 10.0
 
 private func utf8String(_ pointer: UnsafePointer<UInt8>?, _ length: Int) -> String {
     guard let pointer, length > 0 else { return "" }
@@ -195,9 +196,9 @@ private func onboardingHTML(url: String, status: String) -> String {
         <pre>fluxibri workspace install</pre>
         <p style="margin-top:8px;">Der Assistent richtet Container, Notizbuch, MCP-Verbindung und deinen Login automatisch ein — kein manuelles Token-Kopieren oder JSON-Bearbeiten nötig.</p>
         <h2>2. Login ohne Suchen</h2>
-        <p>Deine Zugangsdaten liegen sicher im <strong>macOS-Schlüsselbund</strong> (Linux: <code>~/.fluxibri/edgeever.login.json</code>). Klicke in der Leiste oben auf <strong>Login kopieren</strong> und füge das Passwort mit <code>⌘V</code> ein.</p>
+        <p>Deine Zugangsdaten liegen sicher im <strong>macOS-Schlüsselbund</strong> (Linux: <code>~/.fluxibri/edgeever.login.json</code>). Klicke oben auf <strong>Login</strong> und füge das Passwort mit <code>⌘V</code> ein.</p>
         <h2>3. Gemeinsam in Notizen arbeiten</h2>
-        <p>Schreibe <code>- [ ] @fluxibri: bitte Preise vergleichen</code> direkt in eine Notiz und klicke oben auf <strong>Kommentare abarbeiten</strong>.</p>
+        <p>Schreibe <code>- [ ] @fluxibri: bitte Preise vergleichen</code> direkt in eine Notiz und klicke oben auf <strong>Kommentare</strong>. Mit <strong>⇄ Fluxibri</strong> stellst du beide Fenster nebeneinander.</p>
       </div>
     </body>
     </html>
@@ -218,11 +219,67 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
     private var copyButton: NSButton?
     private var currentURL: String = ""
     private var currentMemo: String = ""
+    private var hasDockedOnce: Bool = false
     private var callback: WorkspaceResolveCallback?
+
+    private func findFluxibriMainWindow() -> NSWindow? {
+        return NSApp.windows.first { candidate in
+            candidate !== self.window && candidate.title == "Fluxibri"
+        }
+    }
+
+    private func dockSideBySide(focusFluxibri: Bool = false) {
+        guard let panel = self.window else { return }
+        guard let fluxibri = findFluxibriMainWindow() else {
+            panel.center()
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
+        let screen = fluxibri.screen ?? panel.screen ?? NSScreen.main
+        if let visible = screen?.visibleFrame {
+            let maxTotal = visible.width - companionGap
+            var fluxFrame = fluxibri.frame
+            fluxFrame.size.width = min(max(fluxFrame.width, 456.0), max(456.0, maxTotal * 0.42))
+            fluxFrame.size.height = min(fluxFrame.height, visible.height)
+
+            var panelFrame = panel.frame
+            let remaining = max(panel.minSize.width, maxTotal - fluxFrame.width)
+            panelFrame.size.width = min(max(panelFrame.width, 720.0), remaining)
+            panelFrame.size.height = min(max(panelFrame.height, fluxFrame.height, 640.0), visible.height)
+
+            let totalWidth = fluxFrame.width + companionGap + panelFrame.width
+            let startX: CGFloat
+            if totalWidth <= visible.width {
+                startX = visible.minX + floor((visible.width - totalWidth) / 2.0)
+            } else {
+                startX = visible.minX
+                panelFrame.size.width = max(panel.minSize.width, visible.width - fluxFrame.width - companionGap)
+            }
+            let topY = visible.maxY - max(0.0, floor((visible.height - max(fluxFrame.height, panelFrame.height)) / 2.0))
+            fluxFrame.origin = NSPoint(x: startX, y: max(visible.minY, topY - fluxFrame.height))
+            panelFrame.origin = NSPoint(
+                x: min(visible.maxX - panelFrame.width, fluxFrame.maxX + companionGap),
+                y: max(visible.minY, topY - panelFrame.height)
+            )
+            fluxibri.setFrame(fluxFrame, display: true, animate: false)
+            panel.setFrame(panelFrame, display: true, animate: false)
+        }
+        if fluxibri.isMiniaturized {
+            fluxibri.deminiaturize(nil)
+        }
+        if focusFluxibri {
+            panel.orderFront(nil)
+            fluxibri.makeKeyAndOrderFront(nil)
+        } else {
+            fluxibri.orderFront(nil)
+            panel.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     private func ensureWindow() {
         if window != nil { return }
-        let frame = NSRect(x: 0, y: 0, width: 980, height: 700)
+        let frame = NSRect(x: 0, y: 0, width: 880, height: 700)
         let win = NSWindow(
             contentRect: frame,
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -230,10 +287,9 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             defer: false
         )
         win.title = "Fluxibri Workspace · EdgeEver"
-        win.minSize = NSSize(width: 780, height: 480)
+        win.minSize = NSSize(width: 720, height: 460)
         win.isReleasedWhenClosed = false
         win.delegate = self
-        win.center()
 
         let content = NSView(frame: frame)
         content.wantsLayer = true
@@ -253,12 +309,18 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         self.statusLabel = badge
 
         let urlPill = NSTextField(labelWithString: "")
-        urlPill.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
+        urlPill.font = .monospacedSystemFont(ofSize: 10.5, weight: .regular)
         urlPill.textColor = .secondaryLabelColor
         urlPill.lineBreakMode = .byTruncatingMiddle
         urlPill.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(urlPill)
         self.urlLabel = urlPill
+
+        let dockBtn = NSButton(title: "⇄ Fluxibri", target: self, action: #selector(dockAction))
+        dockBtn.bezelStyle = .rounded
+        dockBtn.toolTip = "Fluxibri und EdgeEver nebeneinander anordnen"
+        dockBtn.translatesAutoresizingMaskIntoConstraints = false
+        toolbar.addSubview(dockBtn)
 
         let reloadBtn = NSButton(title: "↻", target: self, action: #selector(reloadAction))
         reloadBtn.bezelStyle = .rounded
@@ -266,27 +328,30 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         reloadBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(reloadBtn)
 
-        let loginBtn = NSButton(title: "Login kopieren", target: self, action: #selector(copyLoginAction))
+        let loginBtn = NSButton(title: "Login", target: self, action: #selector(copyLoginAction))
         loginBtn.bezelStyle = .rounded
-        loginBtn.toolTip = "EdgeEver-Passwort aus dem macOS-Schlüsselbund in die Zwischenablage kopieren"
+        loginBtn.toolTip = "EdgeEver-Passwort aus dem macOS-Schlüsselbund kopieren"
         loginBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(loginBtn)
         self.loginButton = loginBtn
 
-        let copyBtn = NSButton(title: "Kopieren", target: self, action: #selector(copyAction))
+        let copyBtn = NSButton(title: "URL", target: self, action: #selector(copyAction))
         copyBtn.bezelStyle = .rounded
+        copyBtn.toolTip = "Link zur aktuellen Notiz kopieren"
         copyBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(copyBtn)
         self.copyButton = copyBtn
 
-        let openBtn = NSButton(title: "↗ Browser", target: self, action: #selector(openExternalAction))
+        let openBtn = NSButton(title: "↗", target: self, action: #selector(openExternalAction))
         openBtn.bezelStyle = .rounded
+        openBtn.toolTip = "Im Browser öffnen"
         openBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(openBtn)
         self.openButton = openBtn
 
-        let resolveBtn = NSButton(title: "Kommentare abarbeiten", target: self, action: #selector(resolveAction))
+        let resolveBtn = NSButton(title: "Kommentare", target: self, action: #selector(resolveAction))
         resolveBtn.bezelStyle = .rounded
+        resolveBtn.toolTip = "Offene @fluxibri-Kommentare abarbeiten (⌘⇧R)"
         resolveBtn.contentTintColor = NSColor(calibratedRed: 0.9, green: 0.24, blue: 0.56, alpha: 1.0)
         resolveBtn.keyEquivalent = "r"
         resolveBtn.keyEquivalentModifierMask = [.command, .shift]
@@ -311,30 +376,33 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             toolbar.topAnchor.constraint(equalTo: content.topAnchor),
             toolbar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             toolbar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            toolbar.heightAnchor.constraint(equalToConstant: 48),
+            toolbar.heightAnchor.constraint(equalToConstant: 46),
 
-            badge.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 14),
+            badge.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 12),
             badge.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
-            badge.widthAnchor.constraint(lessThanOrEqualToConstant: 240),
+            badge.widthAnchor.constraint(lessThanOrEqualToConstant: 205),
 
-            urlPill.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: 10),
+            urlPill.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: 8),
             urlPill.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
-            urlPill.trailingAnchor.constraint(lessThanOrEqualTo: reloadBtn.leadingAnchor, constant: -10),
+            urlPill.trailingAnchor.constraint(lessThanOrEqualTo: dockBtn.leadingAnchor, constant: -8),
 
-            resolveBtn.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -14),
+            resolveBtn.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -12),
             resolveBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            openBtn.trailingAnchor.constraint(equalTo: resolveBtn.leadingAnchor, constant: -8),
+            openBtn.trailingAnchor.constraint(equalTo: resolveBtn.leadingAnchor, constant: -6),
             openBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            copyBtn.trailingAnchor.constraint(equalTo: openBtn.leadingAnchor, constant: -8),
+            copyBtn.trailingAnchor.constraint(equalTo: openBtn.leadingAnchor, constant: -6),
             copyBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            loginBtn.trailingAnchor.constraint(equalTo: copyBtn.leadingAnchor, constant: -8),
+            loginBtn.trailingAnchor.constraint(equalTo: copyBtn.leadingAnchor, constant: -6),
             loginBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            reloadBtn.trailingAnchor.constraint(equalTo: loginBtn.leadingAnchor, constant: -8),
+            reloadBtn.trailingAnchor.constraint(equalTo: loginBtn.leadingAnchor, constant: -6),
             reloadBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+
+            dockBtn.trailingAnchor.constraint(equalTo: reloadBtn.leadingAnchor, constant: -6),
+            dockBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
             hairline.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
             hairline.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -370,8 +438,18 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         } else {
             webView?.loadHTMLString(onboardingHTML(url: url, status: status), baseURL: nil)
         }
-        window?.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if !hasDockedOnce {
+            hasDockedOnce = true
+            dockSideBySide(focusFluxibri: false)
+        } else {
+            if let fluxibri = findFluxibriMainWindow(), fluxibri.isVisible && !fluxibri.isMiniaturized {
+                fluxibri.orderFront(nil)
+            } else {
+                dockSideBySide(focusFluxibri: false)
+            }
+            window?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     func setStatus(_ status: String, reload: Bool) {
@@ -391,6 +469,11 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
     func close() {
         window?.orderOut(nil)
+    }
+
+    @objc private func dockAction() {
+        dockSideBySide(focusFluxibri: true)
+        setStatus("Nebeneinander angeordnet", reload: false)
     }
 
     @objc private func reloadAction() {

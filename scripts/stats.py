@@ -36,6 +36,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from fluxibri.config import default_gate_url, gate_base_url  # noqa: E402
+from fluxibri.edgeever_bridge import default_edgeever_log  # noqa: E402
 from fluxibri.feedback import feedback_path, state_dir as default_state_dir  # noqa: E402
 from fluxibri.power import power_source  # noqa: E402
 from fluxibri.routing_evidence import (  # noqa: E402
@@ -270,7 +271,7 @@ def _duration(value):
 
 
 def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
-              labels_path=None, ask_paths=()):
+              labels_path=None, ask_paths=(), edgeever_paths=()):
     report = {
         "window_cutoff": cutoff,
         "requests": {"total": 0, "allowed": 0, "refused": 0, "unknown": 0, "bypass": 0,
@@ -287,6 +288,10 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
         "tools": {"count": 0, "by_name": {}, "duration_ms": [], "errors": 0},
         "failures": {},
         "conversations": {"count": 0, "by_lifecycle": {}, "turns": []},
+        "edgeever": {"events": 0, "exports_ok": 0, "exports_err": 0,
+                     "resolves_ok": 0, "resolves_err": 0, "comments_handled": 0,
+                     "status_checks": 0, "status_unreachable": 0, "login_copies": 0,
+                     "errors": {}, "duration_ms_p50": None},
         "sources": {},
     }
 
@@ -421,10 +426,44 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
             if channel in draw and values:
                 wh = draw[channel] * (sum(values) / 1000.0) / 3600.0
                 report["upstream"]["estimated_wh"][channel] = round(wh, 4)
+    edgeever_existing = []
+    ee_durations = []
+    ee = report["edgeever"]
+    for path in (edgeever_paths or ()):
+        if path and Path(path).exists():
+            edgeever_existing.append(str(path))
+            for row in read_rows([Path(path)]):
+                if not _inside(parse_ts(row.get("ts")), cutoff):
+                    continue
+                ev = str(row.get("event") or "")
+                ok = row.get("ok") is True
+                ee["events"] += 1
+                dur = _duration(row.get("duration_ms"))
+                if dur is not None and ev in ("edgeever.export", "edgeever.resolve", "edgeever.status"):
+                    ee_durations.append(dur)
+                if ev == "edgeever.export":
+                    ee["exports_ok" if ok else "exports_err"] += 1
+                elif ev == "edgeever.resolve":
+                    ee["resolves_ok" if ok else "resolves_err"] += 1
+                    handled = _duration(row.get("handled"))
+                    if handled is not None:
+                        ee["comments_handled"] += int(handled)
+                elif ev == "edgeever.status":
+                    ee["status_checks"] += 1
+                    if not ok:
+                        ee["status_unreachable"] += 1
+                elif ev == "edgeever.login_copy":
+                    ee["login_copies"] += 1
+                if not ok and row.get("error_type"):
+                    bump(ee["errors"], str(row["error_type"]))
+    if ee_durations:
+        ee["duration_ms_p50"] = round(float(statistics.median(ee_durations)), 1)
+
     report["sources"].update({
         "gate_log": [str(path) for path in gate_paths if path and path.exists()],
         "voice_log": [str(path) for path in voice_paths if path.exists()],
         "ask_log": ask_existing,
+        "edgeever_log": edgeever_existing,
         "records": len(records),
     })
     return report
@@ -591,6 +630,19 @@ def render(report) -> str:
                 lines.append("      nach Bucket      " + " · ".join(
                     "%s %d/%d" % (name, counts["good"], counts["bad"])
                     for name, counts in sorted(feedback["by_bucket"].items())))
+    ee = report.get("edgeever") or {}
+    if ee.get("events"):
+        parts = [
+            "Export %d/%d" % (ee.get("exports_ok", 0), ee.get("exports_ok", 0) + ee.get("exports_err", 0)),
+            "Resolve %d/%d (%d Komm.)" % (ee.get("resolves_ok", 0), ee.get("resolves_ok", 0) + ee.get("resolves_err", 0), ee.get("comments_handled", 0)),
+            "Health %d (%d offline)" % (ee.get("status_checks", 0), ee.get("status_unreachable", 0)),
+        ]
+        if ee.get("duration_ms_p50") is not None:
+            parts.append("p50 %s" % _ms(ee["duration_ms_p50"]))
+        lines.append("  EdgeEver             " + " · ".join(parts))
+        if ee.get("errors"):
+            lines.append("    EdgeEver-Fehler    " + " · ".join(
+                "%s %d" % item for item in sorted(ee["errors"].items())))
     if report["failures"]:
         lines.append("  Fehler               " + " · ".join(
             "%s %d" % item for item in sorted(report["failures"].items())))
@@ -619,10 +671,11 @@ def render(report) -> str:
             lines.append("    Verfügbarkeit     " + " · ".join(
                 "%s %d/%d" % (key, power["allowed"][key], count)
                 for key, count in sorted(power["available"].items())))
-    lines.append("  Quellen              Gate-Log %d · Voice-Log %d · Ask-Log %d · Records %d"
+    lines.append("  Quellen              Gate-Log %d · Voice-Log %d · Ask-Log %d · EdgeEver-Log %d · Records %d"
                  % (len(report["sources"]["gate_log"]),
                     len(report["sources"]["voice_log"]),
                     len(report["sources"].get("ask_log") or ()),
+                    len(report["sources"].get("edgeever_log") or ()),
                     report["sources"]["records"]))
     return "\n".join(lines)
 
@@ -658,7 +711,8 @@ def main(argv=None):
     report = summarize(gate_paths, voice_paths, session_records(state_dir),
                        cutoff=cutoff, url=gate_base_url(args.url),
                        labels_path=feedback_path(state_dir),
-                       ask_paths=[default_ask_log(state_dir)])
+                       ask_paths=[default_ask_log(state_dir)],
+                       edgeever_paths=[default_edgeever_log(state_dir)])
     report["power"] = power_summary(state_dir, cutoff)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2, default=str))

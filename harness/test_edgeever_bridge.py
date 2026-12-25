@@ -247,5 +247,18 @@ class EdgeEverBridgeTest(unittest.TestCase):
         self.assertNotIn("password", parsed)
 
 
+    def test_emit_edgeever_event_redacts_and_writes_0600(self):
+        from fluxibri.edgeever_bridge import emit_edgeever_event
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "edgeever-events.jsonl"
+            emit_edgeever_event("edgeever.export", ok=False, duration_ms=123.4, error_type="http_403", source="burst_swarm", log_path=log)
+            self.assertEqual(stat.S_IMODE(os.stat(log).st_mode), 0o600)
+            row = json.loads(log.read_text(encoding="utf-8").strip())
+            self.assertEqual(row["event"], "edgeever.export")
+            self.assertFalse(row["ok"])
+            self.assertEqual(row["duration_ms"], 123)
+            self.assertEqual(row["error_type"], "http_403")
+            self.assertEqual(row["source"], "burst_swarm")
+
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import time
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -450,6 +451,36 @@ class StatsTest(unittest.TestCase):
         self.assertIn("verify p50 3400 ms (rocm)", text)
         self.assertIn("Phantom-Zitate     1 Turns · 1 Nummern", text)
         self.assertIn("Ask-Werkzeuge      web_search 1", text)
+
+
+    def test_edgeever_telemetry_summarized_and_rendered(self):
+        ee_log = Path(self.tmp.name) / "edgeever-events.jsonl"
+        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        rows = [
+            {"ts": now, "event": "edgeever.status", "ok": True, "duration_ms": 18, "source": "cli"},
+            {"ts": now, "event": "edgeever.export", "ok": True, "duration_ms": 210, "source": "burst_swarm"},
+            {"ts": now, "event": "edgeever.export", "ok": False, "duration_ms": 95, "error_type": "http_403", "source": "burst_swarm"},
+            {"ts": now, "event": "edgeever.resolve", "ok": True, "duration_ms": 1400, "handled": 2, "source": "cli"},
+            {"ts": now, "event": "edgeever.login_copy", "ok": True, "source": "cli"},
+        ]
+        ee_log.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        report = stats.summarize([self.gate], [self.voice], RECORDS, edgeever_paths=[ee_log])
+        ee = report["edgeever"]
+        self.assertEqual(ee["events"], 5)
+        self.assertEqual(ee["exports_ok"], 1)
+        self.assertEqual(ee["exports_err"], 1)
+        self.assertEqual(ee["resolves_ok"], 1)
+        self.assertEqual(ee["comments_handled"], 2)
+        self.assertEqual(ee["status_checks"], 1)
+        self.assertEqual(ee["status_unreachable"], 0)
+        self.assertEqual(ee["login_copies"], 1)
+        self.assertEqual(ee["errors"], {"http_403": 1})
+        self.assertEqual(ee["duration_ms_p50"], 152.5)
+        rendered = stats.render(report)
+        self.assertIn("EdgeEver", rendered)
+        self.assertIn("Export 1/2", rendered)
+        self.assertIn("http_403 1", rendered)
+        self.assertIn("EdgeEver-Log 1", rendered)
 
 
 if __name__ == "__main__":

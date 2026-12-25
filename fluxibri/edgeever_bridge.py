@@ -12,6 +12,7 @@ silently overwriting each other's edits (all updates pass ``expectedRevision``).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ import platform
 import re
 import shutil
 import subprocess
+import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import urllib.error
 import urllib.parse
@@ -65,6 +67,67 @@ class NoteComment:
     bullet: str
     instruction: str
     raw_line: str
+
+
+def default_edgeever_log(state_dir: Optional[Path] = None) -> Path:
+    """Return the local JSONL telemetry path for EdgeEver bridge events."""
+    override = str(os.environ.get("FLUXIBRI_EDGEEVER_LOG") or "").strip()
+    if override:
+        return Path(override).expanduser()
+    base = Path(state_dir) if state_dir is not None else (Path.home() / ".fluxibri" / "state")
+    return base / "edgeever-events.jsonl"
+
+
+def _classify_error(error: BaseException) -> str:
+    msg = str(error or "")
+    match = re.search(r"\bHTTP\s+(\d{3})\b", msg)
+    if match:
+        return f"http_{match.group(1)}"
+    lower = msg.lower()
+    if "unreachable" in lower or "connection refused" in lower or "timed out" in lower:
+        return "unreachable"
+    if "powergate" in lower:
+        return "powergate_error"
+    if "expectedrevision" in lower or "revision" in lower or "conflict" in lower:
+        return "revision_conflict"
+    return type(error).__name__.lower()
+
+
+def emit_edgeever_event(
+    event: str,
+    *,
+    ok: bool,
+    duration_ms: Optional[float] = None,
+    error_type: str = "",
+    handled: Optional[int] = None,
+    source: str = "",
+    log_path: Optional[Path] = None,
+) -> None:
+    """Append one redacted EdgeEver telemetry event (never logs secrets or note text)."""
+    path = log_path or default_edgeever_log()
+    record: Dict[str, Any] = {
+        "ts": datetime.now(timezone.utc).isoformat(),
+        "event": str(event),
+        "ok": bool(ok),
+    }
+    if duration_ms is not None and duration_ms >= 0:
+        record["duration_ms"] = int(round(duration_ms))
+    if error_type:
+        record["error_type"] = str(error_type)[:64]
+    if handled is not None:
+        record["handled"] = int(handled)
+    if source:
+        record["source"] = str(source)[:32]
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND
+        fd = os.open(str(path), flags, 0o600)
+        try:
+            os.write(fd, (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8"))
+        finally:
+            os.close(fd)
+    except OSError:
+        return
 
 
 def _has_macos_keychain() -> bool:
@@ -682,7 +745,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "login_store": login_meta["store"],
             }))
             return 0
+        t0 = time.monotonic()
         reachable = check_health(cfg.base_url)
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        emit_edgeever_event(
+            "edgeever.status",
+            ok=reachable,
+            duration_ms=elapsed_ms,
+            error_type="" if reachable else "unreachable",
+            source="cli",
+        )
         print(json.dumps({
             "configured": True,
             "reachable": reachable,
@@ -706,12 +778,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.copy:
             creds = load_edgeever_login()
             if creds is None:
+                emit_edgeever_event("edgeever.login_copy", ok=False, error_type="login_missing", source="cli")
                 if args.json:
                     print(json.dumps({"ok": False, "has_login": False, "username": "", "store": "", "copied": False}))
                 else:
                     print("EdgeEver-Passwort konnte nicht aus dem Speicher gelesen werden.")
                 return 1
             copied = _copy_to_clipboard(creds[1])
+            emit_edgeever_event(
+                "edgeever.login_copy",
+                ok=copied,
+                error_type="" if copied else "clipboard_unavailable",
+                source="cli",
+            )
             if not copied and not args.json:
                 print("Zwischenablage nicht verfügbar. Nutze den Button „Login kopieren“ in Fluxibri.app.")
                 return 1
@@ -734,13 +813,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0 if (not args.copy or copied) else 1
 
     if cfg is None:
+        emit_edgeever_event("edgeever.resolve", ok=False, error_type="not_configured", source="cli")
         print(json.dumps({"ok": False, "error": "EdgeEver is not configured (~/.fluxibri/edgeever.json missing)."}))
         return 1
     memo_id = str(args.memo or "").strip() or _extract_memo_id(args.url)
     if not memo_id:
+        emit_edgeever_event("edgeever.resolve", ok=False, error_type="missing_memo_id", source="cli")
         print(json.dumps({"ok": False, "error": "No memo ID provided."}))
         return 2
     client = EdgeEverClient(cfg)
+    t0 = time.monotonic()
     try:
         result = process_note_comments(
             client,
@@ -749,9 +831,23 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 md, comment, gate_url=args.gate
             ),
         )
+        emit_edgeever_event(
+            "edgeever.resolve",
+            ok=True,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            handled=int(result.get("handled") or 0),
+            source="cli",
+        )
         print(json.dumps({"ok": True, **result}, ensure_ascii=False))
         return 0
     except EdgeEverError as error:
+        emit_edgeever_event(
+            "edgeever.resolve",
+            ok=False,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            error_type=_classify_error(error),
+            source="cli",
+        )
         print(json.dumps({"ok": False, "error": str(error)[:240]}, ensure_ascii=False))
         return 1
 

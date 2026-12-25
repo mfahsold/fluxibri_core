@@ -761,11 +761,17 @@ def export_to_edgeever(
     client: Any = None,
 ) -> Optional[Dict[str, Any]]:
     """Persist a burst-swarm answer into the optional EdgeEver notebook (fail-safe)."""
-    from fluxibri.edgeever_bridge import EdgeEverClient, EdgeEverError
+    from fluxibri.edgeever_bridge import (
+        EdgeEverClient,
+        EdgeEverError,
+        _classify_error,
+        emit_edgeever_event,
+    )
 
     active_client = client if client is not None else EdgeEverClient.from_env()
     if active_client is None:
         return None
+    t0 = time.monotonic()
     try:
         notebook_id = active_client.find_notebook_id()
         title = _note_title(question)
@@ -777,6 +783,12 @@ def export_to_edgeever(
             tags=("fluxibri", "burst-swarm"),
         )
         memo_id = str(memo.get("id") or "")
+        emit_edgeever_event(
+            "edgeever.export",
+            ok=True,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            source="burst_swarm",
+        )
         return {
             "id": memo_id,
             "title": str(memo.get("title") or title),
@@ -784,5 +796,12 @@ def export_to_edgeever(
             "notebook": active_client.config.notebook,
             "revision": int(memo.get("revision") or 1),
         }
-    except (EdgeEverError, OSError, ValueError):
+    except (EdgeEverError, OSError, ValueError) as error:
+        emit_edgeever_event(
+            "edgeever.export",
+            ok=False,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            error_type=_classify_error(error),
+            source="burst_swarm",
+        )
         return None
