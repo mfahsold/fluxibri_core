@@ -1,6 +1,6 @@
 ---
 title: Use the local voice and text assistant on a Mac
-description: Ask Fluxibri by voice or text, attach a file, find a saved note and queue a task for the next period of solar surplus.
+description: Ask Fluxibri by voice or text, attach a file, export documents locally, collaborate in EdgeEver side by side, and queue tasks for solar surplus.
 updated: 2026-12-25
 search:
   boost: 1.4
@@ -9,10 +9,11 @@ search:
 <div class="fx-page-hero">
   <div class="fx-eyebrow">Household Guide</div>
   <h1>Using Fluxibri <span>at home</span> — simply.</h1>
-  <p>Ask by voice or text, attach a photo or bill, find saved notes, and leave tasks for the next sunny hour — zero technical background needed.</p>
+  <p>Ask by voice or text, attach a photo or bill, export clean documents, work side by side in EdgeEver notebooks, and leave tasks for the next sunny hour — zero technical background needed.</p>
   <div class="fx-actions">
     <a class="fx-btn fx-btn-primary" href="#ask-questions">Ask Questions</a>
     <a class="fx-btn fx-btn-secondary" href="#talk-to-the-house">Talk to the House</a>
+    <a class="fx-btn fx-btn-secondary" href="#work-side-by-side-in-edgeever">EdgeEver Workspace</a>
     <a class="fx-btn fx-btn-secondary" href="#tasks-for-later">Tasks for Sunny Hours</a>
   </div>
 </div>
@@ -25,6 +26,8 @@ On the Mac, drag the Fluxibri title bar to move the window, close it with the re
 |---|---|
 | **Ask a quick question** | Click **Fluxibri** in the Mac menu bar or press `2` in the terminal menu. [Ask questions](#ask-questions) |
 | **Speak instead of typing** | Select **Start voice** or press Enter in the terminal menu. [Talk to the house](#talk-to-the-house) |
+| **Work in living notebooks (EdgeEver)** | Open **More → Workspace (EdgeEver)…** to dock EdgeEver side by side. [EdgeEver Workspace](#work-side-by-side-in-edgeever) |
+| **Export a note as DOCX, PDF, XLSX or diagram** | Ask Fluxibri to export any saved note locally (`~/.fluxibri/exports/`). [Export documents locally](#export-documents-locally) |
 | **Understand why the house is waiting** | Check the solar status bar at the top of the window or press `3`. [When something does not work](#when-something-does-not-work) |
 | **Leave a task for a sunny period** | Open **Tasks** or press `4`, then `n` in the terminal. [Tasks for later](#tasks-for-later) |
 | **Find something I saved** | Open **Conversations** (or press `v`) for chats and notes, or **Tasks** (`4`) for queued results. [Find a saved result](#find-a-saved-result) |
@@ -35,7 +38,7 @@ On the Mac, drag the Fluxibri title bar to move the window, close it with the re
 
 Fluxibri lets you use the computers in your home to answer questions, read documents, speak across rooms, and prepare research notes. In a home with solar panels, it checks whether there is enough spare power for each request. Speaking, answering a short question, and writing a long dossier need different power budgets — and your installation can allow small text questions on a battery buffer or during a low electricity tariff.
 
-Every model runs on your own devices. Saved conversations, reviewed memories, and household notes stay on your installation. Asking for current public information sends search terms only to configured search providers and fetches public pages when needed. [Vision & how Fluxibri works](vision.md)
+Every model runs on your own devices. Saved conversations, reviewed memories, household notes, and exports stay on your installation. Asking for current public information sends search terms only to configured search providers and fetches public pages when needed. [Vision & how Fluxibri works](vision.md)
 
 ## Installation
 
@@ -58,8 +61,9 @@ Choose **More → Getting started** in the Mac app (or `5` in the terminal menu)
 Open **Fluxibri** in the Mac menu bar, type your question, and press Enter. In **Ask**, your questions, answers, live worker telemetry, and voice transcripts appear in one scrollable conversation. In the terminal menu, choose `2`. For a first try, ask in German for three meal ideas using ingredients you have at home, or ask how much spare solar power the house has right now.
 
 - **Multi-line input:** Paste several lines into the terminal editor and press Enter once to submit them together (`Shift+Enter` or `Ctrl+J` adds a line break).
-- **Copy & Share:** Every message bubble in the Mac app has its own **Copy** and **Share** icon buttons — **Copy** preserves raw Markdown/LaTeX and verified source links, and **Share** opens the native macOS share sheet. In the terminal menu, `k` copies the latest reply with original line breaks.
-- **Length limits:** If a reply reaches its token grant ceiling, Fluxibri labels it explicitly as partial rather than truncating silently.
+- **Clear & copy controls:** Use `/clear`, `/new`, or `/reset` to start fresh. Every message bubble in the Mac app has its own **Copy** and **Share** icon buttons — **Copy** preserves raw Markdown/LaTeX and verified source links, and **Share** opens the native macOS share sheet. In the terminal menu, `k` copies the latest reply with original line breaks.
+- **Short confirmations:** If Fluxibri offers to save a note (for example in EdgeEver) and you reply *"ja gerne"*, Ask resolves that follow-up directly to the offered note tool instead of re-explaining the plan.
+- **Honest cold starts & length limits:** While an on-demand model wakes up, `Fluxibri.app` shows live loading state from `GET /channels -> active`. If a reply reaches its token grant ceiling, Fluxibri labels it explicitly as partial rather than truncating silently.
 
 ### Ask about a file
 
@@ -73,7 +77,26 @@ If a file sits outside approved folders, check **More → Diagnostics** or `flux
 
 ### Check a recommendation
 
-Ask for places to visit or current events — for example, which markets or exhibitions are open in Hamburg. Fluxibri includes numbered sources for venues, dates, and opening hours alongside relevant publisher media previews within a strict download budget. Click any source card to verify the original page, or ask for an answer *"ohne Websuche"* to keep the turn strictly local.
+Ask for places to visit or current events — for example, which markets or exhibitions are open in Hamburg. On long pages, `web_fetch` attaches a compact `smart_digest` outline so follow-up reads grab just the section you need. Fluxibri includes numbered sources alongside relevant publisher media previews within a strict download budget, and flags any unverified link explicitly (`find_unverified_urls`) instead of presenting guessed URLs as facts. Say *"ohne Websuche"* to keep a turn strictly local.
+
+### Export documents locally
+
+Turn any saved household note or structured data directly into a file under `~/.fluxibri/exports/` — no cloud upload and no extra model call needed. Supported formats via `document_export`:
+
+- **Documents:** `docx`, `odt`, `rtf`, `html`, `pdf`
+- **Tables:** `xlsx`, `csv`
+- **Diagrams:** `svg`, `drawio`
+
+### Work side by side in EdgeEver
+
+If the optional [EdgeEver workspace](install.md#optional-collaborative-workspace-edgeever) (`AGPL-3.0`, external Docker) is configured, open **More → Workspace (EdgeEver)…** in `Fluxibri.app`.
+
+- **Side-by-side docking:** EdgeEver opens neatly to the right of `Fluxibri` (10 px gap, sized to fit from 1280 px wide) with a **`⇄ Fluxibri`** button to snap both windows back together at any time.
+- **Toolbar controls:** **`⇄ Fluxibri`**, **`↻`** (reload), **`Login`** (copies your saved password from macOS Keychain — press `⌘V` to sign in), **`URL`**, **`↗`** (open in browser), and **`Kommentare`** (`⌘⇧R`).
+- **Light/Dark contrast & clean start:** The embedded view follows your macOS appearance with high-contrast styling, and `EDGE_EVER_LOCAL_DEMO_SEED=false` keeps new workspaces free of cluttered sample documents.
+- **Create or update notes from Ask:** Ask *"Kannst du mir eine Notiz für unsere Tour im EdgeEver-Workspace anlegen?"* — Fluxibri routes directly to the `large` tier with `workspace_list` / `workspace_read` / `workspace_write` (revision-safe via `expected_revision`).
+- **`@fluxibri` comments:** Add a checkbox line such as `- [ ] @fluxibri: kürze Tag 5 auf die Westküste` inside any note and click **Kommentare**. Because EdgeEver's SPA keeps the browser URL at `/`, Fluxibri scans the notebook automatically, applies the edit via Powergate, marks the line `- [x]`, and strips self-mentions so comments never trigger loops.
+- **Automatic media & dossier mirroring:** Checkpointed dossiers, MFLUX images, and validated 3D exports (preview + `.glb` + `source.py`) can mirror straight into your EdgeEver notebook.
 
 ### Open a 3D map
 
@@ -110,6 +133,8 @@ fluxibri photo --input original.png --style "a 1930s alpine travel poster" --out
 | What you saved | How to get back to it |
 |---|---|
 | **A household note** | Choose it from **Open note…** in the Mac app, or press `v` in the terminal menu, pick the conversation, and enter `/results`. |
+| **An EdgeEver notebook memo** | Open **More → Workspace (EdgeEver)…** in the Mac app, or ask *"Zeige meine EdgeEver-Notizen"*. |
+| **A local export (`docx`/`pdf`/`xlsx`/…)** | Check `~/.fluxibri/exports/` right after export. |
 | **An answer in a conversation** | Open **Conversations** in the Mac app (each bubble has **Copy** and **Share**), or press `v` and enter `/copy-message` in the terminal. |
 | **A background job left for later** | Open **Tasks** in the Mac app, or press `4` in the terminal and select the finished task number (`k` copies it). |
 
@@ -123,7 +148,7 @@ When text requests are admitted, ask Fluxibri to read a public page and save a s
 fluxibri "Lies https://www.deutsches-museum.de/museumsinsel/besuch/oeffnungszeiten und schreibe ein kurzes Dossier zum Museumsbesuch."
 ```
 
-Completed sections are checkpointed as Fluxibri writes. If energy drops mid-run, choose **Resume work** in **Conversations** (or press `r` in the terminal) to continue from the last saved section rather than starting over. [Research and writing across turns](operations.md#resume-research-and-writing-in-text-or-voice)
+Completed sections are checkpointed as Fluxibri writes. If energy drops mid-run, choose **Resume work** in **Conversations** (or press `r` in the terminal) to continue from the last saved section rather than starting over. You can inspect or tune dossier length and swarm mode (`auto` / `swarm` / `sequential`, up to 200,000 words / 256 sections) directly via Ask (`dossier_settings`). [Research and writing across turns](operations.md#resume-research-and-writing-in-text-or-voice)
 
 ---
 
@@ -146,7 +171,7 @@ fluxibri voice --resume           # continue the most recent session
 
 - **Do not run `make up` alongside installed services.** Installed services start automatically at login; `make up` is only for trying simulated loopback policy without an installation, and two processes cannot bind the same port.
 - **The demo plant lives a real solar day:** surplus during daylight, cloud dips, and honest refusals at night. Once the real inverter exporter is wired in, Powergate reports live household watts.
-- **Logs live in `~/Library/Logs/`:** check `powergate.log`, `fluxibri-sessiond.log`, `vision.log`, and `plant-sim.log` whenever `fluxibri doctor` flags an open question.
+- **Telemetry & logs:** Run `python3 scripts/stats.py --since 24h` for a combined, prompt-free summary across Gate, Voice, Ask, and EdgeEver logs (`~/.fluxibri/state/*.jsonl`). Service logs live in `~/Library/Logs/` (`powergate.log`, `fluxibri-sessiond.log`, `vision.log`, `plant-sim.log`).
 
 ## Tasks for later
 
@@ -176,7 +201,7 @@ fluxibri 3d status TASK_ID
 fluxibri 3d export TASK_ID model box.glb
 ```
 
-Reopen the task under **Tasks** to preview the render, export the `GLB` mesh or editable Sand3D source, or toggle local MCP sharing (`fluxibri 3d share TASK_ID`). [Operator 3D setup](operations.md#run-the-optional-3d-worker)
+Reopen the task under **Tasks** to preview the render, export the `GLB` mesh or editable Sand3D source, or toggle local MCP sharing (`fluxibri 3d share TASK_ID`). When EdgeEver is connected, published 3D tasks can also mirror preview, `.glb`, and `source.py` directly into your workspace. [Operator 3D setup](operations.md#run-the-optional-3d-worker)
 
 ## Review memories
 
@@ -260,6 +285,7 @@ Away from home, open **More → Settings → Network…** in the Mac app, choose
 |---|---|
 | **Voice has to wait, but text is available** | Ask by typing right away, or retry Voice after the suggested `Retry-After` interval. |
 | **Too little solar power for this task** | Queue text work under **Tasks** (`4` in the terminal). Queued 3D and Photo Booth cards show the exact reason and next check time. |
+| **EdgeEver shows sample notes or stays on `/`** | Fresh installs set `EDGE_EVER_LOCAL_DEMO_SEED=false`. Clicking **Kommentare** scans the whole notebook even when the SPA URL remains `/`. |
 | **The voice still sounds like the previous worker** | Stop Voice and start a fresh session (resumed sessions keep their initial speech workers). |
 | **Missing or outdated plant readings** | Check the inverter exporter connection — Powergate fails closed until fresh readings arrive. |
 | **A task stays queued on a bright day** | Verify the background batch threshold (`GET /power?class=background`) and ensure `fluxibri scheduler start` is running. |

@@ -1,9 +1,9 @@
 # Optional EdgeEver Collaborative Workspace (External Docker Service)
 
 Fluxibri can escalate complex, persistent, or collaborative answers (e.g. travel
-plans, project dossiers, burst-swarm research outputs) into a self-hosted
-[EdgeEver](https://github.com/tianma-if/edgeever) notebook over Streamable-HTTP
-MCP (`/mcp`).
+plans, project dossiers, burst-swarm research outputs, images, and 3D assets)
+into a self-hosted [EdgeEver](https://github.com/tianma-if/edgeever) notebook
+over Streamable-HTTP MCP (`/mcp`).
 
 > **License boundary:** EdgeEver is `AGPL-3.0`, whereas `fluxibri_core` is
 > `MIT`. EdgeEver runs strictly as a separate optional Docker container and is
@@ -43,15 +43,16 @@ What the installer does automatically:
 - Checks Linux kernel `>= 5.6`, free RAM, free disk space, and Docker Compose v2.
 - If Docker is missing on Linux, offers an explicit `--install-docker` option (never installs system packages silently).
 - Generates a strong random `EDGE_EVER_AUTH_PASSWORD` on first install and preserves existing `.env` files on re-runs.
-- Copies `compose.yaml` with `mem_limit: 512m` and bounded log rotation (`10m × 3`).
+- Copies `compose.yaml` with `mem_limit: 512m`, `EDGE_EVER_LOCAL_DEMO_SEED=false` (clean workspace without demo clutter), and bounded log rotation (`10m × 3`).
 - Starts EdgeEver, waits for `/api/health`, saves web-login credentials locally (**macOS Keychain** or `~/.fluxibri/edgeever.login.json` `0600` on Linux — never echoed to logs), and automatically creates the `Fluxibri Workspace` notebook plus a write-scoped MCP token in `~/.fluxibri/edgeever.json` (`0600`).
-- Inside **Fluxibri.app**, click **Login kopieren** in the Workspace toolbar to copy the saved password directly to the clipboard (`fluxibri workspace login --copy` on the CLI).
+- Inside **Fluxibri.app**, **More → Workspace (EdgeEver)…** docks right beside `Fluxibri` (10 px gap, Light/Dark contrast sync) with toolbar controls **`⇄ Fluxibri`**, **`↻`**, **`Login`** (copies the saved Keychain password), **`URL`**, **`↗`**, and **`Kommentare`** (`⌘⇧R`). On the CLI, run `fluxibri workspace login --copy`.
 
 ## 2. AI inference boundary (Powergate stays loopback-only)
 
-Fluxibri's own EdgeEver flows (burst-swarm exports, dossier mirroring, chat
-tools `workspace_list`/`workspace_read`/`workspace_write`, and `@fluxibri:`
-comment resolution) already talk to your local Powergate on `127.0.0.1:8091`.
+Fluxibri's own EdgeEver flows (burst-swarm exports, dossier/image/3D mirroring,
+chat tools `workspace_list`/`workspace_read`/`workspace_write`, and
+`@fluxibri:` comment resolution) already talk to your local Powergate on
+`127.0.0.1:8091`.
 
 By design, Powergate binds strictly to loopback (`127.0.0.1:8091`) — do **not**
 rebind it to `0.0.0.0` just to reach it from a separate Linux Docker host.
@@ -84,15 +85,15 @@ docker compose up -d
 docker compose ps
 ```
 
-> **Verified env var names (`v2.43.0`):** EdgeEver's Bun server reads
+> **Verified env var & MCP contract (`v2.43.0`):** EdgeEver's Bun server reads
 > `EDGE_EVER_AUTH_PASSWORD` and `EDGE_EVER_DATA_DIR` inside the container (not
-> `AUTH_PASSWORD` / `DATA_DIR`). Passing the wrong name triggers a startup
-> crash loop (`Authentication is not configured`). On a fresh Linux install,
-> `usermod -aG docker "$USER"` takes effect on the next SSH login;
-> `install_edgeever.py` falls back to `sudo -n docker compose up -d`
-> automatically.
+> `AUTH_PASSWORD` / `DATA_DIR`), and `EDGE_EVER_LOCAL_DEMO_SEED=false` keeps
+> new workspaces clean. Its MCP API writes `contentMarkdown` (not `content`).
+> On a fresh Linux install, `usermod -aG docker "$USER"` takes effect on the
+> next SSH login; `install_edgeever.py` falls back to `sudo -n docker compose
+> up -d` automatically.
 
-## 5. Collaborative `@fluxibri` comment workflow
+## 5. Collaborative `@fluxibri` comment workflow & telemetry
 
 EdgeEver does not expose native inline comment threads, so Fluxibri uses a
 revision-safe Markdown marker protocol inside workspace notes:
@@ -101,10 +102,17 @@ revision-safe Markdown marker protocol inside workspace notes:
 - [ ] @fluxibri: shorten day 5 and focus more on the west coast
 ```
 
-Running `process_note_comments()` (or clicking **Kommentare abarbeiten** in the
-desktop **More → Workspace (EdgeEver)…** window) reads the current note +
-revision, executes the requested update with `expectedRevision`, and marks
-handled items as `- [x] @fluxibri: ...`.
+Clicking **Kommentare** (`⌘⇧R`) in **More → Workspace (EdgeEver)…** (or
+running `process_note_comments()` / `process_notebook_comments()`) reads the
+note and revision, scans the full notebook whenever EdgeEver's SPA keeps
+`window.location` at `/`, runs Powergate with `expectedRevision`, strips
+self-mentions to prevent reply loops, and marks handled items as
+`- [x] @fluxibri: ...`.
+
+Redacted operational events (`edgeever.status`, `edgeever.export`,
+`edgeever.resolve`, `edgeever.search`, `edgeever.read`, `edgeever.login_copy` —
+never passwords, tokens, or note content) are logged with mode `0600` to
+`~/.fluxibri/state/edgeever-events.jsonl` and included in `python3 scripts/stats.py`.
 
 ## 6. Regular model selection hygiene
 

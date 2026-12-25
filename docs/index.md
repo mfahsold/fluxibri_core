@@ -29,12 +29,12 @@ updated: 2026-12-25
       <span class="fx-stat-label">Fail-closed privacy + URL guard</span>
     </div>
     <div class="fx-stat">
-      <span class="fx-stat-value fx-mint">19/24 · 9.46 s</span>
-      <span class="fx-stat-label">Live 6-way swarm (5.17&times; speedup)</span>
+      <span class="fx-stat-value fx-mint">17 Tools · 4 Skills</span>
+      <span class="fx-stat-label">9 export formats + EdgeEver MCP</span>
     </div>
     <div class="fx-stat">
-      <span class="fx-stat-value fx-coral">3.6–10.6 s Burst</span>
-      <span class="fx-stat-label">Cross-family verify (vs 145 s NPU)</span>
+      <span class="fx-stat-value fx-coral">19/24 · 9.46 s</span>
+      <span class="fx-stat-label">Live 6-way swarm (5.17&times; speedup)</span>
     </div>
     <div class="fx-stat">
       <span class="fx-stat-value">7 Lean 4 Suites</span>
@@ -47,13 +47,13 @@ updated: 2026-12-25
   <div class="fx-track-card fx-track-everyone">
     <div class="fx-track-kicker">Everyday Use</div>
     <div class="fx-track-title">At Home &amp; In the Studio</div>
-    <p>Follow the sun across rooms: Ask, Voice, honest verified research, optional living EdgeEver notebooks, images, pixel-art, and 3D.</p>
+    <p>Follow the sun across rooms: Ask, Voice, honest verified research, side-by-side EdgeEver notebooks, 9-format exports, images, pixel-art, and 3D.</p>
     <div class="fx-track-links"><a href="guide/">Household guide</a> · <a href="user-journey/">Examples</a> · <a href="vision/">Vision</a></div>
   </div>
   <div class="fx-track-card fx-track-tech">
     <div class="fx-track-kicker">Engineering</div>
     <div class="fx-track-title">Systems, Swarm &amp; Telemetry</div>
-    <p>Rust Powergate (<code>:8091</code>), non-waking <code>WarmProbe</code>, 3-stage burst swarm, upgraded <code>skill_eval.py</code>, prompt-free <code>ask.done</code> logs, and 7 Lean 4 proofs.</p>
+    <p>Rust Powergate (<code>:8091</code>), non-waking <code>WarmProbe</code>, 3-stage burst swarm, 4-log telemetry (<code>stats.py</code> incl. EdgeEver), and 7 Lean 4 proofs.</p>
     <div class="fx-track-links"><a href="architecture/">Architecture</a> · <a href="benchmarks/">Benchmarks</a> · <a href="models/">Models</a></div>
   </div>
 </div>
@@ -87,37 +87,37 @@ Cloud AI hides its electricity draw and sends private files to remote servers. T
 
 -   :material-chat-processing-outline:{ .lg .middle } **Ask, Photos &amp; Honest Answers**
 
-    Native **macOS menu-bar app** (live cold-start status, `/clear`, Markdown/LaTeX, Copy/Share) and CLI with `find_unverified_urls` link checks so guessed URLs are never passed off as facts.
+    Native **macOS menu-bar app** (live cold-start status, `/clear`, Markdown/LaTeX, Copy/Share) and CLI with `find_unverified_urls` link checks and write honesty guards.
 
     [Household guide](guide.md) · [Examples](user-journey.md)
 
--   :material-lightning-bolt-outline:{ .lg .middle } **Solar-Burst Research &amp; Living Notebooks**
+-   :material-notebook-edit-outline:{ .lg .middle } **Living EdgeEver Notebooks**
 
-    At `>= 500 W` surplus, complex public lookups run across heterogeneous workers (`draft -> cross-family verify -> synth`, **3.6–10.6 s**) and optionally export to **EdgeEver** MCP notebooks (`@fluxibri` comments, AGPL-isolated).
+    Optional `AGPL-3.0` Docker workspace docked **side by side** (`⇄ Fluxibri`) with Light/Dark sync, Keychain **Login**, SPA-safe **Kommentare** (`@fluxibri:`), and dossier/image/3D mirroring.
+
+    [Capabilities](features.md#8-harmonized-17-tool-catalog-solar-burst-swarm-edgeever-bridge-amp-telemetry)
+
+-   :material-lightning-bolt-outline:{ .lg .middle } **Solar-Burst Research &amp; Exports**
+
+    At `>= 500 W` surplus, public lookups run `draft -> cross-family verify -> synth` (**5.9 / 8.4 s** p50). Export notes straight to **`docx`, `odt`, `rtf`, `html`, `pdf`, `xlsx`, `csv`, `svg`, or `drawio`**.
 
     [Capabilities](features.md#3-text-vision-documents-research-dossiers-and-two-tier-memory)
 
 -   :material-microphone-outline:{ .lg .middle } **Fluxibri Voice**
 
-    Hands-free local ASR → LLM → TTS split cleanly across low-watt room nodes and fast home GPUs (`fluxibri voice`).
+    Hands-free local ASR → LLM → TTS split cleanly across low-watt room nodes and fast home GPUs (`fluxibri voice`) with shared workspace awareness.
 
     [Talk to the house](guide.md#talk-to-the-house)
 
--   :material-weather-sunny-alert:{ .lg .middle } **Solar Task Queue**
-
-    Queue research reports, receipt comparisons, memory reviews, or 3D builds to run automatically when rooftop surplus covers the job.
-
-    [Tasks for later](guide.md#tasks-for-later)
-
 -   :material-palette-outline:{ .lg .middle } **Images, Photo Booth &amp; Pixel-Art**
 
-    Generate/edit local images, snap `/cheese` portraits, and create print-ready 2048 px transparent RGBA pixel-art in under 0.5 s.
+    Generate/edit local images, snap `/cheese` portraits, mirror renders to EdgeEver, and create print-ready 2048 px RGBA pixel-art in **0.436 s**.
 
     [Media pipelines](pixelart-pipeline.md)
 
 -   :material-cube-scan:{ .lg .middle } **Validated 3D &amp; Offline Maps**
 
-    Export verified `.glb` 3D objects from an isolated Blender container (`fluxibri 3d`) and explore offline 3D maps (`fluxibri map`).
+    Export verified `.glb` 3D objects from isolated Blender (`fluxibri 3d`, **3.6 s**) — optionally mirrored with preview + `source.py` — and explore offline 3D maps (`fluxibri map`).
 
     [Make a 3D design](guide.md#make-a-3d-design)
 
@@ -126,7 +126,7 @@ Cloud AI hides its electricity draw and sends private files to remote servers. T
 !!! tip "Alongside tools you may already use"
 
     - **Home Assistant** switches physical appliances; **Fluxibri** governs *AI compute* from energy telemetry.
-    - **Ollama / `llama.cpp` / MLX** serve one node; **Fluxibri** adds solar admission, multi-host swarm routing, lazy standby proxies, honest URL guards, voice leases, and durable queues across them.
+    - **Ollama / `llama.cpp` / MLX** serve one node; **Fluxibri** adds solar admission, multi-host swarm routing, lazy standby proxies, 17 harmonized tools, honest URL guards, voice leases, and durable queues across them.
     - Read [Vision &amp; thesis](vision.md) and [When Your AI Follows the Sun](blog/solar-aware-local-ai.md).
 
 <div class="fx-section-break"></div>
@@ -135,12 +135,13 @@ Cloud AI hides its electricity draw and sends private files to remote servers. T
 
 ## Architecture &amp; Fleet
 
-### 1. Control Plane, Burst Swarm &amp; Telemetry
+### 1. Control Plane, 17 Tools &amp; 4-Log Telemetry
 
 - **Rust Powergate (`rust-gate/`, `:8091`):** Production `fluxibri-gate --production` (**6.1 MB peak RSS / ~1.3 MiB idle**, **3,768 rps** `/power`, fail-closed `503`/`429`), live cold-start `active` tracking in `GET /channels`, non-waking `WarmProbe` (**1.4 ms median**), and 100 % parity Python fallback (`powergate/`).
 - **Bare-Metal Rust Standby Proxy (`workers/on-demand-rust/`):** **0.6–1.7 MiB RSS** (macOS) and **0.44–0.55 MiB RSS** static `aarch64-unknown-linux-musl` (Linux arm64) with SSE/chunked streaming and idle process-group reaping.
-- **3-Stage Solar-Burst Swarm (`harness/burst_swarm.py`):** Runs `rocm` draft → cross-family `text:gemma-4-12B` verifier → `rocm` synth with `host_group` eviction guards, thread-safe parallel search (`SourceCollector`), and optional fail-safe EdgeEver export (`fluxibri/edgeever_bridge.py`).
-- **Prompt-Free Telemetry &amp; Upgraded Skill Eval:** `ask.py` logs zero-PII `ask.done` events (`fluxibri/routing_evidence.py`, opt-out `FLUXIBRI_ASK_LOG=0`) merged by `scripts/stats.py` (`served_channels`, p50 latency, swarm-burst runs, unverified-URL flags, workspace notes). `harness/skill_eval.py` rejects hallucinated URLs, adds best-effort `estimated_energy_wh` (never confused with metered `energy_wh: null`), and summarizes `with_skill` vs `without_skill` pass-rate deltas.
+- **17 Harmonized Tools &amp; 4 Skills (`fluxibri/tools.json`, `.agents/skills/`):** `60 s / 62 s` aligned timeouts, `smart_digest` sliced web reads, 9-format local `document_export`, `dossier_settings`, `system_status`, and Ask→EdgeEver `large` routing (`list -> read -> write`, modal note writes, and `"ja gerne"` follow-up confirmations).
+- **3-Stage Solar-Burst Swarm (`harness/burst_swarm.py`):** Runs `rocm` draft → cross-family `text:gemma-4-12B` verifier → `rocm` synth with `host_group` eviction guards, parallel `SourceCollector` searches, and optional fail-safe EdgeEver export.
+- **Prompt-Free Central Telemetry (`scripts/stats.py`):** Merges Gate, Voice, Ask `ask.done`, and redacted EdgeEver logs (`0600`, zero secrets or note content) alongside `harness/skill_eval.py` (`find_unverified_urls()`, `estimated_energy_wh`, `with_skill` vs. `without_skill` deltas).
 
 ### 2. Heterogeneous Native Silicon Workers
 
@@ -165,7 +166,7 @@ Cloud AI hides its electricity draw and sends private files to remote servers. T
 |---|---|
 | **Rust Powergate (`:8091`)** | **6.1 MB peak RSS**; `/power` **3,768 rps**, `/channels` **3,047 rps**, 0 errors |
 | **Rust `fluxibri-on-demand` Proxy** | **0.6–1.7 MiB RSS** (macOS) / **0.44–0.55 MiB** (static Linux arm64); `WarmProbe` **1.4 ms median** |
-| **3-Stage Solar-Burst Swarm** | `rocm` draft/synth **3.6–10.6 s** (vs **145.5 s** `t14s-npu:9b`), cross-family `text:gemma-4-12B` verifier |
+| **3-Stage Solar-Burst Swarm** | `rocm` draft/synth **5.9 / 8.4 s** p50 (vs **145.5 s** `t14s-npu:9b`); **5/5** verified, **15** sources |
 | **`fluxibri-server` — Uni-Merge 9B Q8_0** | **73.5 tok/s** decode / **3,038 tok/s** prefill; **18/24 (75 %)**, **0.52 s** p50, **0.0359 Wh/req** |
 | **Mac M2 Pro — MLX &amp; Metal** | Gemma 4 12B **22.9 tok/s** (0.37 s TTFT, 5.85 s vision); `SmolSwarm-9B` **26.3 tok/s** (0.13 s TTFT) |
 | **Jetson Orin Nano — Uni-Merge 2B Q8_0** | **36.1 tok/s** decode / **1,479 tok/s** prefill; **15/24 (63 %)**, **1.47 s** p50, **0.0081 Wh/req** |

@@ -1,7 +1,7 @@
 ---
 title: Install on Apple Silicon and add Linux workers
-description: Set up Fluxibri's local AI assistant on an Apple Silicon Mac. Add optional NVIDIA Jetson, Raspberry Pi 5 and ThinkPad T14s workers.
-updated: 2026-12-16
+description: Set up Fluxibri's local AI assistant on an Apple Silicon Mac. Add optional NVIDIA Jetson, Raspberry Pi 5, ThinkPad T14s workers, and optional EdgeEver notebooks.
+updated: 2026-12-25
 search:
   boost: 1.4
 ---
@@ -475,17 +475,18 @@ outside MIT-licensed `fluxibri_core`, connected only over HTTP/MCP
 
 ```bash
 fluxibri workspace install                       # guided setup: container, notebook, MCP token & login
-fluxibri workspace login --copy                  # copy saved password from Keychain (or click "Login kopieren" in Fluxibri.app)
+fluxibri workspace login --copy                  # copy saved password from Keychain (or click "Login" in Fluxibri.app)
 make install-edgeever DEVICE=fluxibri-server DRY=1
 make install-edgeever DEVICE=fluxibri-server INSTALL_DOCKER=1
 ```
 
-On a native Linux node (`fluxibri-server`, `x86_64`), measured idle RAM for
-`ghcr.io/tianma-if/edgeever:v2.43.0` (`self-hosted-bun` + SQLite) is
-**~62 MiB** under `mem_limit: 512m` — with **0 MiB Docker RAM** on the Mac.
-Docker Desktop on macOS spins up a persistent Linux VM that typically consumes
-**2–4+ GiB RAM** even when EdgeEver is idle. See
-[`deploy/optional/edgeever/README.md`](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/optional/edgeever/README.md).
+Defaults verified on `ghcr.io/tianma-if/edgeever:v2.43.0` (`self-hosted-bun` + SQLite):
+
+- **Clean start (`EDGE_EVER_LOCAL_DEMO_SEED=false`):** `deploy/optional/edgeever/compose.yaml` disables bundled demo notes so new workspaces start cleanly with `Fluxibri Workspace`.
+- **v2.43+ MCP contract:** Fluxibri uses `contentMarkdown` (not `content`), tracks revisions with `expected_revision`, and scans the notebook on **Kommentare** clicks even when EdgeEver's SPA keeps the URL at `/`.
+- **Desktop ergonomics:** **More → Workspace (EdgeEver)…** docks side by side beside `Fluxibri` (`⇄ Fluxibri`), syncs macOS Light/Dark contrast, and logs redacted metadata (`export`, `resolve`, `search`, `read`, `health`) to `~/.fluxibri/state/edgeever-events.jsonl` (`0600`) for `scripts/stats.py`.
+- **RAM footprint:** Measured idle RAM on a native Linux node (`fluxibri-server`, `x86_64`) is **~62 MiB** under `mem_limit: 512m` — with **0 MiB Docker RAM** on the Mac. Docker Desktop on macOS spins up a persistent Linux VM that typically consumes **2–4+ GiB RAM** even when EdgeEver is idle. See
+  [`deploy/optional/edgeever/README.md`](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/optional/edgeever/README.md).
 
 ## Clean uninstall and full reinstall
 
