@@ -109,7 +109,8 @@ def summarize_tool_finding(name: str, args: Optional[Mapping[str, Any]], output:
                            document_result: Any = None) -> str:
     """Summarize a completed tool result into one concise English status line."""
     raw = str(output or "")
-    if not raw or raw.startswith("werkzeug-fehler:"):
+    from .i18n import is_tool_error
+    if not raw or is_tool_error(raw):
         return ""
     body = raw.split(SOURCE_INSTRUCTIONS_SEPARATOR, 1)[0]
     params = args if isinstance(args, Mapping) else {}

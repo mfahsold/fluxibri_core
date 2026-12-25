@@ -545,7 +545,8 @@ def confirm_step(work: dict, tool: str, args: dict, output: str) -> dict:
     from .tools import safe_note_name
 
     steps = remaining_steps(work)
-    if not steps or steps[0] != tool or output.startswith("werkzeug-fehler:"):
+    from .i18n import is_tool_error
+    if not steps or steps[0] != tool or is_tool_error(output):
         raise ValueError("Der erwartete Arbeitsschritt wurde nicht bestätigt.")
     if tool in SOURCE_TOOLS:
         evidence = _read_source(output)

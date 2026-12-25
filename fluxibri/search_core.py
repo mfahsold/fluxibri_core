@@ -48,13 +48,21 @@ def tool_evidence_text(output: str) -> str:
     return output.split(SOURCE_INSTRUCTIONS_SEPARATOR, 1)[0]
 
 
+def no_read_source(*, locale: Optional[str] = None) -> str:
+    from .ui_strings import model_text
+    return model_text("search.tool_error.no_read_source", locale=locale)
+
+
 def read_source_block(output: str, *, max_chars: Optional[int] = None) -> str:
     """Keep the text of a successfully read page and its source address."""
+    from .i18n import SOURCE_HEADER_PREFIXES, is_source_error
+
     source = tool_evidence_text(output).split(SEARCH_PREVIEWS_SEPARATOR, 1)[0]
     header, _, body = source.strip()[:max_chars].partition("\n")
-    if not header.startswith("Quelle: "):
+    matched_prefix = next((p for p in SOURCE_HEADER_PREFIXES if header.startswith(p)), "")
+    if not matched_prefix:
         return ""
-    address = header.removeprefix("Quelle: ")
+    address = header[len(matched_prefix):]
     if any(char.isspace() for char in address):
         return ""
     try:
@@ -65,7 +73,7 @@ def read_source_block(output: str, *, max_chars: Optional[int] = None) -> str:
     except ValueError:
         return ""
     body = body.strip()
-    if not body or body.startswith(("Fehler:", "werkzeug-fehler:")):
+    if not body or is_source_error(body):
         return ""
     return header + "\n" + body
 

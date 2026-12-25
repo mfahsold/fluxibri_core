@@ -72,7 +72,8 @@ class ToolAccess:
             try:
                 args = prepare_step(work, name, args, durable=durable)
             except ValueError as error:
-                raise ValueError("werkzeug-fehler: " + str(error)) from error
+                from .i18n import wrap_tool_error
+                raise ValueError(wrap_tool_error(error)) from error
         _validate(name, args)
         if name in PRIVATE_RESULT_TOOLS:
             self.private_context = True

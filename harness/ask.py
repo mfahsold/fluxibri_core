@@ -779,12 +779,14 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     output = toolbox.run_tool(name, args, heard=task)
                 if name == "document_read" and named_document:
                     document_result = output
-                if output.startswith("werkzeug-fehler:"):
+                from fluxibri.i18n import is_tool_error, wrap_tool_error
+                if is_tool_error(output):
                     if name in WEB_READ_TOOLS:
                         source_failed = True
                     return output
                 if name == BROWSER_TOOL:
-                    browser_receipt = output.split("\nSichtbarer Seitentext:\n", 1)[0]
+                    sep = "\nVisible page text:\n" if "\nVisible page text:\n" in output else "\nSichtbarer Seitentext:\n"
+                    browser_receipt = output.split(sep, 1)[0]
                 if name == "document_read" and toolbox.document_result:
                     document_evidence = toolbox.document_result
                     confirmed_document = named_document
@@ -802,7 +804,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     try:
                         confirmed = confirm_step(work, name, args, output)
                     except ValueError as error:
-                        return "werkzeug-fehler: " + str(error)
+                        return wrap_tool_error(error)
                     if isinstance(confirmed, dict):
                         confirmed.pop("last_error", None)
                     if owner is not None:

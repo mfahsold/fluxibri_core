@@ -592,7 +592,7 @@ def extract(raw_path: str, pages_limit: int = 0, char_limit: int = 4000, *,
     located = [(label, value) for label, content in located
                if (value := re.sub(r"\n{3,}", "\n\n", content.strip()))]
     if not located:
-        raise DocumentError("werkzeug-fehler: Die Datei enthaelt keinen lesbaren Text.")
+        raise DocumentError(model_text("documents.tool_error.empty_text"))
     segments = _select_segments(located, char_limit, query)
     excerpt = "\n".join(segment["text"] for segment in segments)
     chars = sum(len(value) + 1 for _, value in located) - 1

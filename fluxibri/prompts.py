@@ -90,9 +90,9 @@ def _render_template(template: str,
         "date": day.strftime("%d.%m.%Y"),
         "year": str(day.year),
         "time": now.strftime("%H:%M"),
-        "weekday": _WEEKDAYS_DE[day.weekday()],
+        "weekday": model_text(f"time.weekday.{day.weekday()}"),
         "tomorrow_date": tomorrow.strftime("%d.%m.%Y"),
-        "tomorrow_weekday": _WEEKDAYS_DE[tomorrow.weekday()],
+        "tomorrow_weekday": model_text(f"time.weekday.{tomorrow.weekday()}"),
     }
     if variables:
         for key, value in variables.items():

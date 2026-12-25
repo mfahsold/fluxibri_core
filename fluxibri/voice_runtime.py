@@ -66,6 +66,12 @@ class VoiceRuntime:
         env["CHAIN_VOICE"] = str(self.profile["voice"].get("name", "DE-F"))
         env["CHAIN_ASR"] = str(self.profile["voice"].get("asr", "auto"))
         env["CHAIN_PERSONA"] = str(self.profile.get("persona", "default"))
+        i18n_cfg = self.profile.get("i18n")
+        if isinstance(i18n_cfg, dict):
+            if i18n_cfg.get("ui"):
+                env.setdefault("FLUXIBRI_UI_LOCALE", str(i18n_cfg["ui"]))
+            if i18n_cfg.get("household"):
+                env.setdefault("FLUXIBRI_HOUSEHOLD_LOCALE", str(i18n_cfg["household"]))
         env["FLUXIBRI_LOG_LEVEL"] = str(
             self.profile.get("logging", {}).get("level", "INFO"))
         if env["FLUXIBRI_LOG_LEVEL"] == "DEBUG":

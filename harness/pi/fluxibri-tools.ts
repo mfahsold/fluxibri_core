@@ -24,7 +24,7 @@ function addMessageText(message: any, text: string) {
 }
 
 function readPage(text: string) {
-  return /^Quelle: https?:\/\/\S+\n\s*\S/.test(text);
+  return /^(?:Quelle|Source): https?:\/\/\S+\n\s*\S/.test(text);
 }
 
 function synthesisMessages(messages: any[], publicEvidence: boolean) {

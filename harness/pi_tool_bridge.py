@@ -115,10 +115,12 @@ class PiToolBridge:
                     raise ValueError("private context flag must be a boolean")
                 result = self.call(name, args, heard, private_context)
                 text = str(result)
+                from fluxibri.i18n import is_tool_error, wrap_tool_error
                 response = {"result": text,
-                            "is_error": text.startswith("werkzeug-fehler:")}
+                            "is_error": is_tool_error(text)}
             except Exception as error:
-                response = {"result": "werkzeug-fehler: %s" % error,
+                from fluxibri.i18n import wrap_tool_error
+                response = {"result": wrap_tool_error(error),
                             "is_error": True}
             try:
                 encoded = json.dumps(response, ensure_ascii=False).encode("utf-8")

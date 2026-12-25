@@ -78,6 +78,7 @@ from fluxibri.model_output import has_tool_protocol
 from powergate.network import open_endpoint
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.presentation import format_answer_sources, is_short_draft, summarize_tool_finding
+from fluxibri.i18n import is_tool_error, wrap_tool_error
 from fluxibri.ui_strings import fail, model_text, speak, t
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (SMALL_ROUTE, answer_map_allowed, intent_text, note_append_requested,
@@ -1078,7 +1079,7 @@ class ChainServer(ToolIntent):
             result = self.toolbox.run_tool(name, args, heard=heard)
             if name == "document_read" and turn == self.current_turn_id:
                 self._turn_document_result = self.toolbox.document_result
-        if not result.startswith("werkzeug-fehler:"):
+        if not is_tool_error(result):
             finding = summarize_tool_finding(
                 name, args, result,
                 document_result=self._turn_document_result if name == "document_read" else None)
@@ -1491,11 +1492,11 @@ class ChainServer(ToolIntent):
             result = self.run_tool(name, args)
             if turn_id != self.current_turn_id:
                 return model_text("voice.turn_ended")
-            if work and not result.startswith("werkzeug-fehler:"):
+            if work and not is_tool_error(result):
                 try:
                     confirmed = confirm_step(work, name, args, result)
                 except ValueError as error:
-                    return "werkzeug-fehler: " + str(error)
+                    return wrap_tool_error(error)
                 if confirmed["note"]:
                     self._record_note_receipt(work, confirmed["note"])
                 else:
@@ -1505,7 +1506,7 @@ class ChainServer(ToolIntent):
                         obs.warning(logger, "work.checkpoint_failed",
                                     "work step could not be persisted", error=error.detail)
                         return model_text("voice.work_step_unsaved")
-        succeeded = not result.startswith("werkzeug-fehler:")
+        succeeded = not is_tool_error(result)
         if succeeded:
             self._successful_tools.add(name)
             if name == "power_status":
@@ -2045,8 +2046,8 @@ class ChainServer(ToolIntent):
                     self._private_tool_history = plan.access.private_context
                     web_was_used = web_was_used or (
                         name in WEB_READ_TOOLS
-                        and not result.startswith("werkzeug-fehler:"))
-                if forced and name == forced and not result.startswith("werkzeug-fehler:"):
+                        and not is_tool_error(result))
+                if forced and name == forced and not is_tool_error(result):
                     forced_ok = True
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
                                  "content": result})

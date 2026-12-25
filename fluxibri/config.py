@@ -52,6 +52,12 @@ DEFAULT_DOSSIER_CONFIG: Dict[str, Any] = {
     "swarm_model": "swarm",
 }
 
+DEFAULT_I18N_CONFIG: Dict[str, str] = {
+    "ui": "en",
+    "household": "de",
+}
+_LOCALE_TAG_RE = re.compile(r"^[a-z]{2}(?:-[A-Za-z0-9]{2,8})?$")
+
 DEFAULTS: Dict[str, Any] = {
     "schema": SCHEMA_VERSION,
     "default_profile": DEFAULT_PROFILE,
@@ -80,6 +86,7 @@ DEFAULTS: Dict[str, Any] = {
         "searxng_url": "",
     },
     "dossier": copy.deepcopy(DEFAULT_DOSSIER_CONFIG),
+    "i18n": copy.deepcopy(DEFAULT_I18N_CONFIG),
     "logging": {
         "level": "INFO",
     },
@@ -172,6 +179,48 @@ def default_memory_dir() -> Path:
 
 def default_prompts_dir() -> Path:
     return Path.home() / ".fluxibri" / "prompts"
+
+
+def default_locales_dir() -> Path:
+    return Path.home() / ".fluxibri" / "locales"
+
+
+def validate_locale_tag(value: Any, label: str) -> str:
+    if not isinstance(value, str) or not _LOCALE_TAG_RE.fullmatch(value.strip()):
+        raise ConfigError("%s must be an ISO/BCP-47 locale tag (e.g. en, de, fr)" % label)
+    return value.strip().lower()
+
+
+def validate_i18n_config(value: Mapping[str, Any]) -> Dict[str, str]:
+    raw = _mapping(value, "i18n")
+    _unknown_keys(raw, set(DEFAULT_I18N_CONFIG), "i18n")
+    merged = {**DEFAULT_I18N_CONFIG, **raw}
+    return {
+        "ui": validate_locale_tag(merged["ui"], "i18n.ui"),
+        "household": validate_locale_tag(merged["household"], "i18n.household"),
+    }
+
+
+def i18n_config(config: Optional[Mapping[str, Any]] = None,
+                *, path: Optional[Path] = None,
+                profile_name: Optional[str] = None) -> Dict[str, str]:
+    """Return validated UI and household locale settings."""
+    cfg: Optional[Mapping[str, Any]] = config
+    if cfg is None:
+        try:
+            cfg = load(path)
+        except ConfigError:
+            return copy.deepcopy(DEFAULT_I18N_CONFIG)
+    resolved = validate_i18n_config(cfg.get("i18n", {}) if isinstance(cfg, Mapping) else {})
+    profiles = cfg.get("profiles") if isinstance(cfg, Mapping) else None
+    if isinstance(profiles, Mapping):
+        chosen = profile_name or cfg.get("default_profile", DEFAULT_PROFILE)
+        prof = profiles.get(chosen)
+        if isinstance(prof, Mapping) and "language" in prof:
+            resolved["household"] = validate_locale_tag(
+                prof["language"], "profile %s.language" % chosen
+            )
+    return resolved
 
 
 def default_config() -> Dict[str, Any]:
@@ -407,7 +456,7 @@ def _private_worker_url(value: Any, label: str):
 def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -> None:
     config = _mapping(config, "configuration")
     _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "dossier",
-                           "logging", "model3d", "maps", "documents"},
+                           "i18n", "logging", "model3d", "maps", "documents"},
                   "configuration")
     if config.get("schema") != SCHEMA_VERSION or isinstance(config.get("schema"), bool):
         raise ConfigError("unsupported configuration schema")
@@ -428,8 +477,8 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
         if "persona" in profile and (not isinstance(profile["persona"], str)
                                       or not profile["persona"].strip()):
             raise ConfigError("profile %s: persona must be a non-empty string" % name)
-        if profile.get("language", "de") != "de":
-            raise ConfigError("profile %s: language is not a runtime selector; configure the persona instead" % name)
+        if "language" in profile:
+            validate_locale_tag(profile["language"], "profile %s: language" % name)
         voice = _mapping(profile.get("voice", {}), "profile %s.voice" % name)
         _unknown_keys(voice, {"name", "mode", "asr", "brain", "tts"},
                       "profile %s.voice" % name)
@@ -508,6 +557,8 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
             raise ConfigError("runtime.control_socket must be an absolute service path")
     if "dossier" in config:
         validate_dossier_config(config["dossier"])
+    if "i18n" in config:
+        validate_i18n_config(config["i18n"])
     logging = _mapping(config.get("logging", {}), "logging")
     _unknown_keys(logging, {"level"}, "logging")
     if logging.get("level") not in ("DEBUG", "INFO", "WARNING", "ERROR"):
@@ -591,6 +642,7 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
         "runtime": {key: copy.deepcopy(value) for key, value in
                     config.get("runtime", {}).items() if key != "control_socket"},
         "dossier": dossier_config(config),
+        "i18n": i18n_config(config, profile_name=name),
         "logging": copy.deepcopy(config.get("logging", {})),
     }
     if "documents" in config:
@@ -598,6 +650,7 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
     allowed = {
         "voice.name", "voice.mode", "voice.asr",
         "audio.input", "audio.output", "audio.buffer_ms", "audio.margin_ms",
+        "i18n.ui", "i18n.household",
     }
     if snapshot["voice"].get("asr") == "auto":
         # Legacy profile values used to say auto, but this runtime always chose
@@ -617,5 +670,6 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
                                    "audio": snapshot["audio"]}},
               "runtime": snapshot["runtime"],
               "dossier": snapshot["dossier"],
+              "i18n": snapshot["i18n"],
               "logging": snapshot["logging"]})
     return snapshot
