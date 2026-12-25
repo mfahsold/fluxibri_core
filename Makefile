@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         app config check-exporter up down \
-        install-jetson install-pi install-pi-worker install-t14s fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust
+        install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -87,7 +87,8 @@ install-jetson: ## Update the Jetson CUDA worker (optional HOST, KEY, DRY=1, RES
 install-pi: ## Update the Pi vision worker (optional HOST, KEY, DRY=1, RESTART=1)
 install-pi-worker: ## Update the second Pi's checkout (optional HOST, KEY, DRY=1)
 install-t14s: ## Update the T14s Hexagon worker (optional HOST, KEY, DRY=1, RESTART=1)
-install-jetson install-pi install-pi-worker install-t14s:
+install-fluxibri-server: ## Update the ROCm GPU server worker (optional HOST, KEY, DRY=1, RESTART=1)
+install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server:
 	bash scripts/install_remote.sh --device "$(@:install-%=%)" $(if $(HOST),--host "$(HOST)") \
 	  $(if $(KEY),--key "$(KEY)") $(if $(filter 1,$(DRY)),--dry-run) $(if $(filter 1,$(DIRTY)),--allow-dirty) \
 	  $(if $(filter 1,$(RESTART)),--restart)
@@ -208,7 +209,7 @@ verify: verify-local verify-voice voice-client ## Full checkout verification on 
 
 release: verify-local rust-gate on-demand-rust ## Verify, build, push, and roll out to all configured nodes
 	git push origin HEAD
-	@for dev in jetson pi pi-worker t14s; do \
+	@for dev in jetson pi pi-worker t14s fluxibri-server; do \
 	  make install-$$dev RESTART=1 || echo "unreachable: $$dev"; \
 	done
 	make release-audit

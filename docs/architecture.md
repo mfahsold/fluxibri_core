@@ -501,6 +501,7 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `8085` | Pi 5 | tiny-voca-de (TTS for saved sessions and rollback) |
 | `8086` | Pi 5 | vosk ASR |
 | `8087` | T14s (Snapdragon) | on-demand Hexagon NPU 3-HTP (`qwen3.5-4b`) |
+| `8088` | ROCm server | on-demand RDNA3 ROCm GPU (`gemma-4-12b` Q8_0, 20 GiB VRAM) |
 | `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`qwen4-35b-a3b`, stopped at boot) |
 | `8092` | T14s (Snapdragon) | SearXNG metasearch (self-hosted search door, JSON API) |
 | `8098` | T14s (Snapdragon) | on-demand Hexagon NPU 4-HTP (`qwen3.5-9b`, 4 virtual HTP sessions) |
@@ -522,6 +523,7 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `18082` | Pi 5 loopback | on-demand native `fluxibri-ax-vision` AX650 backend behind the `:8082` proxy |
 | `18085` | Pi 5 loopback | on-demand tiny-voca-de TTS backend behind the `:8085` proxy |
 | `18087` | T14s loopback | on-demand Hexagon NPU backend behind the `:8087` proxy |
+| `18088` | ROCm server loopback | on-demand llama.cpp ROCm backend behind the `:8088` proxy |
 | `18089` | T14s loopback | on-demand Qwen4 CPU backend behind the `:8089` proxy |
 | `18096` | T14s loopback | on-demand Dust backend behind the `:8096` proxy |
 | `18098` | T14s loopback | on-demand Qwen 3.5 9B 4-HTP multi-session NPU backend behind the `:8098` proxy |
