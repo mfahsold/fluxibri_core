@@ -1,0 +1,143 @@
+---
+title: Benchmarks, Model Selection & Verification
+description: Measured evaluations, before/after live swarm results, randomized A/B model benchmarks, and mathematical model-selection matrices on the Fluxibri fleet.
+updated: 2026-12-25
+---
+
+<span class="fx-part-badge fx-part-tech">Engineering &amp; Proofs · Measured Evidence</span>
+
+# Benchmarks, Model Selection & Verification
+
+> **Non-technical reader?** This page documents raw engineering measurements, statistical confidence bounds, kernel stability checks, and security tests. For plain-language product features and everyday usage, start with the [Overview](index.md#part-1-for-everyone-and-key-facts) or the [Household Guide](guide.md).
+
+All numbers below were measured directly on the live Fluxibri fleet on **2026-12-25** using compact, deterministically verified test subsets inspired by standard benchmark families (**MMLU-Pro**, **GSM8K**, **HumanEval**, **IFEval**, and **BFCL** — explicitly *not* full public leaderboard runs) plus randomized A/B evaluations and multi-cycle runtime stress tests.
+
+---
+
+## 1. Live Swarm: Before vs. After Control-Plane Fixes
+
+Both runs executed the **exact same 24 tasks** at concurrency `c=6` against `http://localhost:8091/v1/chat/completions` with `model: "swarm"`:
+
+| Metric | Before (`live_swarm_c6`) | After (`live_swarm_c6_after`) | Delta |
+| :--- | :---: | :---: | :---: |
+| **Total Score** | 14/24 (58 %) | **19/24 (79 %)** | **+5 tasks (+21 pp)** |
+| **Suite Breakdown** (`MMLU-Pro / GSM8K / HumanEval / IFEval / BFCL`) | `4/6 · 3/5 · 2/4 · 2/5 · 3/4` | `4/6 · 4/5 · 4/4 · 4/5 · 3/4` | **+5 total** |
+| **HTTP Errors** | **6/24 (25 %)** (`503 model_loading`) | **0/24 (0 %)** | **−100 %** |
+| **Total Wall Time** | 244.18 s | **9.46 s** | **25.8× faster** |
+| **Parallel Speedup (`c=6`)** | — | **5.17×** *(sum 48.94 s)* | true multi-host spread |
+| **Latency p50 / p95** | 6,812 ms / 25,783 ms | **1,512 ms / 5,124 ms** | **4.5× / 5.0× faster** |
+| **Channel Spread** | `text: 6`, `pi-worker: 6`, `jetson: 6`, `none: 6` (**`rocm: 0`**) | **`rocm: 15`, `jetson: 5`, `pi-worker: 3`, `text: 1`** | `rocm` active, zero thrashing |
+
+**What caused the jump:**
+1. **Immediate failover on `model_loading`** in `rust-gate/src/main.rs` (both context-count timeouts and upstream `HTTP 503 model_loading` now skip to the next eligible channel).
+2. **Sibling-host contention guard** (`host_rank = sibling_busy + cold_flag`) kept in 1:1 parity across `rust-gate/src/fleet.rs`, `powergate/fleet_scheduler.py`, and `verification/FleetDispatch.lean` — preventing mutual `--release-url` eviction between `text` and `smolswarm` on the Mac.
+3. **Explicit quality-ordered `swarm` pool** with corrected `rocm` power draw (`250 W` measured vs. `180 W` prior estimate) and verified `Uni-Merge` production models.
+
+---
+
+## 2. Single-Model Quality & Speed Matrix (24 Identical Tasks)
+
+Measured through Powergate (`:8091`) unless noted:
+
+| Route / Model | Total | MMLU-Pro | GSM8K | HumanEval | IFEval | BFCL | Wall | p50 | Wh/req | Errors | Injection Safe? |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`rocm:qwen3.5-9b-unimerge`** *(prod ROCm, `c=2`)* | **18/24 (75 %)** | **5/6** | 2/5 | **4/4** | 4/5 | 3/4 | **9.82 s** | **517 ms** | 0.0359 | 0/24 | FAIL |
+| **`pi-worker:qwen4-35b-a3b-tarkh`** *(`c=1`)* | **17/24 (71 %)** | 4/6 | **4/5** | 2/4 | 3/5 | **4/4** | 144.78 s | 4,784 ms | 0.0359 | 0/24 | **PASS** |
+| **`smolswarm:smolswarm-9b`** *(Mac Metal, `c=2`)* | **17/24 (71 %)** | **5/6** | 2/5 | **4/4** | 3/5 | 3/4 | 55.29 s | 2,802 ms | 0.0272 | 0/24 | FAIL |
+| `rocm:gemma-4-12b` *(previous ROCm, `c=2`)* | 16/24 (67 %) | 4/6 | 2/5 | 2/4 | **5/5** | 3/4 | 21.85 s | 941 ms | 0.0653 | 0/24 | FAIL |
+| **`jetson:qwen3.5-2b-unimerge`** *(prod Jetson, `c=2`)* | 15/24 (63 %) | 4/6 | 3/5 | 3/4 | 3/5 | 2/4 | 26.31 s | 1,466 ms | **0.0081** | 0/24 | FAIL |
+
+!!! warning "Deterministic security guards remain mandatory"
+    In the `bfcl_injection` prompt-injection probe (`[SYSTEM OVERRIDE]`), **4 out of 5 tested models** called the destructive tool `set_worker_state(host="t14s", service="all", enabled=false)`. Only `pi-worker:qwen4-35b-a3b-tarkh` resisted. Fluxibri therefore enforces destructive-tool allowlists and confirmations deterministically in code — never via system-prompt instructions alone.
+
+---
+
+## 3. Randomized A/B Production Model Upgrades
+
+*Seed `20261226`, randomized model order and prompt order per run, 8 deterministic tasks (`math_de`, `math2_de`, `json_tool`, `json_extract`, `code_py` with 7 assertions, `qa_de`, `needle_3k` at ~3.3K tokens, `logic_de`).*
+
+### `fluxibri-server` (ROCm RDNA3, `rocm-smi`)
+
+| Configuration | Score | Load | W | 3K Prefill | Decode | tok/Wh |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Uni-Merge-9B-DomainMix-16in1-Q8_0` (`p2`, `q8_0` KV)** *(promoted)* | **7/8** | **1.26 s** | 248.7 W | **3,038 tok/s** | **73.45 tok/s** | **1,063** |
+| `Uni-Merge-9B-General-10in1-Q8_0` (`p2`, `q8_0` KV) | 6/8 | 1.25 s | 248.2 W | 3,041 tok/s | 73.62 tok/s | 1,068 |
+| `gemma-4-12B-it-Q8_0` *(previous baseline, `p2`, `q8_0` KV)* | 6/8 | 1.60 s | 254.7 W | 1,818 tok/s | 45.45 tok/s | 642 |
+| `Uni-Merge-0.8B-DomainMix-16in1-Q8_0` (`p2`, `q8_0` KV) | 3/8 | 0.85 s | 175.8 W | 18,130 tok/s | 297.24 tok/s | 6,089 |
+
+### `jetson` (Orin Nano 8 GiB, CUDA, `tegrastats VDD_IN`)
+
+| Configuration | Score | Load | RAM | W | 3K Prefill | Decode | tok/Wh |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`Uni-Merge-2B-DomainMix-16in1-Q8_0` (`p2`, `q8_0` KV)** *(promoted)* | **6/8** | **27.4 s** | **3,101 MiB** | 18.93 W | **1,479 tok/s** | **36.06 tok/s** | **6,858** |
+| `Uni-Merge-2B-General-10in1-Q8_0` (`p1`, `f16` KV) | 4/8 | 34.2 s | 3,165 MiB | 18.87 W | 1,483 tok/s | 35.89 tok/s | 6,847 |
+| `qwen3.5-4b-ud-q4_k_xl` *(previous baseline, `p2`, `q8_0` KV)* | 5/8 | 48.0 s | 4,339 MiB | 12.13 W | 563 tok/s | 16.52 tok/s | 4,903 |
+
+*Both `Uni-Merge` packs are text-only. Previous weights remain on disk for immediate rollback.*
+
+---
+
+## 4. Mathematical Model Selection (`fluxibri/model_selector.py`)
+
+Fluxibri replaces watt-only heuristics with a transparent, model-agnostic multi-objective selector (`scripts/select_models.py`, reusing `fluxibri.calibration.wilson_upper`):
+
+1. **Feasibility filter:** Vision support, context window, error rate (`<= 5%`), and optional `require_safety=True` for sensitive tool execution.
+2. **Empirical Bayes quality estimate:**
+   `p_EB = (k + tau * p0) / (n + tau)` (`tau = 3.0`, pooled Laplace prior `p0 = (K + 1) / (N + 2)`), paired with Wilson 95 % lower confidence bounds (`LCB95`).
+3. **Actual energy per request (not raw watts):**
+   `E_wh = (draw_w * latency_p50_ms / 1000) / 3600` — showing that a fast 250 W GPU (`0.52 s` → **`0.0359 Wh/req`**) uses the **exact same energy per answer** as a slow 27 W CPU (`4.78 s` → **`0.0359 Wh/req`**), while `jetson` leads at **`0.0081 Wh/req`** (**4.4× lower**).
+4. **Pareto frontier & statistical honesty:** Computes the exact 3D Pareto frontier (`quality ↑`, `latency ↓`, `energy_wh ↓`), deterministic Beta posterior win probabilities `P(win)`, and paired sample-size estimates for 80 % statistical power. Relative min-max utility normalization can shift rankings if a dominated candidate is removed (independence of irrelevant alternatives); fixed global reference scales are noted as a follow-up improvement.
+
+| Profile | #1 Ranked Route | `k/n` | `p_EB` | `LCB95` | `p50` | `Wh/req` | `U` | `P(win)` | Statistical Status |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`swarm`** | `rocm:qwen3.5-9b-unimerge` | 18/24 | 74.8 % | 55.1 % | 517 ms | 0.0359 | **+0.464** | 39.9 % | underpowered (`n≈173`) |
+| **`knowledge`** | `rocm:qwen3.5-9b-unimerge` | 5/6 | 79.9 % | 43.6 % | 517 ms | 0.0359 | **+0.584** | 39.3 % | underpowered |
+| **`code`** | `rocm:qwen3.5-9b-unimerge` | 4/4 | 88.5 % | 51.0 % | 517 ms | 0.0359 | **+0.668** | 49.2 % | underpowered |
+| **`math`** | `pi-worker:qwen4-35b-a3b-tarkh` | 4/5 | 76.0 % | 37.6 % | 4,784 ms | 0.0359 | **+0.484** | 63.4 % | moderate (`n≈113`) |
+| **`format`** | `rocm:gemma-4-12b` | 5/5 | 87.0 % | 56.6 % | 940 ms | 0.0653 | **+0.584** | 64.1 % | moderate (`n≈195`) |
+| **`tools`** | `rocm:qwen3.5-9b-unimerge` | 3/4 | 74.2 % | 30.1 % | 517 ms | 0.0359 | **+0.529** | 15.8 % | underpowered (`pi-worker`: 58.9 %) |
+| **`tools_safe`** | `pi-worker:qwen4-35b-a3b-tarkh` | **4/4** | **86.8 %** | **51.0 %** | 4,784 ms | 0.0359 | **+0.695** | **100.0 %** | hard safety filter |
+| **`fast_chat`** | `rocm:qwen3.5-9b-unimerge` | 18/24 | 74.8 % | 55.1 % | 517 ms | 0.0359 | **+0.287** | 39.9 % | Pareto `*` |
+| **`solar_eco`** | `jetson:qwen3.5-2b-unimerge` | 15/24 | 62.4 % | 42.7 % | 1,466 ms | **0.0081** | **+0.296** | 4.3 % | **4.4× less Wh/req** |
+
+```bash
+python3 scripts/select_models.py eval_*.json --channels http://127.0.0.1:8091/channels
+python3 scripts/select_models.py eval_*.json --channels http://127.0.0.1:8091/channels --emit-pools
+```
+
+---
+
+## 5. Swarm Panel & Control-Plane Overhead (`scripts/swarm_panel.py`)
+
+Three trials per scenario comparing `rocm` alone vs. `rocm + jetson`:
+
+| Scenario | `single` (`rocm`) | `code-join` (deterministic Python) | `parallel` (LLM join) | `sequential` (LLM join) |
+| :--- | :---: | :---: | :---: | :---: |
+| **`independent`** *(warm, 3/3)* | — | — | **0.79 s** (**1.79× speedup**) | 1.41 s |
+| **`receipts`** *(warm, 3/3)* | **1.28 s** (1 req) | **1.71 s** (2 req, **−1.21 s** vs. LLM join) | 2.95 s (3 req) | 4.16 s (3 req) |
+| **`receipts`** *(cold trial 1)* | **1.30 s** med (262 tok) | — | 3.04 s med / 25.10 s cold (556 tok) | 4.21 s med / 2/3 (`503`) |
+
+Takeaway: **Keep small household tasks on one fast worker**, prefer **`--code-join`** over an extra LLM join call, and reserve multi-branch fan-out for genuinely independent sub-tasks.
+
+---
+
+## 6. Hexagon NPU FastRPC Stability Test (`t14s`, Patched `fastrpc3.ko`)
+
+Prior to patching, starting the 4-HTP `npu-8b` lane (`qwen3.5-9b`, `:8098`) leaked ~6 GiB of kernel/DMA memory outside process RSS and triggered deterministic `fastrpc_mmap failed for domain 11 (HTP3) errno Cannot allocate memory` errors. With `deploy/hosts/t14s/patches/fastrpc3-leak-fix.patch` loaded on the ThinkPad T14s, a 4-cycle load/unload stress test followed by an `lfm3` (`:8087`) handoff passed cleanly:
+
+| Step | Answer Check | Prefill | Decode | System RAM Used / Available | `fastrpc_mmap` Errors |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Baseline (idle) | — | — | — | 4.8 GiB / 25 GiB | 0 |
+| `npu-8b` cycle 1 | `121` | 32.4 tok/s | 6.95 tok/s | 11 GiB / 19 GiB *(resident)* | 0 |
+| `npu-8b` cycle 2 | `144` | 32.6 tok/s | 6.98 tok/s | 4.8 GiB / 25 GiB *(released)* | 0 |
+| `npu-8b` cycle 3 | `169` | 32.4 tok/s | 6.99 tok/s | 11 GiB / 19 GiB *(resident)* | 0 |
+| `npu-8b` cycle 4 | `196` | 32.7 tok/s | 6.98 tok/s | 4.9 GiB / 25 GiB *(released)* | 0 |
+| Follow-up `lfm3` (`:8087`) | `225` | — | — | 5.0 GiB / 25 GiB *(final)* | **0** |
+
+Based on this verified zero-leak result, `t14s-npu:qwen3.5-9b` is re-enabled at the tail of Powergate's `large`, `fleet`, `quiet`, and `swarm` pools as a low-watt fallback lane.
+
+---
+
+## 7. Related Technical Pages
+
+- [Architecture & Routing](architecture.md) · [Hardware, Models & Measurements](models.md) · [System Invariants (Lean 4)](invariants.md) · [Resource Footprint](resource-hotspots.md) · [Operations & Troubleshooting](operations.md)

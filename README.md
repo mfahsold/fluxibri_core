@@ -27,7 +27,7 @@ Fluxibri turns the computers in your home into one private, solar-aware AI assis
 | Choose Your Path | Start Here |
 |---|---|
 | **For everyone & households** *(no coding background needed)* | [Part 1: Plain-Language Overview](#part-1-for-everyone-and-key-facts) · [Household Guide](docs/guide.md) · [Everyday Examples](docs/user-journey.md) · [Vision](docs/vision.md) |
-| **For engineers & integrators** *(architecture, APIs, proofs, benchmarks)* | [Part 2: Technical Architecture](#part-2-deep-technical-architecture) · [Architecture](docs/architecture.md) · [Models & Selector](docs/models.md) · [API Contract](docs/harness-contract.md) |
+| **For engineers & integrators** *(architecture, APIs, proofs, benchmarks)* | [Part 2: Technical Architecture](#part-2-deep-technical-architecture) · [Architecture](docs/architecture.md) · [Benchmarks](docs/benchmarks.md) · [Models](docs/models.md) · [API Contract](docs/harness-contract.md) |
 
 ![Fluxibri — Solar-Aware Local AI Overview](docs/assets/blog/fluxibri-vision-hero.png)
 
@@ -149,12 +149,12 @@ Measured on the live six-node fleet (ROCm RX 7900 XT server, Apple M2 Pro 16 GB,
 | **`fluxibri-server` — Uni-Merge 9B DomainMix Q8_0 (ROCm 7.2.4)** | **73.5 tok/s** decode / **3,038 tok/s** 3K prefill; **18/24 (75 %)** eval, **0.52 s** p50, **0.0359 Wh/req**; **~6 W** idle / **249 W** burst |
 | **Mac M2 Pro — MLX & Metal (`16 GiB`)** | Gemma 4 12B MLX **22.9 tok/s** (**0.37 s** warm TTFT, **5.85 s** vision); `SmolSwarm-9B` Metal **26.3 tok/s** (**0.13 s** warm TTFT) |
 | **Jetson Orin Nano — Uni-Merge 2B DomainMix Q8_0 (CUDA)** | **36.1 tok/s** decode / **1,479 tok/s** 3K prefill; **15/24 (63 %)** eval, **1.47 s** p50, **0.0081 Wh/req**, **3.1 GiB** RAM |
-| **ThinkPad T14s — Hexagon HTP v73 NPU & CPU** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**); `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**); `qwen4-35b-a3b` CPU MoE (**12.9 tok/s** warm baseline; **4.0 tok/s** cold-mmap under swarm) |
+| **ThinkPad T14s — Hexagon HTP v73 NPU & CPU** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**); `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**; 4-cycle `fastrpc3.ko` fix: **6.95–6.99 tok/s**, 0 leaks); `qwen4-35b-a3b` CPU MoE (**12.9 tok/s** warm baseline; **4.0 tok/s** cold-mmap under swarm) |
 | **Raspberry Pi 5 — Edge I/O & Tarkh v2.4.1 Worker** | AX8850 vision **0.75 s** (**5 W**, `528 KiB` Rust RSS); sanoTTS **0.524 s**; Vosk ASR **1.22 s**; dedicated `pi-worker` Tarkh v2.4.1 `Qwen4-35B-A3B` **9.7 tok/s** warm (**0.26 s** TTFT, DFlash2 burst **19.2 tok/s**) |
 | **Live Swarm (`model: "swarm"`, `c=6`, 24 tasks)** | **19/24 (79 %)** in **9.46 s** (**5.17× speedup**, p50 **1.51 s**, **0/24 errors**; routed `rocm: 15`, `jetson: 5`, `pi-worker: 3`, `text: 1`) |
 | **Local Media & 3D Pipelines (Mac)** | PxlTshirt 128 px → 2048² RGB + RGBA cutout **0.436 s**; MFLUX 1024² **52.7 s**; isolated Sand3D GLB + PNG render **3.6 s** |
 
-Full test conditions and hardware profiles: [docs/models.md](docs/models.md) · [docs/resource-hotspots.md](docs/resource-hotspots.md).
+Full benchmark methodology, before/after live swarm tables, randomized A/B model evaluations, `t14s` FastRPC stability results, and mathematical model selection: [docs/benchmarks.md](docs/benchmarks.md) · [docs/models.md](docs/models.md) · [docs/resource-hotspots.md](docs/resource-hotspots.md).
 
 ### Try the Energy Policy Without Models
 

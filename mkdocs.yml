@@ -65,6 +65,7 @@ nav:
       - Unsloth MLX, training & artifacts: unsloth-workflow.md
   - Engineering & Proofs:
       - Architecture & routing: architecture.md
+      - Benchmarks & model selection: benchmarks.md
       - Energy signals & policy: power-signals.md
       - Hardware, models & measurements: models.md
       - Resource footprint & tuning: resource-hotspots.md

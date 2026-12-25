@@ -54,7 +54,7 @@ updated: 2026-12-25
     <div class="fx-track-kicker">Track B · For Engineers &amp; Integrators</div>
     <div class="fx-track-title">Systems, Silicon &amp; Formal Proofs</div>
     <p>Rust Powergate (<code>:8091</code>), non-waking <code>WarmProbe</code>, native ROCm/MLX/CUDA/Hexagon/AX8850 workers, evidence-based routing, 7 Lean 4 suites, and open APIs.</p>
-    <div class="fx-track-links"><a href="#part-2-deep-technical-architecture">Jump to Part 2</a> · <a href="architecture/">Architecture</a> · <a href="models/">Measurements</a></div>
+    <div class="fx-track-links"><a href="#part-2-deep-technical-architecture">Jump to Part 2</a> · <a href="architecture/">Architecture</a> · <a href="benchmarks/">Benchmarks</a> · <a href="models/">Models</a></div>
   </div>
 </div>
 
@@ -200,12 +200,12 @@ Every core policy and state machine is formally proved in Lean 4 (`verification/
 | **`fluxibri-server` — Uni-Merge 9B DomainMix Q8_0 (ROCm 7.2.4)** | **73.5 tok/s** decode / **3,038 tok/s** 3K prefill; **18/24 (75 %)** eval, **0.52 s** p50, **0.0359 Wh/req**; **~6 W** idle / **249 W** burst |
 | **Mac M2 Pro — MLX & Metal (`16 GiB`)** | Gemma 4 12B MLX **22.9 tok/s** (**0.37 s** warm TTFT, **5.85 s** vision); `SmolSwarm-9B` Metal **26.3 tok/s** (**0.13 s** warm TTFT) |
 | **Jetson Orin Nano — Uni-Merge 2B DomainMix Q8_0 (CUDA)** | **36.1 tok/s** decode / **1,479 tok/s** 3K prefill; **15/24 (63 %)** eval, **1.47 s** p50, **0.0081 Wh/req**, **3.1 GiB** RAM |
-| **ThinkPad T14s — Hexagon NPU & ARM64 MoE** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**); `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**); `qwen4-35b-a3b` CPU MoE (**12.9 tok/s** warm baseline; **4.0 tok/s** cold-mmap under swarm) |
+| **ThinkPad T14s — Hexagon NPU & ARM64 MoE** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**); `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**; 4-cycle `fastrpc3.ko` fix: **6.95–6.99 tok/s**, 0 leaks); `qwen4-35b-a3b` CPU MoE (**12.9 tok/s** warm baseline; **4.0 tok/s** cold-mmap under swarm) |
 | **Raspberry Pi 5 — Edge I/O & Tarkh v2.4.1 Worker** | AX8850 vision **0.75 s** (**5 W**, `528 KiB` Rust RSS); sanoTTS **0.524 s**; Vosk ASR **1.22 s**; dedicated `pi-worker` Tarkh v2.4.1 `Qwen4-35B-A3B` **9.7 tok/s** warm (**0.26 s** TTFT, DFlash2 burst **19.2 tok/s**) |
 | **Live Swarm (`model: "swarm"`, `c=6`, 24 tasks)** | **19/24 (79 %)** in **9.46 s** (**5.17× speedup**, p50 **1.51 s**, **0/24 errors**; routed `rocm: 15`, `jetson: 5`, `pi-worker: 3`, `text: 1`) |
 | **Mac Media & 3D Pipelines** | PxlTshirt 128 px → 2048² RGB + RGBA cutout **0.436 s**; MFLUX 1024² **52.7 s**; Sand3D GLB + PNG **3.6 s** |
 
-Full benchmark methodology and per-host conditions: [Hardware, models & measurements](models.md).
+Full benchmark methodology, before/after live swarm tables, randomized A/B model upgrades, `t14s` FastRPC stability verification, and Empirical Bayes / Pareto model selection (`fluxibri/model_selector.py`): [Benchmarks & model selection](benchmarks.md) · [Hardware, models & measurements](models.md).
 
 ## Try the energy policy without models
 
