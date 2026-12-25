@@ -378,6 +378,22 @@ class BackendFailureTest(unittest.TestCase):
                 os.environ["FLUXIBRI_ON_DEMAND_PYTHON"] = "1"
                 self.assertIsNone(native_binary())
 
+    def test_native_binary_skips_self_and_python_fallback_copy(self):
+        from workers.on_demand import native_binary
+
+        with tempfile.TemporaryDirectory() as directory:
+            installed_self = Path(directory) / "fluxibri-on-demand"
+            installed_self.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            installed_self.chmod(0o755)
+            sibling = Path(directory) / "on_demand.py"
+            sibling.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            sibling.chmod(0o755)
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("FLUXIBRI_ON_DEMAND_PYTHON", None)
+                os.environ.pop("FLUXIBRI_ON_DEMAND_BIN", None)
+                self.assertIsNone(native_binary(installed_self))
+                self.assertIsNone(native_binary(sibling))
+
     def test_protocol_error_is_timestamped_redacted_and_next_request_works(self):
         from http.server import ThreadingHTTPServer
         from workers.on_demand import Handler

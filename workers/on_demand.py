@@ -54,15 +54,27 @@ def native_binary(script_path=None):
     here = Path(script_path or __file__).resolve()
     candidates = []
     if override:
-        candidates.append(Path(override))
-    candidates.append(here.with_name("fluxibri-on-demand"))
+        candidates.append((Path(override), True))
+    candidates.append((here.with_name("fluxibri-on-demand"), False))
     if len(here.parents) > 1:
-        candidates.append(
-            here.parents[1] / "build" / "cargo.noindex" / "release" / "fluxibri-on-demand"
-        )
-    for candidate in candidates:
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return candidate
+        candidates.append((
+            here.parents[1] / "build" / "cargo.noindex" / "release" / "fluxibri-on-demand",
+            False,
+        ))
+    for candidate, explicit in candidates:
+        if not (candidate.is_file() and os.access(candidate, os.X_OK)):
+            continue
+        try:
+            if candidate.resolve() == here:
+                continue
+            if not explicit:
+                with candidate.open("rb") as handle:
+                    first_line = handle.readline(128)
+                if first_line.startswith(b"#!") and b"python" in first_line.lower():
+                    continue
+        except OSError:
+            continue
+        return candidate
     return None
 
 
