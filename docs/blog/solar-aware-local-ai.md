@@ -5,7 +5,7 @@ updated: 2026-12-25
 social_image: "assets/blog/fluxibri-vision-hero.png"
 social_image_width: 1600
 social_image_height: 900
-social_image_alt: "Fluxibri architecture overview showing solar telemetry and open clients feeding Powergate (:8091), routing to Mac MLX, Jetson CUDA, Snapdragon Hexagon NPU, and Raspberry Pi 5 workers."
+social_image_alt: "Fluxibri 6-node architecture overview showing solar telemetry and open clients feeding Powergate (:8091), routing to ROCm RX 7900 XT GPU server, Mac M2 Pro MLX/Metal, Jetson Orin Nano CUDA, ThinkPad T14s Hexagon NPU/CPU, and dual Raspberry Pi 5 nodes."
 ---
 
 # When Your AI Follows the Sun: Building a Local, Solar-Aware Inference Fleet
@@ -18,7 +18,7 @@ Most AI software assumes two things that stop being true the moment you run mode
 
 In a cloud data center, every prompt hits an always-on rack that hides its wattage behind a per-token invoice. At home — especially in a solar-powered household — neither energy nor compute is flat. At 08:00, rooftop photovoltaics might barely cover morning coffee and a 20-watt edge model. At 12:30, the roof is exporting over a kilowatt of free surplus — enough to wake a 12-billion-parameter multimodal workstation model or a 35-billion-parameter MoE worker, synthesize speech across the living room, render pixel art or Blender 3D assets, and chew through a queued research dossier. By 21:00, solar production is zero, the household battery is guarding overnight baseload, and batch compute should wait for sunrise.
 
-And the computers in a real home or studio are never identical blades. You might have an Apple Silicon Mac on your desk, an NVIDIA Jetson tucked near a shelf, a Snapdragon laptop whose Hexagon NPU sips single-digit watts, and Raspberry Pi 5 boards handling microphones, speakers, camera vision, and speculative MoE inference.
+And the computers in a real home or studio are never identical blades. You might have a Radeon RX 7900 XT desktop server waiting in 6 W idle for burst workloads, an Apple Silicon Mac on your desk, an NVIDIA Jetson tucked near a shelf, a Snapdragon laptop whose Hexagon NPU sips low watts, and dual Raspberry Pi 5 boards handling microphones, speakers, camera vision, and speculative MoE inference.
 
 **Fluxibri** exists to turn that uneven solar power and mixed hardware into **one predictable, auditable local contract**.
 
@@ -53,10 +53,12 @@ flowchart LR
     Solar["Solar + Battery Meter\n(/energy JSON)"] --> Gate["Powergate :8091\n(Rust Authority)"]
     Client["Client / Voice / Swarm\n(OpenAI HTTP, ACP, MCP)"] --> Gate
     Gate -->|"1. Energy & Wh Ledger"| Policy["Interactive vs.\nBackground Policy"]
-    Policy -->|"2. Lean 4 Scheduler\n+ Read-Only WarmProbe"| Mac["Mac M2 Pro (MLX)\nGemma 4 12B + MFLUX"]
+    Policy -->|"2. Burst Q8_0 (45.8 tok/s)"| Rocm["fluxibri-server (ROCm 7.2.4)\nRX 7900 XT 20 GiB · Gemma 4 12B"]
+    Policy -->|"MLX + Metal + Media"| Mac["Mac M2 Pro (16 GiB)\nGemma 4 12B + SmolSwarm-9B + MFLUX"]
     Policy -->|"Low-draw / Fast stream"| Jetson["Jetson Orin Nano (CUDA)\nQwen 3.5 4B (2x 16K)"]
     Policy -->|"Hexagon NPU / 35B MoE"| T14s["ThinkPad T14s\nQwen 3.5 4B & 9B / Qwen4 35B"]
-    Policy -->|"Split Audio, Vision & Tarkh"| Pi["Raspberry Pi 5 Nodes\nAX8850 NPU + ASR/TTS + Tarkh"]
+    Policy -->|"5 W Vision + Room Audio"| Pi["Raspberry Pi 5 (Edge I/O)\nAX8850 NPU + Vosk + sanoTTS"]
+    Policy -->|"Dedicated ARM64 MoE"| PiW["Raspberry Pi 5 (Worker)\nTarkh v2.4.1 Qwen4-35B-A3B"]
     Policy -.->|"Deficit or Stale Telemetry"| Refuse["Explicit 503 / 429\nReason + Retry-After"]
 ```
 
@@ -87,10 +89,12 @@ Because Powergate enforces contracts at the HTTP seam rather than forcing every 
 
 | Node & Accelerator | Runtime | Reference Workloads | Measured Highlight |
 |---|---|---|---|
-| **Apple Silicon Mac** (M2 Pro 16 GB) | Unsloth Core MLX + MFLUX | Unified `gemma-4-12B-it-4bit` text + vision (`:8090`), MFLUX image generation/edits (`:8094`), Photo Booth | **0.61 s** first stream token; **5.85 s** vision turn; **6.1 MB** Rust gate RSS |
-| **NVIDIA Jetson Orin Nano Super** (8 GB) | CUDA `llama-server` | `Qwen 3.5 4B` (`UD-Q4_K_XL`, `:8080`, two 16K context slots), low-latency voice brain & native tool calls | **15.4–17.7 tok/s** warm decode; **58.8 tok/s** prefill; 0 swap |
-| **ThinkPad T14s** (Snapdragon X Elite 32 GB) | Hexagon HTP v73 NPU + Oryon CPU | `Qwen 3.5 4B` 3-HTP (`:8087`), `Qwen 3.5 9B` 4-HTP (`:8098`), `Qwen4-35B-A3B AD-IQ2-Quality-v3` CPU (`:8089`), Dust 3D source | **11.1 / 6.84 tok/s** dual-lane NPU; **12.86 tok/s** 35B MoE (**85.75 %** top-1 vs BF16) |
-| **Raspberry Pi 5** (Vision + Audio + 16 GB Tarkh) | Native Rust AXCL + CPU audio + Tarkh v2.4.1 | `fluxibri-ax-vision` YOLOv5s / MobileNetV2 (`:8082`), Vosk ASR (`:8086`), `sanoTTS` / Phonon (`:8186` / `:8185`), `Qwen4-35B-A3B` + DFlash2 (`:8191`) | **528 KiB** idle vision RSS (**0.73 s** median); **0.524 s** `sanoTTS`; **9.1–18.3 tok/s** 35B MoE at 27 W |
+| **`fluxibri-server`** (Ryzen 7 7800X3D + RX 7900 XT 20 GiB) | ROCm 7.2.4 `llama-server` (`gfx1100`) | Full `gemma-4-12B-it-Q8_0` (`:8088`, two 16K `q8_0` KV slots) for high-throughput burst chat, coding & swarm | **45.8 tok/s** decode; **286.5 tok/s** cold prefill; **94 ms** warm TTFT; **~6 W** idle / **212.8 W** avg GPU (**46 °C** edge) |
+| **Apple Silicon Mac** (M2 Pro 16 GiB) | Unsloth Core MLX + Metal + MFLUX | Unified `gemma-4-12B-it-4bit` text + vision (`:8090`), `SmolSwarm-9B` (`:8095`), MFLUX edits (`:8094`), Photo Booth | **22.9 tok/s** MLX (**0.37 s** warm TTFT, **5.85 s** vision); **26.3 tok/s** `SmolSwarm-9B` Metal (**0.13 s** TTFT) |
+| **NVIDIA Jetson Orin Nano Super** (8 GiB) | CUDA `llama-server` | `Qwen 3.5 4B` (`UD-Q4_K_XL`, `:8080`, two 16K slots), low-latency voice brain & native tool calls | **17.8 tok/s** warm decode; **85.1 tok/s** prefill; **0.43 s** warm TTFT; 0 swap |
+| **ThinkPad T14s** (Snapdragon X Elite 32 GiB) | Hexagon HTP v73 NPU + Oryon CPU | `Qwen 3.5 4B` 3-HTP (`:8087`), `Qwen 3.5 9B` 4-HTP (`:8098`), `Qwen4-35B-A3B AD-IQ2-Quality-v3` CPU (`:8089`), Dust 9B (`:8096`) | **11.0 / 6.8 tok/s** NPU baselines; **12.9 tok/s** warm 35B MoE (**4.0 tok/s** cold-mmap under swarm) |
+| **Raspberry Pi 5 — Edge I/O** | Native Rust AXCL + CPU audio | `fluxibri-ax-vision` YOLOv5s / MobileNetV2 (`:8082`), Vosk ASR (`:8086`), `sanoTTS` / Phonon (`:8186` / `:8185`) | **528 KiB** idle vision RSS (**0.75 s** median, **5 W**); **0.524 s** `sanoTTS`; **1.22 s** Vosk ASR |
+| **Raspberry Pi 5 — Dedicated Worker** (16 GiB) | Tarkh v2.4.1 ARM64 | Standalone `Qwen4-35B-A3B` + DFlash2 (`:8191`, isolated from room voice) | **9.7 tok/s** warm (**0.26 s** TTFT, DFlash2 burst **19.2 tok/s**) at ~27 W |
 | **Local Creative & 3D Workers** | Composable pipelines + isolated Docker | High-detail PxlTshirt pixel-art & RGBA cutouts (`:8096`), offline Blender Sand3D GLB/PNG export (`:8097`) | **0.436 s** 2048×2048 pixel-art + cutout; **3.6 s** locked-down GLB render |
 
 ![Measured fleet performance and Rust control-plane footprint](../assets/blog/fluxibri-fleet-benchmarks.png)

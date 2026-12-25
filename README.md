@@ -101,10 +101,12 @@ Every worker speaks a uniform HTTP contract (`/healthz`, `/v1/models`, `/v1/chat
 
 | Node | Silicon & Runtime | Production Role |
 |---|---|---|
-| **Workstation (Apple Silicon Mac)** | Unsloth Core MLX (`workers/unsloth-text/`), MFLUX (`:8094`), XPixel (`:8096`), isolated Docker Sand3D/Blender (`:8097`) | Unified Gemma 4 12B text + vision (`:8090`), local image generation/editing, composable 128–2048 px pixel-art & RGBA cutouts, validated GLB 3D export, `fluxibri-sessiond`, and Powergate `:8091` |
+| **GPU Server (`fluxibri-server`)** | ROCm 7.2.4 `llama.cpp` (`gfx1100`, `deploy/hosts/fluxibri-server/`) | High-throughput burst node: Ryzen 7 7800X3D + Radeon RX 7900 XT (20 GiB VRAM), full `gemma-4-12B-it-Q8_0` (`:8088`, two 16K `q8_0` KV slots, ~6 W GPU idle) |
+| **Workstation (Apple Silicon Mac)** | Unsloth Core MLX (`workers/unsloth-text/`), Metal `llama.cpp` (`:8095`), MFLUX (`:8094`), XPixel (`:8096`), isolated Docker Sand3D/Blender (`:8097`) | Unified Gemma 4 12B text + vision (`:8090`), `SmolSwarm-9B` (`:8095`), local image/print generation & RGBA cutouts, validated GLB 3D export, `fluxibri-sessiond`, and Powergate `:8091` |
 | **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` (`deploy/hosts/jetson/`) | Low-watt fast 4B text, voice brain & tool calling (Unsloth Qwen 3.5 4B `UD-Q4_K_XL` GGUF, `:8080`, two 16K slots, 20 W budget) |
-| **ThinkPad T14s Gen 6 (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + Oryon ARM64 CPU `llama.cpp` (`deploy/hosts/t14s/`) | Ultra-efficient 15 W NPU text (`qwen3.5-4b` 3-HTP `:8087`, `qwen3.5-9b` 4-HTP `:8098`) and on-demand `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) MoE reasoning (`:8089`) |
-| **Raspberry Pi 5** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio (`deploy/hosts/pi5/`) | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`), and Tarkh v2.4.1 `Qwen4-35B-A3B` DFlash2 CPU text (`:8191`) |
+| **ThinkPad T14s Gen 6 (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + Oryon ARM64 CPU `llama.cpp` (`deploy/hosts/t14s/`) | Ultra-efficient 15 W NPU text (`qwen3.5-4b` 3-HTP `:8087`, `qwen3.5-9b` 4-HTP `:8098`), `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) MoE (`:8089`) & Dust 9B (`:8096`) with idle sibling release handoff |
+| **Raspberry Pi 5 (Edge I/O)** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio (`deploy/hosts/pi5/`) | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), and adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`) |
+| **Raspberry Pi 5 (Dedicated Worker)** | Tarkh v2.4.1 ARM64 (`deploy/hosts/pi5-worker/`) | Standalone 16 GiB Cortex-A76 speculative MoE node running `Qwen4-35B-A3B` + DFlash2 (`:8191`, ~27 W burst, isolated from voice I/O) |
 
 ### 3. Formal Verification with Lean 4 (`verification/`)
 
@@ -126,7 +128,7 @@ Critical admission, scheduling, and state-transition invariants are specified an
 
 ### 5. Measured Production Benchmarks
 
-Measured on the reference four-node fleet (Apple M2 Pro 16 GB, Jetson Orin Nano Super, Snapdragon X Elite T14s, Raspberry Pi 5; simulated solar plant; competing resident workers unloaded on 16 GB workstation):
+Measured on the live six-node fleet (ROCm RX 7900 XT server, Apple M2 Pro 16 GB, Jetson Orin Nano Super, Snapdragon X Elite T14s, dual Raspberry Pi 5; simulated solar plant; competing resident workers unloaded on 16 GB workstation; refreshed 2026-12-25):
 
 ![Measured fleet and Rust control-plane benchmarks](docs/assets/blog/fluxibri-fleet-benchmarks.png)
 
@@ -134,10 +136,12 @@ Measured on the reference four-node fleet (Apple M2 Pro 16 GB, Jetson Orin Nano 
 |---|---|
 | **Rust Powergate (`fluxibri-gate`, `:8091`)** | **6.1 MB peak RSS** (vs 26.1 MB Python); `/power` **3,768 rps**, `/channels` **3,047 rps** (50 req / 4 concurrent, 0 errors) |
 | **Rust Standby Proxy (`fluxibri-on-demand`)** | **0.6–1.7 MiB idle RSS** on macOS arm64 (vs 19.3 MiB Python); **0.44–0.55 MiB RSS** static musl on Linux arm64; 50-call `WarmProbe` burst **1.4 ms median**, 0 false wakes |
-| **Mac M2 Pro — Gemma 4 12B (Unsloth MLX)** | Cold load **11.8 s**; warm TTFT **0.61 s**; multimodal vision **5.85 s**; 4,798-token context **23.97 s** |
-| **Jetson Orin Nano — Qwen 3.5 4B (CUDA)** | **58.8 tok/s** prefill / **15.4 tok/s** decode (`UD-Q4_K_XL`, two 16K slots, ~920 MiB free unified RAM) |
-| **ThinkPad T14s — Hexagon HTP v73 NPU & CPU** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**) + `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**) + `qwen4-35b-a3b` (`AD-IQ2-Quality-v3`) CPU MoE (**12.9 tok/s**) |
-| **Raspberry Pi 5 — Vision, Voice & Tarkh v2.4.1** | AX8850 vision **0.75 s** (**5 W**, `528 KiB` Rust worker RSS); Tarkh v2.4.1 `Qwen4-35B-A3B` **8.8–9.1 tok/s** (burst **19.2 tok/s** DFlash2); sanoTTS **0.524 s**; Vosk ASR **1.22 s** |
+| **`fluxibri-server` — Gemma 4 12B Q8_0 (ROCm 7.2.4)** | **45.8 tok/s** decode / **286.5 tok/s** cold prefill; warm TTFT **94 ms**; **13.16 GiB / 20 GiB** VRAM; **~6 W** idle / **212.8 W** avg GPU (**46 °C** edge) |
+| **Mac M2 Pro — MLX & Metal (`16 GiB`)** | Gemma 4 12B MLX **22.9 tok/s** (**0.37 s** warm TTFT, **5.85 s** vision); `SmolSwarm-9B` Metal **26.3 tok/s** (**0.13 s** warm TTFT) |
+| **Jetson Orin Nano — Qwen 3.5 4B (CUDA)** | **17.8 tok/s** warm decode / **85.1 tok/s** prefill (`UD-Q4_K_XL`, two 16K slots, **0.43 s** warm TTFT) |
+| **ThinkPad T14s — Hexagon HTP v73 NPU & CPU** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**); `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**); `qwen4-35b-a3b` CPU MoE (**12.9 tok/s** warm baseline; **4.0 tok/s** cold-mmap under swarm) |
+| **Raspberry Pi 5 — Edge I/O & Tarkh v2.4.1 Worker** | AX8850 vision **0.75 s** (**5 W**, `528 KiB` Rust RSS); sanoTTS **0.524 s**; Vosk ASR **1.22 s**; dedicated `pi-worker` Tarkh v2.4.1 `Qwen4-35B-A3B` **9.7 tok/s** warm (**0.26 s** TTFT, DFlash2 burst **19.2 tok/s**) |
+| **5-Host Concurrent Swarm (`model: "swarm"`)** | 5 parallel requests routed simultaneously across `rocm` (**45.8 tok/s**), `mac` (**19.4 tok/s**), `jetson` (**17.6 tok/s**), `pi-worker` (**9.7 tok/s**), and `t14s-cpu` (**4.0 tok/s**) — **0 errors**, **100 % physical-host spread** |
 | **Local Media & 3D Pipelines (Mac)** | PxlTshirt 128 px → 2048² RGB + RGBA cutout **0.436 s**; MFLUX 1024² **52.7 s**; isolated Sand3D GLB + PNG render **3.6 s** |
 
 Full test conditions and hardware profiles: [docs/models.md](docs/models.md) · [docs/resource-hotspots.md](docs/resource-hotspots.md).
@@ -176,7 +180,7 @@ make release-audit # Verify deployed commit stamps across all configured remote 
 | `harness/` | Interactive `ask.py`, two-tier household memory, solar background scheduler, and multi-agent Git-worktree swarm |
 | `voice/`, `app/`, `clients/control/`, `bridges/` | Split ASR→LLM→TTS runtime, native macOS menu-bar app, Rust socket/MCP client, ACP editor bridge, and browser handoff |
 | `verification/` | Lean 4 specifications, formal proofs, and Python/Lean parity verifiers |
-| `deploy/`, `scripts/` | Declarative host profiles (`workstation`, `jetson`, `t14s`, `pi5`), idempotent installers, brand asset generator, doctor, and Unsloth tooling |
+| `deploy/`, `scripts/` | Declarative host profiles (`workstation`, `fluxibri-server`, `jetson`, `t14s`, `pi5`, `pi5-worker`), idempotent installers, brand asset generator, doctor, and Unsloth tooling |
 | `docs/`, `mkdocs.yml` | GitHub Pages documentation site (MkDocs Material), guides, architecture, and ADR log ([docs/decisions.md](docs/decisions.md)) |
 | `archive/` | Retired legacy components and superseded working papers (never imported by the production runtime) |
 

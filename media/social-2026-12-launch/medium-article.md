@@ -17,7 +17,7 @@
 
 ### Why local AI needs an energy and hardware contract — not a silent cloud fallback or a lowest-common-denominator cluster.
 
-*(Upload image: `docs/assets/blog/fluxibri-vision-hero.png` — Caption: "Fluxibri routes OpenAI, voice, media, and multi-agent requests through Powergate (:8091), matching live solar surplus against native Mac MLX, Jetson CUDA, Snapdragon Hexagon NPU, and Raspberry Pi 5 workers.")*
+*(Upload image: `docs/assets/blog/fluxibri-vision-hero.png` — Caption: "Fluxibri routes OpenAI, voice, media, and multi-agent requests through Powergate (:8091), matching live solar surplus against 6 native nodes: RX 7900 XT ROCm, Mac M2 Pro MLX/Metal, ThinkPad T14s Hexagon NPU, Jetson Orin Nano CUDA, and dual Raspberry Pi 5 boards.")*
 
 Most AI software assumes two things that stop being true the moment you run models in your own home: **infinite power** and **uniform hardware**.
 
@@ -65,7 +65,7 @@ Clients (OpenAI / ACP / MCP) ──► Powergate (:8091, Rust Authority)
 
 Powergate never asks clients to guess why something ran or waited. Querying `GET /power` during low afternoon sun (`182.7 W` net surplus) shows the live split across capabilities:
 
-- **Interactive text** (`gemma4-e2b` small tier, `512` token grant): **allowed** — 183 W easily covers a 20 W edge GPU turn.
+- **Interactive text** (`qwen3.5-4b` small tier, `512` token grant): **allowed** — 183 W easily covers a 20 W edge GPU turn.
 - **Single vision turn** (`150 W` threshold): **allowed**.
 - **Continuous voice session** (`300 W` threshold): **refused** (`insufficient_surplus`, `retry_after_s: 120`).
 - **Background batch queue** (`900 W` threshold): **deferred** (`background job waits for batch surplus`, `retry_after_s: 900`) so batch jobs never drain the household battery.
@@ -74,7 +74,7 @@ Powergate never asks clients to guess why something ran or waited. Querying `GET
 
 Under the hood, three details keep the fleet responsive without wasting idle power:
 
-- **1.7 MiB Rust standby proxies + read-only `WarmProbe`:** Heavy backends sleep behind `fluxibri-on-demand` (invoked seamlessly via `workers/on_demand.py`). Each standby port occupies just **1.7 MiB of RAM** (11× smaller than a 19.3 MiB Python interpreter) and answers `/healthz` in **0.20 ms** without waking model weights. Powergate prefers already-warm nodes for single requests and spills parallel swarm waves onto sleeping boards only when resident slots fill up.
+- **0.44-0.55 MiB Rust standby proxies + read-only `WarmProbe`:** Heavy backends sleep behind `fluxibri-on-demand` (invoked seamlessly via `workers/on_demand.py`). Each standby port occupies **0.44–0.55 MiB** (static musl Linux) or **0.6–1.7 MiB** (macOS) (11× smaller than a 19.3 MiB Python interpreter) and answers `/healthz` in **0.20 ms** without waking model weights. Powergate prefers already-warm nodes for single requests and spills parallel swarm waves onto sleeping boards only when resident slots fill up.
 - **Worker-counted context budgets:** Rough character heuristics miscount dense tables and non-English text by 2–3×. Powergate queries the reserved worker's actual token counter, fits `X-Power-Tokens` to remaining room, or reroutes to a wider peer before silent truncation can happen.
 - **Voice I/O yield & image exclusivity:** When a Raspberry Pi is carrying live speech audio or a Mac is rendering an image, co-located burst text lanes yield automatically so voice never stutters and unified memory never swaps.
 
@@ -84,12 +84,12 @@ Under the hood, three details keep the fleet responsive without wasting idle pow
 
 Because Fluxibri enforces clean HTTP contracts at the seams rather than locking everything into one monolith, a home fleet can compose very different workloads:
 
-- **Split-device local voice (`fluxibri voice`):** A Raspberry Pi 5 handles Vosk speech recognition and `sanoTTS` (`0.524 s`) or Phonon speech synthesis in the living room, while Powergate leases energy-bounded grants and routes language turns to Jetson CUDA (`0.095 s` first stream token) or Mac MLX (`0.61 s` first stream token).
-- **Snapdragon Hexagon NPU acceleration:** A ThinkPad T14s runs `LFM3-1.7B` at **45.2 tok/s decode** (~3,700 tok/s prefill) and `Qwen3-8B` across three virtual HTP NPU sessions, waking a 35B MoE CPU lane only on demand.
+- **Split-device local voice (`fluxibri voice`):** A Raspberry Pi 5 handles Vosk speech recognition and `sanoTTS` (`0.524 s`) or Phonon speech synthesis in the living room, while Powergate leases energy-bounded grants and routes language turns to Jetson CUDA (**17.8 tok/s**, `0.43 s` warm TTFT), Mac MLX (**22.9 tok/s**, `0.37 s` TTFT) / `SmolSwarm-9B` Metal (**26.3 tok/s**, `0.13 s` TTFT), or the new `fluxibri-server` RX 7900 XT ROCm (**45.8 tok/s**, `94 ms` warm TTFT, ~6 W idle).
+- **Snapdragon Hexagon NPU acceleration:** A ThinkPad T14s runs `Qwen 3.5 4B` (3-HTP, **11.0 tok/s** baseline) and `Qwen 3.5 9B` (4-HTP, **6.8 tok/s**) on Hexagon HTP v73, waking `Qwen4-35B-A3B` CPU MoE (**12.9 tok/s** baseline) on demand with automatic idle sibling handoff.
 - **Local creative & 3D pipelines:** MFLUX Apple Silicon image generation/editing (`:8094`), composable high-detail PxlTshirt pixel-art and RGBA cutouts (`0.436 s` for 2048×2048 on `:8096`), and Sand3D Blender GLB/PNG rendering inside an offline, zero-network container (`3.6 s` on `:8097`).
 - **Solar-scheduled dossiers & recursive coding swarms:** Background dossiers and receipt comparisons checkpoint progress to disk across cloud transients. Multi-agent coding runs (`harness/swarm.py`) plan, implement in isolated Git worktrees via the `fleet` alias, verify, and extract lessons into reviewed local household memory.
 
-*(Upload image: `docs/assets/blog/fluxibri-fleet-benchmarks.png` — Caption: "Measured end-to-end latencies across the four-node reference fleet and memory/throughput gains from the Rust control-plane cutover.")*
+*(Upload image: `docs/assets/blog/fluxibri-fleet-benchmarks.png` — Caption: "Live 2026-12-25 benchmarks across all 6 native nodes, including a 5-host concurrent swarm wave (96.6 tok/s combined decode, 0 errors) and bare-metal Rust control-plane footprints.")*
 
 ---
 
