@@ -590,5 +590,47 @@ class EdgeEverBridgeTest(unittest.TestCase):
         self.assertEqual(plan_memo.floor, "large")
         self.assertEqual(plan_memo.tools, ("workspace_read",))
 
+
+    def test_modal_note_write_and_short_confirmation_offer(self):
+        from fluxibri.task_profile import (
+            assistant_offered_note_tool,
+            intent_text,
+            is_short_confirmation,
+            write_intents,
+        )
+
+        q1 = "ich will eine tour nach schweden machen mit einem t4 camper nächstes ja für 14 tage. Westküste. kannst du du mir dafür einen vorschlag machen und eine notiz anlegen?"
+        self.assertTrue(any(tool == "note_write" for _, tool in write_intents(intent_text(q1))))
+        self.assertTrue(is_short_confirmation("ja gerne"))
+        self.assertFalse(is_short_confirmation("ja gerne aber ohne schweden"))
+        self.assertEqual(
+            assistant_offered_note_tool("Ich kann dir die Route als Notiz im EdgeEver-Workspace anlegen."),
+            "workspace_write",
+        )
+        self.assertEqual(
+            assistant_offered_note_tool("Soll ich dir dazu eine Notiz anlegen?"),
+            "note_write",
+        )
+        self.assertEqual(assistant_offered_note_tool("Gute Reise!"), "")
+
+    def test_resolve_comment_strips_new_self_mentions(self):
+        from fluxibri.edgeever_bridge import _resolve_comment_via_powergate
+
+        md = "- [ ] @fluxibri schweden route planen\n"
+        comment = parse_fluxibri_comments(md)[0]
+        fake_resp = mock.MagicMock()
+        fake_resp.__enter__.return_value.read.return_value = json.dumps({
+            "choices": [{"message": {"content": json.dumps({
+                "updated_markdown": md + "\n- @fluxibri Route: Göteborg -> Smögen\n",
+                "note": "Route ergänzt",
+            })}}]
+        }).encode("utf-8")
+        with mock.patch("fluxibri.edgeever_bridge.urllib.request.urlopen", return_value=fake_resp):
+            updated, note = _resolve_comment_via_powergate(md, comment, gate_url="http://127.0.0.1:8091")
+        self.assertEqual(note, "Route ergänzt")
+        # Only the original open comment line should remain matchable; the added reply must be stripped.
+        self.assertEqual(len(parse_fluxibri_comments(updated)), 1)
+        self.assertIn("- Route: Göteborg -> Smögen", updated)
+
 if __name__ == "__main__":
     unittest.main()

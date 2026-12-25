@@ -859,7 +859,9 @@ def workspace_system_note() -> str:
         "lassen sich Notizen suchen, lesen, anlegen und revisionssicher aktualisieren. "
         "Große Solar-Burst-Recherchen, Dossiers und 3D-Modelle werden automatisch ins Notizbuch gespiegelt, "
         "und offene `@fluxibri`-Kommentare lassen sich im Workspace-Fenster über den Button `Kommentare` abarbeiten. "
-        "Behaupte niemals, Fluxibri könne nicht mit EdgeEver zusammenarbeiten."
+        "Behaupte niemals, Fluxibri könne nicht mit EdgeEver zusammenarbeiten. "
+        "Behaupte aber auch niemals, dass du eine EdgeEver-Notiz gerade erstellst oder erstellt hast, "
+        "wenn dir `workspace_write` in diesem Aufruf nicht als Werkzeug verfügbar ist."
     )
 
 
@@ -1032,7 +1034,8 @@ def _resolve_comment_via_powergate(
         f"{current_markdown[:12000]}\n\n"
         "Antworte auf Deutsch als JSON-Objekt mit genau zwei Schlüsseln: "
         '{"updated_markdown": "...", "note": "kurze Zusammenfassung (max 120 Zeichen)"}. '
-        "Behalte alle unveränderten Abschnitte bei und lasse offene @fluxibri-Checkboxen unverändert."
+        "Behalte alle unveränderten Abschnitte bei, lasse bestehende @fluxibri-Checkboxen unverändert, "
+        "schreibe niemals eine neue Zeile die mit @fluxibri beginnt, und erfinde keine unsicheren Fakten."
     )
     body = json.dumps({
         "model": "agent",
@@ -1070,6 +1073,15 @@ def _resolve_comment_via_powergate(
     updated = parsed.get("updated_markdown")
     note = str(parsed.get("note") or "erledigt").replace("\n", " ").strip()[:140]
     if isinstance(updated, str) and updated.strip():
+        existing_lines = set(str(current_markdown or "").splitlines())
+        cleaned_lines = []
+        for ln in updated.splitlines():
+            if ln not in existing_lines and _COMMENT_RE.match(ln):
+                m = _COMMENT_RE.match(ln)
+                cleaned_lines.append(f"{m.group('indent') or ''}{m.group('bullet') or ''}{m.group('text').strip()}")
+            else:
+                cleaned_lines.append(ln)
+        updated = "\n".join(cleaned_lines) + ("\n" if updated.endswith("\n") else "")
         from fluxibri.answer_sources import find_unverified_urls
         flagged = find_unverified_urls(
             updated,

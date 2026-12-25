@@ -565,16 +565,29 @@ def _run(arguments, parser, report):
     has_context = bool(context_turns)
     required_tool = ""
     capability_only = False
+    permission_text = question
     if not arguments.memory_only:
         required_tool = (BROWSER_TOOL if requested_browser_url
                          else intent._tool_for_turn(lowered, has_context=has_context))
         capability_only = intent.capability_only(lowered)
+        if not required_tool and not capability_only and has_context and context_turns:
+            from fluxibri.task_profile import assistant_offered_note_tool, is_short_confirmation
+            if is_short_confirmation(question):
+                prev_reply = str((context_turns[-1] or {}).get("assistant") or "") if isinstance(context_turns[-1], dict) else ""
+                offered = assistant_offered_note_tool(prev_reply)
+                if offered == "workspace_write" and "workspace_write" in tool_names:
+                    required_tool = "workspace_write"
+                    permission_text = f"{question} edgeever notiz erstellen"
+                elif offered == "note_write" and "note_write" in tool_names:
+                    required_tool = "note_write"
+                    permission_text = f"{question} erstelle eine notiz"
     plan = plan_turn(question, calibration=load_calibration(),
                      operator_model=operator_model,
                      tools=tool_names if arguments.runner == "pi" else (),
                      required_tool=required_tool,
                      capability_only=capability_only,
                      infer_work=not arguments.memory_only,
+                     permission_text=permission_text,
                      has_context=has_context)
     # Keep multi-turn planning/research conversations on a capable model instead
     # of dropping back to the smallest edge worker on a short reply.

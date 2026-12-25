@@ -257,7 +257,9 @@ _WRITE_INTENTS = (
         rf"{_MODAL}\s+{_COURTESY}(?:das|es|sie|dies|den|die|eine|meine|in)\b[^.!?;]*?"
         r"\b(?:als\s+(?:eine\s+)?notiz\s+speichern|"
         r"(?:eine|die|meine)\s+notiz\s+(?:erstellen|anlegen)|"
-        r"in\s+(?:eine|die|meine)\s+[\w-]*notiz\s+schreiben)\b)")),
+        r"in\s+(?:eine|die|meine)\s+[\w-]*notiz\s+schreiben)\b|"
+        rf"{_MODAL}\b[^.!?;]*?\b(?:eine|die|meine)\s+(?:[\w-]+\s+)?notiz\s+"
+        r"(?:erstellen|anlegen|speichern|schreiben)\b)")),
     ("memory_save", re.compile(
         _ACTION_PREFIX + r"(?:merk(?:e)?\s+dir\s*[:,]?\s+\S|vergiss\s+nicht\s+\S|"
         r"nicht\s+vergessen\s*[:,]?\s+\S|"
@@ -942,6 +944,30 @@ def workspace_memo_id(text: str) -> str:
 
 def workspace_requested(folded: str) -> bool:
     return bool(_WORKSPACE_MENTION.search(folded or ""))
+
+
+_SHORT_CONFIRMATION = re.compile(
+    r"^(?:ja|jo|jup|gerne?|ja\s+gerne?|ja\s+bitte|klar|sicher|ok|okay|pas?st|"
+    r"mach\s+das|leg(?:e)?\s+sie\s+an|erstell(?:e)?\s+sie|bitte|los|alles\s+klar)[!. ]*$"
+)
+_OFFER_NOTE_WRITE = re.compile(
+    r"\bnotiz\b[^.!?\n]{0,80}\b(?:anleg\w*|erstell\w*|speicher\w*|schreib\w*)\b"
+    r"|\b(?:anleg\w*|erstell\w*|speicher\w*|schreib\w*)\b[^.!?\n]{0,80}\bnotiz\b"
+)
+
+
+def is_short_confirmation(text: str) -> bool:
+    return bool(_SHORT_CONFIRMATION.fullmatch(intent_text(text or "")))
+
+
+def assistant_offered_note_tool(assistant_text: str) -> str:
+    """Return 'workspace_write' or 'note_write' when the prior reply offered to save a note."""
+    folded = intent_text(assistant_text or "")
+    if not folded or not _OFFER_NOTE_WRITE.search(folded):
+        return ""
+    if workspace_requested(folded) and not workspace_local_explicit(folded):
+        return "workspace_write"
+    return "note_write"
 
 
 def workspace_local_explicit(folded: str) -> bool:
