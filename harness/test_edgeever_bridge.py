@@ -1,0 +1,169 @@
+"""Tests for the optional MIT-clean EdgeEver MCP bridge and @fluxibri comments."""
+
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fluxibri.edgeever_bridge import (
+    EdgeEverClient,
+    EdgeEverConfig,
+    EdgeEverError,
+    load_edgeever_config,
+    parse_fluxibri_comments,
+    process_note_comments,
+    resolve_fluxibri_comment,
+)
+from harness.burst_swarm import BurstResult, export_to_edgeever, format_workspace_note
+
+
+class FakeMcpTransport:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+
+    def __call__(self, url, payload, headers, timeout_s):
+        self.calls.append((url, payload, headers, timeout_s))
+        if not self.responses:
+            raise AssertionError(f"unexpected MCP call: {payload}")
+        item = self.responses.pop(0)
+        if isinstance(item, tuple):
+            return item
+        return json.dumps(item), "application/json", {"mcp-session-id": "sess-1"}
+
+
+class EdgeEverBridgeTest(unittest.TestCase):
+    def test_load_config_from_env_and_file_and_opt_out(self):
+        with mock.patch.dict("os.environ", {
+            "EDGEEVER_URL": "http://pi5.local:8787/",
+            "EDGEEVER_TOKEN": "tok-123",
+            "EDGEEVER_NOTEBOOK": "Reisen",
+        }, clear=False):
+            cfg = load_edgeever_config()
+            self.assertIsNotNone(cfg)
+            self.assertEqual(cfg.base_url, "http://pi5.local:8787")
+            self.assertEqual(cfg.mcp_url, "http://pi5.local:8787/mcp")
+            self.assertEqual(cfg.notebook, "Reisen")
+
+        with mock.patch.dict("os.environ", {"FLUXIBRI_EDGEEVER": "0"}, clear=False):
+            self.assertIsNone(load_edgeever_config())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg_path = Path(tmp) / "edgeever.json"
+            cfg_path.write_text(json.dumps({
+                "url": "http://127.0.0.1:8787",
+                "token": "file-tok",
+                "notebook": "Fluxibri Workspace",
+                "enabled": True,
+            }), encoding="utf-8")
+            with mock.patch.dict("os.environ", {"EDGEEVER_URL": "", "EDGEEVER_TOKEN": ""}, clear=False):
+                cfg = load_edgeever_config(cfg_path)
+                self.assertEqual(cfg.token, "file-tok")
+
+    def test_sse_and_json_mcp_roundtrip_and_expected_revision(self):
+        transport = FakeMcpTransport([
+            {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-03-26"}},
+            (
+                'event: message\ndata: {"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\\"notebooks\\":[{\\"id\\":\\"nb-1\\",\\"name\\":\\"Fluxibri Workspace\\"}]}"}]}}\n\n',
+                "text/event-stream",
+                {"mcp-session-id": "sess-1"},
+            ),
+            {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memo": {"id": "m-42", "title": "Schweden", "revision": 1}}}},
+        ])
+        client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+        self.assertEqual(client.find_notebook_id(), "nb-1")
+        memo = client.create_memo("Schweden", "Inhalt", notebook_id="nb-1")
+        self.assertEqual(memo["id"], "m-42")
+        self.assertEqual(client.note_url("m-42"), "http://127.0.0.1:8787/memos/m-42")
+        # Session header and bearer token are forwarded on follow-up calls
+        self.assertEqual(transport.calls[2][2]["Mcp-Session-Id"], "sess-1")
+        self.assertEqual(transport.calls[2][2]["Authorization"], "Bearer tok")
+
+    def test_parse_and_resolve_fluxibri_comments(self):
+        markdown = (
+            "# Route\n"
+            "- [ ] @fluxibri: kürzere Etappen ab Tag 5\n"
+            "- [x] @fluxibri: schon erledigt\n"
+            "  * [ ] @fluxibri: Sauna-Tipp bei Göteborg ergänzen\n"
+            "- [ ] normale Einkaufsliste (kein Kommentar)\n"
+        )
+        comments = parse_fluxibri_comments(markdown)
+        self.assertEqual(len(comments), 2)
+        self.assertEqual(comments[0].instruction, "kürzere Etappen ab Tag 5")
+        self.assertEqual(comments[1].instruction, "Sauna-Tipp bei Göteborg ergänzen")
+
+        updated = resolve_fluxibri_comment(markdown, comments[0], resolution="angepasst")
+        self.assertIn("- [x] @fluxibri: kürzere Etappen ab Tag 5 — angepasst", updated)
+        self.assertIn("- [ ] normale Einkaufsliste (kein Kommentar)", updated)
+
+    def test_process_note_comments_uses_expected_revision(self):
+        initial = "# Plan\n- [ ] @fluxibri: bitte kürzen\n"
+        transport = FakeMcpTransport([
+            {"jsonrpc": "2.0", "id": 1, "result": {}},
+            {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {
+                "memo": {"id": "m-1", "content": initial, "revision": 7}
+            }}},
+            {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {
+                "memo": {"id": "m-1", "revision": 8}
+            }}},
+        ])
+        client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+        outcome = process_note_comments(
+            client,
+            "m-1",
+            resolver_fn=lambda md, c: (md + "\nKurzfassung.\n", "gekürzt"),
+        )
+        self.assertEqual(outcome["handled"], 1)
+        self.assertEqual(outcome["revision"], 8)
+        update_args = transport.calls[2][1]["params"]["arguments"]
+        self.assertEqual(update_args["expectedRevision"], 7)
+        self.assertIn("[x] @fluxibri: bitte kürzen — gekürzt", update_args["content"])
+        self.assertIn("Kurzfassung.", update_args["content"])
+
+    def test_export_to_edgeever_formats_note_and_is_fail_safe(self):
+        result = BurstResult(
+            answer="Route in Bohuslän [1].",
+            model="qwen3.5-9b-unimerge",
+            channel="rocm",
+            workers_used=[
+                {"stage": "draft", "channel": "rocm", "model": "qwen3.5-9b-unimerge", "duration_ms": 4200},
+                {"stage": "verify", "channel": "text", "model": "mlx-community/gemma-4-12B-it-4bit", "duration_ms": 11000},
+            ],
+            queries=["Südwestschweden"],
+            evidence_count=1,
+            verified_by="text:mlx-community/gemma-4-12B-it-4bit",
+            surplus_w=9900.0,
+            elapsed_ms=15200,
+        )
+        cards = [{"number": 1, "title": "West Sweden", "url": "https://www.vastsverige.com/", "excerpt": "Bohuslän coast"}]
+        md = format_workspace_note("Camper Südwestschweden?", result, cards)
+        self.assertIn("Route in Bohuslän [1].", md)
+        self.assertIn("https://www.vastsverige.com/", md)
+        self.assertIn("Cross-Family-Check durch `text:mlx-community/gemma-4-12B-it-4bit`", md)
+        self.assertIn("@fluxibri:", md)
+
+        # Offline / erroring client returns None without breaking the chat answer
+        failing = EdgeEverClient(
+            EdgeEverConfig("http://127.0.0.1:8787", "tok"),
+            transport=lambda *_a: (_ for _ in ()).throw(EdgeEverError("offline")),
+        )
+        self.assertIsNone(export_to_edgeever("Camper Südwestschweden?", result, cards, client=failing))
+
+        # Successful client returns workspace metadata
+        transport = FakeMcpTransport([
+            {"jsonrpc": "2.0", "id": 1, "result": {}},
+            {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"notebooks": [{"id": "nb-9", "name": "Fluxibri Workspace"}]}}},
+            {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memo": {"id": "m-9", "title": "Camper Südwestschweden?", "revision": 1}}}},
+        ])
+        ok_client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+        meta = export_to_edgeever("Camper Südwestschweden?", result, cards, client=ok_client)
+        self.assertEqual(meta["url"], "http://127.0.0.1:8787/memos/m-9")
+        self.assertEqual(meta["notebook"], "Fluxibri Workspace")
+
+
+if __name__ == "__main__":
+    unittest.main()

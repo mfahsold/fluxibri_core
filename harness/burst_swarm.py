@@ -77,6 +77,8 @@ class BurstWorker:
     max_inflight: int
     warm: bool
     is_npu: bool
+    host_group: str = ""
+    latency_ms: float = 0.0
 
     @property
     def qualified_model(self) -> str:
@@ -154,6 +156,8 @@ def _parse_workers(channels_payload: Dict[str, Any]) -> List[BurstWorker]:
                 max_inflight=int(item.get("max_inflight") or 1),
                 warm=bool(item.get("backend_running")),
                 is_npu=("npu" in channel.lower()),
+                host_group=str(item.get("host_group") or ""),
+                latency_ms=float(item.get("latency_ms") or 0.0),
             )
         )
     return workers
@@ -183,6 +187,7 @@ def select_burst_plan(
         key=lambda w: (
             0 if not w.is_npu else 1,
             0 if w.draw_w >= 100.0 else 1,
+            w.latency_ms if w.latency_ms > 0.0 else 1_000_000.0,
             -w.size_score,
             -w.max_inflight,
             -w.context_window,
@@ -206,16 +211,19 @@ def select_burst_plan(
     )
     verifier = verifier_order[0] if verifier_order else None
 
-    # Stage 3 synthesis: prefer largest context window / strongest MoE worker
-    # (e.g. smolswarm 32k or 35B MoE), avoiding the slow NPU node.
+    # Stage 3 synthesis: avoid the verifier's host_group (prevents sibling
+    # Metal/GPU eviction, e.g. text:gemma vs smolswarm on the same Mac) and
+    # prefer fast burst GPUs with solid context windows and observed latency.
+    verifier_group = verifier.host_group if verifier else ""
     synth_order = sorted(
         candidates,
         key=lambda w: (
             0 if not w.is_npu else 1,
+            0 if not verifier_group or w.host_group != verifier_group else 1,
+            0 if w.draw_w >= 100.0 else 1,
+            w.latency_ms if w.latency_ms > 0.0 else 1_000_000.0,
             -w.context_window,
             -w.size_score,
-            0 if w.draw_w >= 100.0 else 1,
-            0 if w.channel != (verifier.channel if verifier else "") else 1,
             w.channel,
         ),
     )
@@ -576,3 +584,90 @@ def run_burst_swarm(
         surplus_w=plan.surplus_w,
         elapsed_ms=round((time.monotonic() - started) * 1000),
     )
+
+
+def _note_title(question: str, *, limit: int = 80) -> str:
+    text = " ".join(str(question or "").split()).strip()
+    if not text:
+        return "Fluxibri Workspace Note"
+    first = re.split(r"(?<=[.!?])\s+", text, maxsplit=1)[0].strip()
+    return first[:limit].rstrip(" ,;:-") or text[:limit]
+
+
+def format_workspace_note(
+    question: str,
+    result: BurstResult,
+    cards: Sequence[Dict[str, Any]] = (),
+) -> str:
+    """Render a concise, collaborative Markdown note for EdgeEver."""
+    lines = [
+        result.answer.strip(),
+        "",
+        "---",
+        "",
+        "## Geprüfte Quellen",
+    ]
+    if cards:
+        for card in cards:
+            number = card.get("number")
+            title = str(card.get("title") or card.get("url") or "Quelle").strip()
+            url = str(card.get("url") or "").strip()
+            excerpt = " ".join(str(card.get("excerpt") or "").split())[:220]
+            lines.append(f"- **[{number}] [{title}]({url})** — {excerpt}" if excerpt else f"- **[{number}] [{title}]({url})**")
+    else:
+        lines.append("- Keine externen Webseiten verifiziert.")
+    worker_labels = [f"`{w.get('stage')}`: {w.get('channel')}:{w.get('model')} ({w.get('duration_ms', 0)} ms)"
+                     for w in result.workers_used]
+    verifier_line = (
+        f"Cross-Family-Check durch `{result.verified_by}`"
+        if result.verified_by
+        else "Cross-Family-Check übersprungen"
+    )
+    lines.extend([
+        "",
+        "## Fluxibri Swarm-Protokoll",
+        f"- **Frage:** {str(question or '').strip()[:300]}",
+        f"- **Solarüberschuss:** {result.surplus_w:.0f} W · **Gesamtdauer:** {result.elapsed_ms / 1000:.1f} s",
+        f"- **Prüfung:** {verifier_line}",
+        f"- **Worker:** {' · '.join(worker_labels)}" if worker_labels else "- **Worker:** –",
+        "",
+        "## Kommentare & nächste Schritte",
+        "Schreibe offene Änderungswünsche als Checkbox mit `@fluxibri:`, damit sie revisionssicher abgearbeitet werden können:",
+        "- [x] Initialen Entwurf mit Fluxibri-Burst-Swarm erstellt",
+    ])
+    return "\n".join(lines) + "\n"
+
+
+def export_to_edgeever(
+    question: str,
+    result: BurstResult,
+    cards: Sequence[Dict[str, Any]] = (),
+    *,
+    client: Any = None,
+) -> Optional[Dict[str, Any]]:
+    """Persist a burst-swarm answer into the optional EdgeEver notebook (fail-safe)."""
+    from fluxibri.edgeever_bridge import EdgeEverClient, EdgeEverError
+
+    active_client = client if client is not None else EdgeEverClient.from_env()
+    if active_client is None:
+        return None
+    try:
+        notebook_id = active_client.find_notebook_id()
+        title = _note_title(question)
+        content = format_workspace_note(question, result, cards)
+        memo = active_client.create_memo(
+            title,
+            content,
+            notebook_id=notebook_id,
+            tags=("fluxibri", "burst-swarm"),
+        )
+        memo_id = str(memo.get("id") or "")
+        return {
+            "id": memo_id,
+            "title": str(memo.get("title") or title),
+            "url": active_client.note_url(memo_id),
+            "notebook": active_client.config.notebook,
+            "revision": int(memo.get("revision") or 1),
+        }
+    except (EdgeEverError, OSError, ValueError):
+        return None

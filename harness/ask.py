@@ -864,6 +864,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     unconfirmed_date = False
     browser_receipt = ""
     shown_by_terminal = False
+    burst_result = None
     if visual_document:
         try:
             content, vision_version = documents.vision_content(question, visual_document,
@@ -917,7 +918,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             allowed_browser_url=allowed_browser_url, context_private=context_private,
             context_turns=context_turns, emit_live=emit_live, report=report,
             sink=(burst_sink := {}))):
-        burst = burst_sink["result"]
+        burst_result = burst_sink["result"]
+        burst = burst_result
         status = 200
         payload = {"choices": [{"message": {"content": burst.answer}, "finish_reason": "stop"}]}
         headers = {}
@@ -1365,6 +1367,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         places = (map_places(cards, answer)
                   if answer_map_allowed(question) and answer_map_allowed(task) else [])
         report(sources=cards, **({"map_places": places} if places else {}))
+    if status == 200 and not incomplete and not truncated and burst_result is not None:
+        from burst_swarm import export_to_edgeever
+        note_meta = export_to_edgeever(question, burst_result, cards)
+        if note_meta:
+            report(workspace_note=note_meta)
+            print(f"\nWorkspace note: {note_meta['url']}", flush=True)
     if status == 200 and not incomplete and not truncated and (not shown_by_terminal or unverified_note):
         report(answer=answer)
     if incomplete or status != 200:

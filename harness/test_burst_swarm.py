@@ -26,22 +26,22 @@ def _live_channels():
             {"name": "jetson", "capability": "text", "text_only": False, "circuit_open": False,
              "draw_w": 20.0, "context_window": 8192, "max_inflight": 2, "backend_running": False,
              "models": ["qwen3.5-2b-unimerge"]},
-            {"name": "rocm", "capability": "text", "text_only": False, "circuit_open": False,
+            {"name": "rocm", "host_group": "fluxibri-server", "capability": "text", "text_only": False, "circuit_open": False,
              "draw_w": 250.0, "context_window": 16384, "max_inflight": 2, "backend_running": False,
              "models": ["qwen3.5-9b-unimerge"]},
-            {"name": "text", "capability": "text", "text_only": False, "circuit_open": False,
+            {"name": "text", "host_group": "local", "capability": "text", "text_only": False, "circuit_open": False,
              "draw_w": 35.0, "context_window": 8192, "max_inflight": 1, "backend_running": False,
              "models": ["mlx-community/gemma-4-12B-it-4bit"]},
-            {"name": "t14s-cpu", "capability": "text", "text_only": False, "circuit_open": False,
+            {"name": "t14s-cpu", "host_group": "t14s", "capability": "text", "text_only": False, "circuit_open": False,
              "draw_w": 35.0, "context_window": 8192, "max_inflight": 1, "backend_running": False,
              "models": ["qwen4-35b-a3b"]},
             {"name": "pi-worker", "capability": "text", "text_only": False, "circuit_open": False,
              "draw_w": 27.0, "context_window": 0, "max_inflight": 1, "backend_running": False,
              "models": ["qwen4-35b-a3b-tarkh"]},
-            {"name": "smolswarm", "capability": "text", "text_only": False, "circuit_open": False,
+            {"name": "smolswarm", "host_group": "local", "capability": "text", "text_only": False, "circuit_open": False,
              "draw_w": 35.0, "context_window": 32768, "max_inflight": 2, "backend_running": False,
              "models": ["smolswarm-9b"]},
-            {"name": "t14s-npu", "capability": "text", "text_only": False, "circuit_open": False,
+            {"name": "t14s-npu", "host_group": "t14s", "capability": "text", "text_only": False, "circuit_open": False,
              "draw_w": 20.0, "context_window": 16384, "max_inflight": 1, "backend_running": True,
              "models": ["qwen3.5-9b"]},
             {"name": "t14s-lfm3", "capability": "text", "text_only": False, "circuit_open": False,
@@ -64,7 +64,8 @@ class BurstSwarmTest(unittest.TestCase):
         self.assertEqual(plan.verifier.channel, "text")
         self.assertEqual(plan.verifier.family, "gemma")
         self.assertNotEqual(plan.verifier.family, plan.draft.family)
-        self.assertEqual(plan.synth.channel, "smolswarm")
+        self.assertEqual(plan.synth.channel, "rocm")
+        self.assertNotEqual(plan.synth.host_group, plan.verifier.host_group)
         self.assertTrue(all(w.channel not in ("jetson", "t14s-lfm3") for w in plan.candidates))
 
     def test_select_plan_skips_when_surplus_is_low_or_refused(self):
@@ -145,7 +146,7 @@ class BurstSwarmTest(unittest.TestCase):
         def fake_post(_base, content, *, model="", **_kw):
             with calls_lock:
                 calls.append(model)
-            if model.startswith("rocm:"):
+            if model.startswith("rocm:") and "VERIFIZIERTE WEB-BELEGE" not in content:
                 return 200, {"choices": [{"message": {"content": "Entwurf mit Luleå"}}]}, {
                     "X-Fluxibri-Channel": "rocm", "X-Power-Model": "qwen3.5-9b-unimerge",
                 }
@@ -156,7 +157,7 @@ class BurstSwarmTest(unittest.TestCase):
                 }
             self.assertIn("Fehler: Luleå", content)
             return 200, {"choices": [{"message": {"content": "Korrigierte Route in Bohuslän [1]."}}]}, {
-                "X-Fluxibri-Channel": "smolswarm", "X-Power-Model": "smolswarm-9b",
+                "X-Fluxibri-Channel": "rocm", "X-Power-Model": "qwen3.5-9b-unimerge",
             }
 
         collector = SourceCollector(rich=True, previews=False)
@@ -170,7 +171,7 @@ class BurstSwarmTest(unittest.TestCase):
             emit_live=lambda **kw: events.append(kw),
         )
         self.assertIsNotNone(result)
-        self.assertEqual(result.channel, "smolswarm")
+        self.assertEqual(result.channel, "rocm")
         self.assertEqual(result.verified_by, "text:mlx-community/gemma-4-12B-it-4bit")
         self.assertFalse(result.verifier_skipped)
         self.assertGreaterEqual(result.evidence_count, 1)

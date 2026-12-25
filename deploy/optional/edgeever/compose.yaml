@@ -1,0 +1,28 @@
+# Optional external EdgeEver service (AGPL-3.0) for Fluxibri.
+# Runs as a separate container over HTTP/MCP; no EdgeEver code lives inside
+# fluxibri_core (which remains MIT-licensed).
+#
+# Supports linux/amd64 and linux/arm64 (e.g. Raspberry Pi 5 or fluxibri-server).
+# Keep all data strictly local in the mounted /data volume.
+
+services:
+  edgeever:
+    image: ${EDGE_EVER_IMAGE:-ghcr.io/tianma-if/edgeever}:${EDGE_EVER_VERSION:-v2.43.0}
+    container_name: fluxibri-edgeever
+    restart: unless-stopped
+    ports:
+      - "${EDGE_EVER_BIND:-127.0.0.1}:${EDGE_EVER_PORT:-8787}:8787"
+    environment:
+      AUTH_PASSWORD: "${EDGE_EVER_AUTH_PASSWORD:?Set EDGE_EVER_AUTH_PASSWORD in .env}"
+      DATA_DIR: "/data"
+    volumes:
+      - edgeever_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8787/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  edgeever_data:
