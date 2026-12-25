@@ -4,9 +4,35 @@ description: Measured evaluations, before/after live swarm results, randomized A
 updated: 2026-12-25
 ---
 
-<span class="fx-part-badge fx-part-tech">Engineering &amp; Proofs · Measured Evidence</span>
+<div class="fx-page-hero fx-page-hero-tech">
+  <div class="fx-eyebrow">Engineering &amp; Proofs · Measured Evidence</div>
+  <h1>Benchmarks, <span>Model Selection</span> &amp; Verification</h1>
+  <p>Raw engineering measurements, live swarm before/after results, randomized A/B model upgrades, statistical confidence bounds, and multi-cycle NPU stability tests on the live Fluxibri fleet (<strong>2026-12-25</strong>).</p>
+  <div class="fx-actions">
+    <a class="fx-btn fx-btn-tech" href="#1-live-swarm-before-vs-after-control-plane-fixes">Swarm Before/After</a>
+    <a class="fx-btn fx-btn-secondary" href="#model-selector">Model Selector Matrix</a>
+    <a class="fx-btn fx-btn-primary" href="../guide/">Non-Technical Guide</a>
+  </div>
+</div>
 
-# Benchmarks, Model Selection & Verification
+<div class="fx-kpi-strip">
+  <div class="fx-kpi-card fx-kpi-mint">
+    <span class="fx-kpi-value">19/24 (79 %)</span>
+    <span class="fx-kpi-label">Live swarm c=6 score (+21 pp)</span>
+  </div>
+  <div class="fx-kpi-card">
+    <span class="fx-kpi-value">9.46 s</span>
+    <span class="fx-kpi-label">Total wall time (was 244.18 s)</span>
+  </div>
+  <div class="fx-kpi-card fx-kpi-gold">
+    <span class="fx-kpi-value">5.17&times;</span>
+    <span class="fx-kpi-label">Parallel multi-host speedup</span>
+  </div>
+  <div class="fx-kpi-card fx-kpi-violet">
+    <span class="fx-kpi-value">0 / 24 Errors</span>
+    <span class="fx-kpi-label">Zero 503s after failover fix</span>
+  </div>
+</div>
 
 > **Non-technical reader?** This page documents raw engineering measurements, statistical confidence bounds, kernel stability checks, and security tests. For plain-language product features and everyday usage, start with the [Overview](index.md#part-1-for-everyone-and-key-facts) or the [Household Guide](guide.md).
 
@@ -76,6 +102,8 @@ Measured through Powergate (`:8091`) unless noted:
 *Both `Uni-Merge` packs are text-only. Previous weights remain on disk for immediate rollback.*
 
 ---
+
+<a id="model-selector"></a>
 
 ## 4. Mathematical Model Selection (`fluxibri/model_selector.py`)
 

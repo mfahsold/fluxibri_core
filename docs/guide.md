@@ -6,9 +6,16 @@ search:
   boost: 1.4
 ---
 
-# Fluxibri — the simple guide
-
-<span class="fx-part-badge">Part 1 · Everyday household guide</span>
+<div class="fx-page-hero">
+  <div class="fx-eyebrow">Start Here · Everyday Household Guide</div>
+  <h1>Using Fluxibri <span>at home</span> — simply.</h1>
+  <p>Ask by voice or text, attach a photo or bill, find saved notes, and leave tasks for the next sunny hour — zero technical background needed.</p>
+  <div class="fx-actions">
+    <a class="fx-btn fx-btn-primary" href="#ask-questions">Ask Questions</a>
+    <a class="fx-btn fx-btn-secondary" href="#talk-to-the-house">Talk to the House</a>
+    <a class="fx-btn fx-btn-secondary" href="#tasks-for-later">Tasks for Sunny Hours</a>
+  </div>
+</div>
 
 If Fluxibri is already set up in your home, click the **Fluxibri** hummingbird icon in the Mac menu bar or open Terminal and type `fluxibri`. You can see right away whether the house has enough solar power before asking a question. Controls are in English and the default assistant speaks German.
 

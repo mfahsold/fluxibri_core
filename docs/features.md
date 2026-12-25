@@ -4,9 +4,16 @@ description: Current, stable Fluxibri capabilities — non-technical feature ove
 updated: 2026-12-25
 ---
 
-# Features and capabilities
-
-This catalog documents **only currently stable, production-verified capabilities** on `main`, structured into a plain-language product overview (**Part 1**) and a deep systems reference (**Part 2**).
+<div class="fx-page-hero">
+  <div class="fx-eyebrow">Start Here · Current Stable Capabilities</div>
+  <h1>What Fluxibri <span>does today</span>.</h1>
+  <p>Only production-verified capabilities on <code>main</code> — starting with a plain-language overview for households and studios, followed by the full engineering specification below.</p>
+  <div class="fx-actions">
+    <a class="fx-btn fx-btn-primary" href="#part-1-everyday-capabilities-key-facts">Everyday Features</a>
+    <a class="fx-btn fx-btn-tech" href="#part-2-deep-technical-feature-reference">Technical Spec</a>
+    <a class="fx-btn fx-btn-secondary" href="../guide/">Household Guide</a>
+  </div>
+</div>
 
 ---
 
@@ -18,22 +25,36 @@ Fluxibri turns one or more personal computers in your home into a private AI ass
 
 ### Key Facts
 
-- **Private by architecture:** Prompts, photos, documents, household notes, and voice recordings stay on your own machines. There is no silent cloud fallback.
-- **Governed by live sunshine:** Everyday questions stay fast on low-watt silicon while heavy research, creative, and batch tasks run when rooftop solar surplus can pay for them.
-- **Two calm ways to use it:** A native **macOS menu-bar workspace** (live energy pill, streaming routing progress, rich Markdown/LaTeX answers, Copy/Share buttons) and the voice-first `fluxibri` terminal menu.
-- **Near-zero standby draw:** Heavy AI weights wake on demand behind tiny Rust standby listeners and unload automatically when idle so your machines stay cool and silent.
+<div class="fx-solar-grid">
+  <div class="fx-solar-card fx-sunny">
+    <div class="fx-solar-title">Private by architecture</div>
+    <p>Prompts, photos, documents, household notes, and voice recordings stay on your own machines. There is no silent cloud fallback.</p>
+  </div>
+  <div class="fx-solar-card fx-clouds">
+    <div class="fx-solar-title">Governed by live sunshine</div>
+    <p>Everyday questions stay fast on low-watt hardware while heavy research, creative, and batch tasks run when surplus solar power covers them.</p>
+  </div>
+  <div class="fx-solar-card fx-night">
+    <div class="fx-solar-title">Two calm ways to use it</div>
+    <p>Use the native macOS menu-bar app (live solar indicator, Markdown/LaTeX answers, Copy/Share) or the voice-first <code>fluxibri</code> terminal menu.</p>
+  </div>
+</div>
 
 ### What You Can Do Today
 
 | Capability Area | Everyday Benefit | Where to Start |
 |---|---|---|
-| **Ask, Photos & Documents** | Ask everyday questions, describe or OCR photos, inspect local PDFs, Markdown, and Office files, or compare two receipts side by side. | [Household guide](guide.md) |
-| **Memory & Research Dossiers** | Keep reviewable household facts and past episodes, and compile multi-section cited web research dossiers up to book length. | [Everyday examples](user-journey.md) |
+| **Ask, Photos &amp; Documents** | Ask everyday questions, describe or OCR photos, inspect local PDFs, Markdown, and Office files, or compare two receipts side by side. | [Household guide](guide.md) |
+| **Memory &amp; Research Dossiers** | Keep reviewable household facts and past episodes, and compile multi-section cited web research dossiers up to book length. | [Everyday examples](user-journey.md) |
 | **Fluxibri Voice** | Converse naturally across rooms (`fluxibri voice`); speech recognition, language reasoning, and German speech synthesis run locally across your devices. | [Talk to the house](guide.md#talk-to-the-house) |
 | **Tasks for Sunny Hours** | Queue long reports, receipt comparisons, memory reviews, or 3D builds to run automatically during solar surplus with crash-safe resume. | [Tasks for later](guide.md#tasks-for-later) |
-| **Images, Pixel-Art, 3D & Maps** | Create and edit local images, snap stylized Photo Booth portraits (`/cheese`), render print-ready 2048 px pixel-art with RGBA cutouts, export `.glb` 3D objects, and explore offline 3D maps. | [Media pipelines](pixelart-pipeline.md) |
+| **Images, Pixel-Art, 3D &amp; Maps** | Create and edit local images, snap stylized Photo Booth portraits (`/cheese`), render print-ready 2048 px pixel-art with transparent cutouts, export `.glb` 3D objects, and explore offline 3D maps. | [Media pipelines](pixelart-pipeline.md) |
 
----
+<div class="fx-part-divider">
+  <span class="fx-part-badge fx-part-tech">End of Everyday Overview · Technical Section Below</span>
+  <div class="fx-part-divider-title">From here down: Control Plane, Native Workers, Protocols &amp; Proofs</div>
+  <p>Just want to use Fluxibri at home? Open the <a href="../guide/">Household guide</a> or <a href="../user-journey/">Everyday examples</a> instead.</p>
+</div>
 
 <span class="fx-part-badge fx-part-tech">Part 2 · Technical Feature Specification</span>
 
@@ -43,41 +64,42 @@ Fluxibri turns one or more personal computers in your home into a private AI ass
 
 - **Production Rust authority on loopback `:8091` (`fluxibri-gate --production`):** Locked crate graph, zero cloud/runtime SDKs, **6.1 MB peak RSS**, **3,768 rps** on `/power`, and **3,047 rps** on `/channels`. Dependency-free Python `powergate/` stays in contract parity (`make verify-rust`) as the auditable reference and instant rollback gate.
 - **Fail-closed energy admission:** Missing, stale, or insufficient PV/load/battery telemetry always produces an explicit refusal (`HTTP 503` or `429` with `Retry-After` and structured error codes).
-- **Workload classes & Wh ledger:** Separates `interactive` turns (admitted on solar surplus, bounded battery reserve, or cheap tariff) from `background` batch work (solar surplus only, bounded by a daily Wh budget).
-- **Dynamic model-pool selection & non-waking `WarmProbe`:** `MODEL_POOLS_JSON` candidates support `quality_rank`, tier `floor` (`X-Required-Tier: large` never downgrades to a `floor: "small"` member), and `role`. Routing scores capability, tool/vision support, exact `chat`/`responses` context token counts (with automatic peer overflow recounting), host contention, EWMA latency, circuit breakers, Voice I/O yield, and a cached read-only `/healthz` `WarmProbe` (**1.4 ms median**, 0 false wakes).
+- **Workload classes &amp; Wh ledger:** Separates `interactive` turns (admitted on solar surplus, bounded battery reserve, or cheap tariff) from `background` batch work (solar surplus only, bounded by a daily Wh budget).
+- **Dynamic model-pool selection &amp; non-waking `WarmProbe`:** `MODEL_POOLS_JSON` candidates support `quality_rank`, tier `floor` (`X-Required-Tier: large` never downgrades to a `floor: "small"` member), and `role`. Routing enforces immediate failover on `HTTP 503 model_loading`, sibling-host contention avoidance (`host_rank = sibling_busy + cold_flag`), exact `chat`/`responses` context token counts (with automatic peer overflow recounting), EWMA latency, circuit breakers, Voice I/O yield, and a cached read-only `/healthz` `WarmProbe` (**1.4 ms median**, 0 false wakes).
 - **Explainable, prompt-free diagnostics:** `GET /power`, `GET /channels`, `GET /network`, `GET /healthz`, and bounded `gate.request` / `gate.forward` / `gate.session` logs (`candidate_count`, `rejected`, `warm`, `score`, zero prompt text).
 
-See [Energy signals and policy](power-signals.md) and [Architecture and routing](architecture.md).
+See [Energy signals and policy](power-signals.md), [Architecture and routing](architecture.md), and [Benchmarks &amp; model selection](benchmarks.md).
 
 ### 2. Rust On-Demand Standby Proxy & Native Silicon Workers (`workers/`)
 
 - **Bare-metal Rust standby proxy (`workers/on-demand-rust/`, `fluxibri-on-demand`):** Executed directly by macOS LaunchAgents and Linux ARM64 systemd units (cross-compiled as zero-dependency static `aarch64-unknown-linux-musl` binaries via `make build-linux-arm64`), holding worker ports at **0.6–1.7 MiB RSS** on macOS arm64 and **0.44–0.55 MiB RSS** on Linux arm64, waking child backends on the first admitted call, streaming HTTP/SSE/chunked responses, and reaping process groups on idle or `POST /_fluxibri/unload` (`workers/on_demand.py` provides instant stdlib rollback).
-- **Unified Apple Silicon MLX worker (`workers/unsloth-text/`):** Bare-metal Unsloth Core MLX serving unified `Gemma 4 12B` text + vision (`:8090`) with streaming, tool calls, `logit_bias`, inline images, and exact context token counting.
-- **Bare-metal CUDA, Hexagon NPU, AX8850 NPU & Tarkh ARM64 workers:**
-  - **Jetson Orin Nano CUDA `llama.cpp` (`:8080`):** Unsloth `Qwen 3.5 4B` (`UD-Q4_K_XL`, two 16K slots, **58.8 tok/s** prefill / **15.4 tok/s** decode at 20 W budget).
-  - **Snapdragon ThinkPad T14s Hexagon HTP v73 NPU & Oryon CPU:** Supervised by `fluxibri-cdsprpcd.service`, serving `qwen3.5-4b` across 3 HTP sessions (`:8087`, **148.5 tok/s** prefill / **11.0 tok/s** decode at ~15 W), on-demand `qwen3.5-9b` across 4 HTP sessions (`:8098`, **93.1 / 6.8 tok/s**), and on-demand `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) CPU MoE (`:8089`, **12.9 tok/s**).
-  - **Raspberry Pi 5 AX8850 Vision & Tarkh v2.4.1 DFlash2 MoE:** Native Rust `fluxibri-ax-vision` (`528 KiB` RSS) driving AX8850 PCIe NPU binaries directly (`:8082` `ax-vision` in **0.75 s** at **5 W**, with `workers/pi-vision/npu_server.py` stdlib parity), plus dedicated 16 GB Pi 5 `Qwen4-35B-A3B` on Tarkh v2.4.1 with DFlash2 adaptive speculative decoding (`:8191`, **8.8–9.1 tok/s** sustained / **19.2 tok/s** burst).
+- **ROCm GPU Server (`fluxibri-server`, `:8088`):** `Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0` (`qwen3.5-9b-unimerge`, two 16K `q8_0` KV slots, **73.5 tok/s** decode / **3,038 tok/s** 3K prefill, **18/24** eval, **0.0359 Wh/req**; `gemma-4-12B-it-Q8_0` retained on disk for rollback).
+- **Unified Apple Silicon MLX &amp; Metal workers:** Unsloth Core MLX serving unified `Gemma 4 12B` text + vision (`:8090`) plus Metal `SmolSwarm-9B` (`:8095`) with streaming, tool calls, `logit_bias`, inline images, and exact context token counting.
+- **Bare-metal CUDA, Hexagon NPU, AX8850 NPU &amp; Tarkh ARM64 workers:**
+  - **Jetson Orin Nano CUDA `llama.cpp` (`:8080`):** `Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0` (`qwen3.5-2b-unimerge`, two 8K `q8_0` KV slots, **36.1 tok/s** decode / **1,479 tok/s** 3K prefill, **0.0081 Wh/req**, `3.1 GiB` RAM; `qwen3.5-4b` retained for rollback).
+  - **Snapdragon ThinkPad T14s Hexagon HTP v73 NPU &amp; Oryon CPU:** Supervised by `fluxibri-cdsprpcd.service` with patched `fastrpc3.ko`, serving `qwen3.5-4b` across 3 HTP sessions (`:8087`, **148.5 tok/s** prefill / **11.0 tok/s** decode at ~15 W), on-demand `qwen3.5-9b` across 4 HTP sessions (`:8098`, **93.1 / 6.8 tok/s**, 4-cycle zero-leak verified), and on-demand `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) CPU MoE (`:8089`, **12.9 tok/s** warm baseline).
+  - **Raspberry Pi 5 AX8850 Vision &amp; Tarkh v2.4.1 DFlash2 MoE:** Native Rust `fluxibri-ax-vision` (`528 KiB` RSS) driving AX8850 PCIe NPU binaries directly (`:8082` `ax-vision` in **0.75 s** at **5 W**, with `workers/pi-vision/npu_server.py` stdlib parity), plus dedicated 16 GB Pi 5 `Qwen4-35B-A3B` on Tarkh v2.4.1 with DFlash2 adaptive speculative decoding (`:8191`, **9.7 tok/s** warm / **19.2 tok/s** burst).
 
-See [Hardware, models & measurements](models.md) and [Resource footprint](resource-hotspots.md).
+See [Hardware, models &amp; measurements](models.md), [Benchmarks &amp; model selection](benchmarks.md), and [Resource footprint](resource-hotspots.md).
 
 ### 3. Text, Vision, Documents, Research Dossiers and Two-Tier Memory
 
 - **Durable session broker (`fluxibri-sessiond`):** Manages persistent conversations, source receipts, and task state over `~/.fluxibri/session.sock`.
 - **Two-tier household memory:** SQLite/JSONL storage separating durable household facts from episodic recall, with explicit review (`fluxibri memory review`), duplicate consolidation, and private `--memory-only` queries.
 - **Local document inspection:** Reads local text, Markdown, PDF (with `pdftotext` + bounded Tesseract OCR fallback), and configured Office documents (`documents.roots`) without external uploads.
-- **Cited web research & checkpointed dossiers:** Combines local SearXNG (`:8092`) or public web search with parallel Fleet section waves and SQLite checkpoints across solar pauses (configurable up to 200,000 words / 256 sections).
+- **Cited web research &amp; checkpointed dossiers:** Combines local SearXNG (`:8092`) or public web search with parallel Fleet section waves and SQLite checkpoints across solar pauses (configurable up to 200,000 words / 256 sections).
 - **Receipt comparison:** Extracts and compares totals, line items, and due dates across two attached receipts (`fluxibri task --receipts`) with durable resume.
 
 ### 4. Fluxibri Voice (`voice/`)
 
-- **Split local ASR → LLM → TTS pipeline:** Combines low-watt room audio (Pi 5 Vosk German ASR `:8086` + `sanoTTS` `:8186` in **0.524 s** or Phonon `:8185` / `tiny-voca-de` `:8085`) with Powergate-routed LLM brains (`qwen3.5-4b` on Jetson or `Gemma 4 12B` on Mac).
+- **Split local ASR → LLM → TTS pipeline:** Combines low-watt room audio (Pi 5 Vosk German ASR `:8086` + `sanoTTS` `:8186` in **0.524 s** or Phonon `:8185` / `tiny-voca-de` `:8085`) with Powergate-routed LLM brains (`qwen3.5-2b-unimerge` on Jetson, `qwen3.5-9b-unimerge` on ROCm, or `Gemma 4 12B` on Mac).
 - **Time-bounded energy grants (`/v1/session`):** Powergate grants, renews, and cleanly terminates voice leases according to live solar headroom and image-render exclusivity; adaptive speech tiers select economy vs. quality synthesis automatically.
 
 See [Architecture — The voice path](architecture.md#the-voice-path).
 
 ### 5. Local Media, Pixel-Art, 3D & Offline Maps (`workers/`, `fluxibri/pipeline.py`)
 
-- **MFLUX image generation & Photo Booth (`:8094`, `fluxibri photo`):** Lazy-loaded Apple Silicon text-to-image, image-to-image, camera capture, foreground cutout, and layered composition behind `/v1/images/*`.
+- **MFLUX image generation &amp; Photo Booth (`:8094`, `fluxibri photo`):** Lazy-loaded Apple Silicon text-to-image, image-to-image, camera capture, foreground cutout, and layered composition behind `/v1/images/*`.
 - **Composable PxlTshirt pixel-art worker (`:8096`):** `palette_lock -> nearest_upscale -> cutout_alpha` pipeline supporting 128–2048 px native grids up to 5120 px targets, sprite sheets (`/v1/images/sprite-sheet`), foreground-aware palette locking, binary or soft RGBA cutouts, and machine-readable capability metadata (**0.436 s** for 128 px → 2048² RGB + RGBA cutout).
 - **Sand3D isolated 3D pipeline (`:8097`, `fluxibri 3d`):** Two-stage `source -> render -> validate -> publish` workflow executing Blender inside a networkless Docker container to produce verified `model.glb` and `preview.png` artifacts (**3.6 s** isolated render).
 - **Offline 3D maps (`fluxibri map`):** Local place lookup (`:8789`) and offline 3D geometry rendering.
@@ -88,7 +110,7 @@ See [Media pipelines](pixelart-pipeline.md) and [PxlTshirt print workflow](pxlts
 
 - **Surplus-driven background scheduler (`harness/scheduler.py`):** Runs queued JSON tasks only when `/power?class=background` and the forecast solar window cover the job, surviving mid-run `503`/`429` deferrals and restarts.
 - **Multi-agent Git-worktree swarm (`harness/swarm.py`):** Automatic multi-file team decomposition (`coordinator → isolated worktree members → verifier`) routed strictly through Powergate aliases (`fleet` / `quiet`), with post-run lesson extraction and strategic tool selection.
-- **Opt-in fine-tuning & hash-verified promotion (`docs/unsloth-workflow.md`):** Local session/feedback dataset export (`scripts/unsloth_dataset.py`), Unsloth MLX LoRA/QLoRA + GGUF export (`scripts/unsloth_train.py`), and SHA-256 verified node upload with backup sidecars, live qualification, and automatic rollback (`scripts/promote_unsloth_artifact.py`).
+- **Opt-in fine-tuning &amp; hash-verified promotion (`docs/unsloth-workflow.md`):** Local session/feedback dataset export (`scripts/unsloth_dataset.py`), Unsloth MLX LoRA/QLoRA + GGUF export (`scripts/unsloth_train.py`), and SHA-256 verified node upload with backup sidecars, live qualification, and automatic rollback (`scripts/promote_unsloth_artifact.py`).
 - **Seven Lean 4 proof suites (`verification/`):** Formal proofs and Python/Lean parity checks covering admission/context fitting, dynamic multi-node fleet dispatch, memory packing, swarm transitions, receipt checkpoints, tool authorization, and artifact promotion/rollback (`make verify-lean`).
 
 ### 7. Client Surfaces & Open Integration Protocols
@@ -97,8 +119,8 @@ See [Media pipelines](pixelart-pipeline.md) and [PxlTshirt print workflow](pxlts
 |---|---|---|
 | **Powergate HTTP API** | `rust-gate/` (`:8091`) | OpenAI-compatible `/v1/chat/completions`, `/v1/images/*`, `/v1/models`, `/v1/session*`, plus `/power`, `/channels`, `/network`, `/healthz` |
 | **macOS Menu-Bar App** | `app/`, `clients/control/` | Native Rust + AppKit workspace over `~/.fluxibri/session.sock` with live solar indicator, streaming progress, Markdown/LaTeX answers, and Copy/Share |
-| **Terminal TUI & CLI** | `bin/fluxibri.py`, `fluxibri/tui.py` | Voice-first terminal menu and direct subcommands (`ask`, `voice`, `task`, `3d`, `photo`, `map`, `fleet`, `doctor`) |
+| **Terminal TUI &amp; CLI** | `bin/fluxibri.py`, `fluxibri/tui.py` | Voice-first terminal menu and direct subcommands (`ask`, `voice`, `task`, `3d`, `photo`, `map`, `fleet`, `doctor`) |
 | **Read-Only MCP Server** | `clients/control/` | Native Rust MCP stdio server (`fluxibri mcp`) exposing `fluxibri_status`, `fluxibri_queue`, `fluxibri_desktop_status`, and `fluxibri_3d_status` |
 | **ACP Editor Bridge** | `bridges/acp/` | Connects ACP-compatible code editors directly to Powergate (`fluxibri acp`) |
 | **DeskDive Desktop Bridge** | `fluxibri/desktop.py` | Configures DeskDive with a Powergate-routed Brain and exposes desktop tools over MCP (`fluxibri desktop`) |
-| **Fleet & Placement Tools** | `fluxibri/fleet.py`, `fluxibri/placement.py` | Live multi-node health (`fluxibri fleet`), release-stamp audit (`make release-audit`), and constraint-based placement (`placement_report.py`) |
+| **Fleet &amp; Placement Tools** | `fluxibri/fleet.py`, `fluxibri/placement.py`, `fluxibri/model_selector.py` | Live multi-node health (`fluxibri fleet`), release-stamp audit (`make release-audit`), placement (`placement_report.py`), and Empirical Bayes / Pareto model selection (`scripts/select_models.py`) |

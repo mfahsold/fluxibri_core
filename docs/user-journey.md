@@ -4,7 +4,16 @@ description: "How household members start Fluxibri, speak or type, resume conver
 updated: 2026-12-15
 ---
 
-# User journey
+<div class="fx-page-hero">
+  <div class="fx-eyebrow">Start Here · Everyday Examples</div>
+  <h1>A real day <span>with Fluxibri</span>.</h1>
+  <p>Walk through sunny mornings, low-battery evenings, hands-free voice conversations, saved research, and local documents step by step.</p>
+  <div class="fx-actions">
+    <a class="fx-btn fx-btn-primary" href="#ways-in">Ways In</a>
+    <a class="fx-btn fx-btn-secondary" href="#the-scenarios-played-through">Everyday Scenarios</a>
+    <a class="fx-btn fx-btn-secondary" href="../guide/">Household Guide</a>
+  </div>
+</div>
 
 On a Mac with Fluxibri set up, click **☀ Fluxibri** or open Terminal and
 type `fluxibri`. Both surfaces show whether you can ask now and give you
