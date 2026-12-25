@@ -791,6 +791,7 @@ def export_to_edgeever(
         )
         return {
             "id": memo_id,
+            "memo_id": memo_id,
             "title": str(memo.get("title") or title),
             "url": active_client.note_url(memo_id),
             "notebook": active_client.config.notebook,

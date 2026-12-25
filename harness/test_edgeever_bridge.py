@@ -300,5 +300,115 @@ class EdgeEverBridgeTest(unittest.TestCase):
             self.assertIn("Rev 2", out)
             self.assertIn("edgeever.list", log.read_text(encoding="utf-8"))
 
+
+    def test_notebook_id_cache_avoids_repeat_rpc(self):
+        transport = FakeMcpTransport([
+            {"jsonrpc": "2.0", "id": 1, "result": {}},
+            {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"notebooks": [{"id": "nb-42", "name": "Fluxibri Workspace"}]}}},
+        ])
+        client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+        self.assertEqual(client.find_notebook_id(), "nb-42")
+        self.assertEqual(client.find_notebook_id("fluxibri workspace"), "nb-42")
+        # Only initialize + one list_notebooks call should have fired.
+        self.assertEqual(len(transport.calls), 2)
+
+    def test_export_markdown_receipt_round_trip_and_fail_safe(self):
+        from fluxibri.edgeever_bridge import (
+            export_markdown_to_edgeever,
+            format_workspace_receipt,
+            parse_workspace_receipt,
+        )
+
+        line = format_workspace_receipt("updated", "m-77", 4, "http://127.0.0.1:8787/memos/m-77")
+        parsed = parse_workspace_receipt(line + "\nHinweis: 1 ungeprüfte URL(s) prüfen: https://example.invalid")
+        self.assertEqual(parsed, {
+            "id": "m-77",
+            "memo_id": "m-77",
+            "revision": 4,
+            "url": "http://127.0.0.1:8787/memos/m-77",
+        })
+        self.assertIsNone(parse_workspace_receipt("unrelated text"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "ee.jsonl"
+            transport = FakeMcpTransport([
+                {"jsonrpc": "2.0", "id": 1, "result": {}},
+                {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"notebooks": [{"id": "nb-1", "name": "Fluxibri Workspace"}]}}},
+                {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memo": {"id": "m-88", "title": "Dossier", "revision": 1}}}},
+            ])
+            ok_client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+            with mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER_LOG": str(log)}):
+                meta = export_markdown_to_edgeever("Dossier", "# Bericht", tags=("fluxibri", "dossier"), client=ok_client)
+            self.assertEqual(meta["id"], "m-88")
+            self.assertEqual(meta["memo_id"], "m-88")
+            self.assertEqual(meta["url"], "http://127.0.0.1:8787/memos/m-88")
+
+            failing = EdgeEverClient(
+                EdgeEverConfig("http://127.0.0.1:8787", "tok"),
+                transport=lambda *_a: (_ for _ in ()).throw(EdgeEverError("offline")),
+            )
+            with mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER_LOG": str(log)}):
+                self.assertIsNone(export_markdown_to_edgeever("Dossier", "# Bericht", client=failing))
+            self.assertIn('"ok": false', log.read_text(encoding="utf-8"))
+
+    def test_workspace_write_validation_and_url_warning(self):
+        from fluxibri.tools import FluxibriToolbox
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "ee.jsonl"
+            transport = FakeMcpTransport([
+                {"jsonrpc": "2.0", "id": 1, "result": {}},
+                {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"notebooks": [{"id": "nb-1", "name": "Fluxibri Workspace"}]}}},
+                {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memo": {"id": "m-55", "title": "Plan", "revision": 1}}}},
+            ])
+            fake_client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+            toolbox = FluxibriToolbox()
+            with mock.patch("fluxibri.edgeever_bridge.EdgeEverClient.from_env", return_value=fake_client), \
+                 mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER_LOG": str(log)}):
+                bad_rev = toolbox.run_tool("workspace_write", {"memo_id": "m-1", "content": "hi", "expected_revision": True})
+                self.assertIn("nicht-negative Ganzzahl", bad_rev)
+                neg_rev = toolbox.run_tool("workspace_write", {"memo_id": "m-1", "content": "hi", "expected_revision": -1})
+                self.assertIn("nicht-negative Ganzzahl", neg_rev)
+                bad_limit = toolbox.run_tool("workspace_list", {"limit": True})
+                self.assertIn("Ganzzahl", bad_limit)
+                created = toolbox.run_tool(
+                    "workspace_write",
+                    {"title": "Plan", "content": "Siehe https://example.org/unverified"},
+                    heard="erstelle eine notiz",
+                )
+            self.assertTrue(created.startswith("EdgeEver-Notiz erstellt: m-55 (Rev 1)"))
+            self.assertIn("ungeprüfte URL", created)
+
+    def test_burst_swarm_export_includes_memo_id_parity(self):
+        result = BurstResult(
+            answer="OK",
+            model="qwen",
+            channel="rocm",
+            workers_used=[],
+            queries=[],
+            evidence_count=0,
+            verified_by="",
+            surplus_w=5000.0,
+            elapsed_ms=100,
+        )
+        transport = FakeMcpTransport([
+            {"jsonrpc": "2.0", "id": 1, "result": {}},
+            {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"notebooks": [{"id": "nb-9", "name": "Fluxibri Workspace"}]}}},
+            {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memo": {"id": "m-9", "title": "Frage", "revision": 1}}}},
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "ee.jsonl"
+            ok_client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+            with mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER_LOG": str(log)}):
+                meta = export_to_edgeever("Frage?", result, [], client=ok_client)
+            self.assertEqual(meta["id"], "m-9")
+            self.assertEqual(meta["memo_id"], "m-9")
+
+    def test_tool_timeouts_are_aligned(self):
+        from harness.pi_tool_bridge import DEFAULT_TOOL_TIMEOUT_S
+        ts = Path("harness/pi/fluxibri-tools.ts").read_text(encoding="utf-8")
+        self.assertGreaterEqual(DEFAULT_TOOL_TIMEOUT_S, 60.0)
+        self.assertIn("TOOL_TIMEOUT_MS = 62000", ts)
+
 if __name__ == "__main__":
     unittest.main()

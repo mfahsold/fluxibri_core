@@ -639,8 +639,10 @@ def render(report) -> str:
         parts = [
             "Export %d/%d" % (ee.get("exports_ok", 0), ee.get("exports_ok", 0) + ee.get("exports_err", 0)),
             "Resolve %d/%d (%d Komm.)" % (ee.get("resolves_ok", 0), ee.get("resolves_ok", 0) + ee.get("resolves_err", 0), ee.get("comments_handled", 0)),
-            "Health %d (%d offline)" % (ee.get("status_checks", 0), ee.get("status_unreachable", 0)),
         ]
+        if ee.get("lists") or ee.get("reads"):
+            parts.append("Suche %d · Lesen %d" % (ee.get("lists", 0), ee.get("reads", 0)))
+        parts.append("Health %d (%d offline)" % (ee.get("status_checks", 0), ee.get("status_unreachable", 0)))
         if ee.get("duration_ms_p50") is not None:
             parts.append("p50 %s" % _ms(ee["duration_ms_p50"]))
         lines.append("  EdgeEver             " + " · ".join(parts))

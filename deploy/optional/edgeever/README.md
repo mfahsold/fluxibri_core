@@ -47,13 +47,18 @@ What the installer does automatically:
 - Starts EdgeEver, waits for `/api/health`, saves web-login credentials locally (**macOS Keychain** or `~/.fluxibri/edgeever.login.json` `0600` on Linux — never echoed to logs), and automatically creates the `Fluxibri Workspace` notebook plus a write-scoped MCP token in `~/.fluxibri/edgeever.json` (`0600`).
 - Inside **Fluxibri.app**, click **Login kopieren** in the Workspace toolbar to copy the saved password directly to the clipboard (`fluxibri workspace login --copy` on the CLI).
 
-## 2. Wire Fluxibri's inference cluster into EdgeEver
+## 2. AI inference boundary (Powergate stays loopback-only)
 
-In EdgeEver **Settings → AI / Provider**, configure a custom OpenAI-compatible
-endpoint pointing at your local gate:
+Fluxibri's own EdgeEver flows (burst-swarm exports, dossier mirroring, chat
+tools `workspace_list`/`workspace_read`/`workspace_write`, and `@fluxibri:`
+comment resolution) already talk to your local Powergate on `127.0.0.1:8091`.
 
-- **Base URL:** `http://<mac-or-gate-host>:8091/v1`
-- **Model:** `agent` (or `swarm` for parallel fleet dispatch)
+By design, Powergate binds strictly to loopback (`127.0.0.1:8091`) — do **not**
+rebind it to `0.0.0.0` just to reach it from a separate Linux Docker host.
+If you also want EdgeEver's optional built-in AI button inside the browser UI
+on a remote node, forward Powergate explicitly via an SSH reverse tunnel
+(or run a loopback-bound host gateway mapping) and point EdgeEver **Settings →
+AI / Provider** at that forwarded endpoint with model `agent`.
 
 ## 3. Manual MCP token fallback (only if MFA is enabled)
 

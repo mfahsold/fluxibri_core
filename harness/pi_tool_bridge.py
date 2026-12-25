@@ -16,6 +16,7 @@ from fluxibri.tool_catalog import ALLOWED_TOOLS, FLUXIBRI_TOOL_NAMES as TOOL_NAM
 
 MAX_REQUEST = 128 * 1024
 MAX_RESPONSE = 1024 * 1024
+DEFAULT_TOOL_TIMEOUT_S = 60.0
 # macOS sockaddr_un.sun_path holds 104 bytes including the trailing NUL (108 on
 # Linux). Keep socket directories well below that ceiling even when TMPDIR
 # points into a deep per-user or sandbox hierarchy.
@@ -99,7 +100,7 @@ class PiToolBridge:
     def _handle(self, conn: socket.socket) -> None:
         with conn:
             try:
-                conn.settimeout(35.0)
+                conn.settimeout(DEFAULT_TOOL_TIMEOUT_S)
                 payload = json.loads(self._read_line(conn).decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise ValueError("tool request must be an object")

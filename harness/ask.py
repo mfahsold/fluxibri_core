@@ -675,6 +675,7 @@ _TOOL_PROGRESS_KEYS = {
     "web_fetch": "ask.tool_web_fetch",
     "document_read": "ask.tool_document_read",
     "power_status": "ask.tool_power_status",
+    "system_status": "ask.tool_system_status",
     "memory_search": "ask.tool_memory_search",
     "memory_save": "ask.tool_memory_save",
     "note_write": "ask.tool_note_write",
@@ -895,6 +896,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     browser_receipt = ""
     shown_by_terminal = False
     burst_result = None
+    workspace_note_meta = None
     tools_ran = []
     if visual_document:
         try:
@@ -994,7 +996,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
 
         def execute_tool(name, args, _heard, private_context):
             nonlocal work, simulated_power, browser_receipt, source_failed, tool_executed
-            nonlocal confirmed_document, document_result, document_evidence
+            nonlocal confirmed_document, document_result, document_evidence, workspace_note_meta
             with tool_lock:
                 if finished.is_set():
                     return model_text("ask.tool_turn_finished")
@@ -1080,6 +1082,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     note = work["note"] if work else safe_note_name(args.get("name", ""))
                     written.append(Path(toolbox.notes_dir) / note)
                     report(notes=list(dict.fromkeys(path.name for path in written)))
+                elif name == "workspace_write":
+                    from fluxibri.edgeever_bridge import parse_workspace_receipt
+                    parsed_ws = parse_workspace_receipt(output)
+                    if parsed_ws is not None:
+                        workspace_note_meta = parsed_ws
+                        report(workspace_note=parsed_ws)
                 if work and name in WEB_READ_TOOLS and arguments.progress:
                     print(t("ask.source_read"), file=sys.stderr, flush=True)
                     emit_live(kind="stage", stage="writing", label=t("ask.source_read"))
@@ -1210,6 +1218,9 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                             live_event=emit_live if live_events else None,
                             route_sink=route_sink,
                         )
+                        if isinstance(route_sink.get("workspace_note"), dict):
+                            workspace_note_meta = route_sink["workspace_note"]
+                            report(workspace_note=workspace_note_meta)
                         pending.clear()
                     result = {"text": "", **route_sink}
                 else:
@@ -1399,14 +1410,17 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         places = (map_places(cards, answer)
                   if answer_map_allowed(question) and answer_map_allowed(task) else [])
         report(sources=cards, **({"map_places": places} if places else {}))
-    workspace_note_exported = False
+    workspace_note_exported = bool(workspace_note_meta)
     if status == 200 and not incomplete and not truncated and burst_result is not None:
         from burst_swarm import export_to_edgeever
         note_meta = export_to_edgeever(question, burst_result, cards)
         if note_meta:
+            workspace_note_meta = note_meta
             workspace_note_exported = True
             report(workspace_note=note_meta)
             print(f"\nWorkspace note: {note_meta['url']}", flush=True)
+    elif status == 200 and not incomplete and not truncated and tracked_dossier and workspace_note_meta:
+        print(f"\nWorkspace note: {workspace_note_meta['url']}", flush=True)
     if status == 200 and not incomplete and not truncated and (not shown_by_terminal or unverified_note):
         report(answer=answer)
     if incomplete or status != 200:

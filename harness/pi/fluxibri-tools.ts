@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 
 const MAX_TOOL_BYTES = 1024 * 1024;
+const TOOL_TIMEOUT_MS = 62000;
 const PUBLIC_EVIDENCE_ROUNDS = 2;
 const PRIVATE_CONTEXT_ENTRY = "fluxibri-private-context";
 const PRIVATE_CONTEXT_MARKER = `[${PRIVATE_CONTEXT_ENTRY}]\n`;
@@ -80,7 +81,7 @@ function pythonTool(socketPath: string, name: string, args: unknown, ctx: any, p
       if (error) reject(error);
       else resolve(value!);
     };
-    socket.setTimeout(30000, () => finish(new Error("Fluxibri tool bridge timed out")));
+    socket.setTimeout(TOOL_TIMEOUT_MS, () => finish(new Error("Fluxibri tool bridge timed out")));
     socket.on("connect", () => socket.write(payload));
     socket.on("data", (chunk) => {
       const end = chunk.indexOf(0x0a);

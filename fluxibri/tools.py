@@ -1550,6 +1550,7 @@ class FluxibriToolbox:
                     EdgeEverError,
                     _classify_error,
                     emit_edgeever_event,
+                    format_workspace_receipt,
                     parse_fluxibri_comments,
                 )
 
@@ -1560,7 +1561,12 @@ class FluxibriToolbox:
                 try:
                     if name == "workspace_list":
                         query = str(args.get("query") or "").strip()
-                        limit = max(1, min(int(args.get("limit") or 15), 30))
+                        raw_limit = args.get("limit", 15)
+                        if raw_limit is None:
+                            raw_limit = 15
+                        if type(raw_limit) is bool:
+                            return wrap_tool_error("limit muss eine Ganzzahl sein.")
+                        limit = max(1, min(int(raw_limit), 30))
                         notebook_id = client.find_notebook_id()
                         memos = client.list_memos(query=query, notebook_id=notebook_id, limit=limit)
                         emit_edgeever_event(
@@ -1604,23 +1610,37 @@ class FluxibriToolbox:
                     title = str(args.get("title") or "").strip()
                     if not content.strip():
                         return wrap_tool_error("content fehlt.")
+                    from .answer_sources import find_unverified_urls
+                    url_warning = ""
                     if memo_id:
                         expected_rev = args.get("expected_revision")
+                        current_content = ""
                         if expected_rev is None:
                             current = client.get_memo(memo_id)
+                            current_content = str(current.get("content") or "")
                             expected_rev = int(current.get("revision") or 0)
+                        elif type(expected_rev) is bool or not isinstance(expected_rev, int) or expected_rev < 0:
+                            return wrap_tool_error("expected_revision muss eine nicht-negative Ganzzahl sein.")
+                        flagged = find_unverified_urls(
+                            content, allowed_text="\n".join([heard or "", current_content]),
+                        )
+                        if flagged:
+                            url_warning = f"\nHinweis: {len(flagged)} ungeprüfte URL(s) prüfen: {', '.join(flagged[:3])}"
                         saved = client.update_memo(
                             memo_id, content,
-                            expected_revision=int(expected_rev),
+                            expected_revision=expected_rev,
                             title=title or None,
                         )
                         saved_id = str(saved.get("id") or memo_id)
-                        rev = int(saved.get("revision") or int(expected_rev) + 1)
+                        rev = int(saved.get("revision") or expected_rev + 1)
                         emit_edgeever_event(
                             "edgeever.export", ok=True,
                             duration_ms=(time.monotonic() - t0) * 1000.0, source="ask_tool_update",
                         )
-                        return f"EdgeEver-Notiz aktualisiert: {saved_id} (Rev {rev}) · {client.note_url(saved_id)}"
+                        return format_workspace_receipt("updated", saved_id, rev, client.note_url(saved_id)) + url_warning
+                    flagged = find_unverified_urls(content, allowed_text=heard or "")
+                    if flagged:
+                        url_warning = f"\nHinweis: {len(flagged)} ungeprüfte URL(s) prüfen: {', '.join(flagged[:3])}"
                     notebook_id = client.find_notebook_id()
                     raw_tags = args.get("tags")
                     tags = [str(t).strip() for t in raw_tags if str(t).strip()][:8] if isinstance(raw_tags, list) else ["fluxibri"]
@@ -1636,7 +1656,7 @@ class FluxibriToolbox:
                         "edgeever.export", ok=True,
                         duration_ms=(time.monotonic() - t0) * 1000.0, source="ask_tool_create",
                     )
-                    return f"EdgeEver-Notiz erstellt: {saved_id} (Rev {rev}) · {client.note_url(saved_id)}"
+                    return format_workspace_receipt("created", saved_id, rev, client.note_url(saved_id)) + url_warning
                 except (EdgeEverError, OSError, ValueError) as error:
                     ev_map = {"workspace_list": "edgeever.list", "workspace_read": "edgeever.read", "workspace_write": "edgeever.export"}
                     emit_edgeever_event(

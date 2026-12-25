@@ -427,6 +427,7 @@ class EdgeEverClient:
         self._session_id = ""
         self._next_id = 1
         self._initialized = False
+        self._notebook_id_cache: Dict[str, str] = {}
 
     @classmethod
     def from_env(cls, path: Optional[Path] = None, *, timeout_s: float = DEFAULT_TIMEOUT_S) -> Optional["EdgeEverClient"]:
@@ -515,10 +516,16 @@ class EdgeEverClient:
         target = (name or self.config.notebook or "").strip().casefold()
         if not target:
             return ""
+        cached = self._notebook_id_cache.get(target)
+        if cached:
+            return cached
         for item in self.list_notebooks():
             item_name = str(item.get("name") or item.get("title") or "").strip().casefold()
             if item_name == target:
-                return str(item.get("id") or "")
+                notebook_id = str(item.get("id") or "")
+                if notebook_id:
+                    self._notebook_id_cache[target] = notebook_id
+                return notebook_id
         return ""
 
     def create_memo(
@@ -664,6 +671,75 @@ def _extract_memo_id(url: str) -> str:
     if len(parts) >= 2 and parts[-2] == "memos":
         return urllib.parse.unquote(parts[-1])
     return ""
+
+
+def format_workspace_receipt(action: str, memo_id: str, revision: int, url: str) -> str:
+    """Render the single-line receipt shared by tools.py and ask.py."""
+    verb = "aktualisiert" if action == "updated" else "erstellt"
+    return f"EdgeEver-Notiz {verb}: {memo_id} (Rev {int(revision)}) · {url}"
+
+
+_RECEIPT_RE = re.compile(
+    r"^EdgeEver-Notiz (?:erstellt|aktualisiert):\s*(\S+)\s+\(Rev\s+(\d+)\)\s+·\s+(https?://\S+)"
+)
+
+
+def parse_workspace_receipt(text: str) -> Optional[Dict[str, Any]]:
+    """Parse a workspace_write receipt line into metadata for UI/telemetry."""
+    first_line = str(text or "").splitlines()[0].strip() if str(text or "").strip() else ""
+    match = _RECEIPT_RE.match(first_line)
+    if not match:
+        return None
+    memo_id, rev_str, url = match.group(1), match.group(2), match.group(3)
+    return {"id": memo_id, "memo_id": memo_id, "revision": int(rev_str), "url": url}
+
+
+def export_markdown_to_edgeever(
+    title: str,
+    markdown: str,
+    *,
+    tags: Sequence[str] = ("fluxibri",),
+    client: Optional[EdgeEverClient] = None,
+    source: str = "dossier",
+) -> Optional[Dict[str, Any]]:
+    """Mirror a Markdown artifact into the optional EdgeEver notebook (fail-safe)."""
+    active = client if client is not None else EdgeEverClient.from_env()
+    if active is None or not str(markdown or "").strip():
+        return None
+    t0 = time.monotonic()
+    try:
+        notebook_id = active.find_notebook_id()
+        clean_title = str(title or "").strip()[:200] or "Fluxibri Dossier"
+        memo = active.create_memo(
+            clean_title,
+            markdown,
+            notebook_id=notebook_id,
+            tags=list(tags),
+        )
+        memo_id = str(memo.get("id") or "")
+        emit_edgeever_event(
+            "edgeever.export",
+            ok=True,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            source=source,
+        )
+        return {
+            "id": memo_id,
+            "memo_id": memo_id,
+            "title": str(memo.get("title") or clean_title),
+            "url": active.note_url(memo_id),
+            "notebook": active.config.notebook,
+            "revision": int(memo.get("revision") or 1),
+        }
+    except (EdgeEverError, OSError, ValueError) as error:
+        emit_edgeever_event(
+            "edgeever.export",
+            ok=False,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            error_type=_classify_error(error),
+            source=source,
+        )
+        return None
 
 
 def check_health(base_url: str, *, timeout_s: float = 2.0) -> bool:

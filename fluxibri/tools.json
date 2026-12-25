@@ -141,7 +141,7 @@
     "effect": "local_read",
     "private_result": true,
     "preparation": true,
-    "description": "Vorhandene Notizen des Hauses auflisten.",
+    "description": "Vorhandene lokale Haushaltsnotizen (~/.fluxibri/notes/) auflisten (nicht EdgeEver).",
     "parameters": {
       "type": "object",
       "properties": {}
@@ -152,7 +152,7 @@
     "effect": "local_read",
     "private_result": true,
     "preparation": true,
-    "description": "Eine Notiz lesen. Enthält das Ergebnis den Status not_found, existiert die angefragte Notiz nicht und es wurde kein Inhalt gelesen.",
+    "description": "Eine lokale Haushaltsnotiz lesen (nicht EdgeEver). Enthält das Ergebnis den Status not_found, existiert die angefragte Notiz nicht und es wurde kein Inhalt gelesen.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -187,7 +187,7 @@
   {
     "name": "note_write",
     "effect": "repeat_safe_write",
-    "description": "Eine Notiz mit vollständigem Text anlegen oder ersetzen. Mit operation=append nur den neuen Textblock übergeben und den vorhandenen Inhalt erhalten.",
+    "description": "Eine lokale Haushaltsnotiz mit vollständigem Text anlegen oder ersetzen (nicht EdgeEver; für EdgeEver nutze workspace_write). Mit operation=append nur den neuen Textblock übergeben und den vorhandenen Inhalt erhalten.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -322,7 +322,7 @@
     "effect": "local_read",
     "private_result": true,
     "preparation": true,
-    "description": "Notizen (Memos) im verbundenen EdgeEver-Workspace auflisten oder per Suchbegriff durchsuchen. Liefert ID, Titel, Revision und Kurzinfo ohne vertrauliche Zugangsdaten.",
+    "description": "Notizen (Memos) im verbundenen EdgeEver-Workspace auflisten oder per Suchbegriff durchsuchen (nicht lokale Haushaltsnotizen). Liefert ID, Titel und Revision.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -344,7 +344,7 @@
     "effect": "local_read",
     "private_result": true,
     "preparation": true,
-    "description": "Eine einzelne EdgeEver-Notiz anhand ihrer memo_id vollständig inkl. Revision und offener @fluxibri:-Kommentare lesen.",
+    "description": "Eine einzelne EdgeEver-Notiz anhand ihrer memo_id vollständig inkl. Revision und offener @fluxibri:-Kommentare lesen. Vor jedem Update mit workspace_write zuerst aufrufen.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -362,7 +362,7 @@
     "name": "workspace_write",
     "effect": "repeat_safe_write",
     "private_result": true,
-    "description": "Eine Markdown-Notiz im verbundenen EdgeEver-Workspace anlegen oder (mit memo_id + expected_revision) revisionssicher aktualisieren.",
+    "description": "Eine Markdown-Notiz im verbundenen EdgeEver-Workspace anlegen oder revisionssicher aktualisieren (nicht lokale Haushaltsnotizen). Zum Aktualisieren zuerst workspace_read aufrufen und dann memo_id + expected_revision übergeben.",
     "parameters": {
       "type": "object",
       "properties": {

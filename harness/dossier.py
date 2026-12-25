@@ -432,4 +432,16 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
         note = publish_work_note(notes_dir, work_note_name(work), markdown)
     except (OSError, ValueError) as error:
         raise DossierError("work.note_write_failed") from error
+    try:
+        from fluxibri.edgeever_bridge import export_markdown_to_edgeever
+        ws_note = export_markdown_to_edgeever(
+            note.removesuffix(".md"),
+            markdown,
+            tags=("fluxibri", "dossier"),
+            source="dossier",
+        )
+        if ws_note and route_sink is not None:
+            route_sink["workspace_note"] = ws_note
+    except Exception:
+        pass
     return save({**work, "note": note})
