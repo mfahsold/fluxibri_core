@@ -90,7 +90,9 @@ build_manifest() {
 }
 
 log "== Building bare-metal Linux ARM64 binaries (${target:-native-aarch64})"
-build_manifest "workers/on-demand-rust/Cargo.toml"
+# Always pass --target-dir explicitly so callers running from another cwd
+# (e.g. a git worktree) never copy a stale binary from $repo/build/cargo.noindex.
+build_manifest "workers/on-demand-rust/Cargo.toml" --target-dir "$repo/build/cargo.noindex"
 build_manifest "clients/control/Cargo.toml" --target-dir "$repo/build/control-rust"
 
 if [ -n "$target" ]; then
