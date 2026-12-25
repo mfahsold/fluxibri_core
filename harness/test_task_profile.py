@@ -723,7 +723,8 @@ class TaskProfileTest(unittest.TestCase):
 
         turn4 = ("jetzt einma lzusammengefasst mit quellen und gerne auch bildenr der webseite "
                  "und kartneausschnitten anreichern, du müsstest dafür die tools haben")
-        self.assertFalse(rich_answer_requested(turn4, has_context=False))
+        self.assertFalse(rich_answer_requested("Bitte mit Bildern anreichern.", has_context=False))
+        self.assertTrue(rich_answer_requested(turn4, has_context=False))
         req4 = intent._tool_for_turn(turn4.lower(), has_context=True)
         plan4 = plan_turn(turn4, tools=tools, required_tool=req4, has_context=True)
         self.assertEqual(req4, "web_search")

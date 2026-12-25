@@ -1,0 +1,578 @@
+"""Solar-burst multi-model swarm for complex research & planning turns.
+
+Three stages, all strictly ``on_demand`` (no permanently warm models) and
+without altering Powergate's Lean-4-matched ``FleetDispatch.score()``:
+
+1. Parallel fan-out: up to 3 focused ``web_search`` calls (filling the shared
+   thread-safe ``SourceCollector``) alongside a structural draft on a fast
+   large worker (e.g. ``rocm`` or a 35B MoE node).
+2. Cross-family verifier: a model from a *different* family (e.g. Gemma 4 12B
+   checking a Qwen draft) audits geography, names, figures, and unsupported
+   claims strictly against the retrieved web excerpts.
+3. Synthesis: a high-context or strong MoE worker (e.g. ``smolswarm`` 32k or
+   35B MoE) merges the verified evidence, verifier corrections, and draft into
+   one grounded answer with ``[1]..[n]`` citations.
+"""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+import json
+import os
+import re
+import time
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+import urllib.error
+import urllib.request
+
+from fluxibri.answer_sources import SourceCollector
+from fluxibri.search_core import read_source_block
+from fluxibri.task_profile import fold_text
+
+DEFAULT_MIN_SURPLUS_W = 500.0
+DEFAULT_MAX_QUERIES = 3
+DEFAULT_STAGE_TIMEOUT_S = 120.0
+DEFAULT_VERIFIER_TIMEOUT_S = 90.0
+
+_BURST_FEATURES = frozenset(("travel_planning", "analysis", "long_prompt"))
+_SMALL_MODEL_RE = re.compile(r"(?:^|[-_/:])(?:0\.5|1|1\.5|2|3|4)b(?:$|[-_/:])", re.IGNORECASE)
+_MOE_OR_LARGE_RE = re.compile(r"(?:35b|32b|30b|27b|24b|14b|12b)", re.IGNORECASE)
+_FAMILY_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
+    ("gemma", re.compile(r"gemma", re.IGNORECASE)),
+    ("qwen", re.compile(r"qwen", re.IGNORECASE)),
+    ("llama", re.compile(r"llama", re.IGNORECASE)),
+    ("mistral", re.compile(r"mistral|mixtral", re.IGNORECASE)),
+    ("deepseek", re.compile(r"deepseek", re.IGNORECASE)),
+    ("phi", re.compile(r"(?:^|[-_/:])phi[-_\d]", re.IGNORECASE)),
+    ("smol", re.compile(r"smol", re.IGNORECASE)),
+)
+_NOISE_WORDS = frozenset(
+    "wir ich du ihr sie es ein eine einer einem einen der die das den dem des "
+    "und oder aber mit ohne fuer von vom aus bei nach zur zum ueber unter "
+    "gerne grerne bitte mal noch schon ganz nicht sehr viele viel wenig einige "
+    "ein paar gute guten guter gutes bitte erzeuge erzeug erstelle plane planen "
+    "wollen moechten moechte haette haetten koenntest kannst suche such intensiver "
+    "aktuellen aktuelle aktuell geheimtipps bildern bildenr biler bilder foto fotos "
+    "webseite website webseitenbilder quellen quellne quelen karte karten "
+    "kartenausschnitten kartneausschnitten katenauschnitt recherche suche websuche "
+    "anreichern zusammenfassen zusammengefasst muesstest dafuer tools haben "
+    "unser unserem unserer unsere mein meinem meiner meine dein deinem deiner deine "
+    "tagen tage wochen woche monat jahr kilometer km dann dort hier".split()
+)
+_CAMPING_RE = re.compile(r"\b(?:c(?:am|ma)ping\w*|stellpl(?:ae|a)tz\w*|wohnmobile?|camper)\b")
+_CULTURE_NATURE_RE = re.compile(r"\b(?:kultur|natur|museum|museen|sehenswuerdigkeit\w*|wander\w*|nationalpark\w*|ausflug\w*)\b")
+_ROUTE_RE = re.compile(r"\b(?:route|rundroute|reiseroute|urlaubsroute|roadtrip|etappen?|tour)\b")
+_WORD_RE = re.compile(r"[A-Za-zÄÖÜäöüß0-9][A-Za-zÄÖÜäöüß0-9-]{1,}")
+_QUOTED_NAME_RE = re.compile(r'["„“«»]\s*[^"„“«»]{1,24}\s*["„“«»]')
+
+
+@dataclass(frozen=True)
+class BurstWorker:
+    channel: str
+    model: str
+    family: str
+    draw_w: float
+    context_window: int
+    max_inflight: int
+    warm: bool
+    is_npu: bool
+
+    @property
+    def qualified_model(self) -> str:
+        return f"{self.channel}:{self.model}"
+
+    @property
+    def size_score(self) -> int:
+        if _MOE_OR_LARGE_RE.search(self.model):
+            return 3
+        if "9b" in self.model.lower() or "8b" in self.model.lower() or "7b" in self.model.lower():
+            return 2
+        return 1
+
+
+@dataclass(frozen=True)
+class BurstPlan:
+    surplus_w: float
+    draft: BurstWorker
+    verifier: Optional[BurstWorker]
+    synth: BurstWorker
+    candidates: Tuple[BurstWorker, ...] = ()
+
+    @property
+    def worker_summary(self) -> str:
+        parts = [f"draft={self.draft.channel}:{self.draft.model}"]
+        if self.verifier:
+            parts.append(f"verify={self.verifier.channel}:{self.verifier.model}")
+        parts.append(f"synth={self.synth.channel}:{self.synth.model}")
+        return ", ".join(parts)
+
+
+@dataclass
+class BurstResult:
+    answer: str
+    model: str
+    channel: str
+    workers_used: List[Dict[str, Any]] = field(default_factory=list)
+    queries: List[str] = field(default_factory=list)
+    evidence_count: int = 0
+    verified_by: str = ""
+    verifier_skipped: bool = False
+    surplus_w: float = 0.0
+    elapsed_ms: int = 0
+
+
+def model_family(model: str) -> str:
+    raw = str(model or "")
+    for family, pattern in _FAMILY_PATTERNS:
+        if pattern.search(raw):
+            return family
+    return raw.split("/")[-1].split("-")[0].lower() or "unknown"
+
+
+def _parse_workers(channels_payload: Dict[str, Any]) -> List[BurstWorker]:
+    workers: List[BurstWorker] = []
+    for item in channels_payload.get("channels") or ():
+        if not isinstance(item, dict):
+            continue
+        if item.get("capability") != "text" or item.get("text_only") or item.get("circuit_open"):
+            continue
+        channel = str(item.get("name") or "").strip()
+        models = [str(m).strip() for m in (item.get("models") or ()) if str(m).strip()]
+        if not channel or not models:
+            continue
+        model = models[0]
+        if _SMALL_MODEL_RE.search(model):
+            continue
+        workers.append(
+            BurstWorker(
+                channel=channel,
+                model=model,
+                family=model_family(model),
+                draw_w=float(item.get("draw_w") or 0.0),
+                context_window=int(item.get("context_window") or 0),
+                max_inflight=int(item.get("max_inflight") or 1),
+                warm=bool(item.get("backend_running")),
+                is_npu=("npu" in channel.lower()),
+            )
+        )
+    return workers
+
+
+def select_burst_plan(
+    power_payload: Dict[str, Any],
+    channels_payload: Dict[str, Any],
+    *,
+    min_surplus_w: float = DEFAULT_MIN_SURPLUS_W,
+) -> Optional[BurstPlan]:
+    """Choose heterogeneous draft, cross-family verifier, and synthesis workers."""
+    decision = power_payload.get("decision") or {}
+    if not decision.get("allowed"):
+        return None
+    surplus_w = float(decision.get("surplus_w") or 0.0)
+    if surplus_w < min_surplus_w:
+        return None
+    candidates = _parse_workers(channels_payload)
+    if len(candidates) < 2:
+        return None
+
+    # Stage 1 draft: prefer fast GPU/burst servers (high draw_w covered by sun)
+    # and large MoE nodes; avoid slow NPU workers when alternatives exist.
+    draft_order = sorted(
+        candidates,
+        key=lambda w: (
+            0 if not w.is_npu else 1,
+            0 if w.draw_w >= 100.0 else 1,
+            -w.size_score,
+            -w.max_inflight,
+            -w.context_window,
+            w.channel,
+        ),
+    )
+    draft = draft_order[0]
+
+    # Stage 2 verifier: prefer a *different* model family to break blind spots
+    # (e.g. Gemma 4 12B verifying a Qwen draft), avoiding NPU if possible.
+    other_workers = [w for w in candidates if w.channel != draft.channel]
+    verifier_order = sorted(
+        other_workers,
+        key=lambda w: (
+            0 if w.family != draft.family else 1,
+            0 if not w.is_npu else 1,
+            -w.size_score,
+            -w.context_window,
+            w.channel,
+        ),
+    )
+    verifier = verifier_order[0] if verifier_order else None
+
+    # Stage 3 synthesis: prefer largest context window / strongest MoE worker
+    # (e.g. smolswarm 32k or 35B MoE), avoiding the slow NPU node.
+    synth_order = sorted(
+        candidates,
+        key=lambda w: (
+            0 if not w.is_npu else 1,
+            -w.context_window,
+            -w.size_score,
+            0 if w.draw_w >= 100.0 else 1,
+            0 if w.channel != (verifier.channel if verifier else "") else 1,
+            w.channel,
+        ),
+    )
+    synth = synth_order[0]
+    return BurstPlan(
+        surplus_w=surplus_w,
+        draft=draft,
+        verifier=verifier,
+        synth=synth,
+        candidates=tuple(candidates),
+    )
+
+
+def should_use_burst_swarm(
+    *,
+    plan_floor: str,
+    features: Sequence[str],
+    tools: Sequence[str],
+    denied_tools: Sequence[str],
+    operator_model: str = "",
+    memory_only: bool = False,
+    has_work: bool = False,
+    resuming: bool = False,
+    visual_document: str = "",
+    previous_document: str = "",
+    allowed_browser_url: str = "",
+    context_private: bool = False,
+    has_writes: bool = False,
+) -> bool:
+    """True when a complex public request should fan out across the burst swarm."""
+    if os.environ.get("FLUXIBRI_BURST_SWARM", "1").strip() == "0":
+        return False
+    if (operator_model or memory_only or has_work or resuming or visual_document
+            or previous_document or allowed_browser_url or context_private or has_writes):
+        return False
+    if plan_floor != "large":
+        return False
+    if "web_search" in denied_tools or "web_search" not in tools:
+        return False
+    return bool(_BURST_FEATURES.intersection(features))
+
+
+def _core_keywords(text: str, *, limit: int = 8) -> List[str]:
+    cleaned = _QUOTED_NAME_RE.sub(" ", str(text or ""))
+    tokens: List[str] = []
+    seen = set()
+    for match in _WORD_RE.findall(cleaned):
+        folded = fold_text(match.lower())
+        if len(folded) < 3 or folded in _NOISE_WORDS or folded in seen:
+            continue
+        if folded.isdigit():
+            continue
+        seen.add(folded)
+        tokens.append(match)
+        if len(tokens) >= limit:
+            break
+    return tokens
+
+
+def decompose_search_queries(question: str, *, max_queries: int = DEFAULT_MAX_QUERIES) -> List[str]:
+    """Deterministically split a complex prompt into focused web search queries."""
+    keywords = _core_keywords(question, limit=8)
+    if not keywords:
+        return []
+    folded = fold_text(str(question or "").lower())
+    queries: List[str] = []
+
+    def _add(parts: Sequence[str]) -> None:
+        query = " ".join(p for p in parts if p).strip()
+        key = fold_text(query.lower())
+        if query and key not in {fold_text(q.lower()) for q in queries}:
+            queries.append(query)
+
+    _add(keywords[:6])
+    # Add targeted sub-queries for geographic/travel/research breadth.
+    anchors = keywords[:3]
+    if _CAMPING_RE.search(folded) and len(queries) < max_queries:
+        _add([*anchors, "Campingplatz", "Region"])
+    if _CULTURE_NATURE_RE.search(folded) and len(queries) < max_queries:
+        _add([*anchors, "Sehenswuerdigkeiten", "Natur", "Kultur"])
+    elif _ROUTE_RE.search(folded) and len(queries) < max_queries:
+        _add([*anchors, "Reiseroute", "Tipps"])
+    return queries[:max_queries]
+
+
+def _extract_choice_text(payload: Dict[str, Any]) -> str:
+    choices = payload.get("choices") or []
+    if not choices or not isinstance(choices[0], dict):
+        return ""
+    message = choices[0].get("message") or {}
+    return str(message.get("content") or "").strip()
+
+
+def _fetch_json(url: str, *, timeout: float = 2.5) -> Dict[str, Any]:
+    with urllib.request.urlopen(url, timeout=timeout) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    return data if isinstance(data, dict) else {}
+
+
+def _format_evidence(excerpts: Sequence[Tuple[str, str]], *, max_chars: int = 9000) -> str:
+    blocks: List[str] = []
+    total = 0
+    for query, text in excerpts:
+        snippet = text.strip()
+        if not snippet:
+            continue
+        block = f"### Suchanfrage: {query}\n{snippet}"
+        if total + len(block) > max_chars:
+            remaining = max(0, max_chars - total)
+            if remaining < 200:
+                break
+            block = block[:remaining].rstrip()
+        blocks.append(block)
+        total += len(block)
+    return "\n\n".join(blocks)
+
+
+def _draft_prompt(question: str) -> str:
+    return (
+        "Erstelle einen klaren, strukturierten ersten Entwurf für die folgende Anfrage "
+        "(antworte in derselben Sprache wie die Anfrage). "
+        "Erfinde KEINE URLs und kennzeichne unsichere Orts-/Preisangaben als zu prüfen.\n\n"
+        f"Anfrage:\n{question}"
+    )
+
+
+def _verifier_prompt(question: str, draft: str, evidence: str) -> str:
+    return (
+        "Du bist ein unabhängiger Fakten- und Geografie-Prüfer (Cross-Check). "
+        "Prüfe den folgenden ENTWURF ausschließlich anhand der echten WEB-BELEGE. "
+        "Liste kurz und präzise:\n"
+        "1. Geografie-, Regions-, Entfernungs- oder Faktfehler im Entwurf\n"
+        "2. Behauptungen, Namen, Preise oder Orte, die in den Web-Belegen NICHT bestätigt werden\n"
+        "3. Konkrete bestätigte Fakten/Orte aus den Web-Belegen mit ihrer [Nummer]\n\n"
+        f"ANFRAGE:\n{question}\n\n"
+        f"ENTWURF:\n{draft[:4000]}\n\n"
+        f"WEB-BELEGE:\n{evidence}"
+    )
+
+
+def _synth_prompt(question: str, draft: str, critique: str, evidence: str, *, has_sources: bool) -> str:
+    citation_rule = (
+        "Nutze für jede belegte Aussage die exakten Quellen-Nummern [1], [2], [3] aus den Web-Belegen. "
+        "Erfinde KEINE zusätzlichen URLs oder nicht belegte Namen."
+        if has_sources
+        else "Es liegen keine verifizierten Web-Seiten vor. Erfinde KEINE URLs und kennzeichne unsichere Angaben offen."
+    )
+    parts = [
+        "Erstelle die finale, gut lesbare und faktentreue Antwort in derselben Sprache wie die Anfrage.",
+        citation_rule,
+        "Korrigiere sämtliche vom Prüfer gefundenen Fehler (insbesondere Geografie, Regionen und unbelegte Tipps).",
+        f"ANFRAGE:\n{question}",
+    ]
+    if evidence:
+        parts.append(f"VERIFIZIERTE WEB-BELEGE:\n{evidence}")
+    if draft:
+        parts.append(f"ERSTER ENTWURF:\n{draft[:3500]}")
+    if critique:
+        parts.append(f"PRÜFER-BEFUNDE (Cross-Family-Check):\n{critique[:2500]}")
+    return "\n\n---\n\n".join(parts)
+
+
+def run_burst_swarm(
+    base_url: str,
+    question: str,
+    *,
+    sources: SourceCollector,
+    post_chat_fn: Callable[..., Tuple[int, Dict[str, Any], Dict[str, Any]]],
+    search_fn: Optional[Callable[[str, SourceCollector], str]] = None,
+    fetch_json_fn: Callable[[str], Dict[str, Any]] = _fetch_json,
+    emit_live: Optional[Callable[..., None]] = None,
+    search_question: str = "",
+    system_prompt: str = "",
+    timeout_s: float = DEFAULT_STAGE_TIMEOUT_S,
+    min_surplus_w: Optional[float] = None,
+) -> Optional[BurstResult]:
+    """Run the 3-stage burst swarm if solar surplus and >=2 large workers allow."""
+    started = time.monotonic()
+    emit = emit_live or (lambda **_kw: None)
+    threshold = (
+        float(os.environ.get("FLUXIBRI_BURST_MIN_SURPLUS_W") or DEFAULT_MIN_SURPLUS_W)
+        if min_surplus_w is None
+        else min_surplus_w
+    )
+    base = base_url.rstrip("/")
+    try:
+        power_payload = fetch_json_fn(base + "/power")
+        channels_payload = fetch_json_fn(base + "/channels")
+    except (OSError, ValueError, urllib.error.URLError):
+        return None
+    plan = select_burst_plan(power_payload, channels_payload, min_surplus_w=threshold)
+    if plan is None:
+        return None
+
+    queries = decompose_search_queries(search_question or question, max_queries=DEFAULT_MAX_QUERIES)
+    if not queries:
+        return None
+
+    def _default_search(query: str, collector: SourceCollector) -> str:
+        from fluxibri.tools import search_with_source
+        raw = search_with_source(query, max_results=4, sources=collector)
+        return read_source_block(raw, max_chars=2800) or ""
+
+    run_search = search_fn or _default_search
+    workers_used: List[Dict[str, Any]] = []
+
+    emit(
+        kind="stage",
+        stage="swarm_burst",
+        label=f"Swarm burst: {len(queries)} parallel searches + {plan.draft.channel}:{plan.draft.model}",
+        requested_tier="large",
+        channel=plan.draft.channel,
+        model=plan.draft.model,
+        surplus_w=plan.surplus_w,
+    )
+
+    def _call_worker(worker: BurstWorker, prompt: str, call_timeout: float, *,
+                     max_tokens: Optional[int] = None) -> Tuple[int, str, str, str]:
+        status, payload, headers = post_chat_fn(
+            base,
+            prompt,
+            timeout=call_timeout,
+            model=worker.qualified_model,
+            required_tier="large",
+            system_prompt=system_prompt or None,
+            max_tokens=max_tokens,
+            stream=False,
+        )
+        text = _extract_choice_text(payload) if status == 200 else ""
+        served_channel = str((headers or {}).get("X-Fluxibri-Channel") or worker.channel)
+        served_model = str((headers or {}).get("X-Power-Model") or worker.model)
+        return status, text, served_channel, served_model
+
+    # Stage 1: Parallel web searches + draft generation
+    excerpts: List[Tuple[str, str]] = []
+    draft_text = ""
+    draft_started = time.monotonic()
+    with ThreadPoolExecutor(max_workers=len(queries) + 1) as pool:
+        search_futures = {pool.submit(run_search, q, sources): q for q in queries}
+        draft_future = pool.submit(_call_worker, plan.draft, _draft_prompt(question), timeout_s, max_tokens=2048)
+        for fut in as_completed(search_futures):
+            q = search_futures[fut]
+            try:
+                block = str(fut.result() or "").strip()
+            except Exception:
+                block = ""
+            if block:
+                excerpts.append((q, block))
+        try:
+            d_status, d_text, d_chan, d_model = draft_future.result()
+            if d_status == 200 and d_text:
+                draft_text = d_text
+                workers_used.append({
+                    "stage": "draft",
+                    "channel": d_chan,
+                    "model": d_model,
+                    "family": plan.draft.family,
+                    "duration_ms": round((time.monotonic() - draft_started) * 1000),
+                })
+        except Exception:
+            draft_text = ""
+
+    evidence = _format_evidence(excerpts)
+    evidence_count = len(sources.cards)
+    if not evidence and not draft_text:
+        return None
+
+    # Stage 2: Cross-family verification (when we have both a draft and evidence)
+    critique = ""
+    verified_by = ""
+    verifier_skipped = False
+    if plan.verifier is not None and draft_text and evidence:
+        emit(
+            kind="stage",
+            stage="swarm_verify",
+            label=f"Cross-check ({plan.verifier.family}): {plan.verifier.channel}:{plan.verifier.model}",
+            requested_tier="large",
+            channel=plan.verifier.channel,
+            model=plan.verifier.model,
+            surplus_w=plan.surplus_w,
+        )
+        v_started = time.monotonic()
+        try:
+            v_status, v_text, v_chan, v_model = _call_worker(
+                plan.verifier,
+                _verifier_prompt(question, draft_text, evidence),
+                min(timeout_s, DEFAULT_VERIFIER_TIMEOUT_S),
+                max_tokens=1024,
+            )
+            if v_status == 200 and v_text:
+                critique = v_text
+                verified_by = f"{v_chan}:{v_model}"
+                workers_used.append({
+                    "stage": "verify",
+                    "channel": v_chan,
+                    "model": v_model,
+                    "family": plan.verifier.family,
+                    "duration_ms": round((time.monotonic() - v_started) * 1000),
+                })
+            else:
+                verifier_skipped = True
+        except Exception:
+            verifier_skipped = True
+    else:
+        verifier_skipped = True
+
+    # Stage 3: Synthesis into final grounded answer
+    emit(
+        kind="stage",
+        stage="swarm_synth",
+        label=f"Synthesis: {plan.synth.channel}:{plan.synth.model}",
+        requested_tier="large",
+        channel=plan.synth.channel,
+        model=plan.synth.model,
+        surplus_w=plan.surplus_w,
+    )
+    s_started = time.monotonic()
+    final_answer = ""
+    final_channel = plan.synth.channel
+    final_model = plan.synth.model
+    try:
+        s_status, s_text, s_chan, s_model = _call_worker(
+            plan.synth,
+            _synth_prompt(question, draft_text, critique, evidence, has_sources=bool(evidence_count)),
+            timeout_s,
+        )
+        if s_status == 200 and s_text:
+            final_answer = s_text
+            final_channel = s_chan
+            final_model = s_model
+            workers_used.append({
+                "stage": "synth",
+                "channel": s_chan,
+                "model": s_model,
+                "family": plan.synth.family,
+                "duration_ms": round((time.monotonic() - s_started) * 1000),
+            })
+    except Exception:
+        final_answer = ""
+
+    if not final_answer:
+        if draft_text:
+            final_answer = draft_text
+            final_channel = plan.draft.channel
+            final_model = plan.draft.model
+        else:
+            return None
+
+    return BurstResult(
+        answer=final_answer,
+        model=final_model,
+        channel=final_channel,
+        workers_used=workers_used,
+        queries=queries,
+        evidence_count=evidence_count,
+        verified_by=verified_by,
+        verifier_skipped=verifier_skipped,
+        surplus_w=plan.surplus_w,
+        elapsed_ms=round((time.monotonic() - started) * 1000),
+    )

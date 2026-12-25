@@ -186,7 +186,9 @@ _EXPLICIT_EVIDENCE = re.compile(
       rf"{_EVIDENCE_MEDIA}\b[^.!?;]*?{_EVIDENCE_SUBJECT}")
 _PERSONAL_MEDIA = re.compile(
     rf"\b{_EVIDENCE_MEDIA}\s+(?:von|aus|zu|ueber|of|from|about)\s+"
-    r"(?:mein\w*|dein\w*|unser\w*|mir|dir|uns|my|our)\b")
+    r"(?:mein\w*|dein\w*|unser\w*|mir|dir|uns|my|our)\b"
+    r"(?!\s+(?:recherche\w*|suche\w*|web[- ]?suche\w*|quelle\w*|quellenangab\w*|"
+    r"antwort\w*|ergaenzung\w*|research|search|sources?)\b)")
 _FICTIONAL_VISIT = re.compile(r"\b(?:fiktiv\w*|erfundene?\w*|ausgedacht\w*|fictional|imaginary)\b")
 _TEXT_OR_LINKS_ONLY = re.compile(r"\b(?:nur (?:links?|quellen?|text)|(?:text|links?|sources?) only)\b")
 _MAP_MEDIA = r"(?:(?:3d[- ]?)?karten?|kart(?:en|ne)ausschnit\w*|katenauschnitt\w*|maps?)"
@@ -334,7 +336,9 @@ def _public_evidence_candidate(folded: str, *, has_context: bool = False) -> boo
         return False
     if _EXPLICIT_EVIDENCE.match(folded) or _LOCATION_REQUEST.search(folded):
         return True
-    if has_context and _RICH_FOLLOWUP.search(folded):
+    if _RICH_FOLLOWUP.search(folded) and (has_context or re.search(
+            r"\b(?:recherche\w*|web[- ]?suche\w*|quellen?\b|quellne\b|quelen\b|"
+            r"kart(?:en|ne)ausschnit\w*|katenauschnitt\w*)", folded)):
         return True
     if _VISIT_CHOICE.search(folded) and _PUBLIC_VENUE.search(folded) and _PLACE_DETAIL.search(folded):
         return True

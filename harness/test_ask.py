@@ -16,8 +16,9 @@ from unittest import mock
 import ask
 from ask import friendly
 
-# Operator calibration is home-directory data; tests stay hermetic.
+# Operator calibration and live burst swarm stay hermetic in unit tests.
 ask.load_calibration = lambda: {}
+ask._maybe_run_burst_swarm = lambda *_a, **_kw: False
 
 
 class FriendlyTest(unittest.TestCase):

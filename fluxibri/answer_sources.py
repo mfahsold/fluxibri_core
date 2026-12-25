@@ -488,12 +488,14 @@ class SourceCollector:
     def __init__(self, *, rich=False, previews=True):
         self.rich = rich
         self._previews = previews
+        self._lock = threading.Lock()
         self._cards = {}
         self._preview_requests = {}
 
     @property
     def cards(self):
-        return [dict(card) for card in self._cards.values()]
+        with self._lock:
+            return [dict(card) for card in self._cards.values()]
 
     def for_answer(self, answer):
         cards = answer_cards(self.cards, answer)
@@ -510,20 +512,26 @@ class SourceCollector:
         if not page or not excerpt:
             return None
         key = canonical_url(page)
-        if key in self._cards:
-            return self._cards[key]["number"]
-        if len(self._cards) >= MAX_SOURCES:
-            return None
+        with self._lock:
+            if key in self._cards:
+                return self._cards[key]["number"]
+            if len(self._cards) >= MAX_SOURCES:
+                return None
         title, image, video, place, nearby = _article_metadata(page, getattr(response, "markup", ""))
-        fields = {"url": page, "number": len(self._cards) + 1, "title": title,
-                  "excerpt": excerpt, "place": place, "places": nearby}
-        if self.rich:
-            fields.update(image_url=image, video_url=video)
-        card = clean_sources([fields])[0]
-        if image and self.rich and self._previews and get_preview:
-            self._preview_requests[card["number"]] = get_preview
-        self._cards[key] = card
-        return card["number"]
+        with self._lock:
+            if key in self._cards:
+                return self._cards[key]["number"]
+            if len(self._cards) >= MAX_SOURCES:
+                return None
+            fields = {"url": page, "number": len(self._cards) + 1, "title": title,
+                      "excerpt": excerpt, "place": place, "places": nearby}
+            if self.rich:
+                fields.update(image_url=image, video_url=video)
+            card = clean_sources([fields])[0]
+            if image and self.rich and self._previews and get_preview:
+                self._preview_requests[card["number"]] = get_preview
+            self._cards[key] = card
+            return card["number"]
 
 
 _ANSWER_URL_RE = re.compile(r"https?://[^\s)>\]\"',;]+", re.IGNORECASE)

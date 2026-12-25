@@ -94,7 +94,7 @@ def _load_memory(arguments):
 
 def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
               required_tier="", system_prompt=None, stream=False,
-              on_headers=None, on_delta=None):
+              max_tokens=None, on_headers=None, on_delta=None):
     payload = {"messages": [
         {"role": "system", "content": system_prompt or ask_system_prompt()},
         {"role": "user", "content": question},
@@ -105,6 +105,8 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         payload["model"] = model
     if stream:
         payload["stream"] = True
+    if max_tokens is not None:
+        payload["max_tokens"] = int(max_tokens)
     body = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if required_tier:
@@ -681,6 +683,54 @@ _TOOL_PROGRESS_KEYS = {
 }
 
 
+def _maybe_run_burst_swarm(arguments, question, prompt, plan, sources, system_prompt, *,
+                           work, resuming, previous_document, allowed_browser_url,
+                           context_private, context_turns, emit_live, report, sink):
+    from burst_swarm import decompose_search_queries, run_burst_swarm, should_use_burst_swarm
+    op_model = (plan.model or arguments.model or "").strip()
+    if op_model == AUTO_TEXT_MODEL:
+        op_model = ""
+    if not should_use_burst_swarm(
+        plan_floor=plan.floor,
+        features=plan.requirement.features,
+        tools=plan.tools,
+        denied_tools=plan.denied_tools,
+        operator_model=op_model,
+        memory_only=bool(arguments.memory_only),
+        has_work=bool(work),
+        resuming=bool(resuming),
+        previous_document=previous_document,
+        allowed_browser_url=allowed_browser_url,
+        context_private=context_private,
+        has_writes=bool(MUTATING_TOOLS.intersection(plan.tools)),
+    ):
+        return False
+    search_question = question
+    if not decompose_search_queries(question) and context_turns:
+        prev = context_turns[-1] if isinstance(context_turns[-1], dict) else {}
+        prev_user = str(prev.get("user") or "").strip()
+        if prev_user:
+            search_question = prev_user
+    if arguments.progress:
+        print("Solar surplus burst: checking heterogeneous swarm workers…",
+              file=sys.stderr, flush=True)
+    result = run_burst_swarm(
+        arguments.url,
+        prompt,
+        sources=sources,
+        post_chat_fn=lambda base, content, **kw: _post_chat_retry(
+            base, content, progress=arguments.progress, **kw),
+        search_question=search_question,
+        emit_live=emit_live,
+        system_prompt=system_prompt,
+        timeout_s=min(float(arguments.timeout or 120.0), 120.0),
+    )
+    if result is None:
+        return False
+    sink["result"] = result
+    return True
+
+
 def _answer(arguments, question, tool_names, plan, work, owner, resuming, report, *,
             previous_document="", previous_version="", visual_document="", context_turns=()):
     turn_started = time.monotonic()
@@ -861,6 +911,32 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 status, payload = 502, {"error": {"type": kind}}
             else:
                 confirmed_document = visual_document
+    elif (not visual_document and _maybe_run_burst_swarm(
+            arguments, question, prompt, plan, sources, system_prompt,
+            work=work, resuming=resuming, previous_document=previous_document,
+            allowed_browser_url=allowed_browser_url, context_private=context_private,
+            context_turns=context_turns, emit_live=emit_live, report=report,
+            sink=(burst_sink := {}))):
+        burst = burst_sink["result"]
+        status = 200
+        payload = {"choices": [{"message": {"content": burst.answer}, "finish_reason": "stop"}]}
+        headers = {}
+        served_model = burst.model
+        served_channel = burst.channel
+        served_tier = "large"
+        report(swarm_burst={
+            "workers": burst.workers_used,
+            "queries": burst.queries,
+            "verified_by": burst.verified_by,
+            "verifier_skipped": burst.verifier_skipped,
+            "evidence_count": burst.evidence_count,
+            "surplus_w": burst.surplus_w,
+            "elapsed_ms": burst.elapsed_ms,
+        })
+        if arguments.progress:
+            stages = ", ".join(f"{w['stage']}={w['channel']}:{w['model']}" for w in burst.workers_used)
+            print(f"Swarm burst: {stages} ({len(burst.queries)} queries, {burst.evidence_count} sources)",
+                  file=sys.stderr, flush=True)
     elif arguments.runner == "pi":
         from pi_adapter import PiAborted, PiError, PiRpcSession, PiTimeout
         from pi_tool_bridge import PiToolBridge, make_socket_dir
