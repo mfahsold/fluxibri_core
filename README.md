@@ -18,10 +18,16 @@ Fluxibri turns the computers in your home into one private, solar-aware AI assis
 [Household Guide](docs/guide.md) ·
 [Install](docs/install.md#workstation-macos-apple-silicon)
 
-[![Rust Powergate](https://img.shields.io/badge/Powergate-Rust%20%2B%20Python%20parity-0f766e)](rust-gate/)
-[![Lean 4 Proofs](https://img.shields.io/badge/Lean%204-7%20verified%20suites-d97706)](verification/)
-[![Native Silicon](https://img.shields.io/badge/Silicon-MLX%20%C2%B7%20CUDA%20%C2%B7%20Hexagon%20%C2%B7%20AX8850-115e59)](docs/models.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-059669)](LICENSE)
+[![Rust Powergate](https://img.shields.io/badge/Powergate-Rust%20%2B%20Python%20parity-00b89c?style=flat-square&labelColor=051820)](rust-gate/)
+[![Live Swarm](https://img.shields.io/badge/Swarm%20c%3D6-19%2F24%20%C2%B7%209.46%20s%20%C2%B7%200%20err-00d4ff?style=flat-square&labelColor=051820)](docs/index.md#4-measured-fleet-control-plane-benchmarks)
+[![Lean 4 Proofs](https://img.shields.io/badge/Lean%204-7%20verified%20suites-ffbe0b?style=flat-square&labelColor=051820)](verification/)
+[![Native Silicon](https://img.shields.io/badge/Silicon-ROCm%20%C2%B7%20MLX%20%C2%B7%20CUDA%20%C2%B7%20Hexagon%20%C2%B7%20AX8850-a855f7?style=flat-square&labelColor=051820)](docs/models.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-00e696?style=flat-square&labelColor=051820)](LICENSE)
+
+| Choose Your Path | Start Here |
+|---|---|
+| **For everyone & households** *(no coding background needed)* | [Part 1: Plain-Language Overview](#part-1-for-everyone-and-key-facts) · [Household Guide](docs/guide.md) · [Everyday Examples](docs/user-journey.md) · [Vision](docs/vision.md) |
+| **For engineers & integrators** *(architecture, APIs, proofs, benchmarks)* | [Part 2: Technical Architecture](#part-2-deep-technical-architecture) · [Architecture](docs/architecture.md) · [Models & Selector](docs/models.md) · [API Contract](docs/harness-contract.md) |
 
 ![Fluxibri — Solar-Aware Local AI Overview](docs/assets/blog/fluxibri-vision-hero.png)
 
@@ -72,6 +78,10 @@ Full product thesis and deliberate boundaries: [Vision & product thesis](docs/vi
 
 ---
 
+> **End of Plain-Language Overview — Technical Reference Below**
+>
+> If you just want to use Fluxibri at home, stop here and open the [Household Guide](docs/guide.md) or [Everyday Examples](docs/user-journey.md). Everything below documents the Rust control plane, silicon fleet, Lean 4 proofs, and benchmarks.
+
 ## Part 2: Deep Technical Architecture
 
 *Production architecture, verified runtime contracts, formal proofs, and measured benchmarks on `main`.*
@@ -101,9 +111,9 @@ Every worker speaks a uniform HTTP contract (`/healthz`, `/v1/models`, `/v1/chat
 
 | Node | Silicon & Runtime | Production Role |
 |---|---|---|
-| **GPU Server (`fluxibri-server`)** | ROCm 7.2.4 `llama.cpp` (`gfx1100`, `deploy/hosts/fluxibri-server/`) | High-throughput burst node: Ryzen 7 7800X3D + Radeon RX 7900 XT (20 GiB VRAM), full `gemma-4-12B-it-Q8_0` (`:8088`, two 16K `q8_0` KV slots, ~6 W GPU idle) |
+| **GPU Server (`fluxibri-server`)** | ROCm 7.2.4 `llama.cpp` (`gfx1100`, `deploy/hosts/fluxibri-server/`) | High-throughput burst node: Ryzen 7 7800X3D + Radeon RX 7900 XT (20 GiB VRAM), `Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0` (`qwen3.5-9b-unimerge`, `:8088`, two 16K `q8_0` KV slots, ~6 W GPU idle; `gemma-4-12B-it-Q8_0` kept for rollback) |
 | **Workstation (Apple Silicon Mac)** | Unsloth Core MLX (`workers/unsloth-text/`), Metal `llama.cpp` (`:8095`), MFLUX (`:8094`), XPixel (`:8096`), isolated Docker Sand3D/Blender (`:8097`) | Unified Gemma 4 12B text + vision (`:8090`), `SmolSwarm-9B` (`:8095`), local image/print generation & RGBA cutouts, validated GLB 3D export, `fluxibri-sessiond`, and Powergate `:8091` |
-| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` (`deploy/hosts/jetson/`) | Low-watt fast 4B text, voice brain & tool calling (Unsloth Qwen 3.5 4B `UD-Q4_K_XL` GGUF, `:8080`, two 16K slots, 20 W budget) |
+| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` (`deploy/hosts/jetson/`) | Low-watt fast text, voice brain & tool calling (`Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0`, `qwen3.5-2b-unimerge`, `:8080`, two 8K `q8_0` KV slots, 20 W budget; `qwen3.5-4b` kept for rollback) |
 | **ThinkPad T14s Gen 6 (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + Oryon ARM64 CPU `llama.cpp` (`deploy/hosts/t14s/`) | Ultra-efficient 15 W NPU text (`qwen3.5-4b` 3-HTP `:8087`, `qwen3.5-9b` 4-HTP `:8098`), `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) MoE (`:8089`) & Dust 9B (`:8096`) with idle sibling release handoff |
 | **Raspberry Pi 5 (Edge I/O)** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio (`deploy/hosts/pi5/`) | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), and adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`) |
 | **Raspberry Pi 5 (Dedicated Worker)** | Tarkh v2.4.1 ARM64 (`deploy/hosts/pi5-worker/`) | Standalone 16 GiB Cortex-A76 speculative MoE node running `Qwen4-35B-A3B` + DFlash2 (`:8191`, ~27 W burst, isolated from voice I/O) |
@@ -136,12 +146,12 @@ Measured on the live six-node fleet (ROCm RX 7900 XT server, Apple M2 Pro 16 GB,
 |---|---|
 | **Rust Powergate (`fluxibri-gate`, `:8091`)** | **6.1 MB peak RSS** (vs 26.1 MB Python); `/power` **3,768 rps**, `/channels` **3,047 rps** (50 req / 4 concurrent, 0 errors) |
 | **Rust Standby Proxy (`fluxibri-on-demand`)** | **0.6–1.7 MiB idle RSS** on macOS arm64 (vs 19.3 MiB Python); **0.44–0.55 MiB RSS** static musl on Linux arm64; 50-call `WarmProbe` burst **1.4 ms median**, 0 false wakes |
-| **`fluxibri-server` — Gemma 4 12B Q8_0 (ROCm 7.2.4)** | **45.8 tok/s** decode / **286.5 tok/s** cold prefill; warm TTFT **94 ms**; **13.16 GiB / 20 GiB** VRAM; **~6 W** idle / **212.8 W** avg GPU (**46 °C** edge) |
+| **`fluxibri-server` — Uni-Merge 9B DomainMix Q8_0 (ROCm 7.2.4)** | **73.5 tok/s** decode / **3,038 tok/s** 3K prefill; **18/24 (75 %)** eval, **0.52 s** p50, **0.0359 Wh/req**; **~6 W** idle / **249 W** burst |
 | **Mac M2 Pro — MLX & Metal (`16 GiB`)** | Gemma 4 12B MLX **22.9 tok/s** (**0.37 s** warm TTFT, **5.85 s** vision); `SmolSwarm-9B` Metal **26.3 tok/s** (**0.13 s** warm TTFT) |
-| **Jetson Orin Nano — Qwen 3.5 4B (CUDA)** | **17.8 tok/s** warm decode / **85.1 tok/s** prefill (`UD-Q4_K_XL`, two 16K slots, **0.43 s** warm TTFT) |
+| **Jetson Orin Nano — Uni-Merge 2B DomainMix Q8_0 (CUDA)** | **36.1 tok/s** decode / **1,479 tok/s** 3K prefill; **15/24 (63 %)** eval, **1.47 s** p50, **0.0081 Wh/req**, **3.1 GiB** RAM |
 | **ThinkPad T14s — Hexagon HTP v73 NPU & CPU** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**); `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**); `qwen4-35b-a3b` CPU MoE (**12.9 tok/s** warm baseline; **4.0 tok/s** cold-mmap under swarm) |
 | **Raspberry Pi 5 — Edge I/O & Tarkh v2.4.1 Worker** | AX8850 vision **0.75 s** (**5 W**, `528 KiB` Rust RSS); sanoTTS **0.524 s**; Vosk ASR **1.22 s**; dedicated `pi-worker` Tarkh v2.4.1 `Qwen4-35B-A3B` **9.7 tok/s** warm (**0.26 s** TTFT, DFlash2 burst **19.2 tok/s**) |
-| **5-Host Concurrent Swarm (`model: "swarm"`)** | 5 parallel requests routed simultaneously across `rocm` (**45.8 tok/s**), `mac` (**19.4 tok/s**), `jetson` (**17.6 tok/s**), `pi-worker` (**9.7 tok/s**), and `t14s-cpu` (**4.0 tok/s**) — **0 errors**, **100 % physical-host spread** |
+| **Live Swarm (`model: "swarm"`, `c=6`, 24 tasks)** | **19/24 (79 %)** in **9.46 s** (**5.17× speedup**, p50 **1.51 s**, **0/24 errors**; routed `rocm: 15`, `jetson: 5`, `pi-worker: 3`, `text: 1`) |
 | **Local Media & 3D Pipelines (Mac)** | PxlTshirt 128 px → 2048² RGB + RGBA cutout **0.436 s**; MFLUX 1024² **52.7 s**; isolated Sand3D GLB + PNG render **3.6 s** |
 
 Full test conditions and hardware profiles: [docs/models.md](docs/models.md) · [docs/resource-hotspots.md](docs/resource-hotspots.md).
