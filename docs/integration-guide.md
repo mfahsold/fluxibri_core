@@ -1,7 +1,7 @@
 ---
 title: Implementation & integration guide
 description: One place for client implementations, the Powergate refusal contract, on-demand workers, CLI, MCP and GUI surfaces, code ownership, and verification.
-updated: 2026-12-22
+updated: 2026-12-25
 search:
   boost: 1.5
 ---
@@ -65,7 +65,7 @@ directly to a worker port. The gate is the single admission authority.
 
 | Field | Meaning |
 |---|---|
-| `on_demand` | Worker sleeps when idle and starts on request through `workers/on_demand.py`; `/health`/`/healthz` answer without waking it, the first admitted request starts the backend, and an idle window stops it. Send work through the gate and allow the first-request latency instead of treating an idle backend as an outage |
+| `on_demand` | Worker sleeps when idle and starts on request through `fluxibri-on-demand` / `workers/on_demand.py`; `/health`/`/healthz` answer without waking it, the first admitted request starts the backend, and an idle window stops it. Send work through the gate and allow the first-request latency instead of treating an idle backend as an outage |
 | `backend_running` | Read-only warm state for on-demand channels; `true` means `/healthz` reported the backend running, otherwise the worker is treated as cold |
 | `circuit_open` | Breaker state: stays `false` until repeated observed failures trip it; it is **not** a liveness flag |
 | `circuit_failures` | Observed failures since the last success |
@@ -140,32 +140,28 @@ Power refusals carry `error.type=power`, `error.code`, `error.retry_after_s`,
 Read the full [PxlTshirt print workflow and integration feedback](pxltshirt-integration.md)
 for the fixed preset, DTF research and acceptance checklist. Short version:
 
-- **Production conversion:** `POST /v1/images/edits` through the gate with
-  `model: "image:pixelart"`, the base64 reference `image`, a base64 foreground
-  `mask`, the base `width`/`height`, `target: "4000x4000"` and
-  `preset: "pxltshirt-print"`. The preset requires a cutout, chooses the
-  largest exact native grid (for example 1000×1000 for a 1024/1536 px base or
-  2000×2000 for a 2048 px base), writes 300-dpi PNGs and omits the duplicate
-  `cutout_b64_json` alias. Do not send `native_size` or `size` with the preset.
-- **Base stage:** render a prompt-directed subject with `model:
-  "image:flux2-klein-4b"` at 1024–1536 px on the 16 GB workstation (2048 px
-  is an operator memory/swap trade-off), then convert it. Do not request a
-  4000 px generative render.
-- **Mask stage:** provide a user-confirmed/segmented mask (or configure a
-  worker `--segmenter`). `cutout: true` without a source is warned on legacy
-  calls and rejected with `cutout_unavailable` under the print preset; an
-  RGB-only success is not a decal.
+- **Base stage (`image:flux2-klein-4b`):** render a prompt-directed subject at
+  `1024–1536 px` with `background: "#E0B400"` (or `"chroma"`), optional
+  `negative_prompt` / `guidance` / `steps`, and `isolate_reference: true` on
+  `/v1/images/edits` so customer photo backgrounds are stripped before MFLUX
+  conditioning and outer corners match the requested studio key colour.
+- **Production conversion (`image:pixelart`):** `POST /v1/images/edits` through
+  the gate with `preset: "pxltshirt-print"`, the base64 reference `image`,
+  `width`/`height`, and `target` (`"4096x4096"`, `"4000x4000"`, or `"3840x3840"`).
+  Pass `target_native_grid` (e.g. `512` on `4096x4096` for chunky `8×` DTF
+  clusters) or `max_native_grid` (`768`) to decouple Stage-1 resolution from
+  print cluster size, and `dither: "smooth-gradients"` for scenic/sky gradients.
+  Do not send `native_size` or `size` with the preset.
+- **Server-side matting:** with `--auto-matting` enabled on the pixel-art
+  worker, uniform-perimeter flood-fill (`border_flood`) and Apple Vision GPU
+  matting (`vision`) extract `data[0].layers.cutout` (and optional
+  `layers.soft_matte`) server-side without client CPU `BEN2-ONNX`. Optional
+  `dehalo: true` peels thin white die-cut sticker halos.
 - **Output checks:** reject `warnings` (`source_limited`, `canvas_padding`,
-  `cutout_unavailable`), verify `data[0].layers.cutout` is RGBA 4000×4000 at
-  300 dpi, binary alpha 0/255, zero padding and no white box; then run a small
-  physical transfer check. See the [research notes and print-size
-  formulas](pxltshirt-integration.md#research-notes-checked-2026-12-23).
-- **Manual/advanced fields:** reference must be JPEG or PNG, at most 4096 px
-  per side and 16 MiB; `width`/`height` are multiples of 16 from 256 to 4096;
-  `target` reaches 5120; `native_size` reaches 2048. Without the preset,
-  explicit `cutout: true` plus `require_cutout: true` gives the same strict
-  cutout failure, and specialized sprite/draft uses can still choose smaller
-  grids explicitly.
+  `cutout_unavailable`), verify `data[0].layers.cutout` is RGBA at 300 dpi with
+  binary `0/255` alpha and zero padding; then run a small physical transfer
+  check. See the [research notes and print-size
+  formulas](pxltshirt-integration.md#research-measurement-notes-updated-2026-12-25).
 - **Gate behaviour:** each stage is admitted by Powergate and may return
   `503`/`429` with `Retry-After`; on-demand cold starts return
   `503 model_loading` and should show waiting progress and retry within the
@@ -251,7 +247,7 @@ optional and operator-managed.
 | Session service or turn plan | `fluxibri/service.py`, `fluxibri/api.py`, `fluxibri/task_profile.py`, `tests/session/test_session.py` |
 | Ask, memory, scheduler, swarm | `harness/`, matching `harness/test_*.py` |
 | Desktop bridge (DeskDive) | `fluxibri/desktop.py`, `bin/fluxibri.py` (`fluxibri desktop`), `tests/session/test_desktop.py`, `clients/control/src/mcp.rs` |
-| Worker or media operation | `workers/<name>/`, `fluxibri/image_runtime.py`, `fluxibri/pipeline.py`, `tests/session/test_*` |
+| Worker or media operation | `workers/<name>/`, `fluxibri/image_runtime.py`, `fluxibri/matting.py`, `fluxibri/pipeline.py`, `tests/session/test_*` |
 | On-demand worker lifecycle | `workers/on_demand.py`, `scripts/setup.py` (workstation LaunchAgents), `deploy/hosts/*/*.service`, `tests/session/test_on_demand.py` |
 | CLI subcommand | `bin/fluxibri.py`, `fluxibri/ui_strings.py` (display copy), `scripts/test_launcher.py` |
 | MCP tool | `clients/control/src/mcp.rs`, `fluxibri/api.py`, `scripts/test_launcher.py` / Rust tests |

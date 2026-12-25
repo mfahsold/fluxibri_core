@@ -29,6 +29,7 @@
         <string>@WORKER_SERVER@</string>
         <string>--port</string>
         <string>@BACKEND_PORT@</string>
+        <string>--auto-matting</string>
         <string>--gradient-fallback</string>
         <string>--max-edge</string>
         <string>@MAX_EDGE@</string>

@@ -3,9 +3,10 @@
 Speaks the same image API as apple-image so Powergate routes to it unchanged.
 On ``/v1/images/edits`` the installed XPixel MLX CLI converts a reference
 image into a native pixel-art sprite up to its 96-pixel native limit; larger
-native grids (128-512) use a high-detail grid snap from a high-resolution
-reference/renderer instead. Optional ``--renderer`` and ``--segmenter``
-commands supply local generation and foreground masks.
+native grids (128-2048) use a high-detail grid snap from a high-resolution
+reference/renderer instead. Built-in ``--auto-matting`` combines uniform-border
+4-connected flood-fill with Apple Vision GPU foreground matting, while optional
+``--renderer`` and ``--segmenter`` commands supply external backends.
 """
 
 from __future__ import annotations
@@ -13,7 +14,6 @@ from __future__ import annotations
 import argparse
 import base64
 import json
-import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 from pathlib import Path
@@ -32,12 +32,15 @@ from PIL import Image, ImageChops, UnidentifiedImageError
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fluxibri.image_runtime import (IMAGE_TIMEOUT, MAX_IMAGE_REPLY, image_request,  # noqa: E402
                                     reference_bytes)
-from fluxibri.pixelart import (MAX_NATIVE_SIZE, PRINT_MIN_NATIVE_SIZE,  # noqa: E402
-                               PRINT_PROFILE, auto_native_grid,
-                               build_pixelart_pipeline,
+from fluxibri.matting import (CUTOUT_STRATEGIES, auto_foreground_mask,  # noqa: E402
+                              peel_sticker_halo, vision_matting_available)
+from fluxibri.pixelart import (ALL_DITHER_NAMES, EXPLICIT_PRINT_MIN_NATIVE_SIZE,  # noqa: E402
+                               MAX_NATIVE_SIZE, PRINT_MIN_NATIVE_SIZE,
+                               PRINT_PROFILE, build_pixelart_pipeline,
                                describe_pixelart_capabilities, make_pixelart,
                                nearest_upscale, nearest_upscale_to_canvas,
-                               snap_to_grid, sprite_sheet)
+                               plan_print_native_grid, snap_to_grid,
+                               sprite_sheet, valid_print_native_grids)
 from workers.pixelart.gradient_segmenter import gradient_mask  # noqa: E402
 
 MODEL = "pixelart-xpixel"
@@ -47,7 +50,16 @@ DEFAULT_MAX_REFERENCE_EDGE = 4096
 DEFAULT_MAX_REQUEST_BYTES = 32 * 1024 * 1024
 SUPPORTED_MODELS = ("pixelart-xpixel", "pixelart")
 XPIXEL_MAX_NATIVE = 96
-NATIVE_PRESETS = (128, 192, 256, 320, 512)
+NATIVE_PRESETS = (128, 192, 256, 320, 512, 640, 768)
+
+_CANONICAL_DITHER = {
+    "bayer": "ordered",
+    "smooth_gradients": "smooth-gradients",
+    "gradient-ordered": "smooth-gradients",
+    "gradient-bayer": "smooth-gradients",
+    "gradient_bayer": "smooth-gradients",
+    "floyd": "floyd-steinberg",
+}
 
 
 class WorkerError(Exception):
@@ -98,6 +110,23 @@ def _threshold_mask(mask: Image.Image, threshold: int = 128) -> Image.Image:
     return mask.convert("L").point(lambda value: 255 if value >= threshold else 0)
 
 
+def _scale_soft_matte(source_size: tuple[int, int], matte: Image.Image,
+                      target: tuple[int, int]) -> Image.Image:
+    matte_l = matte.convert("L")
+    tw, th = target
+    sw, sh = source_size
+    if matte_l.size == (tw, th):
+        return matte_l
+    if tw % sw == 0 and th % sh == 0:
+        return matte_l.resize((tw, th), Image.Resampling.BILINEAR)
+    scale = max(1, min(tw // max(1, sw), th // max(1, sh)))
+    scaled = matte_l.resize((min(tw, sw * scale), min(th, sh * scale)),
+                            Image.Resampling.BILINEAR)
+    canvas = Image.new("L", (tw, th), 0)
+    canvas.paste(scaled, ((tw - scaled.width) // 2, (th - scaled.height) // 2))
+    return canvas
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):  # noqa: A002 - stdlib signature
         if getattr(self.server, "quiet", False):
@@ -128,13 +157,20 @@ class Handler(BaseHTTPRequestHandler):
             payload["error"]["detail"] = error.detail
         return self.reply(error.status, payload, {"X-Fluxibri-Error-Code": error.code})
 
+    def _has_vision(self) -> bool:
+        return bool(callable(self.server.vision_fn) or vision_matting_available())
+
     def _capabilities(self):
         has_segmenter = bool(self.server.segmenter or self.server.segmenter_fn)
+        auto_matting = bool(self.server.auto_matting)
+        has_vision = auto_matting and self._has_vision()
         caps = describe_pixelart_capabilities(
             renderer=bool(self.server.renderer),
             segmenter=has_segmenter,
             xpixel=bool(self.server.xpixel),
             sdxl=bool(self.server.sdxl),
+            auto_matting=auto_matting,
+            vision_matting=has_vision,
             max_edge=self.server.max_edge,
             max_target_edge=self.server.max_target_edge,
             xpixel_bits=self.server.xpixel_bits,
@@ -167,6 +203,7 @@ class Handler(BaseHTTPRequestHandler):
                 "renderer": bool(self.server.renderer),
                 "xpixel": bool(self.server.xpixel),
                 "segmenter": bool(self.server.segmenter or self.server.segmenter_fn),
+                "auto_matting": bool(self.server.auto_matting),
                 "pipeline": pipeline,
                 "capabilities": caps,
             })
@@ -260,9 +297,23 @@ class Handler(BaseHTTPRequestHandler):
         native_explicit = "native_size" in raw
         if print_preset and native_explicit:
             raise WorkerError("invalid_preset",
-                              "pxltshirt-print chooses native_size automatically",
+                              "pxltshirt-print chooses native_size automatically; use target_native_grid or max_native_grid to decouple the print grid",
                               status=400, stage="request")
         native_value = raw.pop("native_size", None)
+        target_native_grid = raw.pop("target_native_grid", None)
+        max_native_grid = raw.pop("max_native_grid", None)
+        if target_native_grid is not None and max_native_grid is not None:
+            raise WorkerError("invalid_request",
+                              "Specify at most one of target_native_grid or max_native_grid.",
+                              status=400, stage="request")
+        for grid_name, grid_val in (("target_native_grid", target_native_grid),
+                                    ("max_native_grid", max_native_grid)):
+            if grid_val is not None:
+                if type(grid_val) is not int or not (EXPLICIT_PRINT_MIN_NATIVE_SIZE <= grid_val <= MAX_NATIVE_SIZE):
+                    raise WorkerError("invalid_" + grid_name,
+                                      "%s must be an integer between %d and %d"
+                                      % (grid_name, EXPLICIT_PRINT_MIN_NATIVE_SIZE, MAX_NATIVE_SIZE),
+                                      status=400, stage="request")
         variation = int(raw.pop("variation", 0))
         if variation < 0 or variation > 11:
             raise WorkerError("invalid_variation", "variation must be between 0 and 11",
@@ -272,7 +323,13 @@ class Handler(BaseHTTPRequestHandler):
         default_outline, default_native_size = ((2, 80), (1, 80), (3, 80))[variation % 3]
         try:
             outline = default_outline if outline is None else int(outline)
-            native_size = default_native_size if native_value is None else int(native_value)
+            if native_value is not None:
+                native_size = int(native_value)
+            elif not print_preset and target_native_grid is not None:
+                native_size = target_native_grid
+                native_explicit = True
+            else:
+                native_size = default_native_size
         except (TypeError, ValueError) as error:
             raise WorkerError("invalid_request", "outline and native_size must be integers",
                               status=400, stage="request") from error
@@ -314,23 +371,38 @@ class Handler(BaseHTTPRequestHandler):
             raise WorkerError("invalid_quantizer",
                               "quantizer must be mediancut, maxcoverage, fastoctree or libimagequant",
                               status=400, stage="request")
-        dither = str(raw.pop("dither", "none")).lower()
-        if dither not in ("none", "ordered", "rasterize", "floyd-steinberg", "floyd"):
+        dither_raw = str(raw.pop("dither", "none")).lower()
+        if dither_raw not in ALL_DITHER_NAMES:
             raise WorkerError("invalid_dither",
-                              "dither must be none, ordered, rasterize or floyd-steinberg",
+                              "dither must be none, ordered, smooth-gradients, rasterize or floyd-steinberg",
                               status=400, stage="request")
+        dither = _CANONICAL_DITHER.get(dither_raw, dither_raw)
+        cutout_strategy = str(raw.pop("cutout_strategy", "auto")).strip().lower()
+        if cutout_strategy not in CUTOUT_STRATEGIES:
+            raise WorkerError("invalid_cutout_strategy",
+                              "cutout_strategy must be auto, border_flood, vision, or segmenter",
+                              status=400, stage="request")
+
         def flag(name, default):
             value = raw.pop(name, default)
             if not isinstance(value, bool):
                 raise WorkerError("invalid_" + name, "%s must be boolean" % name,
                                   status=400, stage="request")
             return value
+
         palette_foreground = flag("palette_foreground", True)
         require_cutout = flag("require_cutout", print_preset)
         binary_alpha = flag("binary_alpha",
                             True if print_preset else self.server.binary_alpha_default)
         include_legacy = flag("include_legacy_cutout_alias",
                               False if print_preset else True)
+        include_soft_matte = flag("include_soft_matte", False)
+        dehalo = flag("dehalo", False)
+        dehalo_width = raw.pop("dehalo_width", 2)
+        if type(dehalo_width) is not int or not 1 <= dehalo_width <= 6:
+            raise WorkerError("invalid_dehalo_width",
+                              "dehalo_width must be an integer between 1 and 6",
+                              status=400, stage="request")
         model_name = raw.get("model")
         if model_name not in (None, ""):
             if not isinstance(model_name, str):
@@ -380,6 +452,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise WorkerError("invalid_reference", str(error), status=400,
                                   stage="reference") from error
         mask_image = None
+        cutout_source = None
         if mask_b64 is not None:
             try:
                 mask_bytes = reference_bytes(mask_b64)
@@ -388,6 +461,7 @@ class Handler(BaseHTTPRequestHandler):
                     if max(mask_pic.size) > limit:
                         raise ValueError("Cutout mask exceeds %d pixels per side." % limit)
                     mask_image = mask_pic.convert("L")
+                    cutout_source = "mask"
             except (UnidentifiedImageError, Image.DecompressionBombError) as error:
                 raise WorkerError("invalid_mask",
                                   "Use one JPEG or PNG mask image.",
@@ -397,34 +471,69 @@ class Handler(BaseHTTPRequestHandler):
                                   stage="mask") from error
         if mask_image is None and reference_alpha is not None:
             mask_image = reference_alpha
+            cutout_source = "reference_alpha"
         if print_preset:
             if reference is None:
                 raise WorkerError("invalid_reference",
                                   "pxltshirt-print requires a reference image.",
                                   status=400, stage="reference")
-            planned = auto_native_grid(reference[1].size, target,
-                                       minimum=PRINT_MIN_NATIVE_SIZE,
-                                       maximum=MAX_NATIVE_SIZE)
+            planned = plan_print_native_grid(
+                reference[1].size,
+                target,
+                target_native_grid=target_native_grid,
+                max_native_grid=max_native_grid,
+                minimum=PRINT_MIN_NATIVE_SIZE,
+                maximum=MAX_NATIVE_SIZE,
+            )
             if planned is None:
+                valid_grids = valid_print_native_grids(
+                    reference[1].size,
+                    target,
+                    minimum=EXPLICIT_PRINT_MIN_NATIVE_SIZE if (
+                        target_native_grid is not None or max_native_grid is not None
+                    ) else PRINT_MIN_NATIVE_SIZE,
+                    maximum=MAX_NATIVE_SIZE,
+                )
+                min_grid = (EXPLICIT_PRINT_MIN_NATIVE_SIZE
+                            if (target_native_grid is not None or max_native_grid is not None)
+                            else PRINT_MIN_NATIVE_SIZE)
                 raise WorkerError(
                     "print_grid_unavailable",
                     "The target must match the reference aspect and allow an exact "
                     "integer pixel grid between %d and %d."
-                    % (PRINT_MIN_NATIVE_SIZE, MAX_NATIVE_SIZE),
+                    % (min_grid, MAX_NATIVE_SIZE),
                     status=400, stage="request",
-                    detail="source=%dx%d target=%dx%d"
-                    % (*reference[1].size, *target))
+                    detail="source=%dx%d target=%dx%d valid_grids=%s"
+                    % (*reference[1].size, *target, valid_grids))
             native_size, _scale = planned
+        elif max_native_grid is not None and reference is not None and not native_explicit:
+            planned = plan_print_native_grid(
+                reference[1].size,
+                target,
+                max_native_grid=max_native_grid,
+                minimum=EXPLICIT_PRINT_MIN_NATIVE_SIZE,
+                maximum=MAX_NATIVE_SIZE,
+            )
+            if planned is not None:
+                native_size, _scale = planned
+                native_explicit = True
         return {
             "payload": payload, "palette": palette, "target": target,
             "native_size": native_size, "native_explicit": native_explicit,
+            "target_native_grid": target_native_grid,
+            "max_native_grid": max_native_grid,
             "outline": outline, "pixel_perfect": pixel_perfect, "cutout": cutout,
             "reference": reference, "mask_image": mask_image,
+            "cutout_source": cutout_source,
+            "cutout_strategy": cutout_strategy,
             "quantizer": quantizer, "dither": dither,
             "palette_foreground": palette_foreground,
             "require_cutout": require_cutout, "preset": preset, "dpi": dpi,
             "binary_alpha": binary_alpha,
             "include_legacy_cutout_alias": include_legacy,
+            "include_soft_matte": include_soft_matte,
+            "dehalo": dehalo,
+            "dehalo_width": dehalo_width,
         }
 
     def do_POST(self):
@@ -520,11 +629,15 @@ class Handler(BaseHTTPRequestHandler):
         *,
         native_size=64,
         native_explicit=False,
+        target_native_grid=None,
+        max_native_grid=None,
         outline=2,
         pixel_perfect=False,
         cutout=False,
         reference=None,
         mask_image=None,
+        cutout_source=None,
+        cutout_strategy="auto",
         quantizer="mediancut",
         dither="none",
         palette_foreground=True,
@@ -533,11 +646,15 @@ class Handler(BaseHTTPRequestHandler):
         dpi=None,
         binary_alpha=True,
         include_legacy_cutout_alias=True,
+        include_soft_matte=False,
+        dehalo=False,
+        dehalo_width=2,
     ):
         self.server.release_workers()
         seed = payload.get("seed", secrets.randbits(32))
         source = "placeholder"
         base = None
+        full_source_rgb = reference[1] if reference is not None else None
         source_size = None
         ref_bytes = reference[0] if reference is not None else None
         high_detail = native_size > XPIXEL_MAX_NATIVE
@@ -595,6 +712,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise WorkerError("invalid_output",
                                       "The renderer did not write a valid image.",
                                       stage="renderer") from error
+            full_source_rgb = base
             source_size = base.size
             source = "renderer"
             if high_detail or native_explicit:
@@ -616,6 +734,7 @@ class Handler(BaseHTTPRequestHandler):
                 source = "reference"
         else:
             base = self.placeholder(payload["width"], payload["height"])
+            full_source_rgb = base
             source_size = base.size
             if high_detail or native_explicit:
                 base = snap_to_grid(base, native_size)
@@ -627,14 +746,44 @@ class Handler(BaseHTTPRequestHandler):
         effective_grid = tuple(base.size)
         source_limited = bool(grid_snapped and source_size
                               and max(source_size) < native_size)
-        source_mode = base.mode
         segmenter_fn = self.server.segmenter_fn
         if segmenter_fn is None and self.server.segmenter:
             segmenter_fn = _command_segmenter(
-                self.server.segmenter, binary=binary_alpha,
+                self.server.segmenter, binary=False,
                 threshold=self.server.segmenter_threshold)
         want_cutout = bool(cutout) or mask_image is not None
         native_rgba = base.mode == "RGBA" and bool(cutout)
+
+        raw_soft_matte = mask_image.copy() if mask_image is not None else None
+        if (want_cutout and mask_image is None and not native_rgba
+                and self.server.auto_matting):
+            matte_input = full_source_rgb if full_source_rgb is not None else base.convert("RGB")
+            try:
+                detected_mask, detected_source = auto_foreground_mask(
+                    matte_input,
+                    strategy=cutout_strategy,
+                    segmenter_fn=segmenter_fn,
+                    vision_fn=self.server.vision_fn,
+                )
+            except WorkerError:
+                raise
+            except Exception as error:  # noqa: BLE001 - matting boundary
+                raise WorkerError("segmenter_failed",
+                                  "The foreground matting backend failed.",
+                                  stage="cutout", detail=str(error)[:240]) from error
+            if detected_mask is not None:
+                raw_soft_matte = detected_mask.convert("L")
+                mask_image = raw_soft_matte.copy()
+                cutout_source = detected_source
+                # Explicit mask is now resolved; skip re-running segmenter_fn inside pipeline.
+                segmenter_fn = None
+
+        if dehalo and mask_image is not None and not native_rgba:
+            halo_ref = full_source_rgb if (
+                full_source_rgb is not None and full_source_rgb.size == mask_image.size
+            ) else base.convert("RGB")
+            mask_image = peel_sticker_halo(halo_ref, mask_image, width=dehalo_width)
+
         if mask_image is not None and not native_rgba and mask_image.size != base.size:
             if base_snapped:
                 mask_image = snap_to_grid(mask_image, native_size)
@@ -642,6 +791,7 @@ class Handler(BaseHTTPRequestHandler):
                 mask_image = mask_image.resize(base.size, Image.Resampling.NEAREST)
             if mask_image.size != base.size:
                 mask_image = mask_image.resize(base.size, Image.Resampling.NEAREST)
+
         if (want_cutout and require_cutout and mask_image is None
                 and segmenter_fn is None and not native_rgba):
             raise WorkerError("cutout_unavailable",
@@ -649,12 +799,15 @@ class Handler(BaseHTTPRequestHandler):
                               status=400, stage="cutout")
         native_alpha = base.getchannel("A") if native_rgba else None
         alpha_extrema = native_alpha.getextrema() if native_alpha is not None else None
+        if native_rgba and cutout_source is None:
+            cutout_source = "xpixel"
         palette_mask = None
         if (native_rgba and mask_image is None and segmenter_fn is None
                 and self.server.gradient_fallback
                 and alpha_extrema in ((0, 0), (255, 255))):
             try:
                 mask_image = gradient_mask(base)
+                cutout_source = "gradient_fallback"
             except ValueError as error:
                 raise WorkerError("gradient_fallback_ambiguous",
                                   "Gradient fallback could not separate a reliable foreground.",
@@ -673,6 +826,9 @@ class Handler(BaseHTTPRequestHandler):
                                       "The segmentation backend failed.",
                                       stage="segmenter", detail=type(error).__name__) from error
                 refinement = refinement.convert("L")
+                cutout_source = "segmenter"
+            if raw_soft_matte is None:
+                raw_soft_matte = refinement.copy()
             if binary_alpha:
                 refinement = _threshold_mask(refinement, self.server.segmenter_threshold)
             if refinement.size != base.size:
@@ -701,14 +857,18 @@ class Handler(BaseHTTPRequestHandler):
             if (palette_mask is None and want_cutout and palette_foreground
                     and segmenter_fn is not None):
                 try:
-                    palette_mask = segmenter_fn(base)
+                    seg_out = segmenter_fn(base)
                 except WorkerError:
                     raise
                 except Exception as error:  # noqa: BLE001
                     raise WorkerError("segmenter_failed",
                                       "The segmentation backend failed.",
                                       stage="segmenter", detail=type(error).__name__) from error
-                palette_mask = palette_mask.convert("L")
+                palette_mask = seg_out.convert("L")
+                if raw_soft_matte is None:
+                    raw_soft_matte = palette_mask.copy()
+                if cutout_source is None:
+                    cutout_source = "segmenter"
                 if palette_mask.size != base.size:
                     palette_mask = palette_mask.resize(base.size, Image.Resampling.NEAREST)
                 if binary_alpha:
@@ -716,6 +876,7 @@ class Handler(BaseHTTPRequestHandler):
                                                    self.server.segmenter_threshold)
         if binary_alpha and mask_image is not None and native_rgba:
             mask_image = _threshold_mask(mask_image, self.server.segmenter_threshold)
+
         def safe_segmenter(image):
             try:
                 mask = segmenter_fn(image)
@@ -726,9 +887,15 @@ class Handler(BaseHTTPRequestHandler):
                                   "The segmentation backend failed.",
                                   stage="segmenter", detail=type(error).__name__) from error
             mask = mask.convert("L")
+            if dehalo:
+                mask = peel_sticker_halo(image, mask, width=dehalo_width)
             if binary_alpha:
                 mask = _threshold_mask(mask, self.server.segmenter_threshold)
             return mask
+
+        if segmenter_fn is not None and cutout_source is None and want_cutout:
+            cutout_source = "segmenter"
+
         pipe = build_pixelart_pipeline(
             include_cutout=want_cutout and (not native_rgba or refine_cutout),
             segmenter=safe_segmenter if segmenter_fn is not None else None,
@@ -749,6 +916,8 @@ class Handler(BaseHTTPRequestHandler):
         primary_image = result["image"]
         cutout_image = result.get("cutout_image")
         steps = list(result["steps"])
+        if dehalo and cutout_image is not None:
+            steps.append("dehalo")
         crop_bbox = None
         if native_rgba:
             if cutout_image is None:
@@ -807,8 +976,22 @@ class Handler(BaseHTTPRequestHandler):
             cutout_image.convert("RGBA").save(cutout_buf, **save_options)
             cutout_raw = cutout_buf.getvalue()
 
+        soft_matte_raw = None
+        if include_soft_matte and cutout_image is not None:
+            matte_source = raw_soft_matte if raw_soft_matte is not None else cutout_image.getchannel("A")
+            scaled_matte = _scale_soft_matte(
+                matte_source.size,
+                matte_source,
+                (primary_image.width, primary_image.height),
+            )
+            matte_buf = BytesIO()
+            scaled_matte.save(matte_buf, **save_options)
+            soft_matte_raw = matte_buf.getvalue()
+
         primary_b64 = base64.b64encode(primary_raw).decode("ascii")
         item = {"b64_json": primary_b64}
+        cutout_b64 = ""
+        soft_matte_b64 = ""
         if cutout_raw is not None:
             cutout_b64 = base64.b64encode(cutout_raw).decode("ascii")
             item["layers"] = {
@@ -818,11 +1001,21 @@ class Handler(BaseHTTPRequestHandler):
                     "channels": 4,
                 },
             }
+            if soft_matte_raw is not None:
+                soft_matte_b64 = base64.b64encode(soft_matte_raw).decode("ascii")
+                item["layers"]["soft_matte"] = {
+                    "b64_json": soft_matte_b64,
+                    "format": "png",
+                    "channels": 1,
+                }
             if include_legacy_cutout_alias:
                 item["cutout_b64_json"] = cutout_b64
-        estimated_reply = (len(primary_b64)
-                           + (len(cutout_b64) * (2 if include_legacy_cutout_alias else 1)
-                              if cutout_raw is not None else 0) + 8192)
+        estimated_reply = (
+            len(primary_b64)
+            + (len(cutout_b64) * (2 if include_legacy_cutout_alias else 1) if cutout_raw is not None else 0)
+            + len(soft_matte_b64)
+            + 8192
+        )
         if estimated_reply > MAX_IMAGE_REPLY:
             raise WorkerError("reply_too_large",
                               "The output exceeds the image transport limit.",
@@ -831,6 +1024,7 @@ class Handler(BaseHTTPRequestHandler):
         effective_native = max(effective_grid)
         warnings = []
         if cutout and cutout_image is None:
+            cutout_source = None
             warnings.append({
                 "code": "cutout_unavailable",
                 "message": "No mask or segmenter was available; the cutout layer was omitted.",
@@ -848,6 +1042,8 @@ class Handler(BaseHTTPRequestHandler):
         render_settings = {
             "native_size": native_size,
             "requested_native_size": native_size,
+            "target_native_grid": target_native_grid,
+            "max_native_grid": max_native_grid,
             "effective_native_size": effective_native,
             "native_grid": list(effective_grid),
             "grid_snapped": grid_snapped,
@@ -866,6 +1062,10 @@ class Handler(BaseHTTPRequestHandler):
             "palette_foreground": palette_foreground,
             "binary_alpha": binary_alpha,
             "include_legacy_cutout_alias": include_legacy_cutout_alias,
+            "include_soft_matte": include_soft_matte,
+            "cutout_source": cutout_source if cutout_image is not None else None,
+            "cutout_strategy": cutout_strategy,
+            "dehalo": dehalo,
             "canvas_size": canvas_size,
             "preset": preset,
             "dpi": dpi,
@@ -911,6 +1111,8 @@ class PixelArtServer(HTTPServer):
         renderer=(),
         segmenter=(),
         segmenter_fn=None,
+        vision_fn=None,
+        auto_matting=False,
         segmenter_threshold=128,
         gradient_fallback=False,
         xpixel=None,
@@ -932,6 +1134,8 @@ class PixelArtServer(HTTPServer):
         self.renderer = list(renderer)
         self.segmenter = list(segmenter)
         self.segmenter_fn = segmenter_fn
+        self.vision_fn = vision_fn
+        self.auto_matting = bool(auto_matting)
         self.segmenter_threshold = int(segmenter_threshold)
         self.gradient_fallback = gradient_fallback
         self.xpixel = str(Path(xpixel).resolve()) if xpixel else None
@@ -979,6 +1183,8 @@ def main(argv=None):
     parser.add_argument("--segmenter", nargs="+", default=[],
                         metavar="CMD", help="optional local cutout segmentation command with "
                         "{input} {output} writing a grayscale PNG mask")
+    parser.add_argument("--auto-matting", action=argparse.BooleanOptionalAction, default=True,
+                        help="enable built-in border flood-fill and Apple Vision GPU matting")
     parser.add_argument("--segmenter-threshold", type=int, default=128)
     parser.add_argument("--gradient-fallback", action="store_true",
                         help="estimate a light gradient mask if XPixel alpha is fully opaque or empty")
@@ -1018,6 +1224,7 @@ def main(argv=None):
         (args.host, args.port),
         renderer=args.renderer,
         segmenter=args.segmenter,
+        auto_matting=args.auto_matting,
         segmenter_threshold=args.segmenter_threshold,
         gradient_fallback=args.gradient_fallback,
         xpixel=xpixel_path,

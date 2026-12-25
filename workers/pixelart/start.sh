@@ -33,7 +33,7 @@ if ! curl -fsS -m 2 "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then
     --backend-host 127.0.0.1 --backend-port $BACKEND_PORT \
     --idle-seconds ${FLUXIBRI_ON_DEMAND_IDLE_SECONDS:-900} \
     --start-timeout ${FLUXIBRI_ON_DEMAND_START_TIMEOUT:-300} \
-    -- $PYTHON $ROOT/server.py --port $BACKEND_PORT --gradient-fallback \
+    -- $PYTHON $ROOT/server.py --port $BACKEND_PORT --auto-matting --gradient-fallback \
        --max-edge ${FLUXIBRI_PIXELART_MAX_EDGE:-4096} \
        --max-target-edge ${FLUXIBRI_PIXELART_MAX_TARGET_EDGE:-5120} \
        --xpixel-bits ${FLUXIBRI_XPIXEL_BITS:-4} \

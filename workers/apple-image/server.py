@@ -1,5 +1,7 @@
 """Loopback FLUX.2 render worker. Each admitted render releases MLX on exit."""
 
+from __future__ import annotations
+
 import argparse
 import base64
 import json
@@ -17,6 +19,9 @@ from PIL import Image, UnidentifiedImageError
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fluxibri.image_runtime import (IMAGE_TIMEOUT, MAX_IMAGE_REPLY, image_request,  # noqa: E402
                                     reference_bytes)
+from fluxibri.matting import (BACKGROUND_PRESETS, apply_background_key,  # noqa: E402
+                              format_hex_rgb, measure_perimeter_uniformity,
+                              parse_background_spec, vision_matting_available)
 
 COMMANDS = {"generate": "mflux-generate-flux2", "edit": "mflux-generate-flux2-edit"}
 MODEL = "flux2-klein-4b"
@@ -24,6 +29,11 @@ DEFAULT_MAX_REQUEST_BYTES = 32 * 1024 * 1024
 
 
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):  # noqa: A002 - stdlib signature
+        if getattr(self.server, "quiet", False):
+            return
+        super().log_message(format, *args)
+
     def reply(self, status, value, headers=None):
         body = json.dumps(value).encode()
         self.send_response(status)
@@ -44,7 +54,25 @@ class Handler(BaseHTTPRequestHandler):
             payload["error"]["detail"] = detail
         return self.reply(status, payload, {"X-Fluxibri-Error-Code": code})
 
+    def _capabilities(self):
+        vision_fn = getattr(self.server, "vision_fn", None)
+        has_vision = callable(vision_fn) or vision_matting_available()
+        return {
+            "operations": ["generate", "edit"],
+            "supports_negative_prompt": True,
+            "supports_guidance": True,
+            "supports_steps_override": True,
+            "steps_range": [1, 50],
+            "guidance_range": [0.0, 30.0],
+            "supports_background_control": True,
+            "supports_isolate_reference": True,
+            "supports_dehalo": True,
+            "background_presets": ["transparent", *sorted(BACKGROUND_PRESETS)],
+            "vision_matting": has_vision,
+        }
+
     def do_GET(self):
+        caps = self._capabilities()
         if self.path == "/healthz":
             return self.reply(200, {
                 "status": "ok", "model": self.server.model_name,
@@ -55,9 +83,14 @@ class Handler(BaseHTTPRequestHandler):
                 "low_ram": self.server.low_ram,
                 "max_request_bytes": self.server.max_request_bytes,
                 "max_reference_edge": self.server.max_reference_edge,
+                "capabilities": caps,
             })
         if self.path == "/v1/models":
-            return self.reply(200, {"data": [{"id": self.server.model_name}]})
+            return self.reply(200, {"data": [{
+                "id": self.server.model_name,
+                "capability": "image",
+                "capabilities": caps,
+            }]})
         self.reply(404, {"error": {"code": "unknown_endpoint",
                                    "message": "Unknown image endpoint."}})
 
@@ -87,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TimeoutError) as error:
             return self.error(400, "invalid_request", str(error))
         try:
-            rendered, seed = self.render(operation, payload, reference)
+            rendered, seed, render_settings = self.render(operation, payload, reference)
         except subprocess.TimeoutExpired as error:
             print(f"Image worker: timeout {type(error).__name__}", file=sys.stderr, flush=True)
             return self.error(502, "timeout", "The image render exceeded the worker timeout.")
@@ -100,24 +133,78 @@ class Handler(BaseHTTPRequestHandler):
             return self.error(502, "render_failed",
                               "The image render could not finish within the worker limits.",
                               detail=str(error)[:300])
-        self.reply(200, {"model": self.server.model_name, "seed": seed,
-                         "data": [{"b64_json": rendered}]})
+        self.reply(200, {
+            "model": self.server.model_name,
+            "seed": seed,
+            "render_settings": render_settings,
+            "data": [{"b64_json": rendered}],
+        })
+
+    def _prepare_reference(self, reference: bytes, payload: dict) -> tuple[bytes, bool, str | None]:
+        bg_spec = payload.get("background")
+        isolate_opt = payload.get("isolate_reference")
+        should_isolate = bool(isolate_opt) if isolate_opt is not None else (bg_spec is not None)
+        if not should_isolate:
+            return reference, False, None
+
+        parsed_bg = parse_background_spec(bg_spec) if bg_spec else None
+        if parsed_bg is not None and parsed_bg[0] == "rgb" and parsed_bg[1] is not None:
+            studio_hex = format_hex_rgb(parsed_bg[1])
+        else:
+            studio_hex = format_hex_rgb(BACKGROUND_PRESETS["neutral"])
+
+        vision_fn = getattr(self.server, "vision_fn", None)
+        strategy = str(payload.get("cutout_strategy") or "auto").strip().lower()
+        with Image.open(BytesIO(reference), formats=("JPEG", "PNG")) as ref_img:
+            rgba = ref_img.convert("RGBA")
+        try:
+            isolated, source = apply_background_key(
+                rgba,
+                studio_hex,
+                strategy=strategy,
+                vision_fn=vision_fn,
+            )
+        except RuntimeError:
+            if isolate_opt is True:
+                raise
+            return reference, False, None
+        buf = BytesIO()
+        isolated.convert("RGB").save(buf, format="PNG")
+        return buf.getvalue(), True, source
 
     def render(self, operation, payload, reference):
+        steps = payload.get("steps")
+        effective_steps = self.server.steps if steps is None else int(steps)
+        guidance_val = payload.get("guidance")
+        effective_guidance = self.server.guidance if guidance_val is None else float(guidance_val)
+        negative_prompt = (payload.get("negative_prompt") or "").strip()
+        bg_spec = payload.get("background")
+        dehalo = bool(payload.get("dehalo", False))
+        dehalo_width = int(payload.get("dehalo_width", 2))
+        strategy = str(payload.get("cutout_strategy") or "auto").strip().lower()
+
+        ref_isolated = False
+        ref_isolation_source = None
+        if reference is not None:
+            reference, ref_isolated, ref_isolation_source = self._prepare_reference(reference, payload)
+
         with tempfile.TemporaryDirectory(prefix="fluxibri-render-") as temporary:
             folder = Path(temporary)
             output = folder / "output.png"
             prompt = folder / "prompt.txt"
             prompt.write_text(payload["prompt"], encoding="utf-8")
             seed = payload.get("seed", secrets.randbits(32))
-            executable = Path(sys.executable).parent / COMMANDS[operation]
+            cmd_entry = COMMANDS[operation]
+            executable = Path(cmd_entry) if os.path.isabs(cmd_entry) else (Path(sys.executable).parent / cmd_entry)
             command = [str(executable), "--model", str(self.server.model),
                        "--base-model", self.server.model_name,
-                       "--steps", str(self.server.steps), "--no-exif", "--seed", str(seed),
+                       "--steps", str(effective_steps), "--no-exif", "--seed", str(seed),
                        "--width", str(payload["width"]), "--height", str(payload["height"]),
                        "--output", str(output), "--prompt-file", str(prompt)]
-            if self.server.guidance is not None:
-                command.extend(("--guidance", str(self.server.guidance)))
+            if effective_guidance is not None:
+                command.extend(("--guidance", str(effective_guidance)))
+            if negative_prompt:
+                command.extend(("--negative-prompt", negative_prompt))
             if self.server.low_ram:
                 command.append("--low-ram")
             if reference is not None:
@@ -127,9 +214,45 @@ class Handler(BaseHTTPRequestHandler):
             subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, check=True, timeout=max(30, IMAGE_TIMEOUT - 15),
                            env={**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
-            if output.stat().st_size * 4 / 3 >= MAX_IMAGE_REPLY - 1024:
+
+            with Image.open(output, formats=("PNG",)) as rendered_img:
+                raw_rgb = rendered_img.convert("RGB")
+            raw_corner_rgb, raw_uniformity = measure_perimeter_uniformity(raw_rgb)
+            background_keyed = False
+            background_source = None
+            final_bytes = output.read_bytes()
+            if bg_spec:
+                vision_fn = getattr(self.server, "vision_fn", None)
+                keyed_img, background_source = apply_background_key(
+                    raw_rgb,
+                    bg_spec,
+                    strategy=strategy,
+                    dehalo=dehalo,
+                    dehalo_width=dehalo_width,
+                    binary_alpha=bool(payload.get("binary_alpha", False)),
+                    vision_fn=vision_fn,
+                )
+                out_buf = BytesIO()
+                keyed_img.save(out_buf, format="PNG")
+                final_bytes = out_buf.getvalue()
+                background_keyed = True
+
+            if len(final_bytes) * 4 / 3 >= MAX_IMAGE_REPLY - 1024:
                 raise RuntimeError("The output exceeds the image transport limit")
-            return base64.b64encode(output.read_bytes()).decode("ascii"), seed
+            render_settings = {
+                "steps": effective_steps,
+                "guidance": effective_guidance,
+                "negative_prompt_used": bool(negative_prompt),
+                "reference_isolated": ref_isolated,
+                "reference_isolation_source": ref_isolation_source,
+                "raw_corner_rgb": list(raw_corner_rgb),
+                "raw_perimeter_uniformity": round(raw_uniformity, 4),
+                "background": bg_spec,
+                "background_keyed": background_keyed,
+                "background_source": background_source,
+                "dehalo": dehalo,
+            }
+            return base64.b64encode(final_bytes).decode("ascii"), seed, render_settings
 
 
 def main(argv=None):

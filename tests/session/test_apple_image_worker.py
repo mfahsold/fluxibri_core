@@ -11,13 +11,19 @@ import unittest
 import urllib.error
 import urllib.request
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 path = ROOT / "workers/apple-image/server.py"
 spec = importlib.util.spec_from_file_location("apple_image_worker_server", path)
 apple_server = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(apple_server)
+
+
+def _png_b64(image):
+    buf = BytesIO()
+    image.save(buf, format="PNG")
+    return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 def _http_json(url, payload=None):
@@ -64,6 +70,7 @@ class AppleImageWorkerTest(unittest.TestCase):
             server.steps = 8
             server.guidance = 4.5
             server.low_ram = False
+            server.quiet = True
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             self.addCleanup(lambda: (server.shutdown(), server.server_close(), thread.join(timeout=2)))
@@ -72,6 +79,9 @@ class AppleImageWorkerTest(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual((health["steps"], health["guidance"], health["low_ram"]),
                              (8, 4.5, False))
+            self.assertTrue(health["capabilities"]["supports_negative_prompt"])
+            self.assertTrue(health["capabilities"]["supports_background_control"])
+            self.assertTrue(health["capabilities"]["supports_isolate_reference"])
             status, body = _http_json(base + "/v1/images/generations", {
                 "prompt": "a detailed scene", "width": 512, "height": 512,
             })
@@ -83,11 +93,132 @@ class AppleImageWorkerTest(unittest.TestCase):
             self.assertEqual(args[args.index("--steps") + 1], "8")
             self.assertEqual(args[args.index("--guidance") + 1], "4.5")
             self.assertNotIn("--low-ram", args)
+
+            # Per-request steps, guidance, and negative_prompt override worker defaults.
+            status, body = _http_json(base + "/v1/images/generations", {
+                "prompt": "isolated emblem",
+                "negative_prompt": "white sticker outline, watermark",
+                "steps": 6,
+                "guidance": 6.0,
+                "width": 512,
+                "height": 512,
+            })
+            self.assertEqual(status, 200, body)
+            args = json.loads(args_file.read_text())
+            self.assertEqual(args[args.index("--steps") + 1], "6")
+            self.assertEqual(args[args.index("--guidance") + 1], "6.0")
+            self.assertEqual(args[args.index("--negative-prompt") + 1],
+                             "white sticker outline, watermark")
+            self.assertTrue(body["render_settings"]["negative_prompt_used"])
+
             status, error = _http_json(base + "/v1/images/generations", {
                 "prompt": "too large", "width": 1040, "height": 1040,
             })
             self.assertEqual(status, 400)
             self.assertEqual(error["error"]["code"], "invalid_request")
+
+    def test_edit_isolates_reference_photo_and_rekeys_drifted_background_and_halo(self):
+        with tempfile.TemporaryDirectory(prefix="fluxibri-fake-mflux-edit-") as tmp:
+            folder = Path(tmp)
+            ref_corner_file = folder / "ref_corner.json"
+            script = folder / "fake_mflux_edit.py"
+            # Fake MFLUX inspects the --image-paths reference it received, then
+            # simulates Stage-1 palette drift (slate-blue 128,152,176 outer
+            # background + a 2px white die-cut sticker halo around a red boat).
+            script.write_text(
+                f"#!{sys.executable}\n"
+                "import json, sys\n"
+                "from PIL import Image, ImageDraw\n"
+                "ref_path = sys.argv[sys.argv.index('--image-paths') + 1]\n"
+                "ref_img = Image.open(ref_path).convert('RGB')\n"
+                f"open({str(ref_corner_file)!r}, 'w').write(json.dumps(list(ref_img.getpixel((0, 0)))))\n"
+                "out = Image.new('RGB', (128, 128), (128, 152, 176))\n"
+                "draw = ImageDraw.Draw(out)\n"
+                "draw.rectangle((30, 30, 97, 97), fill=(250, 250, 250))\n"
+                "draw.rectangle((32, 32, 95, 95), fill=(210, 45, 35))\n"
+                "out.save(sys.argv[sys.argv.index('--output') + 1], format='PNG')\n",
+                encoding="utf-8",
+            )
+            script.chmod(script.stat().st_mode | stat.S_IXUSR)
+            model = folder / "model"
+            model.mkdir()
+            original = apple_server.COMMANDS
+            apple_server.COMMANDS = {"generate": str(script), "edit": str(script)}
+            self.addCleanup(setattr, apple_server, "COMMANDS", original)
+
+            def fake_vision(img):
+                mask = Image.new("L", img.size, 0)
+                ImageDraw.Draw(mask).rectangle((24, 24, 103, 103), fill=255)
+                return mask
+
+            server = apple_server.HTTPServer(("127.0.0.1", 0), apple_server.Handler)
+            server.model = model.resolve()
+            server.model_name = "flux2-klein-4b"
+            server.max_edge = 1024
+            server.max_reference_edge = 1024
+            server.max_request_bytes = 8 * 1024 * 1024
+            server.steps = 4
+            server.guidance = None
+            server.low_ram = False
+            server.vision_fn = fake_vision
+            server.quiet = True
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            self.addCleanup(lambda: (server.shutdown(), server.server_close(), thread.join(timeout=2)))
+            base = f"http://127.0.0.1:{server.server_address[1]}"
+
+            # Build a non-uniform twilight/water customer photo so reference
+            # isolation exercises the Vision matte path before MFLUX runs.
+            customer_photo = Image.new("RGB", (128, 128))
+            for y in range(128):
+                for x in range(128):
+                    customer_photo.putpixel((x, y), (40 + x, 60 + y // 2, 140))
+            ImageDraw.Draw(customer_photo).rectangle((32, 32, 95, 95), fill=(200, 60, 40))
+
+            status, body = _http_json(base + "/v1/images/edits", {
+                "prompt": "Isolated on marigold background, harbour boat",
+                "negative_prompt": "white sticker halo",
+                "width": 256,
+                "height": 256,
+                "background": "chroma",
+                "dehalo": True,
+                "dehalo_width": 2,
+                "image": _png_b64(customer_photo),
+            })
+            self.assertEqual(status, 200, body)
+            # Reference photo saw noisy background replaced by #E0B400 (224,180,0) BEFORE MFLUX!
+            self.assertEqual(json.loads(ref_corner_file.read_text()), [224, 180, 0])
+            settings = body["render_settings"]
+            self.assertTrue(settings["reference_isolated"])
+            self.assertEqual(settings["reference_isolation_source"], "vision")
+            self.assertEqual(settings["raw_corner_rgb"], [128, 152, 176])
+            self.assertTrue(settings["background_keyed"])
+            self.assertEqual(settings["background_source"], "border_flood")
+
+            rendered = Image.open(BytesIO(base64.b64decode(body["data"][0]["b64_json"])))
+            self.assertEqual(rendered.mode, "RGB")
+            self.assertEqual(rendered.getpixel((0, 0)), (224, 180, 0))
+            # The 2px white sticker halo at (30, 50) was peeled and replaced by marigold key,
+            # while the red boat interior at (50, 50) remained intact.
+            self.assertEqual(rendered.getpixel((30, 50)), (224, 180, 0))
+            self.assertEqual(rendered.getpixel((50, 50)), (210, 45, 35))
+
+            # Transparent background returns a 4-channel RGBA PNG directly.
+            status, trans_body = _http_json(base + "/v1/images/edits", {
+                "prompt": "Transparent boat cutout",
+                "width": 256,
+                "height": 256,
+                "background": "transparent",
+                "dehalo": True,
+                "binary_alpha": True,
+                "image": _png_b64(customer_photo),
+            })
+            self.assertEqual(status, 200, trans_body)
+            rgba = Image.open(BytesIO(base64.b64decode(trans_body["data"][0]["b64_json"])))
+            self.assertEqual(rgba.mode, "RGBA")
+            self.assertEqual(rgba.getpixel((0, 0))[3], 0)
+            self.assertEqual(rgba.getpixel((30, 50))[3], 0)
+            self.assertEqual(rgba.getpixel((50, 50)), (210, 45, 35, 255))
 
 
 if __name__ == "__main__":

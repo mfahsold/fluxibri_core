@@ -13,6 +13,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .matting import CUTOUT_STRATEGIES, parse_background_spec
+
 
 def _env_int(name: str, default: int, minimum: int = 1) -> int:
     raw = os.environ.get(name, "").strip()
@@ -31,10 +33,24 @@ MAX_REFERENCE_BYTES = _env_int("FLUXIBRI_IMAGE_MAX_REFERENCE_BYTES", 16 * 1024 *
 MAX_PROMPT_CHARS = _env_int("FLUXIBRI_IMAGE_MAX_PROMPT_CHARS", 4000, 64)
 MAX_IMAGE_SIDE = _env_int("FLUXIBRI_IMAGE_MAX_SIDE", 4096, 256)
 MAX_TARGET_EDGE = _env_int("FLUXIBRI_IMAGE_MAX_TARGET_EDGE", 5120, 256)
+MAX_NATIVE_GRID = 2048
 # Known operations map to URL path segments. Workers may support additional
 # operations; the client validates the core fields and forwards the rest.
 OPERATIONS = {"generate": "generations", "edit": "edits"}
 _TARGET_RE = re.compile(r"^(\d{2,5})x(\d{2,5})$")
+_VALID_DITHERS = (
+    "none",
+    "ordered",
+    "bayer",
+    "smooth-gradients",
+    "smooth_gradients",
+    "gradient-ordered",
+    "gradient-bayer",
+    "gradient_bayer",
+    "rasterize",
+    "floyd-steinberg",
+    "floyd",
+)
 
 # Core fields validated by the client. Workers may accept extra fields
 # (e.g. palette, target, cutout, native_size, variation, frames) — unknown
@@ -85,6 +101,8 @@ def image_request(operation, data, *, allow_extra=True):
     if unknown and not allow_extra:
         raise ValueError("Unsupported image request field.")
     for name in unknown:
+        if name == "mask":
+            continue
         _validate_extra(name, data[name])
     if "model" in data and (not isinstance(data["model"], str) or len(data["model"]) > 256):
         raise ValueError("Use a configured image model name.")
@@ -92,6 +110,23 @@ def image_request(operation, data, *, allow_extra=True):
         prompt = data.get("prompt")
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT_CHARS:
             raise ValueError("Use a style or prompt up to %d characters." % MAX_PROMPT_CHARS)
+    negative_prompt = data.get("negative_prompt")
+    if negative_prompt is not None:
+        if not isinstance(negative_prompt, str) or len(negative_prompt) > MAX_PROMPT_CHARS:
+            raise ValueError("Negative prompt must be at most %d characters." % MAX_PROMPT_CHARS)
+    steps = data.get("steps")
+    if steps is not None and (type(steps) is not int or not 1 <= steps <= 50):
+        raise ValueError("Image steps must be an integer between 1 and 50.")
+    guidance = data.get("guidance")
+    if guidance is not None and (
+        isinstance(guidance, bool)
+        or not isinstance(guidance, (int, float))
+        or not 0.0 <= float(guidance) <= 30.0
+    ):
+        raise ValueError("Image guidance must be a number between 0.0 and 30.0.")
+    background = data.get("background")
+    if background is not None:
+        parse_background_spec(background)
     for axis in ("width", "height"):
         if axis in data or known:
             size = data.get(axis)
@@ -115,9 +150,10 @@ def image_request(operation, data, *, allow_extra=True):
     cutout = data.get("cutout")
     if cutout is not None and type(cutout) is not bool:
         raise ValueError("Image cutout must be boolean.")
-    native_size = data.get("native_size")
-    if native_size is not None and (type(native_size) is not int or not 12 <= native_size <= 512):
-        raise ValueError("Image native size must be between 12 and 512 pixels.")
+    for grid_field in ("native_size", "target_native_grid", "max_native_grid"):
+        grid_val = data.get(grid_field)
+        if grid_val is not None and (type(grid_val) is not int or not 12 <= grid_val <= MAX_NATIVE_GRID):
+            raise ValueError("Image %s must be between 12 and %d pixels." % (grid_field, MAX_NATIVE_GRID))
     variation = data.get("variation")
     if variation is not None and (type(variation) is not int or not 0 <= variation <= 11):
         raise ValueError("Image variation must be between 0 and 11.")
@@ -127,10 +163,26 @@ def image_request(operation, data, *, allow_extra=True):
     pixel_perfect = data.get("pixel_perfect")
     if pixel_perfect is not None and type(pixel_perfect) is not bool:
         raise ValueError("Image pixel-perfect mode must be boolean.")
-    for flag in ("palette_foreground", "binary_alpha", "include_legacy_cutout_alias"):
+    for flag in (
+        "palette_foreground",
+        "binary_alpha",
+        "include_legacy_cutout_alias",
+        "include_soft_matte",
+        "dehalo",
+        "isolate_reference",
+    ):
         value = data.get(flag)
         if value is not None and type(value) is not bool:
             raise ValueError("Image %s must be boolean." % flag)
+    dehalo_width = data.get("dehalo_width")
+    if dehalo_width is not None and (type(dehalo_width) is not int or not 1 <= dehalo_width <= 6):
+        raise ValueError("Image dehalo_width must be an integer between 1 and 6.")
+    cutout_strategy = data.get("cutout_strategy")
+    if cutout_strategy is not None and (
+        not isinstance(cutout_strategy, str)
+        or cutout_strategy.strip().lower() not in CUTOUT_STRATEGIES
+    ):
+        raise ValueError("Image cutout_strategy must be auto, border_flood, vision, or segmenter.")
     quantizer = data.get("quantizer")
     if quantizer is not None and (not isinstance(quantizer, str) or
                                   quantizer.lower() not in
@@ -138,9 +190,8 @@ def image_request(operation, data, *, allow_extra=True):
         raise ValueError("Image quantizer must be mediancut, maxcoverage, fastoctree or libimagequant.")
     dither = data.get("dither")
     if dither is not None and (not isinstance(dither, str) or
-                               dither.lower() not in
-                               ("none", "ordered", "rasterize", "floyd-steinberg", "floyd")):
-        raise ValueError("Image dither must be none, ordered, rasterize or floyd-steinberg.")
+                               dither.lower() not in _VALID_DITHERS):
+        raise ValueError("Image dither must be none, ordered, smooth-gradients, rasterize or floyd-steinberg.")
     if operation == "edit":
         reference_bytes(data.get("image"))
     elif "image" in data and known:
@@ -205,14 +256,12 @@ def render_image(gate_url, operation, data, *, retries=0, path=None):
         raise ValueError("Image requests must target an /v1/images endpoint.")
     request = urllib.request.Request(base + endpoint, data=body,
                                      headers={"Content-Type": "application/json"})
-    last_error = None
     for attempt in range(max(1, retries + 1)):
         try:
             response = http.open(request, timeout=IMAGE_TIMEOUT + 10)
         except urllib.error.HTTPError as error:
             response = error
-        except urllib.error.URLError as error:
-            last_error = error
+        except urllib.error.URLError:
             if attempt < retries:
                 time.sleep(min(2 ** attempt, 4))
                 continue

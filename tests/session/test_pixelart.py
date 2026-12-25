@@ -1,10 +1,13 @@
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
+from fluxibri.matting import (border_flood_mask, peel_sticker_halo,
+                              vision_foreground_mask, vision_matting_available)
 from fluxibri.pixelart import (auto_native_grid, build_pixelart_pipeline, cutout_alpha,
-                            make_pixelart, nearest_upscale, nearest_upscale_to_canvas,
-                            palette_lock, snap_to_grid, sprite_sheet)
+                               make_pixelart, nearest_upscale, nearest_upscale_to_canvas,
+                               palette_lock, plan_print_native_grid, snap_to_grid,
+                               sprite_sheet, valid_print_native_grids)
 
 
 def sample(size=(32, 32)):
@@ -73,7 +76,6 @@ class HighDetailPixelArtTest(unittest.TestCase):
                 mask.putpixel((x, y), 255)
         locked = palette_lock(image, colors=4, mask=mask, foreground_aware=True)
         self.assertLessEqual(len(locked.getcolors(maxcolors=1 << 20) or []), 4)
-        # The accent remains distinct from both large foreground colours.
         colors = {color for _, color in locked.getcolors(maxcolors=1 << 20)}
         self.assertGreaterEqual(len(colors), 3)
 
@@ -87,6 +89,43 @@ class HighDetailPixelArtTest(unittest.TestCase):
             with self.subTest(method=method):
                 locked = palette_lock(image, colors=8, quantizer=method, dither="ordered")
                 self.assertLessEqual(len(locked.getcolors(maxcolors=1 << 20) or []), 8)
+
+    def test_smooth_gradient_dither_targets_skies_and_preserves_flat_blocks_and_edges(self):
+        # Upper half: smooth twilight sky gradient (y=0..47).
+        # Lower half: flat solid harbour block (y=48..95) separated by a hard edge.
+        scene = Image.new("RGB", (96, 96), (30, 90, 140))
+        for y in range(48):
+            r = 50 + int(y * 2.5)
+            g = 40 + int(y * 1.8)
+            b = 110 + int(y * 1.6)
+            for x in range(96):
+                scene.putpixel((x, y), (r, g, b))
+
+        flat_quant = palette_lock(scene, colors=8, dither="none")
+        grad_quant = palette_lock(scene, colors=8, dither="smooth-gradients")
+        self.assertLessEqual(len(grad_quant.getcolors(maxcolors=1 << 20) or []), 8)
+
+        # Flat solid region (rows 54..90) must stay 100% uniform (zero dither dots).
+        flat_region_colors = {
+            grad_quant.getpixel((x, y))
+            for y in range(54, 90)
+            for x in range(8, 88)
+        }
+        self.assertEqual(len(flat_region_colors), 1)
+
+        # Hard horizon guard band (rows 47..49) must match un-dithered quantization exactly.
+        for y in (47, 48, 49):
+            for x in range(8, 88):
+                self.assertEqual(grad_quant.getpixel((x, y)), flat_quant.getpixel((x, y)))
+
+        # Smooth sky interior (rows 8..40) must receive ordered Bayer variation across X
+        # where un-dithered quantization had harsh horizontal solid rows.
+        varied_sky_rows = sum(
+            1
+            for y in range(8, 40)
+            if len({grad_quant.getpixel((x, y)) for x in range(8, 88)}) > 1
+        )
+        self.assertGreater(varied_sky_rows, 4)
 
     def test_canvas_rgb_padding_uses_border_colour_not_black(self):
         image = Image.new("RGB", (32, 16), (230, 220, 210))
@@ -104,6 +143,35 @@ class HighDetailPixelArtTest(unittest.TestCase):
         self.assertIsNone(auto_native_grid((1024, 1024), (4000, 4800), minimum=500))
         self.assertIsNone(auto_native_grid((256, 256), (4000, 4000), minimum=500))
 
+    def test_plan_print_native_grid_decouples_stage1_from_chunky_dtf_clusters(self):
+        # 1536/2048 Stage-1 -> 512 native grid -> 4096 target (exact 8x DTF clusters)
+        self.assertEqual(
+            plan_print_native_grid((1536, 1536), (4096, 4096), target_native_grid=512),
+            (512, 8),
+        )
+        self.assertEqual(
+            plan_print_native_grid((2048, 2048), (3840, 3840), target_native_grid=640),
+            (640, 6),
+        )
+        self.assertEqual(
+            plan_print_native_grid((2048, 2048), (3840, 3840), target_native_grid=768),
+            (768, 5),
+        )
+        # max_native_grid=768 automatically selects 512 on 4096x4096 and 500 on 4000x4000
+        self.assertEqual(
+            plan_print_native_grid((1536, 1536), (4096, 4096), max_native_grid=768),
+            (512, 8),
+        )
+        self.assertEqual(
+            plan_print_native_grid((1536, 1536), (4000, 4000), max_native_grid=768),
+            (500, 8),
+        )
+        # Non-divisor target_native_grid is rejected cleanly, and valid_print_native_grids reports divisors.
+        self.assertIsNone(
+            plan_print_native_grid((1536, 1536), (4096, 4096), target_native_grid=600)
+        )
+        self.assertIn(512, valid_print_native_grids((1536, 1536), (4096, 4096)))
+
     def test_snap_to_grid_limits_long_side_and_high_detail_upscale(self):
         source = Image.new("RGB", (1024, 768), (10, 20, 30))
         grid = snap_to_grid(source, 256)
@@ -117,9 +185,6 @@ class HighDetailPixelArtTest(unittest.TestCase):
         self.assertEqual(maximum.size, (2048, 1536))
         with self.assertRaisesRegex(ValueError, "2048"):
             snap_to_grid(source, 2049)
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class SpriteSheetTest(unittest.TestCase):
@@ -135,7 +200,7 @@ class SpriteSheetTest(unittest.TestCase):
             sprite_sheet([])
 
 
-class CutoutTest(unittest.TestCase):
+class CutoutAndMattingTest(unittest.TestCase):
     def test_pipeline_upscales_mask_on_the_same_grid_and_canvas(self):
         image = Image.new("RGB", (2, 2), (10, 20, 30))
         image.putpixel((1, 0), (200, 40, 60))
@@ -150,8 +215,6 @@ class CutoutTest(unittest.TestCase):
                 cutout = result["cutout_image"]
                 self.assertEqual(cutout.size, target)
                 alpha = cutout.getchannel("A")
-                # Target (10, 8) scales 2×4 = 8×8 and centres on a 10×8 canvas;
-                # the opaque cell must move with the pixel grid, not stretch.
                 left = (target[0] - 8) // 2
                 self.assertEqual(alpha.getpixel((0, 0)), 0)
                 self.assertEqual(alpha.getpixel((left + 5, 1)), 255)
@@ -165,3 +228,57 @@ class CutoutTest(unittest.TestCase):
         self.assertEqual(out.mode, "RGBA")
         self.assertEqual(out.getchannel("A").getextrema(), (128, 128))
         self.assertEqual(out.getpixel((0, 0))[:3], (255, 0, 0))
+
+    def test_border_flood_and_dehalo_preserve_white_badge_frame_and_strip_thin_halo(self):
+        # Case A (906a3c22): dusty purple outer BG (165,104,159) + thick 14px white badge border.
+        badge = Image.new("RGB", (160, 160), (165, 104, 159))
+        draw = ImageDraw.Draw(badge)
+        draw.rounded_rectangle((20, 20, 139, 139), radius=18, fill=(255, 255, 255))
+        draw.rounded_rectangle((34, 34, 125, 125), radius=10, fill=(55, 70, 130))
+        flood = border_flood_mask(badge)
+        self.assertIsNotNone(flood)
+        badge_mask, dominant, uniformity = flood
+        self.assertEqual(dominant, (165, 104, 159))
+        self.assertEqual(uniformity, 1.0)
+        # Bottom white badge rim must remain 100% intact even with dehalo enabled!
+        dehaloed_badge = peel_sticker_halo(badge, badge_mask, width=2)
+        self.assertEqual(dehaloed_badge.getpixel((80, 138)), 255)
+        self.assertEqual(dehaloed_badge.getpixel((80, 22)), 255)
+        self.assertEqual(dehaloed_badge.getpixel((5, 5)), 0)
+
+        # Case B (25a9a01a): slate blue outer BG (128,152,176) + boat + distinct water base + 2px white sticker halo.
+        boat = Image.new("RGB", (160, 160), (128, 152, 176))
+        bdraw = ImageDraw.Draw(boat)
+        bdraw.rectangle((38, 48, 121, 117), fill=(248, 248, 248))  # 2px white sticker halo
+        bdraw.rectangle((40, 50, 119, 95), fill=(190, 55, 35))     # boat hull
+        bdraw.rectangle((40, 96, 119, 115), fill=(28, 92, 168))    # water base
+        boat_flood = border_flood_mask(boat)
+        self.assertIsNotNone(boat_flood)
+        boat_mask = boat_flood[0]
+        self.assertEqual(boat_mask.getpixel((80, 108)), 255)       # water base preserved!
+        cleaned_boat = peel_sticker_halo(boat, boat_mask, width=2)
+        self.assertEqual(cleaned_boat.getpixel((39, 80)), 0)       # 2px white halo stripped!
+        self.assertEqual(cleaned_boat.getpixel((80, 70)), 255)     # hull preserved!
+        self.assertEqual(cleaned_boat.getpixel((80, 108)), 255)    # water base still preserved!
+
+    def test_apple_vision_gpu_matting_when_available(self):
+        if not vision_matting_available():
+            self.skipTest("macOS Apple Vision matting unavailable on this platform")
+        # Non-uniform split/gradient backdrop where border flood-fill does not apply.
+        scene = Image.new("RGB", (256, 256))
+        for y in range(256):
+            for x in range(256):
+                scene.putpixel((x, y), (30 + (x * 160) // 255, 45 + (y * 120) // 255, 110))
+        draw = ImageDraw.Draw(scene)
+        draw.rounded_rectangle((64, 56, 192, 200), radius=24, fill=(240, 195, 50),
+                               outline=(255, 255, 255), width=6)
+        draw.ellipse((96, 88, 160, 152), fill=(200, 45, 35))
+        matte = vision_foreground_mask(scene)
+        self.assertEqual(matte.size, (256, 256))
+        self.assertEqual(matte.mode, "L")
+        self.assertLess(matte.getpixel((4, 4)), 32)
+        self.assertGreater(matte.getpixel((128, 128)), 220)
+
+
+if __name__ == "__main__":
+    unittest.main()

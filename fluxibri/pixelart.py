@@ -6,13 +6,14 @@ model. The worker composes them after generating or converting a base sprite.
 
 from __future__ import annotations
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter
 
 
 MAX_NATIVE_SIZE = 2048
-NATIVE_SIZE_PRESETS = (128, 192, 256, 320, 512, 1000, 1024, 1536, 2000, 2048)
+NATIVE_SIZE_PRESETS = (128, 192, 256, 320, 512, 640, 768, 1000, 1024, 1536, 2000, 2048)
 PRINT_PROFILE = "pxltshirt-print"
 PRINT_MIN_NATIVE_SIZE = 500
+EXPLICIT_PRINT_MIN_NATIVE_SIZE = 128
 
 _QUANTIZERS = {
     "mediancut": Image.Quantize.MEDIANCUT,
@@ -20,6 +21,13 @@ _QUANTIZERS = {
     "fastoctree": Image.Quantize.FASTOCTREE,
     "libimagequant": Image.Quantize.LIBIMAGEQUANT,
 }
+_SMOOTH_GRADIENT_DITHERS = frozenset({
+    "smooth-gradients",
+    "smooth_gradients",
+    "gradient-ordered",
+    "gradient-bayer",
+    "gradient_bayer",
+})
 _DITHERS = {
     "none": Image.Dither.NONE,
     "ordered": Image.Dither.ORDERED,
@@ -28,6 +36,7 @@ _DITHERS = {
     "floyd": Image.Dither.FLOYDSTEINBERG,
     "floyd-steinberg": Image.Dither.FLOYDSTEINBERG,
 }
+ALL_DITHER_NAMES = tuple(sorted(set(_DITHERS) | set(_SMOOTH_GRADIENT_DITHERS)))
 
 
 def _quantizer_method(value):
@@ -38,12 +47,54 @@ def _quantizer_method(value):
     return _QUANTIZERS[value.lower()]
 
 
+def _is_smooth_gradient_dither(value) -> bool:
+    return isinstance(value, str) and value.lower() in _SMOOTH_GRADIENT_DITHERS
+
+
 def _dither_mode(value):
     if value is None:
         return Image.Dither.NONE
+    if _is_smooth_gradient_dither(value):
+        return Image.Dither.NONE
     if not isinstance(value, str) or value.lower() not in _DITHERS:
-        raise ValueError("dither must be none, ordered, rasterize or floyd-steinberg")
+        raise ValueError(
+            "dither must be none, ordered, smooth-gradients, rasterize or floyd-steinberg"
+        )
     return _DITHERS[value.lower()]
+
+
+def _smooth_gradient_mask(rgb: Image.Image) -> Image.Image:
+    """Detect smooth continuous-tone gradient spans while excluding flat fills and hard edges.
+
+    Ordered Bayer dithering is permitted only where:
+    1. A 9x9 neighbourhood has non-trivial tonal travel (>= 6 levels), so flat
+       solid blocks keep zero dither noise, and
+    2. No 3x3 sharp step (> 24 levels) occurs within a 2-cell guard band, so
+       outlines, badge rims, typography, and hard silhouettes stay razor-sharp.
+    """
+    if rgb.width < 9 or rgb.height < 9:
+        return Image.new("L", rgb.size, 0)
+    channels = rgb.split()[:3]
+    edge_3 = Image.new("L", rgb.size, 0)
+    span_9 = Image.new("L", rgb.size, 0)
+    for ch in channels:
+        c_edge = ImageChops.subtract(
+            ch.filter(ImageFilter.MaxFilter(3)),
+            ch.filter(ImageFilter.MinFilter(3)),
+        )
+        c_span = ImageChops.subtract(
+            ch.filter(ImageFilter.MaxFilter(9)),
+            ch.filter(ImageFilter.MinFilter(9)),
+        )
+        edge_3 = ImageChops.lighter(edge_3, c_edge)
+        span_9 = ImageChops.lighter(span_9, c_span)
+
+    hard_edge = edge_3.point(lambda v: 255 if v > 24 else 0)
+    guarded_edge = hard_edge.filter(ImageFilter.MaxFilter(5))
+    not_near_edge = guarded_edge.point(lambda v: 0 if v else 255)
+    has_gradient = span_9.point(lambda v: 255 if v >= 6 else 0)
+    candidate = ImageChops.darker(has_gradient, not_near_edge)
+    return candidate.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
 
 
 def _foreground_mask(image, mask=None):
@@ -57,6 +108,33 @@ def _foreground_mask(image, mask=None):
     return None
 
 
+def _build_foreground_palette_image(rgb: Image.Image, selected_mask: Image.Image,
+                                    colors: int, method) -> Image.Image | None:
+    raw = rgb.tobytes()
+    fg = list(selected_mask.getdata())
+    pixels = bytearray()
+    count = 0
+    for index, value in enumerate(fg):
+        if value:
+            offset = index * 3
+            pixels.extend(raw[offset:offset + 3])
+            count += 1
+    if not count:
+        return None
+    max_sample = 262144
+    step = max(1, count // max_sample)
+    sampled = bytearray()
+    taken = 0
+    for i in range(0, count, step):
+        sampled.extend(pixels[i * 3:(i + 1) * 3])
+        taken += 1
+    cols = min(512, taken)
+    rows = (taken + cols - 1) // cols
+    padded = bytes(sampled) + bytes(sampled[-3:]) * (cols * rows - taken)
+    sample = Image.frombytes("RGB", (cols, rows), padded)
+    return sample.quantize(colors=colors, method=method, dither=Image.Dither.NONE)
+
+
 def palette_lock(image: Image.Image, colors: int = 16, *, quantizer="mediancut",
                  dither="none", mask=None, foreground_aware=False) -> Image.Image:
     """Reduce the image to at most ``colors`` colours (nearest palette).
@@ -64,7 +142,8 @@ def palette_lock(image: Image.Image, colors: int = 16, *, quantizer="mediancut",
     ``colors=0`` skips quantization for a true-colour print. A foreground mask
     (or the alpha channel with ``foreground_aware``) keeps large flat
     backgrounds from consuming palette entries; dithering defaults to none so
-    pixel-art edges stay crisp.
+    pixel-art edges stay crisp, while ``dither="smooth-gradients"`` scopes
+    ordered Bayer dithering strictly to smooth low-frequency gradient regions.
     """
     if type(colors) is not int or not (colors == 0 or 2 <= colors <= 256):
         raise ValueError("colors must be 0 (lossless) or between 2 and 256")
@@ -76,40 +155,30 @@ def palette_lock(image: Image.Image, colors: int = 16, *, quantizer="mediancut",
     rgb = image.convert("RGB")
     alpha = image.getchannel("A") if has_alpha else None
     method = _quantizer_method(quantizer)
+    smooth_gradients = _is_smooth_gradient_dither(dither)
     dither_mode = _dither_mode(dither)
     selected_mask = None
     if foreground_aware or mask is not None:
         selected_mask = _foreground_mask(image, mask=mask)
+
+    palette_image = None
     if selected_mask is not None:
-        raw = rgb.tobytes()
-        fg = list(selected_mask.getdata())
-        pixels = bytearray()
-        count = 0
-        for index, value in enumerate(fg):
-            if value:
-                offset = index * 3
-                pixels.extend(raw[offset:offset + 3])
-                count += 1
-        if count:
-            max_sample = 262144
-            step = max(1, count // max_sample)
-            sampled = bytearray()
-            taken = 0
-            for i in range(0, count, step):
-                sampled.extend(pixels[i * 3:(i + 1) * 3])
-                taken += 1
-            cols = min(512, taken)
-            rows = (taken + cols - 1) // cols
-            padded = bytes(sampled) + bytes(sampled[-3:]) * (cols * rows - taken)
-            sample = Image.frombytes("RGB", (cols, rows), padded)
-            palette_image = sample.quantize(colors=colors, method=method,
-                                            dither=Image.Dither.NONE)
-            quantized = rgb.quantize(palette=palette_image, dither=dither_mode)
-        else:
-            quantized = rgb.quantize(colors=colors, method=method, dither=dither_mode)
+        palette_image = _build_foreground_palette_image(rgb, selected_mask, colors, method)
+
+    if smooth_gradients:
+        if palette_image is None:
+            palette_image = rgb.quantize(colors=colors, method=method, dither=Image.Dither.NONE)
+        flat = rgb.quantize(palette=palette_image, dither=Image.Dither.NONE).convert("RGB")
+        ordered = rgb.quantize(palette=palette_image, dither=Image.Dither.ORDERED).convert("RGB")
+        grad_mask = _smooth_gradient_mask(rgb)
+        if selected_mask is not None:
+            grad_mask = ImageChops.darker(grad_mask, selected_mask)
+        result = Image.composite(ordered, flat, grad_mask)
+    elif palette_image is not None:
+        result = rgb.quantize(palette=palette_image, dither=dither_mode).convert("RGB")
     else:
-        quantized = rgb.quantize(colors=colors, method=method, dither=dither_mode)
-    result = quantized.convert("RGB")
+        result = rgb.quantize(colors=colors, method=method, dither=dither_mode).convert("RGB")
+
     if has_alpha:
         result.putalpha(alpha)
     return result
@@ -200,6 +269,30 @@ def snap_to_grid(image: Image.Image, native_size: int) -> Image.Image:
     return image.resize(target, resample)
 
 
+def valid_print_native_grids(source_size, target, *, minimum=EXPLICIT_PRINT_MIN_NATIVE_SIZE,
+                             maximum=MAX_NATIVE_SIZE) -> list[int]:
+    """Return sorted exact integer native grids (long side) valid for ``source_size`` and ``target``."""
+    sw, sh = (int(source_size[0]), int(source_size[1]))
+    tw, th = (int(target[0]), int(target[1]))
+    if min(sw, sh, tw, th) < 1:
+        return []
+    grids: list[int] = []
+    largest_scale = max(2, min(tw, th) // 12)
+    for scale in range(2, largest_scale + 1):
+        if tw % scale or th % scale:
+            continue
+        grid = (tw // scale, th // scale)
+        native = max(grid)
+        if native < minimum or native > maximum or native > max(sw, sh):
+            continue
+        factor = native / max(sw, sh)
+        snapped = (max(1, min(native, round(sw * factor))),
+                   max(1, min(native, round(sh * factor))))
+        if snapped == grid:
+            grids.append(native)
+    return sorted(set(grids))
+
+
 def auto_native_grid(source_size, target, *, minimum=12, maximum=MAX_NATIVE_SIZE):
     """Pick the largest exact native grid for a print target and source.
 
@@ -226,6 +319,46 @@ def auto_native_grid(source_size, target, *, minimum=12, maximum=MAX_NATIVE_SIZE
         if snapped == grid:
             return native, scale
     return None
+
+
+def plan_print_native_grid(
+    source_size,
+    target,
+    *,
+    target_native_grid: int | None = None,
+    max_native_grid: int | None = None,
+    minimum: int = PRINT_MIN_NATIVE_SIZE,
+    maximum: int = MAX_NATIVE_SIZE,
+):
+    """Resolve the exact native grid for ``pxltshirt-print``.
+
+    When ``target_native_grid`` is provided (e.g. ``512`` on a ``1536x1536``
+    Stage-1 render targeting ``4096x4096`` for chunky ``8x`` DTF clusters),
+    that exact grid is validated against ``target`` and ``source_size`` using
+    ``EXPLICIT_PRINT_MIN_NATIVE_SIZE`` (128). When ``max_native_grid`` is
+    provided (e.g. ``768``), the largest exact divisor ``<= max_native_grid``
+    is chosen automatically.
+    """
+    if target_native_grid is not None:
+        if target_native_grid < EXPLICIT_PRINT_MIN_NATIVE_SIZE or target_native_grid > maximum:
+            return None
+        return auto_native_grid(
+            source_size,
+            target,
+            minimum=target_native_grid,
+            maximum=target_native_grid,
+        )
+    if max_native_grid is not None:
+        cap = min(maximum, max_native_grid)
+        if cap < EXPLICIT_PRINT_MIN_NATIVE_SIZE:
+            return None
+        return auto_native_grid(
+            source_size,
+            target,
+            minimum=EXPLICIT_PRINT_MIN_NATIVE_SIZE,
+            maximum=cap,
+        )
+    return auto_native_grid(source_size, target, minimum=minimum, maximum=maximum)
 
 
 def make_pixelart(base: Image.Image, *, colors: int = 16,
@@ -363,28 +496,34 @@ def build_pixelart_pipeline(*, include_cutout=False, segmenter=None):
 
 
 def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=False, sdxl=False,
+                                   auto_matting=False, vision_matting=False,
                                    max_edge=2048, max_target_edge=5120,
                                    xpixel_bits=4, binary_alpha=True):
     """Return machine-readable capability metadata for worker discovery."""
     cutout_sources = ["mask", "reference_alpha"]
-    cutout = bool(xpixel or segmenter or sdxl)
+    cutout = bool(xpixel or segmenter or sdxl or auto_matting)
     if xpixel:
         cutout_sources.append("xpixel")
     if sdxl:
         cutout_sources.append("sdxl")
     if segmenter:
         cutout_sources.append("segmenter")
+    if auto_matting:
+        cutout_sources.append("border_flood")
+        if vision_matting:
+            cutout_sources.append("vision")
     return {
         "operations": ["generate", "edit", "sprite-sheet"],
         "formats": ["png"],
         "palette_range": [0, 256],
         "palette_unquantized": 0,
         "quantizers": sorted(_QUANTIZERS),
-        "dither_modes": ["none", "ordered", "rasterize", "floyd-steinberg"],
+        "dither_modes": ["none", "ordered", "smooth-gradients", "rasterize", "floyd-steinberg"],
         "target_range": [256, max_target_edge],
         "native_size_range": [12, MAX_NATIVE_SIZE],
         "native_size_presets": list(NATIVE_SIZE_PRESETS),
         "print_profiles": [PRINT_PROFILE],
+        "decoupled_native_grid": True,
         "xpixel_native_size_range": [12, 96],
         "high_detail_grid": True,
         "variation_range": [0, 11],
@@ -393,10 +532,14 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
         "xpixel": bool(xpixel),
         "xpixel_bits": int(xpixel_bits),
         "sdxl": bool(sdxl),
+        "auto_matting": bool(auto_matting),
+        "vision_matting": bool(vision_matting),
         "cutout": cutout,
         "cutout_sources": cutout_sources,
-        "layers": ["cutout"],
-        "cutout_contract": "RGBA layer + mask payload per operation contract",
+        "cutout_strategies": ["auto", "border_flood", "vision", "segmenter"],
+        "dehalo": True,
+        "layers": ["cutout", "soft_matte"],
+        "cutout_contract": "RGBA layer + optional soft_matte layer + mask payload per operation contract",
         "cutout_bbox": True,
         "binary_alpha": bool(binary_alpha),
         "scale_factor": True,

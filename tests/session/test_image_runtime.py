@@ -52,31 +52,63 @@ class TestImageRequest(unittest.TestCase):
         with self.assertRaises(ValueError):
             image_request("generate", self._base(image="abc"))
 
-
-    def test_accepts_high_detail_pixelart_ranges(self):
-        data = self._base(prompt="x" * 4000, native_size=512, palette=0,
-                          target="5120x5120", quantizer="fastoctree",
-                          dither="ordered", palette_foreground=True,
-                          binary_alpha=True, include_legacy_cutout_alias=False)
+    def test_accepts_high_detail_pixelart_and_stage1_controls(self):
+        data = self._base(
+            prompt="x" * 4000,
+            negative_prompt="white sticker outline",
+            steps=8,
+            guidance=3.5,
+            background="#E0B400",
+            isolate_reference=True,
+            native_size=2048,
+            target_native_grid=512,
+            max_native_grid=768,
+            palette=0,
+            target="5120x5120",
+            quantizer="fastoctree",
+            dither="smooth-gradients",
+            palette_foreground=True,
+            binary_alpha=True,
+            include_legacy_cutout_alias=False,
+            include_soft_matte=True,
+            dehalo=True,
+            dehalo_width=3,
+            cutout_strategy="auto",
+        )
         out = image_request("generate", data)
-        self.assertEqual(out["native_size"], 512)
+        self.assertEqual(out["native_size"], 2048)
+        self.assertEqual(out["target_native_grid"], 512)
+        self.assertEqual(out["dither"], "smooth-gradients")
+        self.assertEqual(out["background"], "#E0B400")
         self.assertEqual(out["palette"], 0)
         self.assertEqual(out["target"], "5120x5120")
 
     def test_rejects_out_of_range_high_detail_values(self):
         for overrides in (
             {"prompt": "x" * 4001},
+            {"negative_prompt": "x" * 4001},
+            {"steps": 0},
+            {"steps": 51},
+            {"guidance": -0.1},
+            {"guidance": 30.5},
+            {"guidance": True},
+            {"background": "neon-chartreuse"},
             {"width": 4096 + 16},
             {"palette": 1},
             {"target": "5136x5136"},
             {"target": "500x500"},
-            {"native_size": 513},
+            {"native_size": 2049},
+            {"target_native_grid": 2049},
+            {"max_native_grid": 11},
+            {"dehalo_width": 7},
+            {"cutout_strategy": "magic"},
             {"quantizer": "unknown"},
             {"dither": "noise"},
         ):
             with self.subTest(overrides=overrides):
                 with self.assertRaises(ValueError):
                     image_request("generate", self._base(**overrides))
+
 
 if __name__ == "__main__":
     unittest.main()
