@@ -12,6 +12,11 @@
   ],
   "probe": "curl -fsS -m 3 http://127.0.0.1:8088/healthz",
   "artifact_targets": {
+    "qwen3.5-9b-unimerge": {
+      "runtime": "llama.cpp",
+      "path": "/opt/fluxibri/models/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0.gguf",
+      "service": "rocm-llama.service"
+    },
     "gemma-4-12b": {
       "runtime": "llama.cpp",
       "path": "/opt/fluxibri/models/gemma-4-12B-it-Q8_0.gguf",

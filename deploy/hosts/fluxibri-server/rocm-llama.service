@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp ROCm server for Fluxibri (Gemma 4 12B Q8_0 on RDNA3)
+Description=llama.cpp ROCm server for Fluxibri (Uni-Merge Qwen3.5 9B DomainMix Q8_0 on RDNA3)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=60
@@ -15,7 +15,7 @@ Environment="HOME=/opt/fluxibri"
 Environment="PATH=/opt/rocm/bin:/usr/local/bin:/usr/bin:/bin"
 Environment="LD_LIBRARY_PATH=/opt/fluxibri/lib:/opt/rocm/lib"
 # Fail fast if the model file is missing rather than crash-looping.
-ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/gemma-4-12B-it-Q8_0.gguf
+ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0.gguf
 # Fail closed on the ROCm GPU: wait up to 60 s for /dev/kfd and ggml-hip to
 # enumerate the Radeon device so llama-server never silently falls back to CPU.
 ExecStartPre=/bin/sh -c "i=0; until /opt/fluxibri/llama-server --list-devices 2>/dev/null | grep -qE 'ROCm|HIP|Radeon'; do i=$((i+1)); [ $i -gt 30 ] && exit 1; sleep 2; done"
@@ -28,8 +28,8 @@ ExecStart=/opt/fluxibri/fluxibri-on-demand \
     --idle-seconds 900 --start-timeout 180 \
     -- \
     /opt/fluxibri/llama-server \
-    --model /opt/fluxibri/models/gemma-4-12B-it-Q8_0.gguf \
-    --alias gemma-4-12b \
+    --model /opt/fluxibri/models/Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0.gguf \
+    --alias qwen3.5-9b-unimerge \
     --host 127.0.0.1 --port 18088 \
     --jinja --ctx-size 32768 --parallel 2 --no-kv-unified \
     --flash-attn on --reasoning off \

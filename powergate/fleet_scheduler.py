@@ -112,11 +112,14 @@ def score(req: DispatchRequest, worker: Worker) -> Tuple[int, int, int, int, int
     load_pct = 0 if worker.max_slots == 0 else (worker.active_slots * 1000) // worker.max_slots
     cold_flag = 1 if (worker.on_demand and not worker.backend_running
                        and worker.active_slots == 0) else 0
+    sibling_busy = 2 if (worker.on_demand and worker.active_slots == 0
+                         and worker.host_any_busy) else 0
+    host_rank = sibling_busy + cold_flag
     if req.ordered:
-        return (cold_flag, load_pct, worker.quality_rank, worker.latency_bucket,
+        return (host_rank, load_pct, worker.quality_rank, worker.latency_bucket,
                 0, 0, 0, worker.id)
     wake_flag = 0 if (worker.active_slots > 0 or worker.backend_running) else 1
-    return (cold_flag, load_pct, worker.latency_bucket, wake_flag,
+    return (host_rank, load_pct, worker.latency_bucket, wake_flag,
             worker.additional_w, worker.draw_w, worker.quality_rank, worker.id)
 
 

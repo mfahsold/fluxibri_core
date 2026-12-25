@@ -129,11 +129,13 @@ theorem scoreLe_trans {a b c : Score} (hab : scoreLe a b) (hbc : scoreLe b c) : 
 def score (req : DispatchRequest) (w : Worker) : Score :=
   let loadPct := if w.maxSlots = 0 then 0 else (w.activeSlots * 1000) / w.maxSlots
   let coldFlag := if w.onDemand && !w.backendRunning && w.activeSlots == 0 then 1 else 0
+  let siblingBusy := if w.onDemand && w.activeSlots == 0 && w.hostAnyBusy then 2 else 0
+  let hostRank := siblingBusy + coldFlag
   if req.ordered then
-    [coldFlag, loadPct, w.qualityRank, w.latencyBucket, 0, 0, 0, w.id]
+    [hostRank, loadPct, w.qualityRank, w.latencyBucket, 0, 0, 0, w.id]
   else
     let wakeFlag := if w.activeSlots > 0 || w.backendRunning then 0 else 1
-    [coldFlag, loadPct, w.latencyBucket, wakeFlag, w.additionalW, w.drawW, w.qualityRank, w.id]
+    [hostRank, loadPct, w.latencyBucket, wakeFlag, w.additionalW, w.drawW, w.qualityRank, w.id]
 
 def pickBetter (req : DispatchRequest) (best : Option Worker) (w : Worker) : Option Worker :=
   if eligible req w then

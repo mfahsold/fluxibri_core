@@ -104,7 +104,7 @@ class PromotionScriptTest(unittest.TestCase):
         self.assertIn(("t14s", "qwen3.5-9b", "llama.cpp"), names)
         target = promote.resolve_target(
             "t14s:qwen3.5-9b", profiles, {"t14s": "user@example"})
-        self.assertEqual(target.service, "fluxibri-npu-8b.service")
+        self.assertEqual(target.service, "fluxibri-worker@npu-8b.service")
         self.assertEqual(target.scope, "user")
         self.assertIn("$HOME", target.path)
         with self.assertRaises(promote.PromotionError):

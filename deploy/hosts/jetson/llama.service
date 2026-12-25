@@ -1,5 +1,5 @@
 [Unit]
-Description=llama.cpp server for Fluxibri (Qwen 3.5 4B UD-Q4_K_XL on CUDA)
+Description=llama.cpp server for Fluxibri (Uni-Merge Qwen3.5 2B DomainMix Q8_0 on CUDA)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=60
@@ -11,7 +11,7 @@ User=fluxibri
 Group=fluxibri
 WorkingDirectory=/opt/fluxibri
 # A missing weight file should say so, not look like a crash loop.
-ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/qwen3.5-4b-ud-q4_k_xl.gguf
+ExecStartPre=/usr/bin/test -s /opt/fluxibri/models/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0.gguf
 # Fail closed on the GPU: llama.cpp falls back to CPU silently when CUDA
 # init errors, which costs watts and tokens without saying so. Wait up to
 # 60 s for the device to appear (boot races, package upgrades), then refuse
@@ -33,8 +33,8 @@ ExecStart=/opt/fluxibri/fluxibri-on-demand \
     --idle-seconds 900 --start-timeout 180 \
     -- \
     /opt/fluxibri/llama-server \
-    --model /opt/fluxibri/models/qwen3.5-4b-ud-q4_k_xl.gguf \
-    --alias qwen3.5-4b \
+    --model /opt/fluxibri/models/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0.gguf \
+    --alias qwen3.5-2b-unimerge \
     --host 127.0.0.1 --port 18080 \
     --jinja --ctx-size 16384 --parallel 2 --no-kv-unified \
     --flash-attn on --reasoning off \

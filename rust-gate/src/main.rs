@@ -977,6 +977,7 @@ async fn channel_inventory(data: &AppState) -> Value {
             let voice_yield = !voice_io_group.is_empty()
                 && c.capability == "text"
                 && c.physical_group() == voice_io_group;
+            let io_group = c.io_host_group();
             let mut entry = json!({
                 "name": c.name,
                 "capability": c.capability,
@@ -985,6 +986,7 @@ async fn channel_inventory(data: &AppState) -> Value {
                 "host_group": c.physical_group(),
                 "timeout_s": c.timeout(),
                 "draw_w": c.draw_w,
+                "io_host_group": io_group,
                 "on_demand": c.on_demand(),
                 "text_only": c.text_only(),
                 "backend_running": warm.get(&c.base).copied().unwrap_or(!c.on_demand()),
@@ -1568,6 +1570,11 @@ async fn proxy_ungated(
             );
         }
     };
+    let (headers, bytes) = if path == "/v1/models" && status == 200 {
+        augment_models_list(&data.config, headers, bytes)
+    } else {
+        (headers, bytes)
+    };
     emit_buffered(
         id,
         status,
@@ -1575,6 +1582,62 @@ async fn proxy_ungated(
         bytes,
         &[("X-Fluxibri-Request".into(), id.to_string())],
     )
+}
+
+fn augment_models_list(
+    config: &config::GateConfig,
+    headers: Vec<(String, String)>,
+    bytes: Vec<u8>,
+) -> (Vec<(String, String)>, Vec<u8>) {
+    let Ok(mut payload) = serde_json::from_slice::<Value>(&bytes) else {
+        return (headers, bytes);
+    };
+    let Some(list) = payload.get_mut("data").and_then(Value::as_array_mut) else {
+        return (headers, bytes);
+    };
+    let mut seen: std::collections::BTreeSet<String> = list
+        .iter()
+        .filter_map(|item| item.get("id").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    let mut push_model = |id: String, owned_by: &str| {
+        if !id.is_empty() && seen.insert(id.clone()) {
+            list.push(json!({
+                "id": id,
+                "object": "model",
+                "owned_by": owned_by,
+            }));
+        }
+    };
+    let mut alias_names: Vec<&str> = config
+        .model_pools
+        .aliases
+        .keys()
+        .map(String::as_str)
+        .collect();
+    alias_names.sort_unstable();
+    for alias in alias_names {
+        push_model(alias.to_string(), "fluxibri-pool");
+    }
+    push_model("swarm".to_string(), "fluxibri-pool");
+    let mut channel_names: Vec<&str> = config.channels.keys().map(String::as_str).collect();
+    channel_names.sort_unstable();
+    for name in channel_names {
+        if let Some(ch) = config.channels.get(name) {
+            if matches!(ch.capability.as_str(), "text" | "vision") {
+                for model in &ch.models {
+                    push_model(format!("{}:{}", ch.name, model), "fluxibri-channel");
+                }
+            }
+        }
+    }
+    let Ok(encoded) = serde_json::to_vec(&payload) else {
+        return (headers, bytes);
+    };
+    let filtered_headers: Vec<(String, String)> = headers
+        .into_iter()
+        .filter(|(k, _)| !k.eq_ignore_ascii_case("content-length"))
+        .collect();
+    (filtered_headers, encoded)
 }
 
 struct StreamState {
@@ -2371,9 +2434,17 @@ async fn proxy_inference(
                         context_tried.push((chosen.clone(), rejection));
                         continue;
                     }
-                    if rejection.kind == "context_unavailable" && has_pool_fallback {
+                    if (rejection.kind == "context_unavailable" || rejection.kind == "model_loading")
+                        && has_pool_fallback
+                    {
                         failed_bases.insert(channel.base.clone());
-                        log_gate_failover(id, &channel.name, "context_unavailable", rejection.status, failed_bases.len());
+                        log_gate_failover(
+                            id,
+                            &channel.name,
+                            &rejection.kind,
+                            rejection.status,
+                            failed_bases.len(),
+                        );
                         continue;
                     }
                     return rejection.response(id);
@@ -2624,9 +2695,17 @@ async fn proxy_inference(
             outcome,
         );
         drop(guard);
-        if (502..=504).contains(&status) && outcome == "upstream_error" && has_pool_fallback {
+        if (((502..=504).contains(&status) && outcome == "upstream_error")
+            || (status == 503 && outcome == "model_loading"))
+            && has_pool_fallback
+        {
+            let reason = if outcome == "model_loading" {
+                "model_loading"
+            } else {
+                "http_5xx"
+            };
             failed_bases.insert(channel.base.clone());
-            log_gate_failover(id, &channel.name, "http_5xx", status, failed_bases.len());
+            log_gate_failover(id, &channel.name, reason, status, failed_bases.len());
             continue;
         }
         return emit_buffered(id, status, &headers, bytes, &extra_headers);
@@ -4304,5 +4383,101 @@ mod tests {
             "local host is reserved by an active voice session"
         );
         assert_eq!(stub.requests().len(), 0);
+    }
+
+    #[actix_web::test]
+    async fn pool_fails_over_on_upstream_model_loading() {
+        use actix_web::test;
+        let loading = StubServer::start(|_| {
+            json_reply(
+                503,
+                json!({"error": {"code": "model_loading", "message": "loading model"}}),
+            )
+        });
+        let warm = StubServer::start(|_| {
+            json_reply(
+                200,
+                json!({
+                    "id": "cmpl-warm",
+                    "object": "chat.completion",
+                    "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}}]
+                }),
+            )
+        });
+        let channels = json!({
+            "cold": {"base": loading.url() + "/v1", "capability": "text", "draw_w": 10.0, "max_inflight": 1, "models": ["m1"]},
+            "text": {"base": warm.url() + "/v1", "capability": "text", "draw_w": 20.0, "max_inflight": 1, "models": ["m2"]},
+        });
+        let pools = json!({"aliases": {"swarm": [{"model": "cold:m1"}, {"model": "text:m2"}]}});
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("POLICY_JSON".into(), chat_policy_json()),
+            ("MODEL_SMALL".into(), "cold:m1".into()),
+            ("MODEL_LARGE".into(), "text:m2".into()),
+            ("MODEL_POOLS_JSON".into(), pools.to_string()),
+        ])
+        .unwrap();
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"model":"swarm","messages":[{"role":"user","content":"hi"}]}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 200);
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Failover-Count").unwrap(),
+            "1"
+        );
+        assert_eq!(loading.requests().len(), 1);
+        assert_eq!(warm.requests().len(), 1);
+    }
+
+    #[actix_web::test]
+    async fn get_models_augments_aliases_and_channel_models() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| {
+            json_reply(
+                200,
+                json!({"object": "list", "data": [{"id": "tiny", "object": "model"}]}),
+            )
+        });
+        let channels = json!({
+            "text": {"base": stub.url() + "/v1", "capability": "text", "draw_w": 10.0, "max_inflight": 1, "models": ["tiny"]},
+            "rocm": {"base": "http://127.0.0.1:19999/v1", "capability": "text", "draw_w": 250.0, "max_inflight": 2, "models": ["qwen3.5-9b-unimerge"]},
+        });
+        let pools = json!({"aliases": {"fleet": [{"model": "rocm:qwen3.5-9b-unimerge"}]}});
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("POLICY_JSON".into(), chat_policy_json()),
+            ("MODEL_SMALL".into(), "text:tiny".into()),
+            ("MODEL_LARGE".into(), "rocm:qwen3.5-9b-unimerge".into()),
+            ("MODEL_POOLS_JSON".into(), pools.to_string()),
+        ])
+        .unwrap();
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::get().uri("/v1/models").to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 200);
+        let body: Value = test::read_body_json(response).await;
+        let ids: Vec<&str> = body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|item| item["id"].as_str())
+            .collect();
+        assert_eq!(ids[0], "tiny");
+        assert!(ids.contains(&"fleet"));
+        assert!(ids.contains(&"swarm"));
+        assert!(ids.contains(&"rocm:qwen3.5-9b-unimerge"));
+        assert!(ids.contains(&"text:tiny"));
     }
 }

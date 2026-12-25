@@ -1,0 +1,63 @@
+--- fastrpc3.c.bak-20261225	2026-12-25 15:42:45.447067710 +0100
++++ fastrpc3.c	2026-12-25 15:42:58.956302632 +0100
+@@ -868,22 +868,21 @@
+ 		err = PTR_ERR(table);
+ 		goto map_err;
+ 	}
+-	map->table = table;
+ 
+ 	if (attr & FASTRPC_ATTR_SECUREMAP)
+-		map->dma_addr = sg_phys(map->table->sgl);
++		map->dma_addr = sg_phys(table->sgl);
+ 	else
+-		map->dma_addr = fastrpc_compute_dma_addr(fl, sg_dma_address(map->table->sgl));
+-	for_each_sg(map->table->sgl, sgl, map->table->nents,
++		map->dma_addr = fastrpc_compute_dma_addr(fl, sg_dma_address(table->sgl));
++	for_each_sg(table->sgl, sgl, table->nents,
+ 		sgl_index)
+ 		map->size += sg_dma_len(sgl);
+ 	if (len > map->size) {
+ 		dev_dbg(sess->dev, "Bad size passed len 0x%llx map size 0x%llx\n",
+ 				len, map->size);
+ 		err = -EINVAL;
+-		goto map_err;
++		goto unmap_err;
+ 	}
+-	map->va = sg_virt(map->table->sgl);
++	map->va = sg_virt(table->sgl);
+ 	map->len = len;
+ 
+ 	if (attr & FASTRPC_ATTR_SECUREMAP) {
+@@ -904,9 +903,10 @@
+ 			dev_err(sess->dev,
+ 				"Failed to assign memory with dma_addr %pad size 0x%llx err %d\n",
+ 				&map->dma_addr, map->len, err);
+-			goto map_err;
++			goto unmap_err;
+ 		}
+ 	}
++	map->table = table;
+ 	spin_lock(&fl->lock);
+ 	list_add_tail(&map->node, &fl->maps);
+ 	spin_unlock(&fl->lock);
+@@ -914,6 +914,8 @@
+ 
+ 	return 0;
+ 
++unmap_err:
++	dma_buf_unmap_attachment_unlocked(map->attach, table, DMA_BIDIRECTIONAL);
+ map_err:
+ 	dma_buf_detach(map->buf, map->attach);
+ attach_err:
+@@ -2524,8 +2526,10 @@
+ 	if (cctx->secure_fdevice)
+ 		misc_deregister(&cctx->secure_fdevice->miscdev);
+ 
+-	list_for_each_entry_safe(buf, b, &cctx->invoke_interrupted_mmaps, node)
++	list_for_each_entry_safe(buf, b, &cctx->invoke_interrupted_mmaps, node) {
+ 		list_del(&buf->node);
++		fastrpc_buf_free(buf);
++	}
+ 
+ 	if (cctx->remote_heap)
+ 		fastrpc_buf_free(cctx->remote_heap);

@@ -146,9 +146,15 @@ pub fn score(req: &DispatchRequest, worker: &Worker) -> [i64; 8] {
     } else {
         0
     };
+    let sibling_busy = if worker.on_demand && worker.active_slots == 0 && worker.host_any_busy {
+        2
+    } else {
+        0
+    };
+    let host_rank = sibling_busy + cold_flag;
     if req.ordered {
         return [
-            cold_flag,
+            host_rank,
             load_pct,
             i64::from(worker.quality_rank),
             i64::from(worker.latency_bucket),
@@ -160,7 +166,7 @@ pub fn score(req: &DispatchRequest, worker: &Worker) -> [i64; 8] {
     }
     let wake_flag = if worker.active_slots > 0 || worker.backend_running { 0 } else { 1 };
     [
-        cold_flag,
+        host_rank,
         load_pct,
         i64::from(worker.latency_bucket),
         wake_flag,
@@ -421,6 +427,40 @@ mod tests {
         ];
         // Equal load percentage; latency/wake/draw/quality ranks break the tie.
         assert_eq!(select(&req, &workers), Some(2));
+    }
+
+    #[test]
+    fn test_select_avoids_idle_sibling_on_busy_host() {
+        let req = DispatchRequest {
+            ordered: true,
+            ..Default::default()
+        };
+        let workers = vec![
+            Worker {
+                id: 0,
+                host_group: 0,
+                on_demand: true,
+                backend_running: true,
+                active_slots: 0,
+                max_slots: 2,
+                host_any_busy: true,
+                quality_rank: 0,
+                ..Default::default()
+            },
+            Worker {
+                id: 1,
+                host_group: 1,
+                on_demand: true,
+                backend_running: false,
+                active_slots: 0,
+                max_slots: 2,
+                host_any_busy: false,
+                quality_rank: 1,
+                ..Default::default()
+            },
+        ];
+        // Even though worker 0 is warm and higher rank, worker 1 on a free host avoids thrashing.
+        assert_eq!(select(&req, &workers), Some(1));
     }
 
     #[test]
