@@ -7,8 +7,13 @@ updated: 2026-12-25
 <a id="fluxibri-solar-powered-local-ai-inference"></a>
 
 <div class="fx-hero">
-  <div class="fx-eyebrow">☀ Solar-Aware Local AI · 100% On Your Hardware</div>
-  <h1>Private AI that follows <span>your roof's sun</span>.</h1>
+  <div class="fx-hero-top">
+    <img class="fx-hero-emblem" src="assets/logo.svg" alt="Fluxibri Solar Hummingbird emblem" width="76" height="76">
+    <div class="fx-hero-heading">
+      <div class="fx-eyebrow">☀ Solar-Aware Local AI · 100% On Your Hardware</div>
+      <h1>Private AI that follows <span>your roof's sun</span>.</h1>
+    </div>
+  </div>
   <p class="fx-hero-lead">
     <strong>Fluxibri</strong> turns one Apple Silicon Mac — or a mixed home fleet of Mac, Jetson, Snapdragon NPU, and Raspberry Pi devices — into one private assistant and creative studio governed by live household solar power and battery reserve. <strong>Zero cloud fallback. Zero subscriptions. Verified in Lean 4.</strong>
   </p>

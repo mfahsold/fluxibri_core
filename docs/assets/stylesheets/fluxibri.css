@@ -226,6 +226,26 @@
   pointer-events: none;
 }
 
+.fx-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.md-typeset .fx-hero img.fx-hero-emblem {
+  width: 4.75rem;
+  height: 4.75rem;
+  flex-shrink: 0;
+  border-radius: 1.1rem;
+  border: none;
+  box-shadow: 0 10px 26px rgba(3, 12, 16, 0.42);
+}
+
+.fx-hero-heading h1 {
+  margin-bottom: 0 !important;
+}
+
 .fx-eyebrow {
   display: inline-flex;
   align-items: center;
@@ -475,6 +495,14 @@
 @media screen and (max-width: 44.9375em) {
   .fx-hero {
     padding: 1.45rem 1.25rem;
+  }
+  .fx-hero-top {
+    align-items: flex-start;
+    gap: 0.9rem;
+  }
+  .md-typeset .fx-hero img.fx-hero-emblem {
+    width: 3.6rem;
+    height: 3.6rem;
   }
   .fx-stats {
     grid-template-columns: repeat(2, 1fr);

@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
-"""Deterministically render Fluxibri raster brand assets and macOS AppIcon.icns.
+"""Deterministically generate all Fluxibri vector & raster brand assets.
 
-Uses native macOS AppKit / CoreGraphics + iconutil so zero third-party Python
-packages are required and every Bezier curve matches the vector SVG identity.
+Single source of truth for the Fluxibri v2 "Solar Hummingbird" identity:
+  - docs/assets/logo.svg                        (64x64 G2-squircle master emblem)
+  - docs/assets/brand/fluxibri-mark.svg         (64x64 standalone free-floating hummingbird mark)
+  - docs/assets/favicon.svg                     (64x64 optical small-size vector favicon)
+  - docs/assets/favicon.png                     (64x64 Retina PNG favicon)
+  - docs/assets/brand/fluxibri-wordmark-light.svg (bespoke vector-path logotype for light UI/README)
+  - docs/assets/brand/fluxibri-wordmark-dark.svg  (bespoke vector-path logotype for dark UI/README)
+  - docs/assets/social-card.png                 (1200x630 OpenGraph card, <45 KB)
+  - app/Assets/AppIcon.icns                     (10-slice Retina macOS bundle icon)
+
+Uses native macOS AppKit / CoreGraphics / CoreText + iconutil so zero third-party
+Python packages are required and every Bezier curve & vector letterform is 100%
+identical across web, GitHub README, MkDocs, and macOS desktop.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,37 +29,98 @@ REPO = Path(__file__).resolve().parents[1]
 SWIFT_RENDERER = r"""
 import AppKit
 import CoreGraphics
+import CoreText
 import Foundation
 
 func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1.0) -> NSColor {
     return NSColor(srgbRed: r / 255.0, green: g / 255.0, blue: b / 255.0, alpha: a)
 }
 
-/// Draw the Fluxibri Solar Hummingbird emblem inside a 64x64 logical coordinate space
+/// Build a continuous-curvature G2 superellipse squircle path inside a 64x64 canvas.
+func squirclePath(inset: CGFloat) -> CGPath {
+    let minV = inset
+    let maxV = 64.0 - inset
+    let mid: CGFloat = 32.0
+    let half = mid - inset
+    // Control offsets matching Apple's continuous-curvature icon superellipse
+    let c1 = half * 0.5833
+    let c2 = half * 0.9033
+    let edge = half * 0.8067
+
+    let p = CGMutablePath()
+    p.move(to: CGPoint(x: mid, y: minV))
+    p.addCurve(
+        to: CGPoint(x: mid + edge, y: minV + (half - edge)),
+        control1: CGPoint(x: mid + c1, y: minV),
+        control2: CGPoint(x: mid + c2, y: minV)
+    )
+    p.addCurve(
+        to: CGPoint(x: maxV, y: mid),
+        control1: CGPoint(x: maxV, y: mid - c2),
+        control2: CGPoint(x: maxV, y: mid - c1)
+    )
+    p.addCurve(
+        to: CGPoint(x: mid + edge, y: maxV - (half - edge)),
+        control1: CGPoint(x: maxV, y: mid + c1),
+        control2: CGPoint(x: maxV, y: mid + c2)
+    )
+    p.addCurve(
+        to: CGPoint(x: mid, y: maxV),
+        control1: CGPoint(x: mid + c2, y: maxV),
+        control2: CGPoint(x: mid + c1, y: maxV)
+    )
+    p.addCurve(
+        to: CGPoint(x: mid - edge, y: maxV - (half - edge)),
+        control1: CGPoint(x: mid - c1, y: maxV),
+        control2: CGPoint(x: mid - c2, y: maxV)
+    )
+    p.addCurve(
+        to: CGPoint(x: minV, y: mid),
+        control1: CGPoint(x: minV, y: mid + c2),
+        control2: CGPoint(x: minV, y: mid + c1)
+    )
+    p.addCurve(
+        to: CGPoint(x: mid - edge, y: minV + (half - edge)),
+        control1: CGPoint(x: minV, y: mid - c1),
+        control2: CGPoint(x: minV, y: mid - c2)
+    )
+    p.addCurve(
+        to: CGPoint(x: mid, y: minV),
+        control1: CGPoint(x: mid - c2, y: minV),
+        control2: CGPoint(x: mid - c1, y: minV)
+    )
+    p.closeSubpath()
+    return p
+}
+
+/// Draw the Fluxibri v2 Solar Hummingbird emblem inside a 64x64 logical coordinate space
 /// (top-left origin flipped so coordinates match docs/assets/logo.svg 1:1).
-func drawEmblem(in ctx: CGContext, size: CGFloat, includeContainer: Bool, macOSInset: Bool) {
+func drawEmblem(
+    in ctx: CGContext,
+    size: CGFloat,
+    includeContainer: Bool,
+    macOSInset: Bool,
+    smallOptical: Bool
+) {
     ctx.saveGState()
-    // Flip to top-left 64x64 SVG coordinate system
     ctx.translateBy(x: 0, y: size)
     ctx.scaleBy(x: size / 64.0, y: -size / 64.0)
 
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
 
     if includeContainer {
-        let inset: CGFloat = macOSInset ? 6.2 : 2.0
-        let box = CGRect(x: inset, y: inset, width: 64.0 - inset * 2.0, height: 64.0 - inset * 2.0)
-        let radius: CGFloat = macOSInset ? 13.8 : 15.0
-        let bgPath = CGPath(roundedRect: box, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        let inset: CGFloat = macOSInset ? 6.0 : 2.0
+        let bgPath = squirclePath(inset: inset)
 
         if macOSInset {
             ctx.saveGState()
             ctx.setShadow(
-                offset: CGSize(width: 0, height: 1.4),
-                blur: 3.2,
-                color: color(3, 12, 16, 0.48).cgColor
+                offset: CGSize(width: 0, height: 1.5),
+                blur: 3.4,
+                color: color(3, 10, 14, 0.50).cgColor
             )
             ctx.addPath(bgPath)
-            ctx.setFillColor(color(11, 37, 44).cgColor)
+            ctx.setFillColor(color(10, 37, 46).cgColor)
             ctx.fillPath()
             ctx.restoreGState()
         }
@@ -59,115 +132,234 @@ func drawEmblem(in ctx: CGContext, size: CGFloat, includeContainer: Bool, macOSI
         let bgGrad = CGGradient(
             colorsSpace: cs,
             colors: [
-                color(20, 66, 76).cgColor,
-                color(11, 37, 44).cgColor,
-                color(6, 21, 26).cgColor,
+                color(21, 71, 83).cgColor,
+                color(10, 37, 46).cgColor,
+                color(5, 18, 23).cgColor,
             ] as CFArray,
-            locations: [0.0, 0.55, 1.0]
+            locations: [0.0, 0.48, 1.0]
         )!
         ctx.drawLinearGradient(
             bgGrad,
-            start: CGPoint(x: 8, y: 6),
-            end: CGPoint(x: 56, y: 58),
+            start: CGPoint(x: 54, y: 8),
+            end: CGPoint(x: 10, y: 58),
             options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
         )
 
-        let glowGrad = CGGradient(
+        let auraGrad = CGGradient(
             colorsSpace: cs,
             colors: [
-                color(251, 191, 36, 0.30).cgColor,
-                color(20, 184, 166, 0.10).cgColor,
-                color(7, 24, 29, 0.0).cgColor,
+                color(251, 191, 36, 0.34).cgColor,
+                color(20, 184, 166, 0.12).cgColor,
+                color(5, 18, 23, 0.0).cgColor,
             ] as CFArray,
-            locations: [0.0, 0.62, 1.0]
+            locations: [0.0, 0.48, 1.0]
         )!
         ctx.drawRadialGradient(
-            glowGrad,
-            startCenter: CGPoint(x: 39, y: 23),
-            startRadius: 1.0,
-            endCenter: CGPoint(x: 38, y: 25),
-            endRadius: 25.0,
+            auraGrad,
+            startCenter: CGPoint(x: 51, y: 17),
+            startRadius: 0.5,
+            endCenter: CGPoint(x: 48, y: 19),
+            endRadius: 32.0,
             options: []
         )
+
+        if !smallOptical {
+            ctx.setStrokeColor(color(94, 234, 212, 0.075).cgColor)
+            ctx.setLineWidth(0.75)
+            ctx.strokeEllipse(in: CGRect(x: 32.5 - 24.2, y: 32.5 - 24.2, width: 48.4, height: 48.4))
+        }
         ctx.restoreGState()
 
+        // Dual-tone specular glass rim (warm solar gold top-right -> cool aqua bottom-left)
+        let rimPath = squirclePath(inset: inset + 0.55)
         ctx.saveGState()
-        ctx.addPath(bgPath)
-        ctx.setStrokeColor(color(94, 234, 212, 0.36).cgColor)
-        ctx.setLineWidth(macOSInset ? 1.1 : 1.4)
-        ctx.strokePath()
+        ctx.addPath(rimPath)
+        ctx.setLineWidth(macOSInset ? 1.05 : 1.15)
+        ctx.replacePathWithStrokedPath()
+        ctx.clip()
+        let rimGrad = CGGradient(
+            colorsSpace: cs,
+            colors: [
+                color(253, 230, 138, 0.56).cgColor,
+                color(45, 212, 191, 0.34).cgColor,
+                color(20, 184, 166, 0.20).cgColor,
+            ] as CFArray,
+            locations: [0.0, 0.46, 1.0]
+        )!
+        ctx.drawLinearGradient(
+            rimGrad,
+            start: CGPoint(x: 56, y: 6),
+            end: CGPoint(x: 8, y: 58),
+            options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        )
         ctx.restoreGState()
     }
 
     if macOSInset {
         ctx.translateBy(x: 32, y: 32)
-        ctx.scaleBy(x: 0.86, y: 0.86)
+        ctx.scaleBy(x: 0.85, y: 0.85)
         ctx.translateBy(x: -32, y: -32)
     }
 
-    // 1. Solar arc / Powergate admission ring
-    let arcPath = CGMutablePath()
-    // Center (32, 33), radius 18.5; arc from lower-left around top to right
-    arcPath.addArc(
-        center: CGPoint(x: 31.2, y: 32.8),
-        radius: 18.2,
-        startAngle: 2.52,
-        endAngle: 0.15,
-        clockwise: false
-    )
+    // 1. Tapered Solar-Gate Horizon Crescent (zero wing intersections)
+    let crescent = CGMutablePath()
+    if smallOptical {
+        crescent.move(to: CGPoint(x: 26.5, y: 53.2))
+        crescent.addCurve(
+            to: CGPoint(x: 55.0, y: 34.5),
+            control1: CGPoint(x: 39.8, y: 56.0),
+            control2: CGPoint(x: 52.3, y: 47.6)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 53.8, y: 20.6),
+            control1: CGPoint(x: 56.0, y: 29.6),
+            control2: CGPoint(x: 55.5, y: 24.8)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 51.9, y: 21.1),
+            control1: CGPoint(x: 53.4, y: 19.6),
+            control2: CGPoint(x: 51.8, y: 20.0)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 52.0, y: 34.0),
+            control1: CGPoint(x: 52.9, y: 25.0),
+            control2: CGPoint(x: 53.1, y: 29.4)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 27.0, y: 51.2),
+            control1: CGPoint(x: 49.3, y: 44.8),
+            control2: CGPoint(x: 38.4, y: 51.8)
+        )
+        crescent.closeSubpath()
+    } else {
+        crescent.move(to: CGPoint(x: 26.8, y: 52.8))
+        crescent.addCurve(
+            to: CGPoint(x: 54.5, y: 34.6),
+            control1: CGPoint(x: 39.4, y: 55.4),
+            control2: CGPoint(x: 51.8, y: 47.4)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 53.6, y: 20.6),
+            control1: CGPoint(x: 55.5, y: 29.8),
+            control2: CGPoint(x: 55.1, y: 24.8)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 52.5, y: 20.9),
+            control1: CGPoint(x: 53.3, y: 19.9),
+            control2: CGPoint(x: 52.4, y: 20.1)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 52.5, y: 34.1),
+            control1: CGPoint(x: 53.5, y: 24.9),
+            control2: CGPoint(x: 53.6, y: 29.5)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 27.1, y: 51.6),
+            control1: CGPoint(x: 49.8, y: 45.2),
+            control2: CGPoint(x: 38.6, y: 52.4)
+        )
+        crescent.addCurve(
+            to: CGPoint(x: 26.8, y: 52.8),
+            control1: CGPoint(x: 26.4, y: 51.5),
+            control2: CGPoint(x: 26.2, y: 52.6)
+        )
+        crescent.closeSubpath()
+    }
     ctx.saveGState()
-    ctx.addPath(arcPath)
-    ctx.setLineCap(.round)
-    ctx.setLineWidth(2.8)
-    ctx.replacePathWithStrokedPath()
+    ctx.addPath(crescent)
     ctx.clip()
-    let sunGrad = CGGradient(
+    let coronaGrad = CGGradient(
         colorsSpace: cs,
         colors: [
+            color(217, 119, 6, smallOptical ? 0.65 : 0.38).cgColor,
             color(245, 158, 11).cgColor,
             color(251, 191, 36).cgColor,
             color(254, 240, 138).cgColor,
         ] as CFArray,
-        locations: [0.0, 0.55, 1.0]
+        locations: [0.0, 0.36, 0.76, 1.0]
     )!
     ctx.drawLinearGradient(
-        sunGrad,
-        start: CGPoint(x: 14, y: 46),
-        end: CGPoint(x: 49, y: 15),
+        coronaGrad,
+        start: CGPoint(x: 27, y: 53),
+        end: CGPoint(x: 54, y: 19),
         options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
     )
     ctx.restoreGState()
 
-    // 2. Four-point solar spark
-    let spark = CGMutablePath()
-    spark.move(to: CGPoint(x: 52.0, y: 15.2))
-    spark.addLine(to: CGPoint(x: 53.4, y: 18.6))
-    spark.addLine(to: CGPoint(x: 56.8, y: 20.0))
-    spark.addLine(to: CGPoint(x: 53.4, y: 21.4))
-    spark.addLine(to: CGPoint(x: 52.0, y: 24.8))
-    spark.addLine(to: CGPoint(x: 50.6, y: 21.4))
-    spark.addLine(to: CGPoint(x: 47.2, y: 20.0))
-    spark.addLine(to: CGPoint(x: 50.6, y: 18.6))
-    spark.closeSubpath()
+    if !smallOptical {
+        let zenith = CGMutablePath()
+        zenith.move(to: CGPoint(x: 32.6, y: 11.3))
+        zenith.addCurve(
+            to: CGPoint(x: 48.4, y: 13.1),
+            control1: CGPoint(x: 38.0, y: 9.9),
+            control2: CGPoint(x: 43.6, y: 10.7)
+        )
+        zenith.addCurve(
+            to: CGPoint(x: 47.9, y: 14.1),
+            control1: CGPoint(x: 48.7, y: 13.4),
+            control2: CGPoint(x: 48.4, y: 14.2)
+        )
+        zenith.addCurve(
+            to: CGPoint(x: 32.6, y: 11.3),
+            control1: CGPoint(x: 43.3, y: 12.0),
+            control2: CGPoint(x: 37.9, y: 11.2)
+        )
+        zenith.closeSubpath()
+        ctx.saveGState()
+        ctx.addPath(zenith)
+        ctx.setFillColor(color(253, 230, 138, 0.62).cgColor)
+        ctx.fillPath()
+        ctx.restoreGState()
+    }
+
+    // 2. Solar Nectar Core & 4-Point Flare at (53.4, 15.4) — clean 2.3px air gap from bill tip (49.0, 18.6)
+    let sx: CGFloat = 53.4
+    let sy: CGFloat = 15.4
+    let sr: CGFloat = smallOptical ? 4.3 : 3.8
+    let sw: CGFloat = smallOptical ? 1.25 : 0.95
+    if !smallOptical {
+        ctx.saveGState()
+        ctx.setFillColor(color(251, 191, 36, 0.22).cgColor)
+        ctx.fillEllipse(in: CGRect(x: sx - 4.4, y: sy - 4.4, width: 8.8, height: 8.8))
+        ctx.restoreGState()
+    }
+    let star = CGMutablePath()
+    star.move(to: CGPoint(x: sx, y: sy - sr))
+    star.addLine(to: CGPoint(x: sx + sw, y: sy - sw))
+    star.addLine(to: CGPoint(x: sx + sr, y: sy))
+    star.addLine(to: CGPoint(x: sx + sw, y: sy + sw))
+    star.addLine(to: CGPoint(x: sx, y: sy + sr))
+    star.addLine(to: CGPoint(x: sx - sw, y: sy + sw))
+    star.addLine(to: CGPoint(x: sx - sr, y: sy))
+    star.addLine(to: CGPoint(x: sx - sw, y: sy - sw))
+    star.closeSubpath()
     ctx.saveGState()
-    ctx.addPath(spark)
+    ctx.addPath(star)
     ctx.setFillColor(color(254, 240, 138).cgColor)
     ctx.fillPath()
+    if !smallOptical {
+        ctx.setFillColor(NSColor.white.cgColor)
+        ctx.fillEllipse(in: CGRect(x: sx - 1.4, y: sy - 1.4, width: 2.8, height: 2.8))
+    }
     ctx.restoreGState()
 
-    // 3. Secondary solar-lit upper wing
+    // 3. Far Solar-Lit Upper Wing
     let upperWing = CGMutablePath()
-    upperWing.move(to: CGPoint(x: 21.0, y: 12.5))
+    upperWing.move(to: CGPoint(x: 34.0, y: 24.8))
     upperWing.addCurve(
-        to: CGPoint(x: 35.2, y: 26.2),
-        control1: CGPoint(x: 28.5, y: 14.0),
-        control2: CGPoint(x: 33.8, y: 19.2)
+        to: CGPoint(x: 19.4, y: 10.0),
+        control1: CGPoint(x: 30.8, y: 17.0),
+        control2: CGPoint(x: 25.8, y: 12.0)
     )
-    upperWing.addLine(to: CGPoint(x: 26.5, y: 26.8))
     upperWing.addCurve(
-        to: CGPoint(x: 21.0, y: 12.5),
-        control1: CGPoint(x: 23.2, y: 21.5),
-        control2: CGPoint(x: 21.4, y: 17.2)
+        to: CGPoint(x: 30.4, y: 27.2),
+        control1: CGPoint(x: 20.5, y: 16.4),
+        control2: CGPoint(x: 24.2, y: 22.4)
+    )
+    upperWing.addCurve(
+        to: CGPoint(x: 34.0, y: 24.8),
+        control1: CGPoint(x: 31.8, y: 26.5),
+        control2: CGPoint(x: 33.0, y: 25.7)
     )
     upperWing.closeSubpath()
     ctx.saveGState()
@@ -176,141 +368,443 @@ func drawEmblem(in ctx: CGContext, size: CGFloat, includeContainer: Bool, macOSI
     let amberWingGrad = CGGradient(
         colorsSpace: cs,
         colors: [
-            color(254, 240, 138).cgColor,
+            color(254, 249, 195).cgColor,
             color(251, 191, 36).cgColor,
             color(217, 119, 6).cgColor,
         ] as CFArray,
-        locations: [0.0, 0.52, 1.0]
+        locations: [0.0, 0.48, 1.0]
     )!
     ctx.drawLinearGradient(
         amberWingGrad,
-        start: CGPoint(x: 18, y: 12),
-        end: CGPoint(x: 35, y: 28),
+        start: CGPoint(x: 19, y: 10),
+        end: CGPoint(x: 34, y: 27),
         options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
     )
     ctx.restoreGState()
 
-    // 4. Primary swept hummingbird wing
-    let mainWing = CGMutablePath()
-    mainWing.move(to: CGPoint(x: 10.5, y: 17.5))
-    mainWing.addCurve(
-        to: CGPoint(x: 34.8, y: 28.6),
-        control1: CGPoint(x: 19.5, y: 17.2),
-        control2: CGPoint(x: 28.5, y: 21.4)
+    // 4. Forked Scissored Tail Plumes
+    if !smallOptical {
+        let tailLow = CGMutablePath()
+        tailLow.move(to: CGPoint(x: 28.6, y: 39.8))
+        tailLow.addCurve(
+            to: CGPoint(x: 19.6, y: 54.2),
+            control1: CGPoint(x: 25.0, y: 44.8),
+            control2: CGPoint(x: 22.0, y: 49.6)
+        )
+        tailLow.addCurve(
+            to: CGPoint(x: 31.6, y: 42.6),
+            control1: CGPoint(x: 24.4, y: 51.4),
+            control2: CGPoint(x: 28.4, y: 47.4)
+        )
+        tailLow.closeSubpath()
+        ctx.saveGState()
+        ctx.addPath(tailLow)
+        ctx.clip()
+        let tlGrad = CGGradient(
+            colorsSpace: cs,
+            colors: [color(17, 94, 89).cgColor, color(45, 212, 191).cgColor] as CFArray,
+            locations: [0.0, 1.0]
+        )!
+        ctx.drawLinearGradient(tlGrad, start: CGPoint(x: 31, y: 42), end: CGPoint(x: 20, y: 54), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        ctx.restoreGState()
+    }
+
+    let tailHigh = CGMutablePath()
+    tailHigh.move(to: CGPoint(x: 27.8, y: 38.2))
+    tailHigh.addCurve(
+        to: CGPoint(x: 14.2, y: 49.6),
+        control1: CGPoint(x: 22.6, y: 42.0),
+        control2: CGPoint(x: 17.8, y: 45.8)
     )
-    mainWing.addLine(to: CGPoint(x: 25.4, y: 34.4))
-    mainWing.addCurve(
-        to: CGPoint(x: 10.5, y: 17.5),
-        control1: CGPoint(x: 18.2, y: 30.2),
-        control2: CGPoint(x: 13.2, y: 24.4)
+    tailHigh.addCurve(
+        to: CGPoint(x: 30.8, y: 41.8),
+        control1: CGPoint(x: 20.2, y: 48.0),
+        control2: CGPoint(x: 25.8, y: 45.4)
     )
-    mainWing.closeSubpath()
+    tailHigh.closeSubpath()
     ctx.saveGState()
-    ctx.addPath(mainWing)
+    ctx.addPath(tailHigh)
     ctx.clip()
-    let wingGrad = CGGradient(
+    let thGrad = CGGradient(
         colorsSpace: cs,
-        colors: [
-            color(94, 234, 212).cgColor,
-            color(20, 184, 166).cgColor,
-            color(15, 118, 110).cgColor,
-        ] as CFArray,
-        locations: [0.0, 0.5, 1.0]
+        colors: [color(13, 148, 136).cgColor, color(94, 234, 212).cgColor] as CFArray,
+        locations: [0.0, 1.0]
     )!
-    ctx.drawLinearGradient(
-        wingGrad,
-        start: CGPoint(x: 10, y: 16),
-        end: CGPoint(x: 38, y: 36),
-        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-    )
+    ctx.drawLinearGradient(thGrad, start: CGPoint(x: 30, y: 40), end: CGPoint(x: 14, y: 50), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     ctx.restoreGState()
 
-    // 5. Hummingbird head, breast, and streamlined body
+    // 5. Streamlined Hummingbird Crown, Continuous Needle Bill & S-Curved Torso
     let body = CGMutablePath()
-    body.move(to: CGPoint(x: 34.5, y: 22.8))
+    body.move(to: CGPoint(x: 32.8, y: 24.0))
     body.addCurve(
-        to: CGPoint(x: 42.3, y: 28.2),
-        control1: CGPoint(x: 38.2, y: 22.6),
-        control2: CGPoint(x: 41.4, y: 24.8)
+        to: CGPoint(x: 41.0, y: 21.1),
+        control1: CGPoint(x: 34.0, y: 20.2),
+        control2: CGPoint(x: 38.0, y: 19.0)
     )
     body.addCurve(
-        to: CGPoint(x: 38.6, y: 37.8),
-        control1: CGPoint(x: 42.9, y: 30.8),
-        control2: CGPoint(x: 41.7, y: 34.2)
+        to: CGPoint(x: 43.8, y: 21.2),
+        control1: CGPoint(x: 41.9, y: 21.7),
+        control2: CGPoint(x: 42.6, y: 21.8)
     )
-    body.addLine(to: CGPoint(x: 30.5, y: 46.8))
-    body.addLine(to: CGPoint(x: 27.6, y: 41.2))
     body.addCurve(
-        to: CGPoint(x: 34.5, y: 22.8),
-        control1: CGPoint(x: 28.8, y: 35.2),
-        control2: CGPoint(x: 30.8, y: 27.4)
+        to: CGPoint(x: 49.0, y: 18.6),
+        control1: CGPoint(x: 45.5, y: 20.3),
+        control2: CGPoint(x: 47.3, y: 19.3)
+    )
+    body.addCurve(
+        to: CGPoint(x: 43.1, y: 23.8),
+        control1: CGPoint(x: 47.1, y: 20.1),
+        control2: CGPoint(x: 45.0, y: 21.9)
+    )
+    body.addCurve(
+        to: CGPoint(x: 39.8, y: 36.2),
+        control1: CGPoint(x: 43.9, y: 27.2),
+        control2: CGPoint(x: 43.0, y: 32.0)
+    )
+    body.addCurve(
+        to: CGPoint(x: 27.6, y: 43.2),
+        control1: CGPoint(x: 36.8, y: 40.2),
+        control2: CGPoint(x: 32.4, y: 42.8)
+    )
+    body.addCurve(
+        to: CGPoint(x: 27.3, y: 37.4),
+        control1: CGPoint(x: 26.8, y: 41.6),
+        control2: CGPoint(x: 26.7, y: 39.6)
+    )
+    body.addCurve(
+        to: CGPoint(x: 32.8, y: 24.0),
+        control1: CGPoint(x: 28.6, y: 32.8),
+        control2: CGPoint(x: 30.4, y: 27.8)
     )
     body.closeSubpath()
+
     ctx.saveGState()
     ctx.addPath(body)
     ctx.clip()
     let bodyGrad = CGGradient(
         colorsSpace: cs,
         colors: [
-            color(45, 212, 191).cgColor,
-            color(13, 148, 136).cgColor,
-            color(17, 94, 89).cgColor,
+            color(94, 234, 212).cgColor,
+            color(20, 184, 166).cgColor,
+            color(11, 79, 74).cgColor,
         ] as CFArray,
-        locations: [0.0, 0.6, 1.0]
+        locations: [0.0, 0.46, 1.0]
     )!
     ctx.drawLinearGradient(
         bodyGrad,
-        start: CGPoint(x: 36, y: 22),
-        end: CGPoint(x: 28, y: 48),
+        start: CGPoint(x: 39, y: 20),
+        end: CGPoint(x: 26, y: 45),
         options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
     )
     ctx.restoreGState()
 
-    // 6. Faceted tail feathers
-    let tail = CGMutablePath()
-    tail.move(to: CGPoint(x: 27.8, y: 40.8))
-    tail.addLine(to: CGPoint(x: 17.5, y: 50.5))
-    tail.addLine(to: CGPoint(x: 24.8, y: 49.4))
-    tail.addLine(to: CGPoint(x: 22.6, y: 53.5))
-    tail.addLine(to: CGPoint(x: 31.2, y: 46.2))
-    tail.closeSubpath()
+    // Sun-kissed needle bill overlay
+    let bill = CGMutablePath()
+    bill.move(to: CGPoint(x: 41.2, y: 21.2))
+    bill.addCurve(
+        to: CGPoint(x: 43.8, y: 21.2),
+        control1: CGPoint(x: 42.0, y: 21.7),
+        control2: CGPoint(x: 42.7, y: 21.8)
+    )
+    bill.addCurve(
+        to: CGPoint(x: 49.0, y: 18.6),
+        control1: CGPoint(x: 45.5, y: 20.3),
+        control2: CGPoint(x: 47.3, y: 19.3)
+    )
+    bill.addCurve(
+        to: CGPoint(x: 43.1, y: 23.8),
+        control1: CGPoint(x: 47.1, y: 20.1),
+        control2: CGPoint(x: 45.0, y: 21.9)
+    )
+    bill.addCurve(
+        to: CGPoint(x: 41.2, y: 21.2),
+        control1: CGPoint(x: 42.4, y: 23.0),
+        control2: CGPoint(x: 41.7, y: 22.1)
+    )
+    bill.closeSubpath()
     ctx.saveGState()
-    ctx.addPath(tail)
-    ctx.setFillColor(color(45, 212, 191).cgColor)
-    ctx.fillPath()
+    ctx.addPath(bill)
+    ctx.clip()
+    let billGrad = CGGradient(
+        colorsSpace: cs,
+        colors: [
+            color(254, 249, 195).cgColor,
+            color(251, 191, 36).cgColor,
+            color(20, 184, 166).cgColor,
+        ] as CFArray,
+        locations: [0.0, 0.58, 1.0]
+    )!
+    ctx.drawLinearGradient(billGrad, start: CGPoint(x: 49, y: 18.6), end: CGPoint(x: 41.2, y: 23.2), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     ctx.restoreGState()
 
-    // 7. Needle beak
-    let beak = CGMutablePath()
-    beak.move(to: CGPoint(x: 41.6, y: 25.8))
-    beak.addLine(to: CGPoint(x: 50.2, y: 21.8))
-    beak.addLine(to: CGPoint(x: 42.1, y: 28.3))
-    beak.closeSubpath()
+    // 6. Iridescent Ruby-Gold Solar Gorget (Throat & Hovering Chest)
+    let gorget = CGMutablePath()
+    gorget.move(to: CGPoint(x: 43.1, y: 23.8))
+    gorget.addCurve(
+        to: CGPoint(x: 40.1, y: 35.6),
+        control1: CGPoint(x: 43.9, y: 27.1),
+        control2: CGPoint(x: 43.0, y: 31.5)
+    )
+    gorget.addCurve(
+        to: CGPoint(x: 35.2, y: 29.7),
+        control1: CGPoint(x: 37.5, y: 34.9),
+        control2: CGPoint(x: 35.5, y: 32.7)
+    )
+    gorget.addCurve(
+        to: CGPoint(x: 40.5, y: 23.7),
+        control1: CGPoint(x: 34.9, y: 26.7),
+        control2: CGPoint(x: 37.1, y: 24.3)
+    )
+    gorget.addCurve(
+        to: CGPoint(x: 43.1, y: 23.8),
+        control1: CGPoint(x: 41.5, y: 23.5),
+        control2: CGPoint(x: 42.4, y: 23.6)
+    )
+    gorget.closeSubpath()
     ctx.saveGState()
-    ctx.addPath(beak)
-    ctx.setFillColor(color(254, 240, 138).cgColor)
-    ctx.fillPath()
+    ctx.addPath(gorget)
+    ctx.clip()
+    let gorgetGrad = CGGradient(
+        colorsSpace: cs,
+        colors: [
+            color(254, 249, 195).cgColor,
+            color(251, 191, 36).cgColor,
+            color(234, 88, 12).cgColor,
+        ] as CFArray,
+        locations: [0.0, 0.45, 1.0]
+    )!
+    ctx.drawLinearGradient(gorgetGrad, start: CGPoint(x: 43, y: 24), end: CGPoint(x: 35, y: 35), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     ctx.restoreGState()
 
-    // 8. Eye + specular highlight
+    // 7. Secondary Inner Feather Fan (omitted at 16px smallOptical grade for silhouette clarity)
+    if !smallOptical {
+        let wingSec = CGMutablePath()
+        wingSec.move(to: CGPoint(x: 33.6, y: 29.2))
+        wingSec.addCurve(
+            to: CGPoint(x: 13.6, y: 28.8),
+            control1: CGPoint(x: 26.4, y: 28.0),
+            control2: CGPoint(x: 19.4, y: 27.8)
+        )
+        wingSec.addCurve(
+            to: CGPoint(x: 30.8, y: 36.4),
+            control1: CGPoint(x: 17.6, y: 33.2),
+            control2: CGPoint(x: 23.8, y: 36.0)
+        )
+        wingSec.addCurve(
+            to: CGPoint(x: 33.6, y: 29.2),
+            control1: CGPoint(x: 32.4, y: 34.1),
+            control2: CGPoint(x: 33.4, y: 31.7)
+        )
+        wingSec.closeSubpath()
+        ctx.saveGState()
+        ctx.addPath(wingSec)
+        ctx.clip()
+        let wsGrad = CGGradient(
+            colorsSpace: cs,
+            colors: [
+                color(94, 234, 212).cgColor,
+                color(13, 148, 136).cgColor,
+                color(17, 94, 89).cgColor,
+            ] as CFArray,
+            locations: [0.0, 0.55, 1.0]
+        )!
+        ctx.drawLinearGradient(wsGrad, start: CGPoint(x: 14, y: 28), end: CGPoint(x: 33, y: 36), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        ctx.restoreGState()
+    }
+
+    // 8. Primary Swept Hero Wing + subtle separation shadow + specular leading-edge highlight
+    let wingPri = CGMutablePath()
+    wingPri.move(to: CGPoint(x: 34.6, y: 26.8))
+    wingPri.addCurve(
+        to: CGPoint(x: 8.2, y: 17.0),
+        control1: CGPoint(x: 26.2, y: 20.6),
+        control2: CGPoint(x: 17.2, y: 17.3)
+    )
+    wingPri.addCurve(
+        to: CGPoint(x: 28.2, y: 33.1),
+        control1: CGPoint(x: 11.6, y: 24.0),
+        control2: CGPoint(x: 18.4, y: 29.8)
+    )
+    wingPri.addCurve(
+        to: CGPoint(x: 34.6, y: 26.8),
+        control1: CGPoint(x: 31.2, y: 31.7),
+        control2: CGPoint(x: 33.4, y: 29.5)
+    )
+    wingPri.closeSubpath()
+
+    if !smallOptical {
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: 0.9)
+        ctx.addPath(wingPri)
+        ctx.setFillColor(color(4, 16, 20, 0.32).cgColor)
+        ctx.fillPath()
+        ctx.restoreGState()
+    }
+
     ctx.saveGState()
-    ctx.setFillColor(color(7, 24, 29).cgColor)
-    ctx.fillEllipse(in: CGRect(x: 36.85, y: 25.15, width: 2.7, height: 2.7))
-    ctx.setFillColor(NSColor.white.cgColor)
-    ctx.fillEllipse(in: CGRect(x: 38.1, y: 25.6, width: 1.0, height: 1.0))
+    ctx.addPath(wingPri)
+    ctx.clip()
+    let wpGrad = CGGradient(
+        colorsSpace: cs,
+        colors: [
+            color(153, 246, 228).cgColor,
+            color(45, 212, 191).cgColor,
+            color(15, 118, 110).cgColor,
+        ] as CFArray,
+        locations: [0.0, 0.45, 1.0]
+    )!
+    ctx.drawLinearGradient(wpGrad, start: CGPoint(x: 8, y: 16), end: CGPoint(x: 35, y: 33), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    ctx.restoreGState()
+
+    if !smallOptical {
+        let rim = CGMutablePath()
+        rim.move(to: CGPoint(x: 8.7, y: 17.2))
+        rim.addCurve(
+            to: CGPoint(x: 34.2, y: 26.7),
+            control1: CGPoint(x: 17.3, y: 17.6),
+            control2: CGPoint(x: 25.9, y: 20.9)
+        )
+        ctx.saveGState()
+        ctx.addPath(rim)
+        ctx.setStrokeColor(color(204, 251, 241, 0.58).cgColor)
+        ctx.setLineWidth(0.65)
+        ctx.setLineCap(.round)
+        ctx.strokePath()
+        ctx.restoreGState()
+    }
+
+    // 9. Expressive Obsidian Eye + Orbital Ring + Pinpoint Catchlight
+    ctx.saveGState()
+    let er: CGFloat = smallOptical ? 1.55 : 1.42
+    ctx.setFillColor(color(5, 19, 24).cgColor)
+    ctx.fillEllipse(in: CGRect(x: 38.6 - er, y: 22.7 - er, width: er * 2, height: er * 2))
+    if !smallOptical {
+        ctx.setStrokeColor(color(204, 251, 241, 0.38).cgColor)
+        ctx.setLineWidth(0.35)
+        ctx.strokeEllipse(in: CGRect(x: 38.6 - 1.64, y: 22.7 - 1.64, width: 3.28, height: 3.28))
+        ctx.setFillColor(NSColor.white.cgColor)
+        ctx.fillEllipse(in: CGRect(x: 39.05 - 0.52, y: 22.3 - 0.52, width: 1.04, height: 1.04))
+    }
     ctx.restoreGState()
 
     ctx.restoreGState()
 }
 
-func writePNG(width: Int, height: Int, opaque: Bool = false, to url: URL, draw: (CGContext) -> Void) throws {
+/// Convert a CGPath (in CoreText bottom-left glyph coordinates) into a compact SVG path `d`
+/// placed at `(originX, baselineY)` in SVG top-left coordinates.
+func cgPathToSVG(_ path: CGPath, originX: CGFloat, baselineY: CGFloat) -> String {
+    var parts: [String] = []
+    func fmt(_ v: CGFloat) -> String {
+        let s = String(format: "%.2f", Double(v))
+        if s.hasSuffix(".00") { return String(s.dropLast(3)) }
+        if s.hasSuffix("0") { return String(s.dropLast(1)) }
+        return s
+    }
+    path.applyWithBlock { ptr in
+        let el = ptr.pointee
+        let pts = el.points
+        switch el.type {
+        case .moveToPoint:
+            parts.append("M\(fmt(originX + pts[0].x)) \(fmt(baselineY - pts[0].y))")
+        case .addLineToPoint:
+            parts.append("L\(fmt(originX + pts[0].x)) \(fmt(baselineY - pts[0].y))")
+        case .addQuadCurveToPoint:
+            parts.append("Q\(fmt(originX + pts[0].x)) \(fmt(baselineY - pts[0].y)) \(fmt(originX + pts[1].x)) \(fmt(baselineY - pts[1].y))")
+        case .addCurveToPoint:
+            parts.append("C\(fmt(originX + pts[0].x)) \(fmt(baselineY - pts[0].y)) \(fmt(originX + pts[1].x)) \(fmt(baselineY - pts[1].y)) \(fmt(originX + pts[2].x)) \(fmt(baselineY - pts[2].y))")
+        case .closeSubpath:
+            parts.append("Z")
+        @unknown default:
+            break
+        }
+    }
+    return parts.joined(separator: " ")
+}
+
+struct WordmarkMetrics: Codable {
+    let fluxPath: String
+    let ibriPath: String
+    let sparkX: Double
+    let sparkY: Double
+    let totalWidth: Double
+}
+
+/// Extract deterministic SVG vector outlines for `Flux` + `ıbri` (dotless first i)
+/// plus the exact sub-pixel center `(sparkX, sparkY)` for the custom Solar Spark tittle.
+func extractWordmark(originX: CGFloat, baselineY: CGFloat, fontSize: CGFloat, kern: CGFloat) -> (WordmarkMetrics, CGPath, CGPath, CGPoint) {
+    let font = NSFont.systemFont(ofSize: fontSize, weight: .heavy)
+    let ctFont = font as CTFont
+    // "Flux\u{0131}bri": glyphs 0..3 = "Flux", glyphs 4..7 = "ıbri"
+    let attr = NSAttributedString(
+        string: "Flux\u{0131}bri",
+        attributes: [.font: font, .kern: kern as NSNumber]
+    )
+    let line = CTLineCreateWithAttributedString(attr)
+    let runs = CTLineGetGlyphRuns(line) as! [CTRun]
+    let fluxCG = CGMutablePath()
+    let ibriCG = CGMutablePath()
+    var sparkCenter = CGPoint(x: originX + 92.0, y: baselineY - 31.0)
+    var tittleCenterYAboveBaseline: CGFloat = fontSize * 0.675
+    var maxRight: CGFloat = 0
+
+    // Measure standard 'i' tittle vertical center from glyph[7] vs dotless glyph[4]
+    var dotlessTop: CGFloat = 0
+    var dottedTop: CGFloat = 0
+    var stemCenterX: CGFloat = 0
+
+    var idxGlobal = 0
+    for run in runs {
+        let count = CTRunGetGlyphCount(run)
+        var glyphs = [CGGlyph](repeating: 0, count: count)
+        var positions = [CGPoint](repeating: .zero, count: count)
+        CTRunGetGlyphs(run, CFRangeMake(0, count), &glyphs)
+        CTRunGetPositions(run, CFRangeMake(0, count), &positions)
+        for i in 0..<count {
+            if let gp = CTFontCreatePathForGlyph(ctFont, glyphs[i], nil) {
+                let pos = positions[i]
+                let b = gp.boundingBoxOfPath
+                let t = CGAffineTransform(translationX: pos.x, y: pos.y)
+                if idxGlobal < 4 {
+                    fluxCG.addPath(gp, transform: t)
+                } else {
+                    ibriCG.addPath(gp, transform: t)
+                }
+                if idxGlobal == 4 {
+                    dotlessTop = b.origin.y + b.size.height
+                    stemCenterX = pos.x + b.origin.x + b.size.width * 0.5
+                }
+                if idxGlobal == 7 {
+                    dottedTop = b.origin.y + b.size.height
+                }
+                maxRight = max(maxRight, pos.x + b.origin.x + b.size.width)
+            }
+            idxGlobal += 1
+        }
+    }
+    if dottedTop > dotlessTop + 2.0 {
+        // Place the Solar Spark tittle aligned optically with the second 'i' tittle center
+        let tittleRadius = (dottedTop - dotlessTop) * 0.34
+        tittleCenterYAboveBaseline = dottedTop - tittleRadius
+    }
+    sparkCenter = CGPoint(x: originX + stemCenterX, y: baselineY - tittleCenterYAboveBaseline)
+    let metrics = WordmarkMetrics(
+        fluxPath: cgPathToSVG(fluxCG, originX: originX, baselineY: baselineY),
+        ibriPath: cgPathToSVG(ibriCG, originX: originX, baselineY: baselineY),
+        sparkX: Double(sparkCenter.x),
+        sparkY: Double(sparkCenter.y),
+        totalWidth: Double(maxRight)
+    )
+    return (metrics, fluxCG, ibriCG, CGPoint(x: stemCenterX, y: tittleCenterYAboveBaseline))
+}
+
+func writePNG(width: Int, height: Int, to url: URL, draw: (CGContext) -> Void) throws {
     let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil,
         pixelsWide: width,
         pixelsHigh: height,
         bitsPerSample: 8,
-        samplesPerPixel: opaque ? 3 : 4,
-        hasAlpha: !opaque,
+        samplesPerPixel: 4,
+        hasAlpha: true,
         isPlanar: false,
         colorSpaceName: .deviceRGB,
         bytesPerRow: 0,
@@ -330,64 +824,60 @@ func writePNG(width: Int, height: Int, opaque: Bool = false, to url: URL, draw: 
 func drawSocialCard(ctx: CGContext) {
     let w: CGFloat = 1200
     let h: CGFloat = 630
-    let cs = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    let _ = cs
-    // Crisp obsidian-teal base (compresses cleanly under 90 KB for OpenGraph & inline previews)
-    ctx.setFillColor(color(7, 22, 27).cgColor)
+    // Crisp deep midnight-fjord base (compresses cleanly under 45 KB for OpenGraph)
+    ctx.setFillColor(color(6, 20, 25).cgColor)
     ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
 
-    // Stepped concentric solar aura discs top-right
-    for (r, a) in [(CGFloat(360), CGFloat(0.035)), (CGFloat(250), CGFloat(0.045)), (CGFloat(150), CGFloat(0.065))] {
+    // Stepped concentric solar zenith discs top-right & teal glow left
+    for (r, a) in [(CGFloat(370), CGFloat(0.035)), (CGFloat(255), CGFloat(0.048)), (CGFloat(155), CGFloat(0.072))] {
         ctx.setFillColor(color(245, 158, 11, a).cgColor)
-        ctx.fillEllipse(in: CGRect(x: 1040 - r, y: 500 - r, width: r * 2, height: r * 2))
+        ctx.fillEllipse(in: CGRect(x: 1050 - r, y: 510 - r, width: r * 2, height: r * 2))
     }
-    for (r, a) in [(CGFloat(300), CGFloat(0.04)), (CGFloat(180), CGFloat(0.055))] {
+    for (r, a) in [(CGFloat(310), CGFloat(0.042)), (CGFloat(185), CGFloat(0.058))] {
         ctx.setFillColor(color(20, 184, 166, a).cgColor)
-        ctx.fillEllipse(in: CGRect(x: 170 - r, y: 450 - r, width: r * 2, height: r * 2))
+        ctx.fillEllipse(in: CGRect(x: 170 - r, y: 455 - r, width: r * 2, height: r * 2))
     }
 
-
-
-    // Inner glass frame
+    // Inner framed glass card
     let cardRect = CGRect(x: 48, y: 48, width: w - 96, height: h - 96)
     let cardPath = CGPath(roundedRect: cardRect, cornerWidth: 28, cornerHeight: 28, transform: nil)
     ctx.saveGState()
     ctx.addPath(cardPath)
-    ctx.setFillColor(color(11, 33, 40, 0.68).cgColor)
+    ctx.setFillColor(color(10, 32, 39, 0.72).cgColor)
     ctx.fillPath()
     ctx.addPath(cardPath)
-    ctx.setStrokeColor(color(94, 234, 212, 0.24).cgColor)
+    ctx.setStrokeColor(color(94, 234, 212, 0.25).cgColor)
     ctx.setLineWidth(1.5)
     ctx.strokePath()
     ctx.restoreGState()
 
-    // Decorative right-side solar horizon rings
+    // Decorative right-side solar telemetry horizon rings
     ctx.saveGState()
     ctx.addPath(cardPath)
     ctx.clip()
-    for (r, alpha) in [(CGFloat(210), CGFloat(0.16)), (CGFloat(290), CGFloat(0.10)), (CGFloat(370), CGFloat(0.06))] {
+    for (r, alpha) in [(CGFloat(210), CGFloat(0.17)), (CGFloat(290), CGFloat(0.11)), (CGFloat(370), CGFloat(0.06))] {
         ctx.setStrokeColor(color(251, 191, 36, alpha).cgColor)
         ctx.setLineWidth(1.5)
-        ctx.strokeEllipse(in: CGRect(x: 1030 - r, y: 315 - r, width: r * 2, height: r * 2))
+        ctx.strokeEllipse(in: CGRect(x: 1040 - r, y: 315 - r, width: r * 2, height: r * 2))
     }
     ctx.restoreGState()
 
-    // Emblem at top-left inside frame (CoreGraphics unflipped y: bottom=0, top=630)
+    // v2 Solar Hummingbird Emblem at top-left inside frame (CoreGraphics bottom-left y)
     ctx.saveGState()
-    ctx.translateBy(x: 96, y: 410)
-    drawEmblem(in: ctx, size: 124, includeContainer: true, macOSInset: false)
+    ctx.translateBy(x: 96, y: 406)
+    drawEmblem(in: ctx, size: 128, includeContainer: true, macOSInset: false, smallOptical: false)
     ctx.restoreGState()
 
     // Eyebrow pill next to emblem
-    let pillRect = CGRect(x: 244, y: 486, width: 326, height: 34)
+    let pillRect = CGRect(x: 248, y: 492, width: 328, height: 34)
     let pillPath = CGPath(roundedRect: pillRect, cornerWidth: 17, cornerHeight: 17, transform: nil)
     ctx.saveGState()
     ctx.addPath(pillPath)
     ctx.setFillColor(color(245, 158, 11, 0.14).cgColor)
     ctx.fillPath()
     ctx.addPath(pillPath)
-    ctx.setStrokeColor(color(251, 191, 36, 0.42).cgColor)
+    ctx.setStrokeColor(color(251, 191, 36, 0.44).cgColor)
     ctx.setLineWidth(1.0)
     ctx.strokePath()
     ctx.restoreGState()
@@ -397,31 +887,42 @@ func drawSocialCard(ctx: CGContext) {
         .foregroundColor: color(253, 230, 138),
         .kern: 1.6,
     ]
-    NSString(string: "☀  SOLAR-POWERED LOCAL AI").draw(at: CGPoint(x: 262, y: 494), withAttributes: eyebrowAttrs)
+    NSString(string: "\u{2600}  SOLAR-POWERED LOCAL AI").draw(at: CGPoint(x: 266, y: 500), withAttributes: eyebrowAttrs)
 
-    // Main brand title
-    let titleStr = NSMutableAttributedString(
-        string: "Flux",
-        attributes: [
-            .font: NSFont.systemFont(ofSize: 66, weight: .heavy),
-            .foregroundColor: color(243, 250, 252),
-            .kern: -1.4,
-        ]
-    )
-    titleStr.append(NSAttributedString(
-        string: "ibri",
-        attributes: [
-            .font: NSFont.systemFont(ofSize: 66, weight: .heavy),
-            .foregroundColor: color(94, 234, 212),
-            .kern: -1.4,
-        ]
-    ))
-    titleStr.draw(at: CGPoint(x: 242, y: 404))
+    // Bespoke vector logotype ("Flux" + "ıbri" + 4-point Solar Spark tittle!)
+    let (_, fluxCG, ibriCG, localSpark) = extractWordmark(originX: 0, baselineY: 0, fontSize: 68, kern: -1.45)
+    ctx.saveGState()
+    ctx.translateBy(x: 246, y: 416)
+    ctx.addPath(fluxCG)
+    ctx.setFillColor(color(244, 250, 252).cgColor)
+    ctx.fillPath()
+    ctx.addPath(ibriCG)
+    ctx.setFillColor(color(94, 234, 212).cgColor)
+    ctx.fillPath()
+    // 4-point Solar Spark tittle centered over dotless 'ı'
+    let sx = localSpark.x
+    let sy = localSpark.y + 1.0
+    let sr: CGFloat = 7.2
+    let sw: CGFloat = 2.0
+    let spark = CGMutablePath()
+    spark.move(to: CGPoint(x: sx, y: sy + sr))
+    spark.addLine(to: CGPoint(x: sx + sw, y: sy + sw))
+    spark.addLine(to: CGPoint(x: sx + sr, y: sy))
+    spark.addLine(to: CGPoint(x: sx + sw, y: sy - sw))
+    spark.addLine(to: CGPoint(x: sx, y: sy - sr))
+    spark.addLine(to: CGPoint(x: sx - sw, y: sy - sw))
+    spark.addLine(to: CGPoint(x: sx - sr, y: sy))
+    spark.addLine(to: CGPoint(x: sx - sw, y: sy + sw))
+    spark.closeSubpath()
+    ctx.addPath(spark)
+    ctx.setFillColor(color(251, 191, 36).cgColor)
+    ctx.fillPath()
+    ctx.restoreGState()
 
     // Headline statement
-    let headline = "Private AI across your home devices — governed by live rooftop sunshine."
+    let headline = "Private AI across your home devices \u{2014} governed by live rooftop sunshine."
     headline.draw(
-        in: CGRect(x: 96, y: 298, width: 980, height: 84),
+        in: CGRect(x: 96, y: 296, width: 980, height: 84),
         withAttributes: [
             .font: NSFont.systemFont(ofSize: 30, weight: .bold),
             .foregroundColor: color(236, 246, 249),
@@ -429,11 +930,11 @@ func drawSocialCard(ctx: CGContext) {
     )
 
     // Subtitle
-    let subtitle = "Zero cloud fallback · Native Apple MLX, NVIDIA CUDA, Snapdragon Hexagon NPU & Raspberry Pi AX8850 · Rust Powergate & 7 Lean 4 proof suites"
+    let subtitle = "Zero cloud fallback \u{00B7} Native Apple MLX, NVIDIA CUDA, Snapdragon Hexagon NPU & Raspberry Pi AX8850 \u{00B7} Rust Powergate & 7 Lean 4 proof suites"
     let para = NSMutableParagraphStyle()
     para.lineSpacing = 5
     subtitle.draw(
-        in: CGRect(x: 96, y: 214, width: 980, height: 72),
+        in: CGRect(x: 96, y: 212, width: 980, height: 72),
         withAttributes: [
             .font: NSFont.systemFont(ofSize: 20, weight: .medium),
             .foregroundColor: color(158, 188, 198),
@@ -443,10 +944,10 @@ func drawSocialCard(ctx: CGContext) {
 
     // Bottom capability chips
     let chips = [
-        ("Rust Powergate :8091", "6.1 MB RSS · Fail-Closed"),
-        ("Heterogeneous Fleet", "Gemma 4 · Qwen 3.5 · Qwen 4"),
-        ("Voice, Vision & 3D", "Split Audio · Cutouts · GLB"),
-        ("Formally Verified", "7 Lean 4 Suites · MIT"),
+        ("Rust Powergate :8091", "6.1 MB RSS \u{00B7} Fail-Closed"),
+        ("Heterogeneous Fleet", "Gemma 4 \u{00B7} Qwen 3.5 \u{00B7} Qwen 4"),
+        ("Voice, Vision & 3D", "Split Audio \u{00B7} Cutouts \u{00B7} GLB"),
+        ("Formally Verified", "7 Lean 4 Suites \u{00B7} MIT"),
     ]
     var chipX: CGFloat = 96
     for (top, bottom) in chips {
@@ -456,7 +957,7 @@ func drawSocialCard(ctx: CGContext) {
         let path = CGPath(roundedRect: rect, cornerWidth: 14, cornerHeight: 14, transform: nil)
         ctx.saveGState()
         ctx.addPath(path)
-        ctx.setFillColor(color(16, 48, 57, 0.82).cgColor)
+        ctx.setFillColor(color(16, 48, 57, 0.84).cgColor)
         ctx.fillPath()
         ctx.addPath(path)
         ctx.setStrokeColor(color(45, 212, 191, 0.28).cgColor)
@@ -486,6 +987,7 @@ let args = CommandLine.arguments
 let iconsetDir = URL(fileURLWithPath: args[1])
 let faviconPath = URL(fileURLWithPath: args[2])
 let socialPath = URL(fileURLWithPath: args[3])
+let wordmarkJsonPath = URL(fileURLWithPath: args[4])
 
 let iconSlices: [(String, Int)] = [
     ("icon_16x16.png", 16),
@@ -501,25 +1003,246 @@ let iconSlices: [(String, Int)] = [
 ]
 
 for (filename, px) in iconSlices {
+    let small = px <= 32
     try writePNG(width: px, height: px, to: iconsetDir.appendingPathComponent(filename)) { ctx in
-        drawEmblem(in: ctx, size: CGFloat(px), includeContainer: true, macOSInset: true)
+        drawEmblem(in: ctx, size: CGFloat(px), includeContainer: true, macOSInset: true, smallOptical: small)
     }
 }
 
 try writePNG(width: 64, height: 64, to: faviconPath) { ctx in
-    drawEmblem(in: ctx, size: 64, includeContainer: true, macOSInset: false)
+    drawEmblem(in: ctx, size: 64, includeContainer: true, macOSInset: false, smallOptical: true)
 }
 
 try writePNG(width: 1200, height: 630, to: socialPath) { ctx in
     drawSocialCard(ctx: ctx)
 }
+
+let (wmMetrics, _, _, _) = extractWordmark(originX: 122.0, baselineY: 56.0, fontSize: 46.0, kern: -1.15)
+let jsonData = try JSONEncoder().encode(wmMetrics)
+try jsonData.write(to: wordmarkJsonPath)
 """
 
 
+def build_emblem_inner_svg(prefix: str, *, include_container: bool, small_optical: bool) -> tuple[str, str]:
+    """Return `(defs_xml, body_xml)` for the 64x64 Fluxibri v2 Solar Hummingbird mark."""
+    p = prefix
+    defs = [
+        f'    <linearGradient id="{p}-corona" x1="27" y1="53" x2="54" y2="19" gradientUnits="userSpaceOnUse">',
+        f'      <stop offset="0%" stop-color="#D97706" stop-opacity="{"0.65" if small_optical else "0.38"}"/>',
+        '      <stop offset="36%" stop-color="#F59E0B"/>',
+        '      <stop offset="76%" stop-color="#FBBF24"/>',
+        '      <stop offset="100%" stop-color="#FEF08A"/>',
+        '    </linearGradient>',
+        f'    <linearGradient id="{p}-wing-sun" x1="19" y1="10" x2="34" y2="27" gradientUnits="userSpaceOnUse">',
+        '      <stop offset="0%" stop-color="#FEF9C3"/>',
+        '      <stop offset="48%" stop-color="#FBBF24"/>',
+        '      <stop offset="100%" stop-color="#D97706"/>',
+        '    </linearGradient>',
+        f'    <linearGradient id="{p}-wing-main" x1="8" y1="16" x2="35" y2="33" gradientUnits="userSpaceOnUse">',
+        '      <stop offset="0%" stop-color="#99F6E4"/>',
+        '      <stop offset="45%" stop-color="#2DD4BF"/>',
+        '      <stop offset="100%" stop-color="#0F766E"/>',
+        '    </linearGradient>',
+        f'    <linearGradient id="{p}-body" x1="39" y1="20" x2="26" y2="45" gradientUnits="userSpaceOnUse">',
+        '      <stop offset="0%" stop-color="#5EEAD4"/>',
+        '      <stop offset="46%" stop-color="#14B8A6"/>',
+        '      <stop offset="100%" stop-color="#0B4F4A"/>',
+        '    </linearGradient>',
+        f'    <linearGradient id="{p}-gorget" x1="43" y1="24" x2="35" y2="35" gradientUnits="userSpaceOnUse">',
+        '      <stop offset="0%" stop-color="#FEF9C3"/>',
+        '      <stop offset="45%" stop-color="#FBBF24"/>',
+        '      <stop offset="100%" stop-color="#EA580C"/>',
+        '    </linearGradient>',
+        f'    <linearGradient id="{p}-bill" x1="49" y1="18.6" x2="41.2" y2="23.2" gradientUnits="userSpaceOnUse">',
+        '      <stop offset="0%" stop-color="#FEF9C3"/>',
+        '      <stop offset="58%" stop-color="#FBBF24"/>',
+        '      <stop offset="100%" stop-color="#14B8A6"/>',
+        '    </linearGradient>',
+        f'    <linearGradient id="{p}-tail-hi" x1="30" y1="40" x2="14" y2="50" gradientUnits="userSpaceOnUse">',
+        '      <stop offset="0%" stop-color="#0D9488"/>',
+        '      <stop offset="100%" stop-color="#5EEAD4"/>',
+        '    </linearGradient>',
+    ]
+    if not small_optical:
+        defs.extend([
+            f'    <linearGradient id="{p}-wing-sec" x1="14" y1="28" x2="33" y2="36" gradientUnits="userSpaceOnUse">',
+            '      <stop offset="0%" stop-color="#5EEAD4"/>',
+            '      <stop offset="55%" stop-color="#0D9488"/>',
+            '      <stop offset="100%" stop-color="#115E59"/>',
+            '    </linearGradient>',
+            f'    <linearGradient id="{p}-tail-lo" x1="31" y1="42" x2="20" y2="54" gradientUnits="userSpaceOnUse">',
+            '      <stop offset="0%" stop-color="#115E59"/>',
+            '      <stop offset="100%" stop-color="#2DD4BF"/>',
+            '    </linearGradient>',
+        ])
+    if include_container:
+        defs.extend([
+            f'    <linearGradient id="{p}-bg" x1="54" y1="8" x2="10" y2="58" gradientUnits="userSpaceOnUse">',
+            '      <stop offset="0%" stop-color="#154753"/>',
+            '      <stop offset="48%" stop-color="#0A252E"/>',
+            '      <stop offset="100%" stop-color="#051217"/>',
+            '    </linearGradient>',
+            f'    <linearGradient id="{p}-rim" x1="56" y1="6" x2="8" y2="58" gradientUnits="userSpaceOnUse">',
+            '      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.56"/>',
+            '      <stop offset="46%" stop-color="#2DD4BF" stop-opacity="0.34"/>',
+            '      <stop offset="100%" stop-color="#14B8A6" stop-opacity="0.20"/>',
+            '    </linearGradient>',
+            f'    <radialGradient id="{p}-aura" cx="50" cy="18" r="31" gradientUnits="userSpaceOnUse">',
+            '      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.34"/>',
+            '      <stop offset="48%" stop-color="#14B8A6" stop-opacity="0.12"/>',
+            '      <stop offset="100%" stop-color="#051217" stop-opacity="0"/>',
+            '    </radialGradient>',
+            f'    <clipPath id="{p}-sq">',
+            '      <path d="M 32 2 C 49.5 2 56.2 2 59.1 4.9 C 62 7.8 62 14.5 62 32 C 62 49.5 62 56.2 59.1 59.1 C 56.2 62 49.5 62 32 62 C 14.5 62 7.8 62 4.9 59.1 C 2 56.2 2 49.5 2 32 C 2 14.5 2 7.8 4.9 4.9 C 7.8 2 14.5 2 32 2 Z"/>',
+            '    </clipPath>',
+        ])
+
+    body: list[str] = []
+    if include_container:
+        body.extend([
+            f'  <g clip-path="url(#{p}-sq)">',
+            f'    <rect width="64" height="64" fill="url(#{p}-bg)"/>',
+            f'    <circle cx="48" cy="19" r="31" fill="url(#{p}-aura)"/>',
+        ])
+        if not small_optical:
+            body.append('    <circle cx="32.5" cy="32.5" r="24.2" fill="none" stroke="#5EEAD4" stroke-opacity="0.075" stroke-width="0.75"/>')
+        body.extend([
+            '  </g>',
+            f'  <path d="M 32 2.55 C 49.18 2.55 55.76 2.55 58.6 5.4 C 61.45 8.24 61.45 14.82 61.45 32 C 61.45 49.18 61.45 55.76 58.6 58.6 C 55.76 61.45 49.18 61.45 32 61.45 C 14.82 61.45 8.24 61.45 5.4 58.6 C 2.55 55.76 2.55 49.18 2.55 32 C 2.55 14.82 2.55 8.24 5.4 5.4 C 8.24 2.55 14.82 2.55 32 2.55 Z" fill="none" stroke="url(#{p}-rim)" stroke-width="1.15"/>',
+        ])
+
+    if small_optical:
+        body.append(
+            f'  <path d="M 26.5 53.2 C 39.8 56.0 52.3 47.6 55.0 34.5 C 56.0 29.6 55.5 24.8 53.8 20.6 C 53.4 19.6 51.8 20.0 51.9 21.1 C 52.9 25.0 53.1 29.4 52.0 34.0 C 49.3 44.8 38.4 51.8 27.0 51.2 Z" fill="url(#{p}-corona)"/>'
+        )
+        body.append(
+            '  <path d="M 53.4 11.1 L 54.65 14.15 L 57.7 15.4 L 54.65 16.65 L 53.4 19.7 L 52.15 16.65 L 49.1 15.4 L 52.15 14.15 Z" fill="#FEF08A"/>'
+        )
+    else:
+        body.extend([
+            f'  <path d="M 26.8 52.8 C 39.4 55.4 51.8 47.4 54.5 34.6 C 55.5 29.8 55.1 24.8 53.6 20.6 C 53.3 19.9 52.4 20.1 52.5 20.9 C 53.5 24.9 53.6 29.5 52.5 34.1 C 49.8 45.2 38.6 52.4 27.1 51.6 C 26.4 51.5 26.2 52.6 26.8 52.8 Z" fill="url(#{p}-corona)"/>',
+            '  <path d="M 32.6 11.3 C 38.0 9.9 43.6 10.7 48.4 13.1 C 48.7 13.4 48.4 14.2 47.9 14.1 C 43.3 12.0 37.9 11.2 32.6 11.3 Z" fill="#FDE68A" fill-opacity="0.62"/>',
+            '  <circle cx="53.4" cy="15.4" r="4.4" fill="#FBBF24" fill-opacity="0.22"/>',
+            '  <path d="M 53.4 11.6 L 54.35 14.45 L 57.2 15.4 L 54.35 16.35 L 53.4 19.2 L 52.45 16.35 L 49.6 15.4 L 52.45 14.45 Z" fill="#FEF08A"/>',
+            '  <circle cx="53.4" cy="15.4" r="1.4" fill="#FFFFFF"/>',
+        ])
+
+    body.append(
+        f'  <path d="M 34.0 24.8 C 30.8 17.0 25.8 12.0 19.4 10.0 C 20.5 16.4 24.2 22.4 30.4 27.2 C 31.8 26.5 33.0 25.7 34.0 24.8 Z" fill="url(#{p}-wing-sun)"/>'
+    )
+    if not small_optical:
+        body.append(
+            f'  <path d="M 28.6 39.8 C 25.0 44.8 22.0 49.6 19.6 54.2 C 24.4 51.4 28.4 47.4 31.6 42.6 Z" fill="url(#{p}-tail-lo)"/>'
+        )
+    body.extend([
+        f'  <path d="M 27.8 38.2 C 22.6 42.0 17.8 45.8 14.2 49.6 C 20.2 48.0 25.8 45.4 30.8 41.8 Z" fill="url(#{p}-tail-hi)"/>',
+        f'  <path d="M 32.8 24.0 C 34.0 20.2 38.0 19.0 41.0 21.1 C 41.9 21.7 42.6 21.8 43.8 21.2 C 45.5 20.3 47.3 19.3 49.0 18.6 C 47.1 20.1 45.0 21.9 43.1 23.8 C 43.9 27.2 43.0 32.0 39.8 36.2 C 36.8 40.2 32.4 42.8 27.6 43.2 C 26.8 41.6 26.7 39.6 27.3 37.4 C 28.6 32.8 30.4 27.8 32.8 24.0 Z" fill="url(#{p}-body)"/>',
+        f'  <path d="M 41.2 21.2 C 42.0 21.7 42.7 21.8 43.8 21.2 C 45.5 20.3 47.3 19.3 49.0 18.6 C 47.1 20.1 45.0 21.9 43.1 23.8 C 42.4 23.0 41.7 22.1 41.2 21.2 Z" fill="url(#{p}-bill)"/>',
+        f'  <path d="M 43.1 23.8 C 43.9 27.1 43.0 31.5 40.1 35.6 C 37.5 34.9 35.5 32.7 35.2 29.7 C 34.9 26.7 37.1 24.3 40.5 23.7 C 41.5 23.5 42.4 23.6 43.1 23.8 Z" fill="url(#{p}-gorget)"/>',
+    ])
+    if not small_optical:
+        body.extend([
+            f'  <path d="M 33.6 29.2 C 26.4 28.0 19.4 27.8 13.6 28.8 C 17.6 33.2 23.8 36.0 30.8 36.4 C 32.4 34.1 33.4 31.7 33.6 29.2 Z" fill="url(#{p}-wing-sec)"/>',
+            '  <path d="M 34.6 26.8 C 26.2 20.6 17.2 17.3 8.2 17.0 C 11.6 24.0 18.4 29.8 28.2 33.1 C 31.2 31.7 33.4 29.5 34.6 26.8 Z" fill="#041014" fill-opacity="0.32" transform="translate(0, 0.9)"/>',
+        ])
+    body.append(
+        f'  <path d="M 34.6 26.8 C 26.2 20.6 17.2 17.3 8.2 17.0 C 11.6 24.0 18.4 29.8 28.2 33.1 C 31.2 31.7 33.4 29.5 34.6 26.8 Z" fill="url(#{p}-wing-main)"/>'
+    )
+    if not small_optical:
+        body.extend([
+            '  <path d="M 8.7 17.2 C 17.3 17.6 25.9 20.9 34.2 26.7" fill="none" stroke="#CCFBF1" stroke-opacity="0.58" stroke-width="0.65" stroke-linecap="round"/>',
+            '  <circle cx="38.6" cy="22.7" r="1.42" fill="#051318"/>',
+            '  <circle cx="38.6" cy="22.7" r="1.64" fill="none" stroke="#CCFBF1" stroke-opacity="0.38" stroke-width="0.35"/>',
+            '  <circle cx="39.05" cy="22.3" r="0.52" fill="#FFFFFF"/>',
+        ])
+    else:
+        body.append('  <circle cx="38.6" cy="22.7" r="1.55" fill="#051318"/>')
+
+    return "\n".join(defs), "\n".join(body)
+
+
+def build_emblem_svg(prefix: str, *, include_container: bool, small_optical: bool, label: str) -> str:
+    defs_xml, body_xml = build_emblem_inner_svg(
+        prefix, include_container=include_container, small_optical=small_optical
+    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="{label}">\n'
+        f'  <defs>\n{defs_xml}\n  </defs>\n'
+        f'{body_xml}\n'
+        '</svg>\n'
+    )
+
+
+def build_wordmark_svg(metrics: dict, *, dark: bool) -> str:
+    p = "fwd" if dark else "fwl"
+    defs_xml, body_xml = build_emblem_inner_svg(p, include_container=True, small_optical=False)
+    indented_body = "\n".join("  " + line for line in body_xml.splitlines())
+
+    flux_fill = "#F4FAFC" if dark else "#081C22"
+    ibri_grad = (
+        f'    <linearGradient id="{p}-ibri" x1="205" y1="18" x2="295" y2="58" gradientUnits="userSpaceOnUse">\n'
+        f'      <stop offset="0%" stop-color="{"#99F6E4" if dark else "#14B8A6"}"/>\n'
+        f'      <stop offset="100%" stop-color="{"#2DD4BF" if dark else "#0F766E"}"/>\n'
+        '    </linearGradient>'
+    )
+    spark_grad = (
+        f'    <linearGradient id="{p}-spark" x1="{metrics["sparkX"] - 4:.1f}" y1="{metrics["sparkY"] + 4:.1f}" '
+        f'x2="{metrics["sparkX"] + 4:.1f}" y2="{metrics["sparkY"] - 4:.1f}" gradientUnits="userSpaceOnUse">\n'
+        f'      <stop offset="0%" stop-color="{"#F59E0B" if dark else "#D97706"}"/>\n'
+        f'      <stop offset="55%" stop-color="#FBBF24"/>\n'
+        f'      <stop offset="100%" stop-color="{"#FEF9C3" if dark else "#F59E0B"}"/>\n'
+        '    </linearGradient>'
+    )
+    rule_grad = (
+        f'    <linearGradient id="{p}-rule" x1="122" y1="0" x2="174" y2="0" gradientUnits="userSpaceOnUse">\n'
+        f'      <stop offset="0%" stop-color="{"#2DD4BF" if dark else "#0F766E"}"/>\n'
+        f'      <stop offset="100%" stop-color="{"#FBBF24" if dark else "#F59E0B"}"/>\n'
+        '    </linearGradient>'
+    )
+    eyebrow_fill = "#FDE68A" if dark else "#2A4752"
+    sub_fill = "#97B8C4" if dark else "#4F6B75"
+
+    sx = float(metrics["sparkX"])
+    sy = float(metrics["sparkY"]) - 0.6
+    sr = 5.1
+    sw = 1.45
+    spark_path = (
+        f"M {sx:.2f} {sy - sr:.2f} "
+        f"L {sx + sw:.2f} {sy - sw:.2f} "
+        f"L {sx + sr:.2f} {sy:.2f} "
+        f"L {sx + sw:.2f} {sy + sw:.2f} "
+        f"L {sx:.2f} {sy + sr:.2f} "
+        f"L {sx - sw:.2f} {sy + sw:.2f} "
+        f"L {sx - sr:.2f} {sy:.2f} "
+        f"L {sx - sw:.2f} {sy - sw:.2f} Z"
+    )
+
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 572 108" width="572" height="108" role="img" aria-label="Fluxibri — Solar-Powered Local AI">\n'
+        '  <defs>\n'
+        f'{defs_xml}\n'
+        f'{ibri_grad}\n'
+        f'{spark_grad}\n'
+        f'{rule_grad}\n'
+        '  </defs>\n\n'
+        '  <!-- Master v2 Solar Hummingbird Emblem (92x92 at x=8, y=8) -->\n'
+        '  <g transform="translate(8, 8) scale(1.4375)">\n'
+        f'{indented_body}\n'
+        '  </g>\n\n'
+        '  <!-- Bespoke Vector Logotype ("Flux" + "ıbri" + 4-point Solar Spark tittle) -->\n'
+        f'  <path d="{metrics["fluxPath"]}" fill="{flux_fill}"/>\n'
+        f'  <path d="{metrics["ibriPath"]}" fill="url(#{p}-ibri)"/>\n'
+        f'  <path d="{spark_path}" fill="url(#{p}-spark)"/>\n\n'
+        '  <!-- Precision Tagline & Hardware Provenance -->\n'
+        f'  <rect x="124" y="68.5" width="46" height="3" rx="1.5" fill="url(#{p}-rule)"/>\n'
+        f'  <text x="180" y="73.5" font-family="-apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'Inter\', \'Segoe UI\', Helvetica, Arial, sans-serif" font-size="12.2" font-weight="700" letter-spacing="1.85" fill="{eyebrow_fill}">SOLAR-POWERED LOCAL AI</text>\n'
+        f'  <text x="124" y="92.5" font-family="-apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'Inter\', \'Segoe UI\', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="500" fill="{sub_fill}">Private household fleet · Native MLX, CUDA &amp; NPU · Verified in Lean 4</text>\n'
+        '</svg>\n'
+    )
 
 
 def quantize_png_256(path: Path) -> None:
-    """Pack an opaque brand PNG into 256-color PLTE (<60 KB) using pure stdlib."""
+    """Pack an opaque brand PNG into 256-color PLTE (<45 KB) using pure stdlib."""
     import collections
     import struct
     import zlib
@@ -643,8 +1366,16 @@ def main() -> int:
         return 1
     assets_dir = REPO / "app" / "Assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
+    brand_dir = REPO / "docs" / "assets" / "brand"
+    brand_dir.mkdir(parents=True, exist_ok=True)
+
     icns_path = assets_dir / "AppIcon.icns"
-    favicon_path = REPO / "docs" / "assets" / "favicon.png"
+    logo_svg_path = REPO / "docs" / "assets" / "logo.svg"
+    mark_svg_path = brand_dir / "fluxibri-mark.svg"
+    favicon_svg_path = REPO / "docs" / "assets" / "favicon.svg"
+    favicon_png_path = REPO / "docs" / "assets" / "favicon.png"
+    wordmark_light_path = brand_dir / "fluxibri-wordmark-light.svg"
+    wordmark_dark_path = brand_dir / "fluxibri-wordmark-dark.svg"
     social_path = REPO / "docs" / "assets" / "social-card.png"
 
     with tempfile.TemporaryDirectory(prefix="fluxibri-brand-") as tmp:
@@ -652,19 +1383,74 @@ def main() -> int:
         swift_src = tmp_dir / "render.swift"
         binary = tmp_dir / "render"
         iconset = tmp_dir / "AppIcon.iconset"
+        wm_json = tmp_dir / "wordmark.json"
         iconset.mkdir()
         swift_src.write_text(SWIFT_RENDERER, encoding="utf-8")
         subprocess.run(
-            ["swiftc", "-O", str(swift_src), "-o", str(binary), "-framework", "AppKit", "-framework", "CoreGraphics"],
+            [
+                "swiftc",
+                "-O",
+                str(swift_src),
+                "-o",
+                str(binary),
+                "-framework",
+                "AppKit",
+                "-framework",
+                "CoreGraphics",
+                "-framework",
+                "CoreText",
+            ],
             check=True,
         )
-        subprocess.run([str(binary), str(iconset), str(favicon_path), str(social_path)], check=True)
+        subprocess.run(
+            [str(binary), str(iconset), str(favicon_png_path), str(social_path), str(wm_json)],
+            check=True,
+        )
         subprocess.run(["iconutil", "-c", "icns", str(iconset), "-o", str(icns_path)], check=True)
+        wm_metrics = json.loads(wm_json.read_text(encoding="utf-8"))
+
+    logo_svg_path.write_text(
+        build_emblem_svg(
+            "fx",
+            include_container=True,
+            small_optical=False,
+            label="Fluxibri solar hummingbird mark",
+        ),
+        encoding="utf-8",
+    )
+    mark_svg_path.write_text(
+        build_emblem_svg(
+            "fxm",
+            include_container=False,
+            small_optical=False,
+            label="Fluxibri standalone solar hummingbird mark",
+        ),
+        encoding="utf-8",
+    )
+    favicon_svg_path.write_text(
+        build_emblem_svg(
+            "fv",
+            include_container=True,
+            small_optical=True,
+            label="Fluxibri favicon",
+        ),
+        encoding="utf-8",
+    )
+    wordmark_light_path.write_text(build_wordmark_svg(wm_metrics, dark=False), encoding="utf-8")
+    wordmark_dark_path.write_text(build_wordmark_svg(wm_metrics, dark=True), encoding="utf-8")
 
     quantize_png_256(social_path)
-    print(f"generated: {icns_path} ({icns_path.stat().st_size} bytes)")
-    print(f"generated: {favicon_path} ({favicon_path.stat().st_size} bytes)")
-    print(f"generated: {social_path} ({social_path.stat().st_size} bytes)")
+    for out_file in (
+        logo_svg_path,
+        mark_svg_path,
+        favicon_svg_path,
+        favicon_png_path,
+        wordmark_light_path,
+        wordmark_dark_path,
+        social_path,
+        icns_path,
+    ):
+        print(f"generated: {out_file.relative_to(REPO)} ({out_file.stat().st_size} bytes)")
     return 0
 
 

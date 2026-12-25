@@ -59,69 +59,82 @@ pub fn menu_bar_icon(voice_active: bool) -> Retained<NSImage> {
     let handler = RcBlock::new(move |_: NSRect| -> Bool {
         let pt = |x: f64, y: f64| NSPoint::new(x, y);
 
-        // Secondary wing feather (two-tone template alpha depth)
-        NSColor::blackColor().colorWithAlphaComponent(0.62).setFill();
-        let lower_wing = NSBezierPath::bezierPath();
-        lower_wing.moveToPoint(pt(7.8, 8.9));
-        lower_wing.lineToPoint(pt(2.1, 12.1));
-        lower_wing.lineToPoint(pt(5.0, 12.4));
-        lower_wing.lineToPoint(pt(9.0, 10.0));
-        lower_wing.closePath();
-        lower_wing.fill();
+        // Far solar-lit upper wing + lower scissored tail plume (two-tone template alpha depth)
+        NSColor::blackColor().colorWithAlphaComponent(0.56).setFill();
+        let far_wing = NSBezierPath::bezierPath();
+        far_wing.moveToPoint(pt(9.3, 11.4));
+        far_wing.curveToPoint_controlPoint1_controlPoint2(pt(4.8, 16.0), pt(8.3, 13.8), pt(6.7, 15.3));
+        far_wing.curveToPoint_controlPoint1_controlPoint2(pt(8.1, 10.6), pt(5.2, 13.9), pt(6.4, 12.1));
+        far_wing.closePath();
+        far_wing.fill();
 
-        // Primary swept wing
+        let lower_tail = NSBezierPath::bezierPath();
+        lower_tail.moveToPoint(pt(7.7, 6.3));
+        lower_tail.curveToPoint_controlPoint1_controlPoint2(pt(5.0, 1.8), pt(6.6, 4.8), pt(5.7, 3.3));
+        lower_tail.curveToPoint_controlPoint1_controlPoint2(pt(8.7, 5.4), pt(6.6, 2.7), pt(7.8, 4.0));
+        lower_tail.closePath();
+        lower_tail.fill();
+
+        // Primary swept hero wing (curved cubic-Bezier prism blade)
         NSColor::blackColor().setFill();
-        let upper_wing = NSBezierPath::bezierPath();
-        upper_wing.moveToPoint(pt(8.3, 9.5));
-        upper_wing.lineToPoint(pt(1.7, 15.9));
-        upper_wing.lineToPoint(pt(5.3, 15.5));
-        upper_wing.lineToPoint(pt(9.8, 11.3));
-        upper_wing.closePath();
-        upper_wing.fill();
+        let hero_wing = NSBezierPath::bezierPath();
+        hero_wing.moveToPoint(pt(9.6, 10.8));
+        hero_wing.curveToPoint_controlPoint1_controlPoint2(pt(1.5, 13.8), pt(7.0, 12.7), pt(4.3, 13.7));
+        hero_wing.curveToPoint_controlPoint1_controlPoint2(pt(7.6, 8.7), pt(2.6, 11.5), pt(4.8, 9.7));
+        hero_wing.curveToPoint_controlPoint1_controlPoint2(pt(9.6, 10.8), pt(8.5, 9.2), pt(9.2, 9.9));
+        hero_wing.closePath();
+        hero_wing.fill();
 
-        // Hummingbird head, arched chest, and forked tail
+        // Upper scissored tail plume
+        let upper_tail = NSBezierPath::bezierPath();
+        upper_tail.moveToPoint(pt(7.4, 6.9));
+        upper_tail.curveToPoint_controlPoint1_controlPoint2(pt(3.1, 3.2), pt(5.8, 5.7), pt(4.3, 4.4));
+        upper_tail.curveToPoint_controlPoint1_controlPoint2(pt(8.4, 5.7), pt(5.1, 3.7), pt(6.9, 4.5));
+        upper_tail.closePath();
+        upper_tail.fill();
+
+        // Streamlined crown, continuous curved needle bill, and hovering chest
         let body = NSBezierPath::bezierPath();
-        body.moveToPoint(pt(9.7, 11.3));
-        body.curveToPoint_controlPoint1_controlPoint2(pt(12.3, 11.8), pt(10.7, 12.3), pt(11.7, 12.3));
-        body.curveToPoint_controlPoint1_controlPoint2(pt(11.6, 9.2), pt(12.6, 11.0), pt(12.2, 9.9));
-        body.curveToPoint_controlPoint1_controlPoint2(pt(8.8, 5.7), pt(10.9, 7.7), pt(9.9, 6.5));
-        body.lineToPoint(pt(4.1, 2.1));
-        body.lineToPoint(pt(6.3, 5.0));
-        body.lineToPoint(pt(3.2, 4.2));
-        body.lineToPoint(pt(7.6, 8.3));
+        body.moveToPoint(pt(8.9, 11.5));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(11.5, 12.4), pt(9.3, 12.7), pt(10.6, 13.1));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(12.3, 12.4), pt(11.8, 12.2), pt(12.0, 12.2));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(14.1, 13.2), pt(12.9, 12.7), pt(13.5, 13.0));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(12.1, 11.5), pt(13.5, 12.7), pt(12.8, 12.1));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(11.1, 7.6), pt(12.4, 10.4), pt(12.1, 8.9));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(7.3, 5.3), pt(10.1, 6.3), pt(8.8, 5.5));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(7.2, 7.2), pt(7.0, 5.9), pt(7.0, 6.5));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(8.9, 11.5), pt(7.6, 8.7), pt(8.2, 10.3));
         body.closePath();
         body.fill();
 
-        // Precision needle beak
-        let beak = NSBezierPath::bezierPath();
-        beak.moveToPoint(pt(12.0, 11.6));
-        beak.lineToPoint(pt(16.2, 13.2));
-        beak.lineToPoint(pt(12.0, 10.5));
-        beak.closePath();
-        beak.fill();
-
         if voice_active {
-            NSColor::blackColor().colorWithAlphaComponent(0.85).setStroke();
-            for radius in [2.2_f64, 3.8_f64] {
+            NSColor::blackColor().colorWithAlphaComponent(0.88).setStroke();
+            for radius in [2.1_f64, 3.6_f64] {
                 let wave = NSBezierPath::bezierPath();
-                wave.setLineWidth(1.1);
+                wave.setLineWidth(1.05);
                 wave.setLineCapStyle(NSLineCapStyle::Round);
                 wave.appendBezierPathWithArcWithCenter_radius_startAngle_endAngle(
-                    pt(13.2, 12.1),
+                    pt(13.1, 12.7),
                     radius,
-                    -32.0,
-                    58.0,
+                    -28.0,
+                    62.0,
                 );
                 wave.stroke();
             }
         } else {
-            // Solar spark + subtle halo ring
-            let spark = NSBezierPath::bezierPathWithOvalInRect(rect(13.9, 14.3, 2.1, 2.1));
+            // 4-point Solar Nectar Spark at (15.6, 14.6) — matching v2 master emblem
+            let (sx, sy, sr, sw) = (15.6_f64, 14.6_f64, 1.85_f64, 0.55_f64);
+            let spark = NSBezierPath::bezierPath();
+            spark.moveToPoint(pt(sx, sy + sr));
+            spark.lineToPoint(pt(sx + sw, sy + sw));
+            spark.lineToPoint(pt(sx + sr, sy));
+            spark.lineToPoint(pt(sx + sw, sy - sw));
+            spark.lineToPoint(pt(sx, sy - sr));
+            spark.lineToPoint(pt(sx - sw, sy - sw));
+            spark.lineToPoint(pt(sx - sr, sy));
+            spark.lineToPoint(pt(sx - sw, sy + sw));
+            spark.closePath();
             spark.fill();
-            NSColor::blackColor().colorWithAlphaComponent(0.42).setStroke();
-            let halo = NSBezierPath::bezierPathWithOvalInRect(rect(12.9, 13.3, 4.1, 4.1));
-            halo.setLineWidth(0.8);
-            halo.stroke();
         }
         Bool::YES
     });

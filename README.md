@@ -2,7 +2,7 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/fluxibri-wordmark-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/fluxibri-wordmark-light.svg">
-    <img alt="Fluxibri — Solar-Powered Local AI" src="docs/assets/brand/fluxibri-wordmark-light.svg" width="520">
+    <img alt="Fluxibri — Solar-Powered Local AI" src="docs/assets/brand/fluxibri-wordmark-light.svg" width="540">
   </picture>
 </p>
 

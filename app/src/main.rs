@@ -460,6 +460,7 @@ struct App {
     width: f64,
     height: f64,
     energy_bar: Retained<NSBox>,
+    energy_logo: Retained<NSImageView>,
     energy_dot: Retained<NSBox>,
     energy: Retained<NSTextField>,
     energy_values: Retained<NSTextField>,
@@ -614,6 +615,12 @@ impl App {
         energy_bar.setContentViewMargins(objc2_foundation::NSSize::new(0.0, 0.0));
         energy_bar.setCornerRadius(8.0);
         root.addSubview(&energy_bar);
+        let energy_logo = NSImageView::new(mtm);
+        energy_logo.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+        if let Some(icon) = views::load_app_icon() {
+            energy_logo.setImage(Some(&icon));
+        }
+        root.addSubview(&energy_logo);
         let energy_dot = NSBox::new(mtm);
         energy_dot.setBoxType(NSBoxType::Custom);
         energy_dot.setTitlePosition(NSTitlePosition::NoTitle);
@@ -868,6 +875,7 @@ impl App {
             width: WIDTH,
             height,
             energy_bar,
+            energy_logo,
             energy_dot,
             energy,
             energy_values,
@@ -1843,8 +1851,9 @@ impl App {
     fn relayout_energy(&self, title: &str, values: &str) {
         let content = self.content_width();
         self.energy_bar.setFrame(rect(INSET, 5.0, content, 24.0));
-        self.energy_dot.setFrame(rect(INSET + 9.0, 13.0, 8.0, 8.0));
-        let inner_left = INSET + 23.0;
+        self.energy_logo.setFrame(rect(INSET + 6.0, 8.0, 18.0, 18.0));
+        self.energy_dot.setFrame(rect(INSET + 27.0, 13.5, 7.0, 7.0));
+        let inner_left = INSET + 39.0;
         let inner_right = self.width - INSET - 9.0;
         let inner_span = (inner_right - inner_left).max(0.0);
         let detail = !values.is_empty();

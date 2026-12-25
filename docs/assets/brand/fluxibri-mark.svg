@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Fluxibri standalone solar hummingbird mark">
+  <defs>
+    <linearGradient id="fxm-corona" x1="27" y1="53" x2="54" y2="19" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D97706" stop-opacity="0.38"/>
+      <stop offset="36%" stop-color="#F59E0B"/>
+      <stop offset="76%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#FEF08A"/>
+    </linearGradient>
+    <linearGradient id="fxm-wing-sun" x1="19" y1="10" x2="34" y2="27" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="48%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="fxm-wing-main" x1="8" y1="16" x2="35" y2="33" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99F6E4"/>
+      <stop offset="45%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="fxm-body" x1="39" y1="20" x2="26" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="46%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#0B4F4A"/>
+    </linearGradient>
+    <linearGradient id="fxm-gorget" x1="43" y1="24" x2="35" y2="35" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="45%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="fxm-bill" x1="49" y1="18.6" x2="41.2" y2="23.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF9C3"/>
+      <stop offset="58%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+    <linearGradient id="fxm-tail-hi" x1="30" y1="40" x2="14" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#5EEAD4"/>
+    </linearGradient>
+    <linearGradient id="fxm-wing-sec" x1="14" y1="28" x2="33" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="55%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#115E59"/>
+    </linearGradient>
+    <linearGradient id="fxm-tail-lo" x1="31" y1="42" x2="20" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#115E59"/>
+      <stop offset="100%" stop-color="#2DD4BF"/>
+    </linearGradient>
+  </defs>
+  <path d="M 26.8 52.8 C 39.4 55.4 51.8 47.4 54.5 34.6 C 55.5 29.8 55.1 24.8 53.6 20.6 C 53.3 19.9 52.4 20.1 52.5 20.9 C 53.5 24.9 53.6 29.5 52.5 34.1 C 49.8 45.2 38.6 52.4 27.1 51.6 C 26.4 51.5 26.2 52.6 26.8 52.8 Z" fill="url(#fxm-corona)"/>
+  <path d="M 32.6 11.3 C 38.0 9.9 43.6 10.7 48.4 13.1 C 48.7 13.4 48.4 14.2 47.9 14.1 C 43.3 12.0 37.9 11.2 32.6 11.3 Z" fill="#FDE68A" fill-opacity="0.62"/>
+  <circle cx="53.4" cy="15.4" r="4.4" fill="#FBBF24" fill-opacity="0.22"/>
+  <path d="M 53.4 11.6 L 54.35 14.45 L 57.2 15.4 L 54.35 16.35 L 53.4 19.2 L 52.45 16.35 L 49.6 15.4 L 52.45 14.45 Z" fill="#FEF08A"/>
+  <circle cx="53.4" cy="15.4" r="1.4" fill="#FFFFFF"/>
+  <path d="M 34.0 24.8 C 30.8 17.0 25.8 12.0 19.4 10.0 C 20.5 16.4 24.2 22.4 30.4 27.2 C 31.8 26.5 33.0 25.7 34.0 24.8 Z" fill="url(#fxm-wing-sun)"/>
+  <path d="M 28.6 39.8 C 25.0 44.8 22.0 49.6 19.6 54.2 C 24.4 51.4 28.4 47.4 31.6 42.6 Z" fill="url(#fxm-tail-lo)"/>
+  <path d="M 27.8 38.2 C 22.6 42.0 17.8 45.8 14.2 49.6 C 20.2 48.0 25.8 45.4 30.8 41.8 Z" fill="url(#fxm-tail-hi)"/>
+  <path d="M 32.8 24.0 C 34.0 20.2 38.0 19.0 41.0 21.1 C 41.9 21.7 42.6 21.8 43.8 21.2 C 45.5 20.3 47.3 19.3 49.0 18.6 C 47.1 20.1 45.0 21.9 43.1 23.8 C 43.9 27.2 43.0 32.0 39.8 36.2 C 36.8 40.2 32.4 42.8 27.6 43.2 C 26.8 41.6 26.7 39.6 27.3 37.4 C 28.6 32.8 30.4 27.8 32.8 24.0 Z" fill="url(#fxm-body)"/>
+  <path d="M 41.2 21.2 C 42.0 21.7 42.7 21.8 43.8 21.2 C 45.5 20.3 47.3 19.3 49.0 18.6 C 47.1 20.1 45.0 21.9 43.1 23.8 C 42.4 23.0 41.7 22.1 41.2 21.2 Z" fill="url(#fxm-bill)"/>
+  <path d="M 43.1 23.8 C 43.9 27.1 43.0 31.5 40.1 35.6 C 37.5 34.9 35.5 32.7 35.2 29.7 C 34.9 26.7 37.1 24.3 40.5 23.7 C 41.5 23.5 42.4 23.6 43.1 23.8 Z" fill="url(#fxm-gorget)"/>
+  <path d="M 33.6 29.2 C 26.4 28.0 19.4 27.8 13.6 28.8 C 17.6 33.2 23.8 36.0 30.8 36.4 C 32.4 34.1 33.4 31.7 33.6 29.2 Z" fill="url(#fxm-wing-sec)"/>
+  <path d="M 34.6 26.8 C 26.2 20.6 17.2 17.3 8.2 17.0 C 11.6 24.0 18.4 29.8 28.2 33.1 C 31.2 31.7 33.4 29.5 34.6 26.8 Z" fill="#041014" fill-opacity="0.32" transform="translate(0, 0.9)"/>
+  <path d="M 34.6 26.8 C 26.2 20.6 17.2 17.3 8.2 17.0 C 11.6 24.0 18.4 29.8 28.2 33.1 C 31.2 31.7 33.4 29.5 34.6 26.8 Z" fill="url(#fxm-wing-main)"/>
+  <path d="M 8.7 17.2 C 17.3 17.6 25.9 20.9 34.2 26.7" fill="none" stroke="#CCFBF1" stroke-opacity="0.58" stroke-width="0.65" stroke-linecap="round"/>
+  <circle cx="38.6" cy="22.7" r="1.42" fill="#051318"/>
+  <circle cx="38.6" cy="22.7" r="1.64" fill="none" stroke="#CCFBF1" stroke-opacity="0.38" stroke-width="0.35"/>
+  <circle cx="39.05" cy="22.3" r="0.52" fill="#FFFFFF"/>
+</svg>
