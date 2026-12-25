@@ -312,8 +312,8 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         urlLabel?.stringValue = loaded
         copyButton?.isEnabled = true
         openButton?.isEnabled = true
-        let hasMemo = !currentMemo.isEmpty || loaded.contains("/memos/")
-        resolveButton?.isEnabled = hasMemo
+        // EdgeEver SPA keeps window.location at "/"; the bridge scans the notebook when no /memos/<id> is in the URL.
+        resolveButton?.isEnabled = true
     }
 
     private func findFluxibriMainWindow() -> NSWindow? {
@@ -445,7 +445,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
         let resolveBtn = NSButton(title: "Kommentare", target: self, action: #selector(resolveAction))
         resolveBtn.bezelStyle = .rounded
-        resolveBtn.toolTip = "Offene @fluxibri-Kommentare abarbeiten (⌘⇧R)"
+        resolveBtn.toolTip = "Offene @fluxibri-Kommentare im Workspace abarbeiten (⌘⇧R)"
         resolveBtn.contentTintColor = NSColor(calibratedRed: 0.9, green: 0.24, blue: 0.56, alpha: 1.0)
         resolveBtn.keyEquivalent = "r"
         resolveBtn.keyEquivalentModifierMask = [.command, .shift]
@@ -544,7 +544,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         urlLabel?.stringValue = hasWebURL ? url : ""
         copyButton?.isEnabled = hasWebURL
         openButton?.isEnabled = hasWebURL
-        resolveButton?.isEnabled = reachable && (!memo.isEmpty || url.contains("/memos/"))
+        resolveButton?.isEnabled = reachable
         setStatus(status, reload: false)
 
         if reachable, let target = isAllowedWebURL(url) {

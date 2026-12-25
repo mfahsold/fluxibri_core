@@ -118,8 +118,6 @@ pub fn resolve_note(url: String, memo_id: String) -> Result<Value, String> {
     } else if !url_flag.is_empty() {
         args.push("--url");
         args.push(url_flag);
-    } else {
-        return Err("No memo ID or URL available.".to_owned());
     }
     run_bridge(&args)
 }

@@ -521,5 +521,30 @@ class EdgeEverBridgeTest(unittest.TestCase):
             self.assertIn("Mein Raum", note)
             self.assertIn("3D-Modelle", note)
 
+
+    def test_process_notebook_comments_scans_all_notes(self):
+        from fluxibri.edgeever_bridge import process_notebook_comments
+
+        transport = FakeMcpTransport([
+            {"jsonrpc": "2.0", "id": 1, "result": {}},
+            {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"notebooks": [{"id": "nb-1", "name": "Fluxibri Workspace"}]}}},
+            {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memos": [{"id": "m-empty"}, {"id": "m-todo"}]}}},
+            {"jsonrpc": "2.0", "id": 4, "result": {"structuredContent": {"memo": {"id": "m-empty", "revision": 0, "contentMarkdown": "Normaler Text"}}}},
+            {"jsonrpc": "2.0", "id": 5, "result": {"structuredContent": {"memo": {"id": "m-todo", "revision": 6, "contentMarkdown": "- [ ] @fluxibri schweden route planen"}}}},
+            {"jsonrpc": "2.0", "id": 6, "result": {"structuredContent": {"memo": {"id": "m-todo", "revision": 6, "contentMarkdown": "- [ ] @fluxibri schweden route planen"}}}},
+            {"jsonrpc": "2.0", "id": 7, "result": {"structuredContent": {"memo": {"id": "m-todo", "revision": 7}}}},
+        ])
+        client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+        res = process_notebook_comments(
+            client,
+            resolver_fn=lambda md, _c: (md + "\nTag 1: Malmö -> Göteborg\n", "Route ergänzt"),
+        )
+        self.assertEqual(res["notes_scanned"], 2)
+        self.assertEqual(res["notes_updated"], 1)
+        self.assertEqual(res["handled"], 1)
+        update_args = transport.calls[6][1]["params"]["arguments"]
+        self.assertEqual(update_args["expectedRevision"], 6)
+        self.assertIn("[x] @fluxibri: schweden route planen — Route ergänzt", update_args["contentMarkdown"])
+
 if __name__ == "__main__":
     unittest.main()

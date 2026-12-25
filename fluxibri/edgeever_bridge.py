@@ -733,6 +733,43 @@ def process_note_comments(
     }
 
 
+def process_notebook_comments(
+    client: EdgeEverClient,
+    *,
+    resolver_fn: Callable[[str, NoteComment], Tuple[str, str]],
+    max_comments_per_note: int = 5,
+    limit: int = 50,
+) -> Dict[str, Any]:
+    """Scan all notes in the configured EdgeEver notebook and resolve open ``@fluxibri`` markers."""
+    notebook_id = client.find_notebook_id()
+    memos = client.list_memos(notebook_id=notebook_id, limit=limit)
+    notes_updated = 0
+    total_handled = 0
+    updated: List[Dict[str, Any]] = []
+    for summary in memos:
+        mid = str(summary.get("id") or "").strip()
+        if not mid:
+            continue
+        memo = client.get_memo(mid)
+        if not parse_fluxibri_comments(memo_content(memo)):
+            continue
+        res = process_note_comments(
+            client, mid, resolver_fn=resolver_fn, max_comments=max_comments_per_note,
+        )
+        handled = int(res.get("handled") or 0)
+        if handled > 0:
+            notes_updated += 1
+            total_handled += handled
+            updated.append(res)
+    return {
+        "notebook": client.config.notebook,
+        "notes_scanned": len(memos),
+        "notes_updated": notes_updated,
+        "handled": total_handled,
+        "updated": updated,
+    }
+
+
 def _extract_memo_id(url: str) -> str:
     """Extract memo ID from an EdgeEver ``/memos/<id>`` URL."""
     parsed = urllib.parse.urlsplit(str(url or "").strip())
@@ -1146,20 +1183,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(json.dumps({"ok": False, "error": "EdgeEver is not configured (~/.fluxibri/edgeever.json missing)."}))
         return 1
     memo_id = str(args.memo or "").strip() or _extract_memo_id(args.url)
-    if not memo_id:
-        emit_edgeever_event("edgeever.resolve", ok=False, error_type="missing_memo_id", source="cli")
-        print(json.dumps({"ok": False, "error": "No memo ID provided."}))
-        return 2
     client = EdgeEverClient(cfg)
     t0 = time.monotonic()
     try:
-        result = process_note_comments(
-            client,
-            memo_id,
-            resolver_fn=lambda md, comment: _resolve_comment_via_powergate(
-                md, comment, gate_url=args.gate
-            ),
+        resolver = lambda md, comment: _resolve_comment_via_powergate(
+            md, comment, gate_url=args.gate
         )
+        if memo_id:
+            result = process_note_comments(client, memo_id, resolver_fn=resolver)
+        else:
+            # EdgeEver SPA keeps window.location at "/" — scan the configured notebook.
+            result = process_notebook_comments(client, resolver_fn=resolver)
         emit_edgeever_event(
             "edgeever.resolve",
             ok=True,
