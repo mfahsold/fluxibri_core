@@ -1849,7 +1849,7 @@ class PiVoiceHarnessTests(unittest.TestCase):
                 None, "Vergleiche die Vor- und Nachteile von Fusionskraftwerken.", 0.0)
         self.assertEqual(self.server.pi_session.options,
                          {"required_tier": "large", "tool_budget": 2,
-                          "denied_tools": ("document_export", "dossier_settings", "memory_save", "memory_search", "note_write", "power_status", "system_status"),
+                          "denied_tools": ("document_export", "dossier_settings", "memory_save", "memory_search", "note_write", "power_status", "system_status", "workspace_list", "workspace_read", "workspace_write"),
                           "turn_instructions": mock.ANY})
 
     def test_managed_voice_denies_unsolicited_tool_writes_at_execution(self):

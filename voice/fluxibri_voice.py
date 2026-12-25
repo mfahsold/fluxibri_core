@@ -636,6 +636,13 @@ class ChainServer(ToolIntent):
         if key not in self._prompt_cache:
             prompt = compose_voice_system_prompt(
                 os.environ.get("CHAIN_PERSONA"), include_pi_guard=key)
+            try:
+                from fluxibri.edgeever_bridge import workspace_system_note
+                ws_note = workspace_system_note()
+            except Exception:
+                ws_note = ""
+            if ws_note:
+                prompt += "\n\n" + ws_note
             if self._inherited_context:
                 prompt += "\n\n" + model_text("conversation.grounding") + "\n" + self._inherited_context
             self._prompt_cache[key] = prompt

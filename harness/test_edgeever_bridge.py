@@ -448,5 +448,78 @@ class EdgeEverBridgeTest(unittest.TestCase):
         table_args = transport.calls[4][1]["params"]["arguments"]
         self.assertNotIn("trackHistory", table_args)
 
+
+    def test_tolerant_fluxibri_comments_and_code_fence_guard(self):
+        md = (
+            "# Notiz\n"
+            "- [ ] @fluxibri: bitte kürzen\n"
+            "@fluxibri test\n"
+            "- [x] @fluxibri: schon erledigt\n"
+            "```markdown\n"
+            "@fluxibri im codeblock ignorieren\n"
+            "```\n"
+            "Normaler Text erwähnt @fluxibri mitten im Satz.\n"
+        )
+        found = parse_fluxibri_comments(md)
+        self.assertEqual([c.instruction for c in found], ["bitte kürzen", "test"])
+        updated = resolve_fluxibri_comment(md, found[1], resolution="geprüft")
+        self.assertIn("[x] @fluxibri: test — geprüft", updated)
+        self.assertIn("@fluxibri im codeblock ignorieren", updated)
+
+    def test_export_image_and_model3d_uploads(self):
+        from fluxibri.edgeever_bridge import export_image_to_edgeever, export_model3d_to_edgeever
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "ee.jsonl"
+            transport = FakeMcpTransport([
+                {"jsonrpc": "2.0", "id": 1, "result": {}},
+                {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"notebooks": [{"id": "nb-1", "name": "Fluxibri Workspace"}]}}},
+                {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memo": {"id": "m-img", "title": "Sonne", "revision": 0}}}},
+                {"jsonrpc": "2.0", "id": 4, "result": {"structuredContent": {"resource": {"id": "res-1"}}}},
+                {"jsonrpc": "2.0", "id": 5, "result": {"structuredContent": {"memo": {"id": "m-3d", "title": "3D: Halter", "revision": 0}}}},
+                {"jsonrpc": "2.0", "id": 6, "result": {"structuredContent": {"resource": {"id": "res-2"}}}},
+                {"jsonrpc": "2.0", "id": 7, "result": {"structuredContent": {"resource": {"id": "res-3"}}}},
+                {"jsonrpc": "2.0", "id": 8, "result": {"structuredContent": {"resource": {"id": "res-4"}}}},
+            ])
+            client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+            with mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER_LOG": str(log)}):
+                img_meta = export_image_to_edgeever(
+                    "Sonne", b"\x89PNGfake", prompt="Haus bei Sonnenuntergang", client=client,
+                )
+            self.assertEqual(img_meta["memo_id"], "m-img")
+            self.assertEqual(transport.calls[3][1]["params"]["name"], "upload_memo_image")
+            self.assertEqual(transport.calls[3][1]["params"]["arguments"]["memoId"], "m-img")
+
+            task_dir = Path(tmp) / "task1"
+            asset_dir = task_dir / "asset"
+            asset_dir.mkdir(parents=True)
+            (asset_dir / "preview.png").write_bytes(b"\x89PNGpreview")
+            (asset_dir / "model.glb").write_bytes(b"glTFfake")
+            (task_dir / "source.py").write_text("print('cube')\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER_LOG": str(log)}):
+                m3d_meta = export_model3d_to_edgeever(
+                    {"id": "t-3d", "prompt": "Halter für Kabel", "model": "qwen"},
+                    asset_dir,
+                    client=client,
+                )
+            self.assertEqual(m3d_meta["memo_id"], "m-3d")
+            called_tools = [c[1]["params"]["name"] for c in transport.calls[4:]]
+            self.assertEqual(
+                called_tools,
+                ["create_memo", "upload_memo_image", "upload_memo_attachment", "upload_memo_attachment"],
+            )
+
+    def test_workspace_system_note_and_compose_disable_demo_seed(self):
+        from fluxibri.edgeever_bridge import workspace_system_note
+
+        compose = Path("deploy/optional/edgeever/compose.yaml").read_text(encoding="utf-8")
+        self.assertIn("EDGE_EVER_LOCAL_DEMO_SEED", compose)
+        with mock.patch("fluxibri.edgeever_bridge.load_edgeever_config", return_value=None):
+            self.assertEqual(workspace_system_note(), "")
+        with mock.patch("fluxibri.edgeever_bridge.load_edgeever_config", return_value=EdgeEverConfig("http://127.0.0.1:8787", "tok", notebook="Mein Raum")):
+            note = workspace_system_note()
+            self.assertIn("Mein Raum", note)
+            self.assertIn("3D-Modelle", note)
+
 if __name__ == "__main__":
     unittest.main()

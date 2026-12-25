@@ -249,6 +249,29 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return service.images.cancel(params.get("id"))
         if method == "image.result":
             return service.images.result(params.get("id"))
+        if method == "workspace.export_image":
+            import base64
+            from .edgeever_bridge import MAX_UPLOAD_BYTES, export_image_to_edgeever
+
+            raw_b64 = params.get("data_base64")
+            if not isinstance(raw_b64, str) or not raw_b64.strip():
+                raise ApiError("bad_request", "data_base64 is required.")
+            if len(raw_b64) > (MAX_UPLOAD_BYTES * 4 // 3) + 16:
+                raise ApiError("bad_request", "Image exceeds EdgeEver upload size limit.")
+            try:
+                data = base64.b64decode(raw_b64, validate=True)
+            except ValueError as error:
+                raise ApiError("bad_request", "Invalid base64 image payload.") from error
+            meta = export_image_to_edgeever(
+                str(params.get("title") or "Fluxibri Bild"),
+                data,
+                mime_type=str(params.get("mime_type") or "image/png"),
+                prompt=str(params.get("prompt") or ""),
+                filename=str(params.get("filename") or "fluxibri-image.png"),
+            )
+            if meta is None:
+                raise ApiError("workspace_unavailable", "EdgeEver workspace is not configured or unreachable.")
+            return meta
         if method == "map.scene":
             from .maps import MapError
 

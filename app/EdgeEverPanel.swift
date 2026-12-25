@@ -220,7 +220,101 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
     private var currentURL: String = ""
     private var currentMemo: String = ""
     private var hasDockedOnce: Bool = false
+    private var urlObservation: NSKeyValueObservation?
+    private var appearanceObserver: NSObjectProtocol?
     private var callback: WorkspaceResolveCallback?
+
+    private func systemPrefersDark() -> Bool {
+        let name = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua])
+        return name == .darkAqua
+    }
+
+    private func fluxibriThemeScript(isDark: Bool) -> String {
+        let darkFlag = isDark ? "true" : "false"
+        return """
+        (function() {
+          window.__fluxibriApplyTheme = function(dark) {
+            try {
+              var root = document.documentElement;
+              if (!root) return;
+              root.lang = "en-US";
+              root.classList.toggle("dark", Boolean(dark));
+              root.style.colorScheme = dark ? "dark" : "light";
+              var id = "fluxibri-edgeever-theme";
+              var style = document.getElementById(id);
+              if (!style) {
+                style = document.createElement("style");
+                style.id = id;
+                (document.head || root).appendChild(style);
+              }
+              style.textContent = [
+                ":root {",
+                "  --background: 210 20% 97% !important;",
+                "  --foreground: 215 24% 12% !important;",
+                "  --card: 0 0% 100% !important;",
+                "  --card-foreground: 215 24% 12% !important;",
+                "  --muted-foreground: 215 16% 36% !important;",
+                "  --border: 214 20% 82% !important;",
+                "  --brand-green: #0d9668 !important;",
+                "  --brand-green-hover: #0a7a55 !important;",
+                "  --brand-green-text: #065f46 !important;",
+                "  --workspace-canvas: #f2f5f8 !important;",
+                "  --workspace-sidebar: #e9eef3 !important;",
+                "  --workspace-memo-list: #f7f9fb !important;",
+                "  --workspace-editor: #ffffff !important;",
+                "  --workspace-divider: #d3dbe4 !important;",
+                "  --workspace-memo-divider: #dde4ec !important;",
+                "  --workspace-selection: #d5e6df !important;",
+                "}",
+                "html.dark {",
+                "  --background: 216 20% 8% !important;",
+                "  --foreground: 210 22% 94% !important;",
+                "  --card: 216 18% 12% !important;",
+                "  --card-foreground: 210 22% 94% !important;",
+                "  --muted: 216 16% 17% !important;",
+                "  --muted-foreground: 212 16% 74% !important;",
+                "  --accent: 216 16% 19% !important;",
+                "  --accent-foreground: 210 22% 96% !important;",
+                "  --border: 215 16% 26% !important;",
+                "  --input: 215 16% 26% !important;",
+                "  --brand-green: #18b981 !important;",
+                "  --brand-green-hover: #149e6e !important;",
+                "  --brand-green-text: #5eead4 !important;",
+                "  --workspace-canvas: #0f1216 !important;",
+                "  --workspace-sidebar: #141920 !important;",
+                "  --workspace-memo-list: #181e26 !important;",
+                "  --workspace-editor: #12171e !important;",
+                "  --workspace-divider: #27303b !important;",
+                "  --workspace-memo-divider: #222a34 !important;",
+                "  --workspace-selection: #1a3a31 !important;",
+                "}",
+                "html, body { -webkit-font-smoothing: antialiased; }",
+                "@media (max-width: 960px) { body { font-size: 13.5px; } }"
+              ].join("\n");
+            } catch (e) {}
+          };
+          window.__fluxibriApplyTheme(\(darkFlag));
+        })();
+        """
+    }
+
+    private func syncWebViewTheme() {
+        let flag = systemPrefersDark() ? "true" : "false"
+        webView?.evaluateJavaScript(
+            "if (window.__fluxibriApplyTheme) window.__fluxibriApplyTheme(\(flag));",
+            completionHandler: nil
+        )
+    }
+
+    private func syncObservedURL(_ candidate: URL?) {
+        guard let loaded = candidate?.absoluteString, isAllowedWebURL(loaded) != nil else { return }
+        currentURL = loaded
+        urlLabel?.stringValue = loaded
+        copyButton?.isEnabled = true
+        openButton?.isEnabled = true
+        let hasMemo = !currentMemo.isEmpty || loaded.contains("/memos/")
+        resolveButton?.isEnabled = hasMemo
+    }
 
     private func findFluxibriMainWindow() -> NSWindow? {
         return NSApp.windows.first { candidate in
@@ -366,11 +460,31 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
+        let themeScript = WKUserScript(
+            source: fluxibriThemeScript(isDark: systemPrefersDark()),
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true
+        )
+        config.userContentController.addUserScript(themeScript)
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(web)
         self.webView = web
+        self.urlObservation = web.observe(\.url, options: [.new]) { [weak self] view, _ in
+            DispatchQueue.main.async {
+                self?.syncObservedURL(view.url)
+            }
+        }
+        self.appearanceObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.syncWebViewTheme()
+            }
+        }
 
         NSLayoutConstraint.activate([
             toolbar.topAnchor.constraint(equalTo: content.topAnchor),
@@ -534,12 +648,8 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        if let loaded = webView.url?.absoluteString, isAllowedWebURL(loaded) != nil {
-            currentURL = loaded
-            urlLabel?.stringValue = loaded
-            let hasMemo = !currentMemo.isEmpty || loaded.contains("/memos/")
-            resolveButton?.isEnabled = hasMemo
-        }
+        syncObservedURL(webView.url)
+        syncWebViewTheme()
     }
 }
 

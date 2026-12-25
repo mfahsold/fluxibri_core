@@ -694,20 +694,10 @@ _TOOL_PROGRESS_KEYS = {
 def _workspace_system_note() -> str:
     """Tell the model truthfully when the optional EdgeEver workspace is connected."""
     try:
-        from fluxibri.edgeever_bridge import load_edgeever_config
-        cfg = load_edgeever_config()
+        from fluxibri.edgeever_bridge import workspace_system_note
+        return workspace_system_note()
     except Exception:
         return ""
-    if cfg is None:
-        return ""
-    return (
-        f"EdgeEver-Workspace ist lokal über MCP verbunden (Notizbuch: '{cfg.notebook}'). "
-        "Fluxibri arbeitet direkt mit EdgeEver zusammen: Über workspace_list, workspace_read und workspace_write "
-        "lassen sich Notizen suchen, lesen, anlegen und revisionssicher aktualisieren. "
-        "Große Solar-Burst-Recherchen werden automatisch ins Notizbuch exportiert, und offene "
-        "`[ ] @fluxibri:`-Kommentare lassen sich im Workspace-Fenster über den Button `Kommentare` abarbeiten. "
-        "Behaupte niemals, Fluxibri könne nicht mit EdgeEver zusammenarbeiten."
-    )
 
 
 def _maybe_run_burst_swarm(arguments, question, prompt, plan, sources, system_prompt, *,

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import base64
 import json
 import os
 from pathlib import Path
@@ -32,10 +33,14 @@ DEFAULT_LOGIN_PATH = Path.home() / ".fluxibri" / "edgeever.login.json"
 DEFAULT_LOGIN_USER = "admin"
 KEYCHAIN_SERVICE = "fluxibri-edgeever"
 DEFAULT_TIMEOUT_S = 15.0
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+_IMAGE_MIME_TYPES = {
+    "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml",
+}
 
 _KEYCHAIN_ACCT_RE = re.compile(r'"acct"<blob>="([^"]*)"')
 _COMMENT_RE = re.compile(
-    r"^(?P<indent>[ \t]*)(?P<bullet>[-*]\s+)?\[\s\]\s*@fluxibri\s*:\s*(?P<text>.+?)\s*$",
+    r"^(?P<indent>[ \t]*)(?P<bullet>[-*]\s+)?(?:\[\s\]\s*)?@fluxibri(?:\s*:\s*|\s+)(?P<text>.+?)\s*$",
     re.IGNORECASE,
 )
 
@@ -315,9 +320,15 @@ def load_edgeever_config(path: Optional[Path] = None) -> Optional[EdgeEverConfig
 
 
 def parse_fluxibri_comments(markdown: str) -> List[NoteComment]:
-    """Find open ``[ ] @fluxibri: ...`` comment items inside a Markdown note."""
+    """Find open ``[ ] @fluxibri: ...`` or standalone ``@fluxibri ...`` comment lines."""
     comments: List[NoteComment] = []
+    in_fence = False
     for idx, line in enumerate(str(markdown or "").splitlines()):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
         match = _COMMENT_RE.match(line)
         if not match:
             continue
@@ -634,6 +645,53 @@ class EdgeEverClient:
             return data["memo"]
         return data if isinstance(data, dict) else {}
 
+    def upload_image(
+        self,
+        memo_id: str,
+        data: bytes,
+        *,
+        filename: str = "image.png",
+        mime_type: str = "image/png",
+        alt: str = "",
+    ) -> Dict[str, Any]:
+        if not data or len(data) > MAX_UPLOAD_BYTES:
+            raise EdgeEverError(f"image size out of bounds (1..{MAX_UPLOAD_BYTES} bytes)")
+        clean_mime = str(mime_type or "image/png").strip().lower()
+        if clean_mime not in _IMAGE_MIME_TYPES:
+            raise EdgeEverError(f"unsupported image mime type: {clean_mime}")
+        args: Dict[str, Any] = {
+            "memoId": str(memo_id),
+            "filename": str(filename or "image.png")[:120],
+            "mimeType": clean_mime,
+            "dataBase64": base64.b64encode(data).decode("ascii"),
+        }
+        if alt:
+            args["alt"] = str(alt)[:200]
+        res = self.call_tool("upload_memo_image", args)
+        return res if isinstance(res, dict) else {}
+
+    def upload_attachment(
+        self,
+        memo_id: str,
+        data: bytes,
+        *,
+        filename: str,
+        mime_type: str = "application/octet-stream",
+        label: str = "",
+    ) -> Dict[str, Any]:
+        if not data or len(data) > MAX_UPLOAD_BYTES:
+            raise EdgeEverError(f"attachment size out of bounds (1..{MAX_UPLOAD_BYTES} bytes)")
+        args: Dict[str, Any] = {
+            "memoId": str(memo_id),
+            "filename": str(filename or "attachment.bin")[:120],
+            "mimeType": str(mime_type or "application/octet-stream").strip()[:100],
+            "dataBase64": base64.b64encode(data).decode("ascii"),
+        }
+        if label:
+            args["label"] = str(label)[:200]
+        res = self.call_tool("upload_memo_attachment", args)
+        return res if isinstance(res, dict) else {}
+
     def open_table_row_memo(self, memo_id: str, record_id: str) -> Dict[str, Any]:
         data = self.call_tool(
             "open_table_row_memo",
@@ -738,6 +796,162 @@ def export_markdown_to_edgeever(
             "id": memo_id,
             "memo_id": memo_id,
             "title": str(memo.get("title") or clean_title),
+            "url": active.note_url(memo_id),
+            "notebook": active.config.notebook,
+            "revision": int(memo.get("revision") or 1),
+        }
+    except (EdgeEverError, OSError, ValueError) as error:
+        emit_edgeever_event(
+            "edgeever.export",
+            ok=False,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            error_type=_classify_error(error),
+            source=source,
+        )
+        return None
+
+
+def workspace_system_note() -> str:
+    """Shared system awareness note for Ask and Voice when EdgeEver is connected."""
+    cfg = load_edgeever_config()
+    if cfg is None:
+        return ""
+    return (
+        f"EdgeEver-Workspace ist lokal über MCP verbunden (Notizbuch: '{cfg.notebook}'). "
+        "Fluxibri arbeitet direkt mit EdgeEver zusammen: Über workspace_list, workspace_read und workspace_write "
+        "lassen sich Notizen suchen, lesen, anlegen und revisionssicher aktualisieren. "
+        "Große Solar-Burst-Recherchen, Dossiers und 3D-Modelle werden automatisch ins Notizbuch gespiegelt, "
+        "und offene `@fluxibri`-Kommentare lassen sich im Workspace-Fenster über den Button `Kommentare` abarbeiten. "
+        "Behaupte niemals, Fluxibri könne nicht mit EdgeEver zusammenarbeiten."
+    )
+
+
+def export_image_to_edgeever(
+    title: str,
+    image_bytes: bytes,
+    *,
+    mime_type: str = "image/png",
+    prompt: str = "",
+    filename: str = "fluxibri-image.png",
+    tags: Sequence[str] = ("fluxibri", "image"),
+    client: Optional[EdgeEverClient] = None,
+    source: str = "image",
+) -> Optional[Dict[str, Any]]:
+    """Create an EdgeEver note and attach a generated image (fail-safe)."""
+    active = client if client is not None else EdgeEverClient.from_env()
+    if active is None or not image_bytes:
+        return None
+    t0 = time.monotonic()
+    try:
+        notebook_id = active.find_notebook_id()
+        clean_title = str(title or "").strip()[:200] or "Fluxibri Bild"
+        body_lines = [f"# {clean_title}"]
+        if prompt:
+            body_lines.extend(["", f"**Prompt:** {str(prompt).strip()[:1000]}"])
+        memo = active.create_memo(
+            clean_title,
+            "\n".join(body_lines) + "\n",
+            notebook_id=notebook_id,
+            tags=list(tags),
+        )
+        memo_id = str(memo.get("id") or "")
+        if memo_id:
+            active.upload_image(
+                memo_id,
+                image_bytes,
+                filename=filename,
+                mime_type=mime_type,
+                alt=clean_title,
+            )
+        emit_edgeever_event(
+            "edgeever.export",
+            ok=True,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            source=source,
+        )
+        return {
+            "id": memo_id,
+            "memo_id": memo_id,
+            "title": str(memo.get("title") or clean_title),
+            "url": active.note_url(memo_id),
+            "notebook": active.config.notebook,
+            "revision": int(memo.get("revision") or 1),
+        }
+    except (EdgeEverError, OSError, ValueError) as error:
+        emit_edgeever_event(
+            "edgeever.export",
+            ok=False,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            error_type=_classify_error(error),
+            source=source,
+        )
+        return None
+
+
+def export_model3d_to_edgeever(
+    task: Dict[str, Any],
+    asset_dir: Path,
+    *,
+    client: Optional[EdgeEverClient] = None,
+    source: str = "model3d",
+) -> Optional[Dict[str, Any]]:
+    """Mirror a finished 3D design (spec, preview image, GLB/source) into EdgeEver (fail-safe)."""
+    active = client if client is not None else EdgeEverClient.from_env()
+    if active is None:
+        return None
+    t0 = time.monotonic()
+    try:
+        prompt = str(task.get("prompt") or "").strip()
+        task_id = str(task.get("id") or "model3d")
+        title = (f"3D: {prompt[:70]}" if prompt else f"3D: {task_id}").strip()
+        model_name = str(task.get("model") or "").strip()
+        lines = [
+            f"# {title}",
+            "",
+            f"- **Task-ID:** `{task_id}`",
+        ]
+        if model_name:
+            lines.append(f"- **Modell:** `{model_name}`")
+        if prompt:
+            lines.extend(["", "## Beschreibung", prompt[:2000]])
+        notebook_id = active.find_notebook_id()
+        memo = active.create_memo(
+            title,
+            "\n".join(lines) + "\n",
+            notebook_id=notebook_id,
+            tags=("fluxibri", "3d"),
+        )
+        memo_id = str(memo.get("id") or "")
+        if memo_id:
+            asset = Path(asset_dir)
+            preview_path = asset / "preview.png"
+            if preview_path.is_file() and preview_path.stat().st_size <= MAX_UPLOAD_BYTES:
+                active.upload_image(
+                    memo_id, preview_path.read_bytes(),
+                    filename="preview.png", mime_type="image/png", alt=title,
+                )
+            glb_path = asset / "model.glb"
+            if glb_path.is_file() and glb_path.stat().st_size <= MAX_UPLOAD_BYTES:
+                active.upload_attachment(
+                    memo_id, glb_path.read_bytes(),
+                    filename="model.glb", mime_type="model/gltf-binary", label="3D-Modell (GLB)",
+                )
+            source_path = asset.parent / "source.py"
+            if source_path.is_file() and source_path.stat().st_size <= 256 * 1024:
+                active.upload_attachment(
+                    memo_id, source_path.read_bytes(),
+                    filename="source.py", mime_type="text/x-python", label="CAD-Quelle (Python)",
+                )
+        emit_edgeever_event(
+            "edgeever.export",
+            ok=True,
+            duration_ms=(time.monotonic() - t0) * 1000.0,
+            source=source,
+        )
+        return {
+            "id": memo_id,
+            "memo_id": memo_id,
+            "title": str(memo.get("title") or title),
             "url": active.note_url(memo_id),
             "notebook": active.config.notebook,
             "revision": int(memo.get("revision") or 1),

@@ -19,6 +19,7 @@ services:
     environment:
       EDGE_EVER_AUTH_PASSWORD: "${EDGE_EVER_AUTH_PASSWORD:?Set EDGE_EVER_AUTH_PASSWORD in .env}"
       EDGE_EVER_DATA_DIR: "/data"
+      EDGE_EVER_LOCAL_DEMO_SEED: "${EDGE_EVER_LOCAL_DEMO_SEED:-false}"
     volumes:
       - edgeever_data:/data
     logging:

@@ -315,10 +315,20 @@ def build_model3d_pipeline(runner):
     def step_publish(ctx):
         task = ctx["task"]
         output = ctx["output"]
-        runner.tasks.advance(
-            task["id"], task["attempt"], "finished",
-            publish=lambda directory: output.rename(directory / "asset"),
-        )
+        published_asset = []
+
+        def _move(directory):
+            target = directory / "asset"
+            output.rename(target)
+            published_asset.append(target)
+
+        runner.tasks.advance(task["id"], task["attempt"], "finished", publish=_move)
+        if published_asset:
+            try:
+                from fluxibri.edgeever_bridge import export_model3d_to_edgeever
+                export_model3d_to_edgeever(task, published_asset[0])
+            except Exception:
+                pass
         return ctx
 
     return Pipeline("model3d", [
