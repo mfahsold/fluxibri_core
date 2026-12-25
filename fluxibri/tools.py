@@ -1544,6 +1544,107 @@ class FluxibriToolbox:
                     f"- Abschnitte: max. {cfg['max_sections']} (Abschnittsziel: {section_label}, {cfg['words_per_page']} Wörter/Seite)"
                     f"{fleet_note}"
                 )
+            if name in ("workspace_list", "workspace_read", "workspace_write"):
+                from .edgeever_bridge import (
+                    EdgeEverClient,
+                    EdgeEverError,
+                    _classify_error,
+                    emit_edgeever_event,
+                    parse_fluxibri_comments,
+                )
+
+                client = EdgeEverClient.from_env()
+                if client is None:
+                    return wrap_tool_error("EdgeEver-Workspace ist nicht konfiguriert.")
+                t0 = time.monotonic()
+                try:
+                    if name == "workspace_list":
+                        query = str(args.get("query") or "").strip()
+                        limit = max(1, min(int(args.get("limit") or 15), 30))
+                        notebook_id = client.find_notebook_id()
+                        memos = client.list_memos(query=query, notebook_id=notebook_id, limit=limit)
+                        emit_edgeever_event(
+                            "edgeever.list", ok=True,
+                            duration_ms=(time.monotonic() - t0) * 1000.0, source="ask_tool",
+                        )
+                        if not memos:
+                            return f"Keine Notizen im EdgeEver-Notizbuch '{client.config.notebook}' gefunden."
+                        lines = [f"EdgeEver-Notizbuch '{client.config.notebook}' ({len(memos)} Treffer):"]
+                        for m in memos:
+                            mid = str(m.get("id") or "")
+                            title = str(m.get("title") or "(ohne Titel)").replace("\n", " ").strip()[:100]
+                            rev = m.get("revision")
+                            rev_txt = f" · Rev {rev}" if rev is not None else ""
+                            lines.append(f"- {mid}: {title}{rev_txt}")
+                        return "\n".join(lines)
+                    if name == "workspace_read":
+                        memo_id = str(args.get("memo_id") or "").strip()
+                        if not memo_id:
+                            return wrap_tool_error("memo_id fehlt.")
+                        memo = client.get_memo(memo_id)
+                        content = str(memo.get("content") or "")
+                        rev = int(memo.get("revision") or 0)
+                        title = str(memo.get("title") or "(ohne Titel)")
+                        comments = parse_fluxibri_comments(content)
+                        emit_edgeever_event(
+                            "edgeever.read", ok=True,
+                            duration_ms=(time.monotonic() - t0) * 1000.0, source="ask_tool",
+                        )
+                        comment_hint = (
+                            f"\nOffene @fluxibri-Kommentare: {len(comments)}"
+                            if comments else "\nOffene @fluxibri-Kommentare: 0"
+                        )
+                        return (
+                            f"Notiz {memo_id}: {title} (Rev {rev}){comment_hint}\n"
+                            f"URL: {client.note_url(memo_id)}\n\n{content[:6000]}"
+                        )
+                    # workspace_write
+                    memo_id = str(args.get("memo_id") or "").strip()
+                    content = str(args.get("content") or "")
+                    title = str(args.get("title") or "").strip()
+                    if not content.strip():
+                        return wrap_tool_error("content fehlt.")
+                    if memo_id:
+                        expected_rev = args.get("expected_revision")
+                        if expected_rev is None:
+                            current = client.get_memo(memo_id)
+                            expected_rev = int(current.get("revision") or 0)
+                        saved = client.update_memo(
+                            memo_id, content,
+                            expected_revision=int(expected_rev),
+                            title=title or None,
+                        )
+                        saved_id = str(saved.get("id") or memo_id)
+                        rev = int(saved.get("revision") or int(expected_rev) + 1)
+                        emit_edgeever_event(
+                            "edgeever.export", ok=True,
+                            duration_ms=(time.monotonic() - t0) * 1000.0, source="ask_tool_update",
+                        )
+                        return f"EdgeEver-Notiz aktualisiert: {saved_id} (Rev {rev}) · {client.note_url(saved_id)}"
+                    notebook_id = client.find_notebook_id()
+                    raw_tags = args.get("tags")
+                    tags = [str(t).strip() for t in raw_tags if str(t).strip()][:8] if isinstance(raw_tags, list) else ["fluxibri"]
+                    saved = client.create_memo(
+                        title or "Fluxibri Notiz",
+                        content,
+                        notebook_id=notebook_id,
+                        tags=tags,
+                    )
+                    saved_id = str(saved.get("id") or "")
+                    rev = int(saved.get("revision") or 1)
+                    emit_edgeever_event(
+                        "edgeever.export", ok=True,
+                        duration_ms=(time.monotonic() - t0) * 1000.0, source="ask_tool_create",
+                    )
+                    return f"EdgeEver-Notiz erstellt: {saved_id} (Rev {rev}) · {client.note_url(saved_id)}"
+                except (EdgeEverError, OSError, ValueError) as error:
+                    ev_map = {"workspace_list": "edgeever.list", "workspace_read": "edgeever.read", "workspace_write": "edgeever.export"}
+                    emit_edgeever_event(
+                        ev_map[name], ok=False,
+                        duration_ms=(time.monotonic() - t0) * 1000.0,
+                        error_type=_classify_error(error), source="ask_tool",
+                    )
+                    return wrap_tool_error(f"EdgeEver-Fehler: {error}")
             return model_text("tools.error.unknown_tool", name=name)
         except Exception as error:
             return wrap_tool_error(repr(error))

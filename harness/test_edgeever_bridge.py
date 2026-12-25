@@ -260,5 +260,45 @@ class EdgeEverBridgeTest(unittest.TestCase):
             self.assertEqual(row["error_type"], "http_403")
             self.assertEqual(row["source"], "burst_swarm")
 
+    def test_workspace_tools_and_task_profile_gating(self):
+        from fluxibri.task_profile import plan_turn, select_tools, workspace_requested, workspace_write_requested
+        from fluxibri.tools import FLUXIBRI_TOOL_NAMES, FluxibriToolbox
+
+        self.assertFalse(workspace_requested("wie wird das wetter morgen"))
+        self.assertTrue(workspace_requested("zeige meine notizen in edge ever"))
+        self.assertFalse(workspace_write_requested("zeige meine notizen in edge ever"))
+        self.assertTrue(workspace_write_requested("erstelle eine notiz im edgeever workspace"))
+
+        unrelated = select_tools("wie wird das wetter morgen", available=FLUXIBRI_TOOL_NAMES)
+        self.assertNotIn("workspace_list", unrelated)
+        self.assertNotIn("workspace_read", unrelated)
+        self.assertNotIn("workspace_write", unrelated)
+
+        read_sel = select_tools("liste alle memos im edgeever workspace", available=FLUXIBRI_TOOL_NAMES)
+        self.assertIn("workspace_list", read_sel)
+        self.assertIn("workspace_read", read_sel)
+        self.assertNotIn("workspace_write", read_sel)
+
+        write_sel = select_tools("erstelle eine notiz im edgeever workspace", available=FLUXIBRI_TOOL_NAMES)
+        self.assertIn("workspace_write", write_sel)
+
+        plan = plan_turn("wie spaet ist es", tools=FLUXIBRI_TOOL_NAMES)
+        self.assertIn("workspace_list", plan.denied_tools)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "ee.jsonl"
+            transport = FakeMcpTransport([
+                {"jsonrpc": "2.0", "id": 1, "result": {}},
+                {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"notebooks": [{"id": "nb-1", "name": "Fluxibri Workspace"}]}}},
+                {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memos": [{"id": "m-7", "title": "Schweden", "revision": 2}]}}},
+            ])
+            fake_client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+            with mock.patch("fluxibri.edgeever_bridge.EdgeEverClient.from_env", return_value=fake_client), \
+                 mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER_LOG": str(log)}):
+                out = FluxibriToolbox().run_tool("workspace_list", {"query": "Schweden"})
+            self.assertIn("m-7: Schweden", out)
+            self.assertIn("Rev 2", out)
+            self.assertIn("edgeever.list", log.read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main()

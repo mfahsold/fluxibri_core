@@ -316,5 +316,83 @@
         }
       }
     }
+  },
+  {
+    "name": "workspace_list",
+    "effect": "local_read",
+    "private_result": true,
+    "preparation": true,
+    "description": "Notizen (Memos) im verbundenen EdgeEver-Workspace auflisten oder per Suchbegriff durchsuchen. Liefert ID, Titel, Revision und Kurzinfo ohne vertrauliche Zugangsdaten.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Optionaler Suchbegriff für search_memos."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "Maximale Trefferanzahl (Standard 15)."
+        }
+      }
+    }
+  },
+  {
+    "name": "workspace_read",
+    "effect": "local_read",
+    "private_result": true,
+    "preparation": true,
+    "description": "Eine einzelne EdgeEver-Notiz anhand ihrer memo_id vollständig inkl. Revision und offener @fluxibri:-Kommentare lesen.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "memo_id": {
+          "type": "string",
+          "description": "ID der EdgeEver-Notiz (aus workspace_list)."
+        }
+      },
+      "required": [
+        "memo_id"
+      ]
+    }
+  },
+  {
+    "name": "workspace_write",
+    "effect": "repeat_safe_write",
+    "private_result": true,
+    "description": "Eine Markdown-Notiz im verbundenen EdgeEver-Workspace anlegen oder (mit memo_id + expected_revision) revisionssicher aktualisieren.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Titel der Notiz."
+        },
+        "content": {
+          "type": "string",
+          "description": "Markdown-Inhalt der Notiz."
+        },
+        "memo_id": {
+          "type": "string",
+          "description": "Optional: bestehende Memo-ID zum Aktualisieren."
+        },
+        "expected_revision": {
+          "type": "integer",
+          "description": "Optional: erwartete Revision beim Aktualisieren."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optionale Tags."
+        }
+      },
+      "required": [
+        "content"
+      ]
+    }
   }
 ]

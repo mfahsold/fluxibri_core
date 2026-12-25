@@ -290,7 +290,7 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
         "conversations": {"count": 0, "by_lifecycle": {}, "turns": []},
         "edgeever": {"events": 0, "exports_ok": 0, "exports_err": 0,
                      "resolves_ok": 0, "resolves_err": 0, "comments_handled": 0,
-                     "status_checks": 0, "status_unreachable": 0, "login_copies": 0,
+                     "reads": 0, "lists": 0, "status_checks": 0, "status_unreachable": 0, "login_copies": 0,
                      "errors": {}, "duration_ms_p50": None},
         "sources": {},
     }
@@ -439,7 +439,7 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
                 ok = row.get("ok") is True
                 ee["events"] += 1
                 dur = _duration(row.get("duration_ms"))
-                if dur is not None and ev in ("edgeever.export", "edgeever.resolve", "edgeever.status"):
+                if dur is not None and ev in ("edgeever.export", "edgeever.resolve", "edgeever.status", "edgeever.read", "edgeever.list"):
                     ee_durations.append(dur)
                 if ev == "edgeever.export":
                     ee["exports_ok" if ok else "exports_err"] += 1
@@ -448,6 +448,10 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
                     handled = _duration(row.get("handled"))
                     if handled is not None:
                         ee["comments_handled"] += int(handled)
+                elif ev == "edgeever.list":
+                    ee["lists"] += 1
+                elif ev == "edgeever.read":
+                    ee["reads"] += 1
                 elif ev == "edgeever.status":
                     ee["status_checks"] += 1
                     if not ok:

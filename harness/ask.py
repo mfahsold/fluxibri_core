@@ -683,8 +683,30 @@ _TOOL_PROGRESS_KEYS = {
     "current_time": "ask.tool_current_time",
     "document_export": "ask.tool_document_export",
     "dossier_settings": "ask.tool_dossier_settings",
+    "workspace_list": "ask.tool_note_list",
+    "workspace_read": "ask.tool_note_read",
+    "workspace_write": "ask.tool_note_write",
     BROWSER_TOOL: "ask.tool_browser",
 }
+
+
+def _workspace_system_note() -> str:
+    """Tell the model truthfully when the optional EdgeEver workspace is connected."""
+    try:
+        from fluxibri.edgeever_bridge import load_edgeever_config
+        cfg = load_edgeever_config()
+    except Exception:
+        return ""
+    if cfg is None:
+        return ""
+    return (
+        f"EdgeEver-Workspace ist lokal über MCP verbunden (Notizbuch: '{cfg.notebook}'). "
+        "Fluxibri arbeitet direkt mit EdgeEver zusammen: Über workspace_list, workspace_read und workspace_write "
+        "lassen sich Notizen suchen, lesen, anlegen und revisionssicher aktualisieren. "
+        "Große Solar-Burst-Recherchen werden automatisch ins Notizbuch exportiert, und offene "
+        "`[ ] @fluxibri:`-Kommentare lassen sich im Workspace-Fenster über den Button `Kommentare` abarbeiten. "
+        "Behaupte niemals, Fluxibri könne nicht mit EdgeEver zusammenarbeiten."
+    )
 
 
 def _maybe_run_burst_swarm(arguments, question, prompt, plan, sources, system_prompt, *,
@@ -780,6 +802,9 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     append_note = not work and note_append_requested(intent_text(task))
     prompt = work_prompt(work) if resuming else question
     system_prompt = ask_system_prompt()
+    _ws_note = _workspace_system_note()
+    if _ws_note:
+        system_prompt += "\n\n" + _ws_note
     if "memory_search" in plan.tools and not arguments.memory_only:
         system_prompt += "\n\n" + model_text("memory.grounding")
     def _turn_is_private(item) -> bool:

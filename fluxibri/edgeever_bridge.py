@@ -542,6 +542,34 @@ class EdgeEverClient:
             return data["memo"]
         return data if isinstance(data, dict) else {"result": data}
 
+    def list_memos(
+        self,
+        *,
+        query: str = "",
+        notebook_id: str = "",
+        limit: int = 15,
+    ) -> List[Dict[str, Any]]:
+        safe_limit = max(1, min(int(limit or 15), 50))
+        cleaned_query = str(query or "").strip()
+        if cleaned_query:
+            args: Dict[str, Any] = {"query": cleaned_query, "limit": safe_limit}
+            if notebook_id:
+                args["notebookId"] = notebook_id
+            data = self.call_tool("search_memos", args)
+        else:
+            args = {"limit": safe_limit}
+            if notebook_id:
+                args["notebookId"] = notebook_id
+            data = self.call_tool("list_memos", args)
+        if isinstance(data, list):
+            return [item for item in data if isinstance(item, dict)]
+        if isinstance(data, dict):
+            for key in ("memos", "items", "results", "data"):
+                items = data.get(key)
+                if isinstance(items, list):
+                    return [item for item in items if isinstance(item, dict)]
+        return []
+
     def get_memo(self, memo_id: str) -> Dict[str, Any]:
         data = self.call_tool("get_memo", {"memoId": str(memo_id)})
         if isinstance(data, dict) and isinstance(data.get("memo"), dict):

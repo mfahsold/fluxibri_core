@@ -915,6 +915,22 @@ _SYSTEM_BARE = re.compile(
     r"laeuft alles(?: rund)?|alles (?:ok|okay|gut))[?.! ]*$")
 
 
+_WORKSPACE_MENTION = re.compile(
+    r"\b(?:edge\s*ever|edgeever|workspace|arbeitsbereich|notizbuch|notizbuecher|memos?)\b"
+)
+_WORKSPACE_WRITE = re.compile(
+    r"\b(?:erstell\w*|anleg\w*|schreib\w*|speicher\w*|aktualisier\w*|bearbeit\w*|ergaenz\w*|aender\w*|notier\w*|leg\w*\s+an|exportier\w*)\b"
+)
+
+
+def workspace_requested(folded: str) -> bool:
+    return bool(_WORKSPACE_MENTION.search(folded or ""))
+
+
+def workspace_write_requested(folded: str) -> bool:
+    return workspace_requested(folded) and bool(_WORKSPACE_WRITE.search(folded or "")) and not prohibits_writes(folded or "")
+
+
 def system_status_requested(folded: str) -> bool:
     """Recognize a request for a plain overview of devices, models and load."""
     for clause in re.split(r"[?!;]|\.(?:\s|$)|\bund\b", folded):
@@ -1008,6 +1024,8 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
         denied.add("power_status")
     if "system_status" in available and not system_status_requested(folded):
         denied.add("system_status")
+    if not workspace_requested(folded):
+        denied.update({"workspace_list", "workspace_read", "workspace_write"} & available)
     if required_tool in denied:
         required_tool = ""
     if "memory_search" in available:
@@ -1038,6 +1056,8 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     permitted_writes.update(tool for _, tool in write_intents(folded))
     if _WIKI_EDIT.search(folded):
         permitted_writes.add("note_write")
+    if "workspace_write" in available and workspace_write_requested(folded):
+        permitted_writes.add("workspace_write")
     if "dossier_settings" in available and dossier_settings_requested(folded):
         permitted_writes.add("dossier_settings")
         if not required_tool and not planned_work:
@@ -1121,6 +1141,10 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         denied.add("document_read")
     if not dossier_settings_requested(folded):
         denied.add("dossier_settings")
+    if not workspace_requested(folded):
+        denied |= {"workspace_list", "workspace_read", "workspace_write"}
+    elif not workspace_write_requested(folded):
+        denied.add("workspace_write")
     export_wanted = document_export_requested(text or "")
     if not export_wanted:
         denied.add("document_export")
