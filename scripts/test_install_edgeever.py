@@ -139,5 +139,75 @@ class InstallEdgeEverTest(unittest.TestCase):
         self.assertIn("Docker Desktop", out)
 
 
+
+    def test_auto_provision_mcp_creates_notebook_scoped_token_and_0600_config(self):
+        calls = []
+
+        class _FakeResp:
+            def __init__(self, body):
+                self._raw = json.dumps(body).encode("utf-8")
+            def read(self):
+                return self._raw
+            def __enter__(self):
+                return self
+            def __exit__(self, *_exc):
+                return False
+
+        class _FakeOpener:
+            def open(self, req, timeout=10.0):
+                payload = json.loads(req.data.decode("utf-8")) if req.data else None
+                calls.append((req.get_method(), req.full_url, payload))
+                if req.full_url.endswith("/api/v1/auth/login"):
+                    return _FakeResp({"authenticated": True})
+                if req.full_url.endswith("/api/v1/notebooks") and req.get_method() == "GET":
+                    return _FakeResp({"notebooks": []})
+                if req.full_url.endswith("/api/v1/notebooks") and req.get_method() == "POST":
+                    return _FakeResp({"notebook": {"id": "nb_1", "name": "Fluxibri Workspace"}})
+                if req.full_url.endswith("/api/v1/api-tokens") and req.get_method() == "GET":
+                    return _FakeResp({"apiTokens": []})
+                if req.full_url.endswith("/api/v1/api-tokens") and req.get_method() == "POST":
+                    return _FakeResp({"apiToken": {"id": "tok_1", "token": "eev_scoped_test"}})
+                if req.full_url.endswith("/api/v1/auth/logout"):
+                    return _FakeResp({"ok": True})
+                raise AssertionError(f"unexpected call {req.full_url}")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "edgeever.json"
+            out = inst.auto_provision_mcp(
+                "http://node.local:8787",
+                password="pw",
+                notebook="Fluxibri Workspace",
+                config_path=cfg,
+                opener=_FakeOpener(),
+            )
+            self.assertEqual(out, cfg)
+            saved = json.loads(cfg.read_text(encoding="utf-8"))
+            self.assertEqual(saved["token"], "eev_scoped_test")
+            self.assertEqual(stat.S_IMODE(os.stat(cfg).st_mode), 0o600)
+        tok_call = next(p for m, u, p in calls if u.endswith("/api/v1/api-tokens") and m == "POST")
+        self.assertEqual(tok_call["notebookAccess"], [{"notebookId": "nb_1", "read": True, "write": True}])
+        self.assertEqual(tok_call["notebookAccessLevel"], "write")
+        self.assertTrue(any(u.endswith("/api/v1/auth/logout") for _, u, _ in calls))
+
+    def test_auto_provision_mcp_returns_none_when_mfa_required(self):
+        class _FakeResp:
+            def read(self):
+                return b'{"mfaRequired": true}'
+            def __enter__(self):
+                return self
+            def __exit__(self, *_exc):
+                return False
+
+        class _FakeOpener:
+            def open(self, req, timeout=10.0):
+                return _FakeResp()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "edgeever.json"
+            self.assertIsNone(inst.auto_provision_mcp(
+                "http://node.local:8787", password="pw", config_path=cfg, opener=_FakeOpener()))
+            self.assertFalse(cfg.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

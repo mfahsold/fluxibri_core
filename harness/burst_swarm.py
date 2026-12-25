@@ -26,8 +26,9 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import urllib.error
 import urllib.request
 
-from fluxibri.answer_sources import SourceCollector
-from fluxibri.search_core import read_source_block
+from fluxibri.answer_sources import SourceCollector, source_url
+from fluxibri.config import qualify_model
+from fluxibri.search_core import canonical_url, read_source_blocks, select_passages
 from fluxibri.task_profile import fold_text
 
 DEFAULT_MIN_SURPLUS_W = 500.0
@@ -83,7 +84,7 @@ class BurstWorker:
 
     @property
     def qualified_model(self) -> str:
-        return f"{self.channel}:{self.model}"
+        return qualify_model(self.channel, self.model)
 
     @property
     def size_score(self) -> int:
@@ -169,6 +170,7 @@ def select_burst_plan(
     channels_payload: Dict[str, Any],
     *,
     min_surplus_w: float = DEFAULT_MIN_SURPLUS_W,
+    prefer_fast_verifier: Optional[bool] = None,
 ) -> Optional[BurstPlan]:
     """Choose heterogeneous draft, cross-family verifier, and synthesis workers."""
     decision = power_payload.get("decision") or {}
@@ -198,25 +200,45 @@ def select_burst_plan(
     )
     draft = draft_order[0]
 
-    # Stage 2 verifier: prefer a *different* model family to break blind spots
-    # (e.g. Gemma 4 12B verifying a Qwen draft), avoiding NPU if possible.
-    other_workers = [w for w in candidates if w.channel != draft.channel]
-    verifier_order = sorted(
-        other_workers,
-        key=lambda w: (
-            0 if w.family != draft.family else 1,
-            0 if not w.is_npu else 1,
-            -w.size_score,
-            -w.context_window,
-            w.channel,
-        ),
+    fast_verify = (
+        os.environ.get("FLUXIBRI_BURST_FAST_VERIFIER", "0").strip() == "1"
+        if prefer_fast_verifier is None
+        else bool(prefer_fast_verifier)
     )
-    verifier = verifier_order[0] if verifier_order else None
+    # Stage 2 verifier: default prefers a *different* model family to break
+    # blind spots (e.g. Gemma 4 12B verifying a Qwen draft). When
+    # ``FLUXIBRI_BURST_FAST_VERIFIER=1`` is set, a multi-slot burst GPU
+    # (e.g. ROCm ``--parallel 2``) may verify at ~3-5 s instead of waiting
+    # ~32-38 s on a slower local MLX host.
+    if fast_verify and draft.draw_w >= 100.0 and not draft.is_npu:
+        verifier = draft
+    else:
+        other_workers = [w for w in candidates if w.channel != draft.channel]
+        verifier_order = sorted(
+            other_workers,
+            key=lambda w: (
+                0 if w.family != draft.family else 1,
+                0 if w.draw_w >= 100.0 else 1,
+                0 if not w.is_npu else 1,
+                w.latency_ms if w.latency_ms > 0.0 else 1_000_000.0,
+                -w.size_score,
+                -w.context_window,
+                w.channel,
+            ),
+        )
+        verifier = verifier_order[0] if verifier_order else None
 
     # Stage 3 synthesis: avoid the verifier's host_group (prevents sibling
     # Metal/GPU eviction, e.g. text:gemma vs smolswarm on the same Mac) and
     # prefer fast burst GPUs with solid context windows and observed latency.
-    verifier_group = verifier.host_group if verifier else ""
+    # Only dodge the verifier's host_group when it sits on a separate host
+    # from the fast draft GPU (prevents Mac Metal eviction like text vs
+    # smolswarm without bouncing fast same-GPU bursts off ROCm).
+    verifier_group = (
+        verifier.host_group
+        if verifier and verifier.host_group != draft.host_group
+        else ""
+    )
     synth_order = sorted(
         candidates,
         key=lambda w: (
@@ -326,7 +348,17 @@ def _fetch_json(url: str, *, timeout: float = 2.5) -> Dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _format_evidence(excerpts: Sequence[Tuple[str, str]], *, max_chars: int = 7500) -> str:
+def _block_dedup_key(snippet: str) -> str:
+    first_line = snippet.partition("\n")[0].strip()
+    match = re.search(r"https?://\S+", first_line)
+    if match:
+        canon = canonical_url(match.group(0).rstrip(".,);"))
+        if canon:
+            return "url:" + canon
+    return "txt:" + " ".join(snippet.lower().split())[:220]
+
+
+def _format_evidence(excerpts: Sequence[Tuple[str, str]], *, max_chars: int = 9000) -> str:
     blocks: List[str] = []
     seen_blocks: set[str] = set()
     total = 0
@@ -334,18 +366,21 @@ def _format_evidence(excerpts: Sequence[Tuple[str, str]], *, max_chars: int = 75
         snippet = text.strip()
         if not snippet:
             continue
-        dedup_key = " ".join(snippet.lower().split())[:220]
-        if dedup_key in seen_blocks:
-            continue
-        seen_blocks.add(dedup_key)
-        block = f"### Suchanfrage: {query}\n{snippet}"
-        if total + len(block) > max_chars:
-            remaining = max(0, max_chars - total)
-            if remaining < 200:
-                break
-            block = block[:remaining].rstrip()
-        blocks.append(block)
-        total += len(block)
+        # Preserve individual source blocks when multiple pages were joined.
+        parts = read_source_blocks(snippet) or [snippet]
+        for part in parts:
+            dedup_key = _block_dedup_key(part)
+            if dedup_key in seen_blocks:
+                continue
+            seen_blocks.add(dedup_key)
+            block = f"### Suchanfrage: {query}\n{part}"
+            if total + len(block) > max_chars:
+                remaining = max(0, max_chars - total)
+                if remaining < 200:
+                    return "\n\n".join(blocks)
+                block = block[:remaining].rstrip()
+            blocks.append(block)
+            total += len(block)
     return "\n\n".join(blocks)
 
 
@@ -372,14 +407,7 @@ def _verifier_prompt(question: str, draft: str, evidence: str) -> str:
     )
 
 
-def _qualify_model(channel: str, model: str) -> str:
-    chan = str(channel or "").strip()
-    mod = str(model or "").strip()
-    if not mod:
-        return chan
-    if chan and mod.startswith(chan + ":"):
-        return mod
-    return f"{chan}:{mod}" if chan else mod
+_qualify_model = qualify_model
 
 
 def _synth_prompt(
@@ -460,9 +488,50 @@ def run_burst_swarm(
         return None
 
     def _default_search(query: str, collector: SourceCollector) -> str:
-        from fluxibri.tools import search_with_source
+        from fluxibri.tools import result_urls, search_with_source, web_fetch
         raw = search_with_source(query, max_results=4, sources=collector)
-        return read_source_block(raw, max_chars=2800) or ""
+        blocks = read_source_blocks(raw, max_chars=5200)
+        if blocks:
+            return "\n\n".join(blocks)
+        # Fallback: if search_with_source only returned snippets without
+        # reading pages, fetch up to 2 unique public URLs concurrently so
+        # Stages 2/3 ground in real article text instead of short snippets.
+        candidates: List[str] = []
+        seen: set[str] = set()
+        for url in result_urls(raw):
+            clean = source_url(url)
+            if not clean:
+                continue
+            key = canonical_url(clean)
+            if key in seen:
+                continue
+            seen.add(key)
+            candidates.append(clean)
+            if len(candidates) >= 2:
+                break
+        if not candidates:
+            return ""
+        fetched_blocks: List[str] = []
+
+        def _read_one(url: str) -> str:
+            try:
+                page = web_fetch(url, max_chars=6000)
+            except Exception:
+                return ""
+            excerpt = select_passages(str(page or ""), query, 2200).strip()
+            if not excerpt:
+                return ""
+            final_url = source_url(getattr(page, "url", "") or url) or url
+            number = collector.add(final_url, excerpt, response=page)
+            if number is not None:
+                return f"Quelle: {final_url}\nBeleg [{number}]\n{excerpt}"
+            return f"Quelle: {final_url}\n{excerpt}"
+
+        with ThreadPoolExecutor(max_workers=len(candidates)) as fetch_pool:
+            for block in fetch_pool.map(_read_one, candidates):
+                if block:
+                    fetched_blocks.append(block)
+        return "\n\n".join(fetched_blocks)
 
     run_search = search_fn or _default_search
     workers_used: List[Dict[str, Any]] = []
@@ -487,6 +556,7 @@ def run_burst_swarm(
             required_tier="large",
             system_prompt=system_prompt or None,
             max_tokens=max_tokens,
+            thinking=False,
             stream=False,
         )
         text = _extract_choice_text(payload) if status == 200 else ""
@@ -517,7 +587,7 @@ def run_burst_swarm(
                     "stage": "draft",
                     "channel": d_chan,
                     "model": d_model,
-                    "family": plan.draft.family,
+                    "family": model_family(d_model),
                     "duration_ms": round((time.monotonic() - draft_started) * 1000),
                 })
         except Exception:
@@ -536,7 +606,7 @@ def run_burst_swarm(
         emit(
             kind="stage",
             stage="swarm_verify",
-            label=f"Cross-check ({plan.verifier.family}): {_qualify_model(plan.verifier.channel, plan.verifier.model)}",
+            label=f"{'Fast check' if plan.verifier.channel == plan.draft.channel else 'Cross-check'} ({plan.verifier.family}): {qualify_model(plan.verifier.channel, plan.verifier.model)}",
             requested_tier="large",
             channel=plan.verifier.channel,
             model=plan.verifier.model,
@@ -546,18 +616,18 @@ def run_burst_swarm(
         try:
             v_status, v_text, v_chan, v_model = _call_worker(
                 plan.verifier,
-                _verifier_prompt(question, draft_text[:2200], evidence[:3600]),
+                _verifier_prompt(question, draft_text[:2200], evidence[:5000]),
                 min(timeout_s, DEFAULT_VERIFIER_TIMEOUT_S),
                 max_tokens=384,
             )
             if v_status == 200 and v_text:
                 critique = v_text
-                verified_by = _qualify_model(v_chan, v_model)
+                verified_by = qualify_model(v_chan, v_model)
                 workers_used.append({
                     "stage": "verify",
                     "channel": v_chan,
                     "model": v_model,
-                    "family": plan.verifier.family,
+                    "family": model_family(v_model),
                     "duration_ms": round((time.monotonic() - v_started) * 1000),
                 })
             else:
@@ -603,7 +673,7 @@ def run_burst_swarm(
                 "stage": "synth",
                 "channel": s_chan,
                 "model": s_model,
-                "family": plan.synth.family,
+                "family": model_family(s_model),
                 "duration_ms": round((time.monotonic() - s_started) * 1000),
             })
     except Exception:

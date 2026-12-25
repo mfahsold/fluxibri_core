@@ -36,7 +36,7 @@ from fluxibri.api import ApiError, ControlClient
 from fluxibri.answer_sources import (find_out_of_range_citations,
     SourceCollector, clean_sources, find_unverified_urls, map_places,
 )
-from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
+from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket, qualify_model
 from fluxibri import documents
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import (
@@ -95,7 +95,7 @@ def _load_memory(arguments):
 
 def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
               required_tier="", system_prompt=None, stream=False,
-              max_tokens=None, on_headers=None, on_delta=None):
+              max_tokens=None, thinking=None, on_headers=None, on_delta=None):
     payload = {"messages": [
         {"role": "system", "content": system_prompt or ask_system_prompt()},
         {"role": "user", "content": question},
@@ -108,6 +108,8 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         payload["stream"] = True
     if max_tokens is not None:
         payload["max_tokens"] = int(max_tokens)
+    if thinking is False:
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
     body = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if required_tier:
@@ -940,8 +942,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             "elapsed_ms": burst.elapsed_ms,
         })
         if arguments.progress:
-            from harness.burst_swarm import _qualify_model
-            stages = ", ".join(f"{w['stage']}={_qualify_model(w['channel'], w['model'])}" for w in burst.workers_used)
+            stages = ", ".join(f"{w['stage']}={qualify_model(w['channel'], w['model'])}" for w in burst.workers_used)
             print(f"Swarm burst: {stages} ({len(burst.queries)} queries, {burst.evidence_count} sources)",
                   file=sys.stderr, flush=True)
     elif arguments.runner == "pi":

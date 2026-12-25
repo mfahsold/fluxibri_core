@@ -110,3 +110,10 @@ class CapabilityEvaluationTests(unittest.TestCase):
             self.assertEqual(benchmark.main(["--capability", "text", "--discover"]), 0)
         self.assertEqual(json.loads(output.getvalue()),
                          {"capability": "text", "candidates": ["edge:model-c"]})
+
+    def test_candidates_do_not_duplicate_existing_channel_prefix(self):
+        inventory = {"channels": [
+            {"name": "vision", "capability": "vision", "models": ["vision:mlx-community/gemma-4-12B-it-4bit"]},
+        ]}
+        self.assertEqual(benchmark.discover_candidates(inventory, "vision"),
+                         ["vision:mlx-community/gemma-4-12B-it-4bit"])

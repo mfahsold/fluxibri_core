@@ -8,6 +8,7 @@ from fluxibri.config import dossier_config
 from fluxibri.power import live_swarm_status
 from fluxibri.presentation import DraftStreamFilter
 from fluxibri.task_profile import dossier_mode_override, dossier_workers_override
+from fluxibri.answer_sources import find_unverified_urls
 from fluxibri.tools import publish_work_note
 from fluxibri.work_checkpoint import (confirm_dossier_text, dossier_markdown,
                                       dossier_parallel_bounds, dossier_progress,
@@ -416,8 +417,19 @@ def write_dossier(work: dict, save, *, gate_url: str, model: str, binary: str,
                 deadline=deadline, auto_scale=auto_scale, progress=progress,
                 live_event=live_event, route_sink=route_sink,
             )
+    markdown = dossier_markdown(work)
+    if route_sink is not None:
+        verified = [
+            {"url": str(item.get("url") or "")}
+            for item in (work.get("sources") or ())
+            if isinstance(item, dict) and item.get("url")
+        ]
+        allowed = "\n".join([str(work.get("request") or ""), str(work.get("evidence") or "")])
+        flagged = find_unverified_urls(markdown, verified_sources=verified, allowed_text=allowed)
+        if flagged:
+            route_sink["unverified_urls"] = flagged[:8]
     try:
-        note = publish_work_note(notes_dir, work_note_name(work), dossier_markdown(work))
+        note = publish_work_note(notes_dir, work_note_name(work), markdown)
     except (OSError, ValueError) as error:
         raise DossierError("work.note_write_failed") from error
     return save({**work, "note": note})

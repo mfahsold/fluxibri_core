@@ -221,8 +221,53 @@ mode; energy gating bypassed — not a metered solar claim).
   step is fetching full excerpts for the top 2 retrieved pages during Stage 1
   and benchmarking `gemma-4-12b` on `rocm` / `35B` MoE for synthesis.
 
-### Self-hosted EdgeEver RAM measurement (`fluxibri-server`, `v2.43.0`)
+### Verifier grounding & geography panel (verified against `powergate.log`, `POWERGATE_MODE=off`)
+
+Tested on a deterministic Southwest Sweden draft containing 4 planted errors
+(`Gamla Stan`, `Aqualoren Aquarium`, `150 SEK`, `Luleå 1 h north of Göteborg`)
+and 3 grounded facts (`Kosterhavet`, `Carlsten`, `Läckö`). Each row reflects
+the *actually served* channel in `powergate.log`:
+
+| Served Candidate | Latency | Errors Flagged | Facts Confirmed | Note |
+|---|---:|---:|---:|---|
+| **`rocm:qwen3.5-9b-unimerge`** | **`3 219 ms` warm (`4 696 ms` cold)** | **3/4** | **3/3** | 8–12× faster than Mac MLX |
+| `t14s-lfm3:qwen3.5-4b` | `30 231 ms` | **4/4** | — | Caught `Gamla Stan` & `Liseberg` too |
+| `text:mlx-community/gemma-4-12B-it-4bit` | `37 903 ms` | 3/4 | 3/3 | 12× slower than `rocm` |
+| `pi-worker:qwen4-35b-a3b-tarkh` | `49 613 ms` | 3/4 | — | 15× slower than `rocm`; invented *"AquaLand"* |
+
+*Lesson:* With `X-Required-Tier: large`, Powergate rejects non-`large` named
+routes (`pi-worker`, `t14s-lfm3`) and falls back to `rocm`. Always verify
+`X-Fluxibri-Channel` and `powergate.log` during placement benchmarks.
+
+### Multi-page grounding & fast-verifier burst runs (Runs 4 & 5)
+
+| Metric | Run 4 (cross-family `text`, multi-page + `thinking=False`) | **Run 5 (`FLUXIBRI_BURST_FAST_VERIFIER=1` + auto EdgeEver)** | Delta (1 -> 5) |
+|---|---:|---:|---:|
+| Total (`elapsed_ms`) | `59 167 ms` | **`22 119 ms`** | **`-68.5 %`** |
+| `draft` (`rocm`) | `5 821 ms` | `7 680 ms` | — |
+| `verify` | `44 163 ms` (`text`) | **`5 989 ms` (`rocm`)** | **`-89.7 %` vs. Run 2** |
+| `synth` (`rocm`) | `9 090 ms` | `8 346 ms` | — |
+| Out-of-range citations | `[]` | **`[]`** | clean |
+| Unverified inline URLs | `0` | **`0`** | clean |
+| EdgeEver `workspace_note` | `false` *(pre-write-scope)* | **`true`** *(live MCP note)* | end-to-end |
+
+- `scripts/stats.py --since 24h` now aggregates `Swarm-Stufen` (`draft`/`verify`/`synth`
+  p50 + channels), `Phantom-Zitate`, and `Ask-Werkzeuge` directly from `ask-events.jsonl`.
+- Shared `qualify_model()` (`fluxibri/config.py`) eliminated duplicate `channel:channel:model`
+  prefixes across `burst_swarm.py`, `ask.py`, and `benchmark_placement.py` (including
+  `vision:vision:...`).
+- Shared `read_source_blocks()` (`fluxibri/search_core.py`) + top-2 `web_fetch` fallback
+  keep all read pages intact (instead of truncating at `2800` chars) with canonical-URL
+  deduplication; `find_unverified_urls()` now also checks `harness/dossier.py` and
+  `fluxibri/edgeever_bridge.py`.
+
+### Self-hosted EdgeEver RAM & auto-provisioning (`fluxibri-server`, `v2.43.0`)
 
 - Native Linux Docker container (`self-hosted-bun` + SQLite, `mem_limit: 512m`):
   **`61.94 MiB / 512 MiB` (`12.10 %`, `0.52 % CPU`)** — **0 MiB Docker VM RAM**
   on macOS.
+- `scripts/install_edgeever.py` now auto-provisions `~/.fluxibri/edgeever.json`
+  (`0600`) after healthcheck via `POST /api/v1/auth/login` -> `GET/POST /api/v1/notebooks`
+  -> `POST /api/v1/api-tokens` (`notebookAccessLevel: "write"`, scoped strictly to
+  `Fluxibri Workspace`) -> `POST /api/v1/auth/logout`, with zero secrets printed.
+  Falls back gracefully to manual instructions if MFA is enabled.

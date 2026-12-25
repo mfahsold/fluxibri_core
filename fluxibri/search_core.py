@@ -78,6 +78,65 @@ def read_source_block(output: str, *, max_chars: Optional[int] = None) -> str:
     return header + "\n" + body
 
 
+def read_source_blocks(output: str, *, max_chars: Optional[int] = None) -> List[str]:
+    """Return every successfully read ``Quelle:``/``Source:`` block intact.
+
+    Unlike :func:`read_source_block`, which stops at a single header prefix and
+    may truncate subsequent pages mid-sentence, this splits on blank lines
+    before each source header and retains each valid block inside ``max_chars``.
+    """
+    from .i18n import SOURCE_HEADER_PREFIXES, is_source_error
+
+    source = tool_evidence_text(output).split(SEARCH_PREVIEWS_SEPARATOR, 1)[0].strip()
+    if not source:
+        return []
+    blocks: List[str] = []
+    current: List[str] = []
+    for chunk in re.split(r"\n\s*\n", source):
+        stripped = chunk.strip()
+        if not stripped:
+            continue
+        first = stripped.partition("\n")[0]
+        if any(first.startswith(prefix) for prefix in SOURCE_HEADER_PREFIXES):
+            if current:
+                blocks.append("\n\n".join(current))
+            current = [stripped]
+        elif current:
+            current.append(stripped)
+    if current:
+        blocks.append("\n\n".join(current))
+    kept: List[str] = []
+    total = 0
+    for block in blocks:
+        header, _, body = block.partition("\n")
+        matched_prefix = next((p for p in SOURCE_HEADER_PREFIXES if header.startswith(p)), "")
+        if not matched_prefix:
+            continue
+        address = header[len(matched_prefix):]
+        if any(char.isspace() for char in address):
+            continue
+        try:
+            url = urlsplit(address)
+            if (url.scheme not in ("http", "https") or not url.hostname
+                    or url.username is not None or url.password is not None):
+                continue
+        except ValueError:
+            continue
+        body = body.strip()
+        if not body or is_source_error(body):
+            continue
+        entry = header + "\n" + body
+        if max_chars is not None:
+            remaining = max(0, int(max_chars) - total)
+            if remaining < 120:
+                break
+            if len(entry) > remaining:
+                entry = entry[:remaining].rstrip()
+        kept.append(entry)
+        total += len(entry) + 2
+    return kept
+
+
 def page_urls(text: str) -> tuple:
     """Extract literal HTTP(S) URLs without surrounding prose punctuation."""
     urls = []

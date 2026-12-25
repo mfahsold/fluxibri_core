@@ -235,6 +235,17 @@ def chat_url_for_gate(gate_url: str) -> str:
     return gate_base_url(gate_url) + "/v1/chat/completions"
 
 
+def qualify_model(channel: str, model: str) -> str:
+    """Format ``channel:model`` without duplicating an existing ``channel:`` prefix."""
+    chan = str(channel or "").strip()
+    mod = str(model or "").strip()
+    if not mod:
+        return chan
+    if chan and mod.startswith(chan + ":"):
+        return mod
+    return f"{chan}:{mod}" if chan else mod
+
+
 def default_gate_url(config: Optional[Mapping[str, Any]] = None) -> str:
     """Resolve the Powergate base URL from env, user config, or schema defaults."""
     override = os.environ.get("FLUXIBRI_URL", "").strip()

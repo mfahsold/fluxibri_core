@@ -141,6 +141,11 @@ def turn_rows(rows: Iterable[Mapping[str, Any]]) -> Dict[str, Dict[str, Any]]:
                 entry["swarm_burst"] = dict(row["swarm_burst"])
             if row.get("unverified_urls_count") is not None:
                 entry["unverified_urls_count"] = _nonneg_int(row.get("unverified_urls_count"))
+            if isinstance(row.get("out_of_range_citations"), list):
+                entry["out_of_range_citations"] = [
+                    _nonneg_int(item) for item in row["out_of_range_citations"]
+                    if not isinstance(item, bool) and _nonneg_int(item) > 0
+                ]
             if row.get("workspace_note") is not None:
                 entry["workspace_note"] = bool(row.get("workspace_note"))
             if row.get("http_status") is not None:
@@ -203,16 +208,22 @@ def summary(turns: Mapping[str, Mapping[str, Any]],
         "elapsed_ms_p50": None,
         "swarm_burst": {"runs": 0, "verified": 0, "verifier_skipped": 0,
                         "evidence_total": 0},
+        "swarm_stages": {},
         "unverified_urls": {"turns": 0, "total": 0},
+        "out_of_range_citations": {"turns": 0, "total": 0},
+        "tools_ran": {},
         "workspace_notes": 0,
         "feedback": {"good": 0, "bad": 0, "by_bucket": {}},
     }
     latencies: List[float] = []
+    stage_samples: Dict[str, List[float]] = {}
+    stage_channels: Dict[str, Dict[str, int]] = {}
     for turn_id, turn in turns.items():
         if not any(turn.get(key) for key in
                    ("required_tier", "granted_tier", "switched_model",
                     "served_model", "served_channel", "swarm_burst",
-                    "unverified_urls_count", "workspace_note")):
+                    "unverified_urls_count", "out_of_range_citations",
+                    "tools_ran", "workspace_note")):
             # Older logs know the turn id but carry none of the routing facts.
             continue
         result["turns"] += 1
@@ -241,10 +252,33 @@ def summary(turns: Mapping[str, Mapping[str, Any]],
                 result["swarm_burst"]["verifier_skipped"] += 1
             result["swarm_burst"]["evidence_total"] += _nonneg_int(
                 burst.get("evidence_count"))
+            stages = burst.get("stages")
+            if isinstance(stages, list):
+                for item in stages:
+                    if not isinstance(item, Mapping):
+                        continue
+                    stage = str(item.get("stage") or "").strip()
+                    if not stage:
+                        continue
+                    dur = _finite_nonneg(item.get("duration_ms"))
+                    if dur is not None:
+                        stage_samples.setdefault(stage, []).append(dur)
+                    chan = str(item.get("channel") or "").strip()
+                    if chan:
+                        _bump(stage_channels.setdefault(stage, {}), chan)
         unverified = _nonneg_int(turn.get("unverified_urls_count"))
         if unverified > 0:
             result["unverified_urls"]["turns"] += 1
             result["unverified_urls"]["total"] += unverified
+        oor = turn.get("out_of_range_citations")
+        if isinstance(oor, list) and oor:
+            result["out_of_range_citations"]["turns"] += 1
+            result["out_of_range_citations"]["total"] += len(oor)
+        tools_ran = turn.get("tools_ran")
+        if isinstance(tools_ran, list):
+            for name in tools_ran:
+                if name:
+                    _bump(result["tools_ran"], str(name))
         if turn.get("workspace_note"):
             result["workspace_notes"] += 1
         label = labels.get(turn_id)
@@ -255,4 +289,10 @@ def summary(turns: Mapping[str, Mapping[str, Any]],
             counts[label] += 1
     if latencies:
         result["elapsed_ms_p50"] = round(float(statistics.median(latencies)), 1)
+    for stage, values in sorted(stage_samples.items()):
+        result["swarm_stages"][stage] = {
+            "count": len(values),
+            "p50_ms": round(float(statistics.median(values)), 1),
+            "channels": stage_channels.get(stage, {}),
+        }
     return result

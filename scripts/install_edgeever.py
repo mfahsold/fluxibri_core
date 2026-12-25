@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import getpass
+import http.cookiejar
 import json
 import os
 from pathlib import Path
@@ -370,6 +371,98 @@ def _print_probe(label: str, probe: HostProbe) -> None:
         print("  ! Docker / Docker Compose v2 noch nicht installiert.")
 
 
+def _parse_env_text(raw: str) -> Dict[str, str]:
+    values: Dict[str, str] = {}
+    for line in str(raw or "").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        k, v = stripped.split("=", 1)
+        values[k.strip()] = v.strip().strip("'\"")
+    return values
+
+
+def auto_provision_mcp(
+    base_url: str,
+    *,
+    password: str,
+    notebook: str = DEFAULT_NOTEBOOK,
+    username: str = "admin",
+    token_name: str = "fluxibri-local",
+    config_path: Optional[Path] = None,
+    timeout_s: float = 10.0,
+    opener: Optional[object] = None,
+) -> Optional[Path]:
+    """Login, ensure the workspace notebook exists, issue a scoped MCP token, and save 0600 config.
+
+    Never prints or logs passwords or tokens. Returns the written config path on
+    success, or ``None`` if the server declines (e.g. MFA required).
+    """
+    if not password:
+        return None
+    base = base_url.rstrip("/")
+    jar = http.cookiejar.CookieJar()
+    http_opener = opener or urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+
+    def _api(method: str, path: str, payload: Optional[Dict[str, object]] = None) -> Dict[str, object]:
+        body = json.dumps(payload).encode("utf-8") if payload is not None else None
+        headers = {"Accept": "application/json"}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(base + path, data=body, headers=headers, method=method)
+        with http_opener.open(req, timeout=timeout_s) as resp:  # type: ignore[attr-defined]
+            raw = resp.read().decode("utf-8")
+            parsed = json.loads(raw) if raw.strip() else {}
+            return parsed if isinstance(parsed, dict) else {}
+
+    try:
+        login = _api("POST", "/api/v1/auth/login", {"username": username or "admin", "password": password})
+        if login.get("mfaRequired"):
+            return None
+        nb_resp = _api("GET", "/api/v1/notebooks")
+        notebooks = nb_resp.get("notebooks") if isinstance(nb_resp.get("notebooks"), list) else []
+        target = next(
+            (n for n in notebooks if isinstance(n, dict)
+             and str(n.get("name") or "").strip().casefold() == notebook.strip().casefold()),
+            None,
+        )
+        if target is None:
+            created = _api("POST", "/api/v1/notebooks", {"name": notebook})
+            target = created.get("notebook") if isinstance(created.get("notebook"), dict) else created
+        nb_id = str((target or {}).get("id") or "").strip()
+        if not nb_id:
+            return None
+        tok_resp = _api("GET", "/api/v1/api-tokens")
+        tokens = tok_resp.get("apiTokens") if isinstance(tok_resp.get("apiTokens"), list) else []
+        existing = next(
+            (t for t in tokens if isinstance(t, dict)
+             and t.get("name") == token_name and not t.get("isRevoked")
+             and t.get("token") and t.get("notebookAccessLevel") == "write"),
+            None,
+        )
+        if existing is not None:
+            token_value = str(existing["token"])
+        else:
+            created_tok = _api("POST", "/api/v1/api-tokens", {
+                "name": token_name,
+                "scopes": ["read:notebooks", "read:memos", "write:memos", "read:tags", "write:tags"],
+                "notebookAccess": [{"notebookId": nb_id, "read": True, "write": True}],
+                "notebookAccessLevel": "write",
+            })
+            tok_obj = created_tok.get("apiToken") if isinstance(created_tok.get("apiToken"), dict) else created_tok
+            token_value = str((tok_obj or {}).get("token") or "").strip()
+        if not token_value:
+            return None
+        return write_edgeever_config(url=base, token=token_value, notebook=notebook, path=config_path)
+    except (OSError, ValueError, urllib.error.URLError, urllib.error.HTTPError):
+        return None
+    finally:
+        try:
+            _api("POST", "/api/v1/auth/logout", {})
+        except Exception:
+            pass
+
+
 def _prompt_mcp_and_write_config(
     *,
     base_url: str,
@@ -545,13 +638,29 @@ def _run_remote_install(
         print("\nLogin-Passwort (nur bei Erstinstallation angezeigt — bitte sicher speichern):")
         print(f"  {password}")
 
-    _prompt_mcp_and_write_config(
-        base_url=base_url,
-        notebook=notebook,
-        token=token,
-        non_interactive=yes,
-        dry_run=False,
-    )
+    auto_ok = False
+    if not token.strip():
+        env_pw = password
+        env_user = "admin"
+        if not created_env:
+            probe_env = subprocess.run([*ssh, f"cat {remote_dir}/.env"], capture_output=True, text=True)
+            if probe_env.returncode == 0:
+                parsed_env = _parse_env_text(probe_env.stdout)
+                env_pw = parsed_env.get("EDGE_EVER_AUTH_PASSWORD", "")
+                env_user = parsed_env.get("EDGE_EVER_AUTH_USERNAME", "") or "admin"
+        cfg_written = auto_provision_mcp(base_url, password=env_pw, username=env_user, notebook=notebook)
+        if cfg_written is not None:
+            print(f"✓ Notizbuch '{notebook}' und MCP-Token automatisch eingerichtet: {cfg_written} (mode 0600)")
+            auto_ok = True
+
+    if not auto_ok:
+        _prompt_mcp_and_write_config(
+            base_url=base_url,
+            notebook=notebook,
+            token=token,
+            non_interactive=yes,
+            dry_run=False,
+        )
     return 0
 
 
@@ -626,13 +735,27 @@ def _run_local_install(
         print("\nLogin-Passwort (nur bei Erstinstallation angezeigt — bitte sicher speichern):")
         print(f"  {password}")
 
-    _prompt_mcp_and_write_config(
-        base_url=base_url,
-        notebook=notebook,
-        token=token,
-        non_interactive=yes,
-        dry_run=False,
-    )
+    auto_ok = False
+    if not token.strip():
+        env_pw = password
+        env_user = "admin"
+        if not created_env and env_path.is_file():
+            parsed_env = _parse_env_text(env_path.read_text(encoding="utf-8"))
+            env_pw = parsed_env.get("EDGE_EVER_AUTH_PASSWORD", "")
+            env_user = parsed_env.get("EDGE_EVER_AUTH_USERNAME", "") or "admin"
+        cfg_written = auto_provision_mcp(base_url, password=env_pw, username=env_user, notebook=notebook)
+        if cfg_written is not None:
+            print(f"✓ Notizbuch '{notebook}' und MCP-Token automatisch eingerichtet: {cfg_written} (mode 0600)")
+            auto_ok = True
+
+    if not auto_ok:
+        _prompt_mcp_and_write_config(
+            base_url=base_url,
+            notebook=notebook,
+            token=token,
+            non_interactive=yes,
+            dry_run=False,
+        )
     return 0
 
 

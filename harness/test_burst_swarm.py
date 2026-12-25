@@ -259,5 +259,31 @@ class BurstSwarmTest(unittest.TestCase):
         self.assertEqual(source_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
 
 
+
+    def test_read_source_blocks_preserves_all_pages_and_dedupes_urls(self):
+        from fluxibri.search_core import read_source_blocks
+        from harness.burst_swarm import _format_evidence
+        raw = (
+            "Quelle: https://example.org/a/\nBeleg [1]\n" + ("Bohuslän " * 40) + "\n\n"
+            "Quelle: https://example.org/b\nBeleg [2]\n" + ("Kosterhavet " * 40)
+            + "\n\nSuchtreffer (nicht verifiziert):\n1. https://noise.invalid/"
+        )
+        blocks = read_source_blocks(raw, max_chars=2000)
+        self.assertEqual(len(blocks), 2)
+        self.assertIn("Beleg [1]", blocks[0])
+        self.assertIn("Beleg [2]", blocks[1])
+        dup_raw = "Quelle: https://EXAMPLE.org/a\nBeleg [1]\nAnderer Anfang aber gleiche Seite."
+        merged = _format_evidence([("q1", raw), ("q2", dup_raw)], max_chars=4000)
+        self.assertEqual(merged.count("Beleg [1]"), 1)
+        self.assertIn("Beleg [2]", merged)
+
+    def test_select_plan_supports_fast_same_gpu_verifier_opt_in(self):
+        plan = select_burst_plan(_sunny_power(), _live_channels(), prefer_fast_verifier=True)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan.draft.channel, "rocm")
+        self.assertEqual(plan.verifier.channel, "rocm")
+        self.assertEqual(plan.synth.channel, "rocm")
+
+
 if __name__ == "__main__":
     unittest.main()

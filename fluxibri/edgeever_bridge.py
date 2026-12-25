@@ -492,6 +492,14 @@ def _resolve_comment_via_powergate(
     updated = parsed.get("updated_markdown")
     note = str(parsed.get("note") or "erledigt").replace("\n", " ").strip()[:140]
     if isinstance(updated, str) and updated.strip():
+        from fluxibri.answer_sources import find_unverified_urls
+        flagged = find_unverified_urls(
+            updated,
+            allowed_text="\n".join([current_markdown, comment.instruction]),
+        )
+        if flagged:
+            warn = f" (Hinweis: {len(flagged)} ungeprüfte URL(s) prüfen)"
+            note = (note[: max(0, 140 - len(warn))] + warn).strip()
         return updated, note
     return current_markdown, note
 

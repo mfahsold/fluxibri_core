@@ -424,5 +424,33 @@ class StatsTest(unittest.TestCase):
         self.assertIn("Ask-Log 1", text)
 
 
+
+    def test_ask_log_renders_swarm_stages_phantom_citations_and_tools(self):
+        ask_log = Path(self.tmp.name) / "ask-events.jsonl"
+        ask_log.write_text(json.dumps({
+            "ts": "2026-12-09T10:03:00Z", "event": "ask.done", "turn_id": "a_2",
+            "features": ["travel_planning"], "required_tier": "large",
+            "served_model": "qwen3.5-9b-unimerge", "served_channel": "rocm",
+            "served_tier": "large", "elapsed_ms": 12400,
+            "tools_ran": ["web_search"],
+            "out_of_range_citations": [4],
+            "swarm_burst": {
+                "verified_by": "rocm:qwen3.5-9b-unimerge", "verifier_skipped": False,
+                "evidence_count": 3,
+                "stages": [
+                    {"stage": "draft", "channel": "rocm", "duration_ms": 4000},
+                    {"stage": "verify", "channel": "rocm", "duration_ms": 3400},
+                    {"stage": "synth", "channel": "rocm", "duration_ms": 5000},
+                ],
+            },
+        }) + "\n", encoding="utf-8")
+        report = stats.summarize([self.gate], [self.voice], RECORDS, ask_paths=[ask_log])
+        text = stats.render(report)
+        self.assertIn("Swarm-Stufen", text)
+        self.assertIn("verify p50 3400 ms (rocm)", text)
+        self.assertIn("Phantom-Zitate     1 Turns · 1 Nummern", text)
+        self.assertIn("Ask-Werkzeuge      web_search 1", text)
+
+
 if __name__ == "__main__":
     unittest.main()

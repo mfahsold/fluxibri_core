@@ -556,10 +556,28 @@ def render(report) -> str:
             lines.append("    Swarm-Burst        %d Läufe · %d verifiziert · %d ohne Verifier · %d Quellen"
                          % (burst.get("runs", 0), burst.get("verified", 0),
                             burst.get("verifier_skipped", 0), burst.get("evidence_total", 0)))
+        stages = routing.get("swarm_stages") or {}
+        if stages:
+            lines.append("    Swarm-Stufen       " + " · ".join(
+                "%s p50 %s (%s)" % (
+                    stage,
+                    _ms(info.get("p50_ms")),
+                    ",".join(sorted((info.get("channels") or {}).keys())) or "-",
+                )
+                for stage, info in sorted(stages.items())
+            ))
         unverified = routing.get("unverified_urls") or {}
         if unverified.get("turns"):
             lines.append("    Unverifizierte URL %d Turns · %d Links markiert"
                          % (unverified.get("turns", 0), unverified.get("total", 0)))
+        oor = routing.get("out_of_range_citations") or {}
+        if oor.get("turns"):
+            lines.append("    Phantom-Zitate     %d Turns · %d Nummern"
+                         % (oor.get("turns", 0), oor.get("total", 0)))
+        ask_tools = routing.get("tools_ran") or {}
+        if ask_tools:
+            lines.append("    Ask-Werkzeuge      " + " · ".join(
+                "%s %d" % item for item in sorted(ask_tools.items())))
         if routing.get("workspace_notes"):
             lines.append("    Workspace-Notes    %d" % routing["workspace_notes"])
         if routing.get("required"):

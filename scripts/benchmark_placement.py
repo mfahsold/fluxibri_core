@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fluxibri.config import chat_url_for_gate, default_gate_url
+from fluxibri.config import chat_url_for_gate, default_gate_url, qualify_model
 from fluxibri.tool_catalog import TOOL_SCHEMAS
 
 TOOLS = {tool["function"]["name"]: tool for tool in TOOL_SCHEMAS}
@@ -96,7 +96,7 @@ def discover_candidates(payload, capability):
             continue
         for model in channel.get("models") or []:
             if isinstance(model, str) and model:
-                candidate = "%s:%s" % (name, model)
+                candidate = qualify_model(name, model)
                 if candidate not in candidates:
                     candidates.append(candidate)
     return sorted(candidates)
