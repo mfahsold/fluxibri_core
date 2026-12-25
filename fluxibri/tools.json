@@ -202,6 +202,47 @@
     }
   },
   {
+    "name": "document_export",
+    "effect": "repeat_safe_write",
+    "private_result": true,
+    "description": "Eine Haushaltsnotiz oder strukturierte Daten rein lokal nach ~/.fluxibri/exports/ exportieren: Dokument (docx, odt, rtf, html, pdf), Tabelle (xlsx, csv) oder Diagramm (svg, drawio). Übergebe source_note (Name einer vorhandenen Notiz, inkl. Markdown-Tabellen oder Mermaid-Diagramm) und/oder spec_json (JSON-Objekt für Tabellenblätter sheets/rows, Diagramme nodes/edges oder Dokumentabschnitte title/markdown/sections). Läuft ohne Cloud-Upload und ohne Modellaufruf.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "docx",
+            "odt",
+            "rtf",
+            "html",
+            "pdf",
+            "xlsx",
+            "csv",
+            "svg",
+            "drawio"
+          ],
+          "description": "Zielformat des lokalen Exports."
+        },
+        "output_name": {
+          "type": "string",
+          "description": "Optionaler Zieldateiname ohne Pfad (z. B. solar-bericht oder flotten-vergleich)."
+        },
+        "source_note": {
+          "type": "string",
+          "description": "Optionaler Name einer vorhandenen Haushaltsnotiz als Quelle (z. B. dossier-energie)."
+        },
+        "spec_json": {
+          "type": "string",
+          "description": "Optionale JSON-Spezifikation als Objekt (sheets/rows für Tabellen, nodes/edges für Diagramme, title/markdown/sections für Dokumente)."
+        }
+      },
+      "required": [
+        "format"
+      ]
+    }
+  },
+  {
     "name": "dossier_settings",
     "effect": "repeat_safe_write",
     "private_result": true,

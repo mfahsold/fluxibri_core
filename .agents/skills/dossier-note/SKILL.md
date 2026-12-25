@@ -15,8 +15,8 @@ description: Erstelle eine längere, strukturierte Ausarbeitung (Dossier, Berich
    - Diagramme als Mermaid-Codeblöcke (```mermaid) wo sinnvoll,
    - Lücken und Widersprüche ausdrücklich,
    - eine kurze Einordnung am Ende.
-4. Quellenverifikation: URLs mit urllib.request (stdlib) oder httpx prüfen vor dem Schreiben.
-5. Mermaid-Diagramme: Als ```mermaid Codeblöcke schreiben; Rendering via Mermaid CLI (mmdc) oder Browser.
-6. Tabellen: Als Markdown-Tabellen schreiben; Konvertierung via Pandoc falls PDF/DOCX gewünscht.
-4. Danach mündlich nur zwei bis drei Sätze und der Notizname.
-5. Nichts als belegt darstellen, was nur aus dem eigenen Wissen stammt; Unbelegtes als Lücke markieren.
+4. Quellenverifikation: Nur gelesene Quellen aus `web_search` / `web_fetch` als belegt zitieren; nichts aus dem eigenen Wissen erfinden und Unbelegtes explizit als Lücke markieren.
+5. Lokaler Datei-Export (wenn ein Office-, Tabellen- oder Diagrammformat gewünscht wird):
+   - Nutze `document_export` mit `source_note="dossier-<thema>"` (oder `spec_json` für strukturierte Tabellenblätter und Knoten/Kanten).
+   - Unterstützte Formate nach `~/.fluxibri/exports/`: Dokumente (`docx`, `odt`, `rtf`, `html`, `pdf`), Tabellen (`xlsx`, `csv` direkt aus Markdown-Tabellen oder `sheets`) sowie Diagramme (`svg`, `drawio` direkt aus `mermaid`-Flowcharts oder `nodes`/`edges`).
+6. Danach mündlich nur zwei bis drei Sätze sowie den Notiznamen (und bei Export den Pfad in `~/.fluxibri/exports/`).

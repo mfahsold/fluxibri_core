@@ -537,6 +537,7 @@ _TOOL_PROGRESS_KEYS = {
     "note_read": "ask.tool_note_read",
     "note_list": "ask.tool_note_list",
     "current_time": "ask.tool_current_time",
+    "document_export": "ask.tool_document_export",
     "dossier_settings": "ask.tool_dossier_settings",
     BROWSER_TOOL: "ask.tool_browser",
 }

@@ -515,6 +515,45 @@ def dossier_workers_override(text: str):
     return int(match[1]) if match else None
 
 
+_EXPORT_FORMAT_NOUN = (
+    r"(?:docx|odt|rtf|xlsx|draw\.?io|diagrams\.net|"
+    r"word[- ]?(?:datei\w*|dokument\w*)|excel(?:[- ]?(?:tabelle\w*|datei\w*|mappe\w*))?|"
+    r"csv[- ]?(?:datei\w*|tabelle\w*|export\w*)|svg[- ]?(?:diagramm\w*|grafik\w*|datei\w*|export\w*)|"
+    r"pdf[- ]?(?:export\w*|datei\w*|dokument\w*)|html[- ]?(?:export\w*|datei\w*|dokument\w*))"
+)
+_EXPORT_VERB = re.compile(
+    r"\b(?:exportier\w*|konvertier\w*|umwandel\w*|wandl\w*|export|convert)\b"
+)
+_EXPORT_FORMAT_TARGET = re.compile(
+    rf"\b(?:als|in(?:\s+ein(?:e[mnrs]?)?)?|zu(?:\s+ein(?:er|em))?|nach|as(?:\s+an?)?|to|into)\s+"
+    rf"(?:{ _EXPORT_FORMAT_NOUN }|csv|svg|pdf|html)\b"
+)
+_EXPORT_CREATE = re.compile(
+    rf"\b(?:{_CREATE}|speicher(?:e|n)?|save)\b[^.!?;]*\b{_EXPORT_FORMAT_NOUN}\b"
+)
+
+
+def document_export_requested(text: str) -> bool:
+    """True when the user asks to export or convert a note, table, or diagram locally."""
+    raw = str(text or "")
+    folded = intent_text(raw)
+    if not folded or prohibits_writes(folded):
+        return False
+    if document_path(raw) and not _EXPORT_VERB.search(folded):
+        return False
+    if _EXPORT_VERB.search(folded) and (
+        _EXPORT_FORMAT_TARGET.search(folded)
+        or re.search(rf"\b(?:{_EXPORT_FORMAT_NOUN}|csv|svg|pdf|html|datei|dokument|tabelle|diagramm)\b", folded)
+    ):
+        return True
+    if _EXPORT_CREATE.search(folded) or (
+        _EXPORT_FORMAT_TARGET.search(folded)
+        and re.search(r"\b(?:speicher\w*|erstell\w*|erzeug\w*|generier\w*|ausgeb\w*|save|generate)\b", folded)
+    ):
+        return True
+    return False
+
+
 def dossier_settings_requested(text: str) -> bool:
     """True when the user asks to inspect or update dossier/swarm configuration."""
     folded = intent_text(text or "")
@@ -931,6 +970,10 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
         permitted_writes.add("dossier_settings")
         if not required_tool and not planned_work:
             required_tool = "dossier_settings"
+    if "document_export" in available and document_export_requested(permission_text):
+        permitted_writes.add("document_export")
+        if not required_tool and not planned_work and not permitted_writes - {"document_export"}:
+            required_tool = "document_export"
     denied.update(MUTATING_TOOLS - permitted_writes)
     if required_tool in denied:
         required_tool = ""
@@ -995,6 +1038,9 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         denied.add("document_read")
     if not dossier_settings_requested(folded):
         denied.add("dossier_settings")
+    export_wanted = document_export_requested(text or "")
+    if not export_wanted:
+        denied.add("document_export")
 
     writes = () if prohibits_writes(folded) else write_intents(folded)
     write_tools = {tool for _, tool in writes}
@@ -1003,7 +1049,7 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         denied.add("memory_save")
     if "note_write" not in write_tools and "note_write" not in artifact_steps:
         denied.add("note_write")
-    if not writes and not artifact_steps:
+    if not writes and not artifact_steps and not export_wanted:
         denied |= {"note_list", "note_read"}
     forced = _forced_tool(text or "")
     if prohibits_web(folded) or not (public_evidence_tool(text or "")
@@ -1013,7 +1059,7 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         denied |= {"web_search", "web_fetch"}
     if local_lookup_scope(folded) != "memory":
         denied.add("memory_search")
-    if local_lookup_scope(folded) != "notes":
+    if local_lookup_scope(folded) != "notes" and not export_wanted:
         denied |= {"note_list", "note_read"}
 
     selected = []

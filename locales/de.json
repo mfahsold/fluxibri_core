@@ -43,7 +43,9 @@
     "work.retry_worker": "Powergate hat die Anfrage zugelassen, aber der Modell-Worker meldete einen Fehler. Versuche es erneut, um einen anderen Worker zu nutzen.",
     "work.check_gate": "Prüfe Powergate und beachte Retry-After vor dem nächsten Versuch.",
     "work.check_gate_no_retry": "Prüfe Powergate und die Worker-Logs für Details.",
-    "work.timeout": "Das Modell hat innerhalb des Zeitlimits nicht geantwortet."
+    "work.timeout": "Das Modell hat innerhalb des Zeitlimits nicht geantwortet.",
+    "ask.tool_document_export": "Fluxibri exportiert die Datei lokal …",
+    "ask.finding.document_export": "{format} lokal exportiert"
   },
   "spoken": {
     "voice.power_session_ended": "Die Energiefreigabe ist beendet. Wir sprechen später weiter.",
@@ -167,6 +169,19 @@
     "time.phase.afternoon": "Nachmittag",
     "time.phase.evening": "Abend",
     "time.phase.night": "Nacht",
-    "time.current_format": "{weekday}, {date}, {time} Uhr ({phase})"
+    "time.current_format": "{weekday}, {date}, {time} Uhr ({phase})",
+    "exports.receipt": "Exportiert: {name} ({format}, {bytes} Bytes, Engine {engine}) · Pfad: {path}",
+    "exports.tool_error.unsupported_format": "werkzeug-fehler: Nicht unterstütztes Exportformat {format!r} (erlaubt: {supported}).",
+    "exports.tool_error.missing_source": "werkzeug-fehler: Gib source_note (vorhandene Notiz) und/oder spec_json für den Export an.",
+    "exports.tool_error.note_not_found": "werkzeug-fehler: Die Quellnotiz existiert nicht: {name}",
+    "exports.tool_error.note_unreadable": "werkzeug-fehler: Die Quellnotiz konnte nicht sicher gelesen werden: {name}",
+    "exports.tool_error.invalid_spec": "werkzeug-fehler: spec_json muss ein gültiges JSON-Objekt sein.",
+    "exports.tool_error.source_too_large": "werkzeug-fehler: Die Quelldaten überschreiten das lokale Exportlimit.",
+    "exports.tool_error.unsafe_destination": "werkzeug-fehler: Unsicherer Exportpfad (Symlinks und Sonderdateien sind gesperrt).",
+    "exports.tool_error.no_table_data": "werkzeug-fehler: Keine Tabellendaten gefunden (übergib sheets/rows in spec_json oder eine Notiz mit Markdown-Tabelle).",
+    "exports.tool_error.no_diagram_data": "werkzeug-fehler: Keine Diagrammdaten gefunden (übergib nodes/edges in spec_json oder eine Notiz mit Mermaid-Flowchart).",
+    "exports.tool_error.no_doc_converter": "werkzeug-fehler: Für {format} ist lokal kein Konverter (textutil, pandoc oder soffice) installiert; nutze html.",
+    "exports.tool_error.no_pdf_engine": "werkzeug-fehler: Für {format} ist lokal keine PDF-Engine (soffice oder pandoc+typst) installiert; nutze html oder docx.",
+    "exports.tool_error.converter_failed": "werkzeug-fehler: Lokale Konvertierung nach {format} fehlgeschlagen ({detail})."
   }
 }

@@ -682,7 +682,9 @@
     "work.dossier_section_failed": "The model returned an incomplete or repeated dossier section.",
     "work.dossier_length_unsupported": "The requested dossier length is outside the supported range.",
     "work.dossier_range_inverted": "The requested dossier range is inverted (minimum exceeds maximum).",
-    "work.dossier_length_exceeds": "The requested dossier length ({requested} {unit}) exceeds the configured limit ({limit} {unit}). Raise it under Settings -> Dossiers & Swarm or ask me to increase the dossier limit."
+    "work.dossier_length_exceeds": "The requested dossier length ({requested} {unit}) exceeds the configured limit ({limit} {unit}). Raise it under Settings -> Dossiers & Swarm or ask me to increase the dossier limit.",
+    "ask.tool_document_export": "Fluxibri is exporting the file locally …",
+    "ask.finding.document_export": "Exported {format} locally"
   },
   "spoken": {
     "voice.power_session_ended": "The energy grant has ended. Let us continue later.",
@@ -806,6 +808,19 @@
     "time.phase.afternoon": "afternoon",
     "time.phase.evening": "evening",
     "time.phase.night": "night",
-    "time.current_format": "{weekday}, {date}, {time} ({phase})"
+    "time.current_format": "{weekday}, {date}, {time} ({phase})",
+    "exports.receipt": "Exported: {name} ({format}, {bytes} bytes, engine {engine}) · path: {path}",
+    "exports.tool_error.unsupported_format": "tool-error: Unsupported export format {format!r} (allowed: {supported}).",
+    "exports.tool_error.missing_source": "tool-error: Provide source_note (existing note) and/or spec_json for the export.",
+    "exports.tool_error.note_not_found": "tool-error: Source note does not exist: {name}",
+    "exports.tool_error.note_unreadable": "tool-error: Source note could not be read safely: {name}",
+    "exports.tool_error.invalid_spec": "tool-error: spec_json must be a valid JSON object.",
+    "exports.tool_error.source_too_large": "tool-error: Source payload exceeds the local export size limit.",
+    "exports.tool_error.unsafe_destination": "tool-error: Unsafe export destination (symlinks and special files are blocked).",
+    "exports.tool_error.no_table_data": "tool-error: No table rows found (pass sheets/rows in spec_json or a note containing a Markdown table).",
+    "exports.tool_error.no_diagram_data": "tool-error: No diagram nodes found (pass nodes/edges in spec_json or a note containing a Mermaid flowchart).",
+    "exports.tool_error.no_doc_converter": "tool-error: No local document converter (textutil, pandoc, or soffice) is installed for {format}; use html.",
+    "exports.tool_error.no_pdf_engine": "tool-error: No local PDF engine (soffice or pandoc+typst) is installed for {format}; use html or docx.",
+    "exports.tool_error.converter_failed": "tool-error: Local conversion to {format} failed ({detail})."
   }
 }

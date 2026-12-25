@@ -1099,6 +1099,7 @@ class FluxibriToolbox:
         *,
         gate_url: str = "",
         notes_dir: Optional[str] = None,
+        exports_dir: Optional[str] = None,
         memory: Any = None,
         memory_dir: Optional[str] = None,
         memory_factory: Optional[Callable[[], Any]] = None,
@@ -1116,6 +1117,8 @@ class FluxibriToolbox:
         self.gate_url = str(gate_url or "").rstrip("/")
         self.notes_dir = os.path.expanduser(
             notes_dir or os.environ.get("NOTES_DIR", "~/.fluxibri/notes"))
+        self.exports_dir = os.path.expanduser(
+            exports_dir or os.environ.get("EXPORTS_DIR", "~/.fluxibri/exports"))
         self._memory = memory
         self._memory_dir = memory_dir
         self._memory_factory = memory_factory
@@ -1447,6 +1450,20 @@ class FluxibriToolbox:
                     return model_text("tools.error.note_text_invalid")
                 _write_note(path, str(text)[:20000], operation)
                 return "geschrieben: " + os.path.basename(path)
+            if name == "document_export":
+                from . import exports
+                try:
+                    result = exports.export_document(
+                        fmt=str(args.get("format") or ""),
+                        output_name=str(args.get("output_name") or ""),
+                        source_note=str(args.get("source_note") or ""),
+                        spec_json=str(args.get("spec_json") or ""),
+                        notes_dir=self.notes_dir,
+                        exports_dir=self.exports_dir,
+                    )
+                except exports.ExportError as refusal:
+                    return str(refusal)
+                return exports.render_export_receipt(result)
             if name == "dossier_settings":
                 from .config import (ConfigError, DEFAULT_DOSSIER_CONFIG,
                                      default_socket, dossier_config, save_dossier_config)

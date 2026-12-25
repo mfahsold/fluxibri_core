@@ -172,6 +172,9 @@ def summarize_tool_finding(name: str, args: Optional[Mapping[str, Any]], output:
         return t("ask.finding.note_list", count=count)
     if name == "current_time":
         return t("ask.finding.current_time")
+    if name == "document_export":
+        fmt = str(params.get("format") or "file").upper()
+        return t("ask.finding.document_export", format=fmt)
     if name == "dossier_settings":
         return t("ask.finding.dossier_settings")
     if name == "browser_open":

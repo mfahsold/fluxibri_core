@@ -29,6 +29,9 @@ ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --host 0.0.0.0 --port 8098 \
     --backend-host 127.0.0.1 --backend-port 18098 \
     --idle-seconds 180 --start-timeout 180 \
+    --release-url http://127.0.0.1:8087/_fluxibri/unload \
+    --release-url http://127.0.0.1:8089/_fluxibri/unload \
+    --release-url http://127.0.0.1:8096/_fluxibri/unload \
     -- ${FLUXIBRI_HEXAGON_BIN} \
     -m ${FLUXIBRI_HEXAGON_9B_MODEL} \
     --alias qwen3.5-9b \

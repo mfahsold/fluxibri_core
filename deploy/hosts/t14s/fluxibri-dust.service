@@ -8,6 +8,9 @@ ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --host 127.0.0.1 --port 8096 \
     --backend-host 127.0.0.1 --backend-port 18096 \
     --idle-seconds 900 --start-timeout 120 \
+    --release-url http://127.0.0.1:8087/_fluxibri/unload \
+    --release-url http://127.0.0.1:8089/_fluxibri/unload \
+    --release-url http://127.0.0.1:8098/_fluxibri/unload \
     -- %h/llama.cpp-vulkan/build/bin/llama-server \
     --model dust-research-v1-9b.Q4_K_M.gguf \
     --mmproj dust-research-v1-9b.mmproj-Q8_0.gguf \
@@ -16,6 +19,8 @@ ExecStart=%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand \
     --ctx-size 8192 --parallel 1 --flash-attn on --fit off --jinja \
     --no-webui --no-warmup
 Environment=HF_HUB_OFFLINE=1
+Restart=on-failure
+RestartSec=5
 NoNewPrivileges=yes
 UMask=0077
 TimeoutStopSec=20
