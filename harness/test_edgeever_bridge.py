@@ -546,5 +546,49 @@ class EdgeEverBridgeTest(unittest.TestCase):
         self.assertEqual(update_args["expectedRevision"], 6)
         self.assertIn("[x] @fluxibri: schweden route planen — Route ergänzt", update_args["contentMarkdown"])
 
+
+    def test_ask_routes_edgeever_requests_to_large_workspace_tools(self):
+        from fluxibri.task_profile import plan_turn
+        from fluxibri.tool_catalog import PREPARATION_TOOLS
+        from fluxibri.tool_intent import ToolIntent
+        from fluxibri.tools import FLUXIBRI_TOOL_NAMES
+
+        # Workspace read tools must never use the tiny 2B preparation model.
+        self.assertNotIn("workspace_list", PREPARATION_TOOLS)
+        self.assertNotIn("workspace_read", PREPARATION_TOOLS)
+
+        intent = ToolIntent()
+        self.assertEqual(intent._tool_for_turn("liste meine notizen in edgeever"), "workspace_list")
+        plan_list = plan_turn("liste meine notizen in edgeever", tools=FLUXIBRI_TOOL_NAMES,
+                              required_tool="workspace_list")
+        self.assertEqual(plan_list.floor, "large")
+        self.assertEqual(plan_list.tools, ("workspace_list",))
+        self.assertFalse(plan_list.prepare)
+        self.assertIn("note_list", plan_list.denied_tools)
+
+        resolve_q = "bearbeite den @fluxibri kommentar in edgeever"
+        self.assertEqual(intent._tool_for_turn(resolve_q), "workspace_list")
+        plan_resolve = plan_turn(resolve_q, tools=FLUXIBRI_TOOL_NAMES,
+                                 required_tool="workspace_list")
+        self.assertEqual(plan_resolve.floor, "large")
+        self.assertNotIn("workspace_write", plan_resolve.denied_tools)
+        self.assertIn("note_write", plan_resolve.denied_tools)
+        self.assertGreaterEqual(plan_resolve.tool_budget, 4)
+
+        create_q = "erstelle eine notiz im edgeever workspace über schweden"
+        self.assertEqual(intent._tool_for_turn(create_q), "workspace_write")
+        plan_create = plan_turn(create_q, tools=FLUXIBRI_TOOL_NAMES,
+                                required_tool="workspace_write")
+        self.assertEqual(plan_create.floor, "large")
+        self.assertEqual(plan_create.tools, ("workspace_write",))
+        self.assertIn("note_write", plan_create.denied_tools)
+
+        memo_q = "lies memo_eba7421a2bdc404ca318a3f7f2b50354 in edgeever"
+        self.assertEqual(intent._tool_for_turn(memo_q), "workspace_read")
+        plan_memo = plan_turn(memo_q, tools=FLUXIBRI_TOOL_NAMES,
+                              required_tool="workspace_read")
+        self.assertEqual(plan_memo.floor, "large")
+        self.assertEqual(plan_memo.tools, ("workspace_read",))
+
 if __name__ == "__main__":
     unittest.main()

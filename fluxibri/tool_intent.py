@@ -7,7 +7,8 @@ from .tools import document_path
 from .task_profile import (
     browser_target, explicit_fetch_requested, intent_text, local_lookup_scope, local_power_requested,
     needs_artifact_research, prohibits_web, prohibits_writes, public_evidence_tool, required_tier,
-    system_status_requested, tool_prohibitions, write_intents,
+    system_status_requested, tool_prohibitions, workspace_requested,
+    workspace_tool_for_turn, write_intents,
 )
 
 _WEATHER = re.compile(r"\b(?:wetter|wettervorhersage)\b")
@@ -182,6 +183,13 @@ class ToolIntent:
 
     def _tool_for_turn(self, lowered: str, *, has_context: bool = False) -> str:
         folded = intent_text(lowered)
+        if workspace_requested(folded):
+            ws_tool = workspace_tool_for_turn(lowered)
+            if ws_tool:
+                if (self._is_capability_question(folded)
+                        and re.search(r"\b(?:zugreifen|arbeiten|kooperieren|verbinden|zusammenarbeiten)\b", folded)):
+                    return ""
+                return ws_tool
         forced = next((tool for verbs, tool in self._READ_INTENTS
                        if any(re.search(r"\b" + v + r"\b", folded) for v in verbs)), "")
         if forced:

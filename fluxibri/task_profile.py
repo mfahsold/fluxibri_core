@@ -916,19 +916,51 @@ _SYSTEM_BARE = re.compile(
 
 
 _WORKSPACE_MENTION = re.compile(
-    r"\b(?:edge\s*ever|edgeever|workspace|arbeitsbereich|notizbuch|notizbuecher|memos?)\b"
+    r"\b(?:edge\s*-?\s*ever|edgeever|workspace|arbeitsbereich|notizbuch|notizbuecher|memos?)\b"
+    r"|@fluxibri\b[^.!?\n]{0,60}\b(?:kommentar\w*|checkbox\w*|marker\w*|notiz\w*|aufgabe\w*)\b"
+    r"|\b(?:kommentar\w*|checkbox\w*|marker\w*)\b[^.!?\n]{0,60}@fluxibri\b"
+)
+_WORKSPACE_LOCAL_HINT = re.compile(
+    r"\b(?:haushaltsnotiz\w*|lokal\w*\s+notiz\w*|\.fluxibri/notes)\b"
 )
 _WORKSPACE_WRITE = re.compile(
-    r"\b(?:erstell\w*|anleg\w*|schreib\w*|speicher\w*|aktualisier\w*|bearbeit\w*|ergaenz\w*|aender\w*|notier\w*|leg\w*\s+an|exportier\w*)\b"
+    r"\b(?:erstell\w*|anleg\w*|schreib\w*|speicher\w*|aktualisier\w*|bearbeit\w*|"
+    r"ergaenz\w*|aender\w*|notier\w*|leg\w*\s+an|exportier\w*|"
+    r"abarbeit\w*|beantwort\w*|erledig\w*|loes\w*|aufloes\w*|resolv\w*|verarbeit\w*|hinzufueg\w*)\b"
 )
+_WORKSPACE_EDIT_EXISTING = re.compile(
+    r"@fluxibri\b|\b(?:kommentar\w*|aktualisier\w*|bearbeit\w*|ergaenz\w*|aender\w*|"
+    r"abarbeit\w*|beantwort\w*|erledig\w*|aufloes\w*|resolv\w*|verarbeit\w*|hinzufueg\w*)\b"
+)
+_WORKSPACE_MEMO_ID = re.compile(r"\bmemo_[a-zA-Z0-9]{6,}\b")
+
+
+def workspace_memo_id(text: str) -> str:
+    match = _WORKSPACE_MEMO_ID.search(str(text or ""))
+    return match.group(0) if match else ""
 
 
 def workspace_requested(folded: str) -> bool:
     return bool(_WORKSPACE_MENTION.search(folded or ""))
 
 
+def workspace_local_explicit(folded: str) -> bool:
+    return bool(_WORKSPACE_LOCAL_HINT.search(folded or ""))
+
+
 def workspace_write_requested(folded: str) -> bool:
     return workspace_requested(folded) and bool(_WORKSPACE_WRITE.search(folded or "")) and not prohibits_writes(folded or "")
+
+
+def workspace_tool_for_turn(text: str) -> str:
+    folded = intent_text(text or "")
+    if not workspace_requested(folded) or workspace_local_explicit(folded):
+        return ""
+    if workspace_memo_id(text):
+        return "workspace_read"
+    if workspace_write_requested(folded) and not _WORKSPACE_EDIT_EXISTING.search(folded):
+        return "workspace_write"
+    return "workspace_list"
 
 
 def system_status_requested(folded: str) -> bool:
@@ -1024,8 +1056,11 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
         denied.add("power_status")
     if "system_status" in available and not system_status_requested(folded):
         denied.add("system_status")
+    ws_active = workspace_requested(folded) and not workspace_local_explicit(folded)
     if not workspace_requested(folded):
         denied.update({"workspace_list", "workspace_read", "workspace_write"} & available)
+    elif ws_active:
+        denied.update({"note_list", "note_read", "note_write"} & available)
     if required_tool in denied:
         required_tool = ""
     if "memory_search" in available:
@@ -1053,11 +1088,15 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     # An automatic tool round may still read/search. Writes need a command
     # addressed to the assistant, an explicit wiki edit, or recorded work.
     permitted_writes = set(planned_work)
-    permitted_writes.update(tool for _, tool in write_intents(folded))
-    if _WIKI_EDIT.search(folded):
-        permitted_writes.add("note_write")
+    if not ws_active:
+        permitted_writes.update(tool for _, tool in write_intents(folded))
+        if _WIKI_EDIT.search(folded):
+            permitted_writes.add("note_write")
     if "workspace_write" in available and workspace_write_requested(folded):
         permitted_writes.add("workspace_write")
+    ws_tool = workspace_tool_for_turn(permission_text) if ws_active and not planned_work and not completed_work else ""
+    if ws_tool and ws_tool in available - denied and not required_tool and not capability_only:
+        required_tool = ws_tool
     if "dossier_settings" in available and dossier_settings_requested(folded):
         permitted_writes.add("dossier_settings")
         if not required_tool and not planned_work:
@@ -1093,6 +1132,10 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
             and sequence in (("web_search",), ("web_fetch",))
             and not dated_opening_request(text)):
         requirement = Requirement("large", "web_lookup", requirement.features + ("web_lookup",))
+    if (not explicit_tier and not operator_model and not planned_work and not completed_work
+            and job_class == "interactive" and requirement.tier == "small"
+            and sequence in (("workspace_list",), ("workspace_read",), ("workspace_write",))):
+        requirement = Requirement("large", "workspace", requirement.features + ("workspace",))
     floor = "" if operator_model and not (planned_work or completed_work) else requirement.tier
     model = operator_model or (SMALL_ROUTE if floor == "small" else "")
     public_lookup = (job_class == "interactive" and not planned_work and not permitted_writes
@@ -1109,7 +1152,9 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
                              and floor == "large" and bool(sequence)
                              and sequence[0] in PREPARATION_TOOLS),
                     tool_budget=0 if completed_work else max(
-                        tool_budget, 2 if floor == "large" and available else 0,
+                        tool_budget,
+                        4 if ("workspace_write" in permitted_writes and sequence in (("workspace_list",), ("workspace_read",))) else 0,
+                        2 if floor == "large" and available else 0,
                         len(sequence) if len(sequence) > 1 else 0),
                     work_steps=planned_work,
                     public_lookup=public_lookup)
@@ -1143,8 +1188,11 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         denied.add("dossier_settings")
     if not workspace_requested(folded):
         denied |= {"workspace_list", "workspace_read", "workspace_write"}
-    elif not workspace_write_requested(folded):
-        denied.add("workspace_write")
+    else:
+        if not workspace_write_requested(folded):
+            denied.add("workspace_write")
+        if not workspace_local_explicit(folded):
+            denied |= {"note_list", "note_read", "note_write"}
     export_wanted = document_export_requested(text or "")
     if not export_wanted:
         denied.add("document_export")

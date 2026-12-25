@@ -321,7 +321,6 @@
     "name": "workspace_list",
     "effect": "local_read",
     "private_result": true,
-    "preparation": true,
     "description": "Notizen (Memos) im verbundenen EdgeEver-Workspace auflisten oder per Suchbegriff durchsuchen (nicht lokale Haushaltsnotizen). Liefert ID, Titel und Revision.",
     "parameters": {
       "type": "object",
@@ -343,7 +342,6 @@
     "name": "workspace_read",
     "effect": "local_read",
     "private_result": true,
-    "preparation": true,
     "description": "Eine einzelne EdgeEver-Notiz anhand ihrer memo_id vollständig inkl. Revision und offener @fluxibri:-Kommentare lesen. Vor jedem Update mit workspace_write zuerst aufrufen.",
     "parameters": {
       "type": "object",
