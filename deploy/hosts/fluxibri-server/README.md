@@ -1,9 +1,9 @@
 # ROCm GPU server deployment (`fluxibri-server`)
 
 The dedicated x86_64 ROCm server (AMD Ryzen 7 7800X3D, Radeon RX 7900 XT 20 GiB
-GDDR6 VRAM, Ubuntu 24.04 LTS + ROCm 7.1) serves as the high-throughput burst
-`llama-server` worker on `:8088`, routed behind the sole workstation Powergate
-(`:8091`).
+GDDR6 VRAM, Ubuntu 24.04.5 LTS + Linux HWE 7.0 inbox `amdgpu`/`amdkfd` + ROCm
+7.2.4) serves as the high-throughput burst `llama-server` worker on `:8088`,
+routed behind the sole workstation Powergate (`:8091`).
 
 At idle, `fluxibri-on-demand` answers `/healthz` directly without keeping the
 model resident (~6 W GPU idle draw). On the first admitted request, it wakes
@@ -22,25 +22,34 @@ sudo install -d -o fluxibri -g fluxibri /opt/fluxibri/models /opt/fluxibri/lib /
 
 ## 2. ROCm-enabled `llama-server` (`gfx1100`)
 
-Build `llama-server` against `/opt/rocm` targeting `gfx1100`:
+Build `llama-server` against `/opt/rocm` (ROCm 7.2+, Clang 22) targeting `gfx1100`:
 
 ```bash
-cmake -B build -G Ninja \
+ROCM_PATH=$(readlink -f /opt/rocm)
+cmake -B build \
   -DGGML_HIP=ON \
   -DAMDGPU_TARGETS=gfx1100 \
   -DGGML_NATIVE=ON \
+  -DGGML_CCACHE=OFF \
+  -DLLAMA_CURL=OFF \
+  -DLLAMA_BUILD_TESTS=OFF \
+  -DLLAMA_BUILD_EXAMPLES=OFF \
+  -DLLAMA_BUILD_SERVER=ON \
   -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_COMPILER=/opt/rocm/llvm/bin/clang \
-  -DCMAKE_CXX_COMPILER=/opt/rocm/llvm/bin/clang++
-cmake --build build --config Release --target llama-server -j
+  -DCMAKE_C_COMPILER="$ROCM_PATH/bin/amdclang" \
+  -DCMAKE_CXX_COMPILER="$ROCM_PATH/bin/amdclang++" \
+  -DCMAKE_HIP_COMPILER_ROCM_ROOT="$ROCM_PATH" \
+  -DCMAKE_PREFIX_PATH="$ROCM_PATH"
+cmake --build build --config Release --target llama-server -j "$(nproc)"
 sudo install -m 0755 -o fluxibri -g fluxibri build/bin/llama-server /opt/fluxibri/llama-server
-sudo cp -a build/bin/*.so* /opt/fluxibri/lib/ 2>/dev/null || true
+sudo cp -a build/bin/lib*.so* /opt/fluxibri/lib/
+sudo chown -R fluxibri:fluxibri /opt/fluxibri/lib
 ```
 
 Verify that ROCm enumerates the GPU:
 
 ```bash
-/opt/fluxibri/llama-server --list-devices
+LD_LIBRARY_PATH=/opt/fluxibri/lib:/opt/rocm/lib /opt/fluxibri/llama-server --list-devices
 ```
 
 ## 3. Model weights
