@@ -8,6 +8,7 @@ mod map;
 mod markdown;
 mod model3d;
 mod network_settings;
+mod system_overview;
 mod photo;
 mod photo_capture;
 mod photo_terminal;
@@ -84,6 +85,7 @@ enum Incoming {
     DossierSaved(session::Result<Value>),
     NetworkSettings(session::Result<Value>),
     NetworkMessage(session::Result<String>),
+    SystemStatus(session::Result<Value>),
     Status(session::Result<Value>),
     Progress(String),
     Reply(Request, session::Result<Value>),
@@ -268,6 +270,7 @@ const ASK_SAVED_MEMORIES: isize = 18;
 const MUTE_MIC: isize = 19;
 const NETWORK_SETTINGS: isize = 20;
 const DOSSIER_SETTINGS: isize = 24;
+const SYSTEM_OVERVIEW: isize = 40;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const WORKSPACE_Y: f64 = 34.0;
 const VOICE_TOP: f64 = WORKSPACE_Y + CONTROL_HEIGHT + GAP;
@@ -435,6 +438,7 @@ impl VoicePhase {
             ("tool:web_search", _) => "Searching the web",
             ("tool:web_fetch", _) => "Reading a source",
             ("tool:note_write", _) => "Saving the note",
+            ("tool:system_status", _) => "Checking devices & energy",
             (stage, _) if stage.starts_with("tool:") => "Using a tool",
             _ if self.muted => "Microphone muted",
             (_, "capture") => "Hearing you",
@@ -456,6 +460,7 @@ struct App {
     window: Retained<NSWindow>,
     dossier: Option<dossier_settings::Window>,
     network: Option<network_settings::Window>,
+    system: Option<system_overview::Window>,
     root: Retained<Canvas>,
     width: f64,
     height: f64,
@@ -808,6 +813,7 @@ impl App {
             }
             for (title, tag) in [
                 ("Getting started", GETTING_STARTED),
+                ("System overview…", SYSTEM_OVERVIEW),
                 ("Diagnostics", DIAGNOSTICS),
                 ("Quit Fluxibri", QUIT),
             ] {
@@ -871,6 +877,7 @@ impl App {
             window,
             dossier: None,
             network: None,
+            system: None,
             root,
             width: WIDTH,
             height,
@@ -1719,6 +1726,20 @@ impl App {
                 } else {
                     "Clipboard unavailable."
                 });
+            }
+            return;
+        }
+        if tag == SYSTEM_OVERVIEW {
+            let system = self.system.get_or_insert_with(|| {
+                system_overview::Window::new(&self.window, target.as_ref(), self.mtm)
+            });
+            system.show(self.mtm);
+            system.load(self.socket.clone());
+            return;
+        }
+        if tag == system_overview::REFRESH || tag == system_overview::COPY {
+            if let Some(system) = &mut self.system {
+                system.action(tag, self.socket.clone());
             }
             return;
         }
@@ -2585,6 +2606,11 @@ impl App {
             Incoming::NetworkMessage(result) => {
                 if let Some(network) = &mut self.network {
                     network.finish(result);
+                }
+            }
+            Incoming::SystemStatus(result) => {
+                if let Some(system) = &mut self.system {
+                    system.finish(result);
                 }
             }
             Incoming::Status(result) => {

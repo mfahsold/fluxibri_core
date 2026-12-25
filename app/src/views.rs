@@ -816,6 +816,7 @@ impl ActivityCard {
                         ("tool", "document_read") => "Reading local document".into(),
                         ("tool", "memory_search" | "work_recall") => "Checking saved memory".into(),
                         ("tool", "power_status") => "Reading solar & power telemetry".into(),
+                        ("tool", "system_status") => "Checking devices & solar power".into(),
                         ("tool", "note_write") => "Saving household note".into(),
                         ("tool", name) if !name.is_empty() => format!("Running {name}"),
                         ("tool", _) => "Running tool".into(),

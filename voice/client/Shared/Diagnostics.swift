@@ -129,6 +129,7 @@ func stageLine(_ body: [String: Any]) -> String {
         case "memory_search": return "Searching memory"
         case "current_time": return "Checking the time"
         case "power_status": return "Checking available solar power"
+        case "system_status": return "Checking devices and solar power"
         case "": return "Using a tool"
         default: return "Using \(tool)"
         }

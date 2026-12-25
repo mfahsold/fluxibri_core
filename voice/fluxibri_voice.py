@@ -1509,7 +1509,7 @@ class ChainServer(ToolIntent):
         succeeded = not is_tool_error(result)
         if succeeded:
             self._successful_tools.add(name)
-            if name == "power_status":
+            if name in ("power_status", "system_status"):
                 self._simulated_power = self.toolbox.power_source in ("simulated", "development")
         if required and name == required and succeeded:
             # The hard demand is satisfied: release the rest of the tool list
