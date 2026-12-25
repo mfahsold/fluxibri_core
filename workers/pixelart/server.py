@@ -650,7 +650,6 @@ class Handler(BaseHTTPRequestHandler):
         dehalo=False,
         dehalo_width=2,
     ):
-        self.server.release_workers()
         seed = payload.get("seed", secrets.randbits(32))
         source = "placeholder"
         base = None
@@ -674,6 +673,7 @@ class Handler(BaseHTTPRequestHandler):
                 reference_path.write_bytes(ref_bytes)
                 command = self._xpixel_command(
                     reference_path, output, native_size, outline, cutout, seed, pixel_perfect)
+                self.server.release_workers()
                 self._run_command(command, stage="xpixel", cwd=folder,
                                   timeout=max(30, IMAGE_TIMEOUT - 15))
                 try:
@@ -703,6 +703,7 @@ class Handler(BaseHTTPRequestHandler):
                     height=payload["height"], seed=seed,
                     operation=operation, reference=ref_path)
                     for part in self.server.renderer]
+                self.server.release_workers()
                 self._run_command(command, stage="renderer", cwd=folder,
                                   timeout=max(30, IMAGE_TIMEOUT - 15))
                 try:

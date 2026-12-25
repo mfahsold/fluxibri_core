@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Changelog
@@ -11,6 +11,41 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 ## Unreleased
+
+- **PxlTshirt print pipeline: studio background keying, Apple Vision & border flood-fill matting, decoupled print grids, smooth-gradient dithering, and warm peer retention.**
+  Stage 1 (`workers/apple-image/server.py`) now accepts per-request `steps`,
+  `guidance`, `negative_prompt`, pre-MFLUX customer-photo isolation
+  (`isolate_reference: true`), deterministic post-render `background` keying
+  (`"chroma"`, `"transparent"`, `"white"`, `"neutral"`, `"#RRGGBB"`), and
+  `dehalo: true`. Stage 2 (`workers/pixelart/server.py`, `fluxibri/matting.py`,
+  `workers/vision_matte.swift`, `fluxibri/pixelart.py`) enables built-in
+  `--auto-matting` combining a 4-connected uniform-perimeter flood-fill fast
+  path (`border_flood`) with native Apple Vision GPU foreground matting
+  (`vision`), optional `layers.soft_matte` (`include_soft_matte: true`),
+  thin white sticker halo peeling (`dehalo: true`), decoupled
+  `target_native_grid` / `max_native_grid` (`128-2048`) under
+  `preset: "pxltshirt-print"`, and gradient-scoped ordered dithering
+  (`dither: "smooth-gradients"`). Peer worker memory eviction
+  (`POST /_fluxibri/unload` on `:8090` and `:8094`) now triggers strictly
+  before heavy XPixel or diffusion-renderer subprocesses so pure-Pillow
+  `pxltshirt-print` batch snaps keep warm vision and image servers resident.
+- **Solar Hummingbird brand system, GitHub Pages editorial refresh, and macOS menu-bar GUI polish.**
+  Added reproducible vector and raster brand assets (`docs/assets/logo.svg`,
+  `docs/assets/favicon.svg`, `docs/assets/brand/fluxibri-wordmark-{light,dark}.svg`,
+  `docs/assets/social-card.png`, `app/Assets/AppIcon.icns`,
+  `scripts/generate_brand_assets.py`), upgraded GitHub Pages typography and
+  product/vision narrative (`docs/assets/stylesheets/fluxibri.css`,
+  `docs/index.md`, `docs/vision.md`, `docs/features.md`, `docs/guide.md`), and
+  aligned the native Rust + AppKit macOS desktop app (`app/src/views.rs`,
+  `app/src/main.rs`) with a custom vector emblem header and live energy status
+  pill.
+- **December 2026 fleet model baseline upgrade.** Retired sub-4B text models
+  and legacy checkpoints across all nodes in favor of `Qwen 3.5 4B` on Jetson
+  `:8080` and T14s 3-HTP NPU `:8087`, `Qwen 3.5 9B` on T14s 4-HTP NPU `:8098`,
+  `Qwen4-35B-A3B` (`AD-IQ2-v3`) on T14s CPU `:8089`, `Tarkh v2.4.1 + DFlash2`
+  on Pi 5 worker `:8191`, and unified `Gemma 4 12B` Core MLX on workstation
+  `:8090`, with systemd `BindsTo`/`PartOf` ordering for clean Qualcomm Hexagon
+  `cdsprpcd` teardown.
 
 - **Fleet-wide bare-metal harmonization & static ARM64 delivery.** Added
   `scripts/build_linux_arm64.sh` (`make build-linux-arm64`) to cross-compile

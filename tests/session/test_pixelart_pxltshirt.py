@@ -1,8 +1,10 @@
 import base64
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
 from io import BytesIO
 import json
 from pathlib import Path
+import sys
 import threading
 import unittest
 import urllib.error
@@ -205,6 +207,64 @@ class PixelArtPxlTshirtUpgradesTest(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(bad["error"]["code"], "print_grid_unavailable")
         self.assertIn("512", bad["error"]["detail"])
+
+    def test_peer_release_skips_pure_pillow_print_snap_and_fires_for_renderer(self):
+        unloads = []
+
+        class UnloadStub(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+            def do_POST(self):
+                unloads.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+
+        stub = HTTPServer(("127.0.0.1", 0), UnloadStub)
+        stub_thread = threading.Thread(target=stub.serve_forever, daemon=True)
+        stub_thread.start()
+        self.addCleanup(lambda: (stub.shutdown(), stub.server_close(), stub_thread.join(timeout=2)))
+        unload_url = f"http://127.0.0.1:{stub.server_address[1]}/_fluxibri/unload"
+
+        # 1. Pure-Pillow high-detail pxltshirt-print must NOT evict warm peer models.
+        base_print = self._start(auto_matting=True, release_urls=(unload_url,))
+        stage1 = Image.new("RGB", (512, 512), (224, 180, 0))
+        ImageDraw.Draw(stage1).rectangle((128, 128, 383, 383), fill=(32, 64, 128))
+        status, body = _http_json(base_print + "/v1/images/edits", {
+            "prompt": "keep peers warm",
+            "width": 512,
+            "height": 512,
+            "preset": "pxltshirt-print",
+            "target": "1024x1024",
+            "target_native_grid": 256,
+            "image": _png_b64(stage1),
+        })
+        self.assertEqual(status, 200, body)
+        self.assertEqual(unloads, [])
+
+        # 2. Heavy subprocess renderer MUST evict peers before spawning.
+        renderer_cmd = [
+            sys.executable,
+            "-c",
+            "from PIL import Image; import sys; Image.new('RGB', (256, 256), (40, 80, 120)).save(sys.argv[1])",
+            "{output}",
+        ]
+        base_heavy = self._start(
+            auto_matting=False,
+            renderer=renderer_cmd,
+            release_urls=(unload_url,),
+        )
+        status, body = _http_json(base_heavy + "/v1/images/generations", {
+            "prompt": "heavy renderer generation",
+            "width": 256,
+            "height": 256,
+            "target": "512x512",
+            "native_size": 64,
+        })
+        self.assertEqual(status, 200, body)
+        self.assertEqual(unloads, ["/_fluxibri/unload"])
 
 
 if __name__ == "__main__":
