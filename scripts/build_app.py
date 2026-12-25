@@ -34,11 +34,12 @@ DESTINATION = Path.home() / "Applications" / "Fluxibri.app"
 AUDIO_SOURCES = REPO / "voice" / "client" / "Shared"
 AUDIO_EXPORTS = ("microphone_allowed", "audio_create", "audio_stop", "audio_release", "audio_run",
                  "audio_toggle_capture", "audio_set_muted", "audio_inputs", "photo_open", "photo_capture",
-                 "photo_close", "photo_process", "photo_open_terminal")
+                 "photo_close", "photo_process", "photo_open_terminal",
+                 "workspace_open", "workspace_set_status", "workspace_close")
 
 
 def check():
-    for source in ("Cargo.toml", "Cargo.lock", "VoiceAudio.swift", "PhotoCapture.swift", "Info.plist"):
+    for source in ("Cargo.toml", "Cargo.lock", "VoiceAudio.swift", "PhotoCapture.swift", "EdgeEverPanel.swift", "Info.plist"):
         assert (APP / source).is_file()
     assert ICON.is_file()
     text = (APP / "src" / "main.rs").read_text(encoding="utf-8")
@@ -176,7 +177,7 @@ def compile_bundle(target, development):
     library = frameworks / "libFluxibriAudio.dylib"
     exports = [argument for name in AUDIO_EXPORTS for argument in
                ("-Xlinker", "-exported_symbol", "-Xlinker", f"_fluxibri_{name}")]
-    subprocess.run(["swiftc", str(APP / "VoiceAudio.swift"), str(APP / "PhotoCapture.swift"),
+    subprocess.run(["swiftc", str(APP / "VoiceAudio.swift"), str(APP / "PhotoCapture.swift"), str(APP / "EdgeEverPanel.swift"),
                     *(str(source) for source in sorted(AUDIO_SOURCES.glob("*.swift"))),
                     "-emit-library", "-module-name", "FluxibriAudio", "-o", str(library),
                     "-target", f"{platform.machine()}-apple-macos{minimum}", "-Osize",
@@ -184,7 +185,7 @@ def compile_bundle(target, development):
                     "-Xlinker", "-install_name", "-Xlinker", f"@rpath/{library.name}",
                     "-framework", "AVFoundation",
                     "-framework", "Vision", "-framework", "CoreImage", "-framework", "ImageIO",
-                    "-framework", "AudioToolbox", "-framework", "CoreAudio"], check=True)
+                    "-framework", "AudioToolbox", "-framework", "CoreAudio", "-framework", "WebKit"], check=True)
     subprocess.run(["strip", "-x", str(library)], check=True)
     rust_build = CACHE / "menu-rust"
     environment = dict(os.environ, MACOSX_DEPLOYMENT_TARGET=minimum)

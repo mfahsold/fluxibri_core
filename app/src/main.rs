@@ -9,6 +9,7 @@ mod markdown;
 mod model3d;
 mod network_settings;
 mod system_overview;
+mod workspace_panel;
 mod photo;
 mod photo_capture;
 mod photo_terminal;
@@ -86,6 +87,7 @@ enum Incoming {
     NetworkSettings(session::Result<Value>),
     NetworkMessage(session::Result<String>),
     SystemStatus(session::Result<Value>),
+    WorkspaceOpened(Value),
     Status(session::Result<Value>),
     Progress(String),
     Reply(Request, session::Result<Value>),
@@ -271,6 +273,7 @@ const MUTE_MIC: isize = 19;
 const NETWORK_SETTINGS: isize = 20;
 const DOSSIER_SETTINGS: isize = 24;
 const SYSTEM_OVERVIEW: isize = 40;
+const WORKSPACE_PANEL: isize = 45;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const WORKSPACE_Y: f64 = 34.0;
 const VOICE_TOP: f64 = WORKSPACE_Y + CONTROL_HEIGHT + GAP;
@@ -461,6 +464,8 @@ struct App {
     dossier: Option<dossier_settings::Window>,
     network: Option<network_settings::Window>,
     system: Option<system_overview::Window>,
+    last_workspace_url: Option<String>,
+    last_workspace_memo: Option<String>,
     root: Retained<Canvas>,
     width: f64,
     height: f64,
@@ -813,6 +818,7 @@ impl App {
             }
             for (title, tag) in [
                 ("Getting started", GETTING_STARTED),
+                ("Workspace (EdgeEver)…", WORKSPACE_PANEL),
                 ("System overview…", SYSTEM_OVERVIEW),
                 ("Diagnostics", DIAGNOSTICS),
                 ("Quit Fluxibri", QUIT),
@@ -878,6 +884,8 @@ impl App {
             dossier: None,
             network: None,
             system: None,
+            last_workspace_url: None,
+            last_workspace_memo: None,
             root,
             width: WIDTH,
             height,
@@ -1702,6 +1710,7 @@ impl App {
             return;
         }
         if tag == QUIT {
+            workspace_panel::close();
             // Termination may call the delegate synchronously.
             let app = NSApplication::sharedApplication(self.mtm);
             unsafe {
@@ -1727,6 +1736,22 @@ impl App {
                     "Clipboard unavailable."
                 });
             }
+            return;
+        }
+        if tag == WORKSPACE_PANEL {
+            let note_url = self.last_workspace_url.clone().unwrap_or_default();
+            let note_memo = self.last_workspace_memo.clone().unwrap_or_default();
+            self.feedback("Checking EdgeEver workspace…");
+            std::thread::spawn(move || {
+                let mut status = workspace_panel::check_status();
+                if !note_url.is_empty() {
+                    status["note_url"] = json!(note_url);
+                }
+                if !note_memo.is_empty() {
+                    status["note_memo"] = json!(note_memo);
+                }
+                post(Incoming::WorkspaceOpened(status));
+            });
             return;
         }
         if tag == SYSTEM_OVERVIEW {
@@ -2623,6 +2648,29 @@ impl App {
                     system.finish(result);
                 }
             }
+            Incoming::WorkspaceOpened(info) => {
+                let configured = info["configured"] == true;
+                let reachable = info["reachable"] == true;
+                let note_url = info["note_url"].as_str().unwrap_or("").trim();
+                let base_url = info["url"].as_str().unwrap_or("").trim();
+                let target_url = if !note_url.is_empty() { note_url } else { base_url };
+                let memo_id = info["note_memo"].as_str().unwrap_or("").trim();
+                let label = if reachable {
+                    "Live · EdgeEver verbunden"
+                } else if configured {
+                    "Offline · EdgeEver nicht erreichbar"
+                } else {
+                    "Nicht konfiguriert · Setup-Anleitung"
+                };
+                workspace_panel::open(target_url, memo_id, label, reachable);
+                self.feedback(if reachable {
+                    "EdgeEver workspace opened."
+                } else if configured {
+                    "EdgeEver is configured but unreachable."
+                } else {
+                    "EdgeEver is not configured yet (see setup guide in Workspace window)."
+                });
+            }
             Incoming::Status(result) => {
                 self.polling_status = false;
                 let previous_height = self.voice_card_height();
@@ -3071,6 +3119,15 @@ impl App {
             if copy {
                 self.copy_text = answer_sources::copy_text(answer, &receipt["sources"]);
                 self.ask_copy.clone_from(&self.copy_text);
+            }
+        }
+        if let Some(ws) = receipt.get("workspace_note").filter(|v| v.is_object()) {
+            let ws_url = ws["url"].as_str().unwrap_or("").trim();
+            let ws_memo = ws["memo_id"].as_str().unwrap_or("").trim();
+            if !ws_url.is_empty() {
+                self.last_workspace_url = Some(ws_url.to_owned());
+                self.last_workspace_memo = (!ws_memo.is_empty()).then(|| ws_memo.to_owned());
+                self.feedback("Workspace note exported — open via More → Workspace (EdgeEver)…");
             }
         }
         self.ask_notes = notes.clone();

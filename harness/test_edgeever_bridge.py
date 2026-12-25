@@ -164,6 +164,21 @@ class EdgeEverBridgeTest(unittest.TestCase):
         self.assertEqual(meta["url"], "http://127.0.0.1:8787/memos/m-9")
         self.assertEqual(meta["notebook"], "Fluxibri Workspace")
 
+    def test_cli_status_and_extract_memo_id(self):
+        import io
+        from contextlib import redirect_stdout
+        from fluxibri.edgeever_bridge import _extract_memo_id, main
+        self.assertEqual(_extract_memo_id("http://127.0.0.1:8787/memos/abc-123"), "abc-123")
+        self.assertEqual(_extract_memo_id("http://127.0.0.1:8787/"), "")
+        buf = io.StringIO()
+        with mock.patch("fluxibri.edgeever_bridge.load_edgeever_config", return_value=None), \
+             redirect_stdout(buf):
+            code = main(["status"])
+        self.assertEqual(code, 0)
+        parsed = json.loads(buf.getvalue())
+        self.assertFalse(parsed["configured"])
+        self.assertFalse(parsed["reachable"])
+
 
 if __name__ == "__main__":
     unittest.main()

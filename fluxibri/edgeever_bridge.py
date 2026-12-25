@@ -415,3 +415,135 @@ def process_note_comments(
         "handled": handled,
         "url": client.note_url(memo_id),
     }
+
+
+def _extract_memo_id(url: str) -> str:
+    """Extract memo ID from an EdgeEver ``/memos/<id>`` URL."""
+    parsed = urllib.parse.urlsplit(str(url or "").strip())
+    parts = [seg for seg in parsed.path.split("/") if seg]
+    if len(parts) >= 2 and parts[-2] == "memos":
+        return urllib.parse.unquote(parts[-1])
+    return ""
+
+
+def check_health(base_url: str, *, timeout_s: float = 2.0) -> bool:
+    """Return True if EdgeEver ``/api/health`` answers HTTP 200."""
+    target = str(base_url or "").rstrip("/") + "/api/health"
+    try:
+        with urllib.request.urlopen(target, timeout=timeout_s) as resp:
+            return 200 <= getattr(resp, "status", 0) < 300
+    except (OSError, urllib.error.URLError):
+        return False
+
+
+def _resolve_comment_via_powergate(
+    current_markdown: str,
+    comment: NoteComment,
+    *,
+    gate_url: str = "",
+    timeout_s: float = 90.0,
+) -> Tuple[str, str]:
+    """Resolve one ``@fluxibri:`` note comment through local Powergate."""
+    from fluxibri.config import default_gate_url
+
+    base = (gate_url or default_gate_url()).rstrip("/")
+    prompt = (
+        "Du bearbeitest eine kollaborative Markdown-Notiz.\n"
+        f"Nutzer-Kommentar: {comment.instruction}\n\n"
+        "Aktuelle Notiz:\n"
+        f"{current_markdown[:12000]}\n\n"
+        "Antworte auf Deutsch als JSON-Objekt mit genau zwei Schlüsseln: "
+        '{"updated_markdown": "...", "note": "kurze Zusammenfassung (max 120 Zeichen)"}. '
+        "Behalte alle unveränderten Abschnitte bei und lasse offene @fluxibri-Checkboxen unverändert."
+    )
+    body = json.dumps({
+        "model": "agent",
+        "messages": [
+            {"role": "system", "content": "Antworte ausschließlich als gültiges JSON-Objekt."},
+            {"role": "user", "content": prompt},
+        ],
+        "max_tokens": 2048,
+        "temperature": 0.2,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        base + "/v1/chat/completions",
+        data=body,
+        headers={
+            "Content-Type": "application/json",
+            "X-Required-Tier": "large",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (OSError, urllib.error.URLError, ValueError) as error:
+        raise EdgeEverError(f"Powergate resolve failed: {error}") from error
+    raw = str((((data.get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip()
+    if raw.startswith("```"):
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.IGNORECASE).strip()
+    try:
+        parsed = json.loads(raw)
+    except ValueError:
+        note = raw.replace("\n", " ").strip()[:120] or "erledigt"
+        return current_markdown, note
+    if not isinstance(parsed, dict):
+        return current_markdown, "erledigt"
+    updated = parsed.get("updated_markdown")
+    note = str(parsed.get("note") or "erledigt").replace("\n", " ").strip()[:140]
+    if isinstance(updated, str) and updated.strip():
+        return updated, note
+    return current_markdown, note
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Fluxibri EdgeEver MCP bridge CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("status", help="Check EdgeEver configuration and health (no secrets printed)")
+    res = sub.add_parser("resolve", help="Process open [ ] @fluxibri: comments on a note")
+    res.add_argument("--memo", default="", help="EdgeEver memo ID")
+    res.add_argument("--url", default="", help="EdgeEver memo URL (/memos/<id>)")
+    res.add_argument("--gate", default="", help="Local Powergate URL")
+    args = parser.parse_args(argv)
+
+    cfg = load_edgeever_config()
+    if args.command == "status":
+        if cfg is None:
+            print(json.dumps({"configured": False, "reachable": False, "url": "", "notebook": DEFAULT_NOTEBOOK}))
+            return 0
+        reachable = check_health(cfg.base_url)
+        print(json.dumps({
+            "configured": True,
+            "reachable": reachable,
+            "url": cfg.base_url,
+            "notebook": cfg.notebook,
+        }))
+        return 0
+
+    if cfg is None:
+        print(json.dumps({"ok": False, "error": "EdgeEver is not configured (~/.fluxibri/edgeever.json missing)."}))
+        return 1
+    memo_id = str(args.memo or "").strip() or _extract_memo_id(args.url)
+    if not memo_id:
+        print(json.dumps({"ok": False, "error": "No memo ID provided."}))
+        return 2
+    client = EdgeEverClient(cfg)
+    try:
+        result = process_note_comments(
+            client,
+            memo_id,
+            resolver_fn=lambda md, comment: _resolve_comment_via_powergate(
+                md, comment, gate_url=args.gate
+            ),
+        )
+        print(json.dumps({"ok": True, **result}, ensure_ascii=False))
+        return 0
+    except EdgeEverError as error:
+        print(json.dumps({"ok": False, "error": str(error)[:240]}, ensure_ascii=False))
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
