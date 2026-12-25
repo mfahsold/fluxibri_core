@@ -1172,5 +1172,29 @@ class ContinuedWorkTest(unittest.TestCase):
                             and "cold start" in e.get("label", "") for e in events))
 
 
+    def test_find_unverified_urls_flags_fabricated_links(self):
+        from fluxibri.answer_sources import find_unverified_urls
+
+        answer = (
+            "Quellen:\n"
+            "- https://www.tjorncamping.se/\n"
+            "- https://www.bergslagen.se/**\n"
+            "- https://example.org/verified/\n"
+            "- https://www.user-link.de/route"
+        )
+        flagged = find_unverified_urls(
+            answer,
+            verified_sources=[{"url": "https://example.org/verified"}],
+            allowed_text="Schau mal https://www.user-link.de/route",
+        )
+        self.assertEqual(flagged, ["https://www.tjorncamping.se/", "https://www.bergslagen.se/"])
+        self.assertEqual(
+            find_unverified_urls(
+                "https://example.org/verified",
+                verified_sources=[{"url": "http://example.org/verified"}],
+            ),
+            ["https://example.org/verified"],
+        )
+
 if __name__ == "__main__":
     unittest.main()

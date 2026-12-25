@@ -524,3 +524,38 @@ class SourceCollector:
             self._preview_requests[card["number"]] = get_preview
         self._cards[key] = card
         return card["number"]
+
+
+_ANSWER_URL_RE = re.compile(r"https?://[^\s)>\]\"',;]+", re.IGNORECASE)
+
+
+def find_unverified_urls(answer: str, *, verified_sources=(), allowed_text: str = ""):
+    """Return unique HTTP(S) URLs present in ``answer`` that lack tool backing."""
+    def _keys(raw: str):
+        cleaned = str(raw or "").strip().rstrip(".,:;!?)]}>*_").lower()
+        if not cleaned:
+            return ()
+        keys = [cleaned, cleaned.rstrip("/")]
+        canon = canonical_url(cleaned)
+        if canon:
+            keys.append(canon)
+        return tuple(dict.fromkeys(keys))
+
+    verified = set()
+    for item in verified_sources or ():
+        url = item.get("url") if isinstance(item, dict) else item
+        verified.update(_keys(url))
+    for match in _ANSWER_URL_RE.findall(str(allowed_text or "")):
+        verified.update(_keys(match))
+    unverified = []
+    seen = set()
+    for match in _ANSWER_URL_RE.findall(str(answer or "")):
+        cleaned = match.rstrip(".,:;!?)]}>*_")
+        keys = _keys(cleaned)
+        if not keys or keys[0] in seen:
+            continue
+        if any(key in verified for key in keys):
+            continue
+        seen.update(keys)
+        unverified.append(cleaned)
+    return unverified

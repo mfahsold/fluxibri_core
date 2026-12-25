@@ -704,5 +704,38 @@ class TaskProfileTest(unittest.TestCase):
         self.assertIsNone(required_tier("Hallo").log_fields()["features"])
 
 
+    def test_travel_planning_and_typo_tolerant_followup_require_search_and_large(self):
+        intent = ToolIntent()
+        tools = ("web_search", "web_fetch", "note_read", "note_list", "note_write", "memory_save")
+
+        turn1 = ("Wir planen mit unserem Camper T4 eine kleine Rundroute an der Ostküste "
+                 "nahe Göteborg mit Sauna und guten Campingplätzen für 4 Personen.")
+        plan1 = plan_turn(turn1, tools=tools, required_tool=intent._tool_for_turn(turn1.lower()))
+        self.assertEqual(plan1.floor, "large")
+        self.assertIn("travel_planning", plan1.requirement.features)
+
+        turn2 = "such noch intensiver nach aktuellen geheimtipps und cmapingplätzen direkt am wasser"
+        req2 = intent._tool_for_turn(turn2.lower(), has_context=True)
+        plan2 = plan_turn(turn2, tools=tools, required_tool=req2, has_context=True)
+        self.assertEqual(req2, "web_search")
+        self.assertEqual(plan2.tools, ("web_search",))
+        self.assertEqual(plan2.floor, "large")
+
+        turn4 = ("jetzt einma lzusammengefasst mit quellen und gerne auch bildenr der webseite "
+                 "und kartneausschnitten anreichern, du müsstest dafür die tools haben")
+        self.assertFalse(rich_answer_requested(turn4, has_context=False))
+        req4 = intent._tool_for_turn(turn4.lower(), has_context=True)
+        plan4 = plan_turn(turn4, tools=tools, required_tool=req4, has_context=True)
+        self.assertEqual(req4, "web_search")
+        self.assertEqual(plan4.tools, ("web_search",))
+        self.assertEqual(plan4.floor, "large")
+        self.assertTrue(rich_answer_requested(turn4, has_context=True))
+
+    def test_long_prompt_word_count_upgrades_tier(self):
+        words = " ".join(f"wort{i}" for i in range(36))
+        req = required_tier(words)
+        self.assertEqual(req.tier, "large")
+        self.assertIn("long_prompt", req.features)
+
 if __name__ == "__main__":
     unittest.main()

@@ -727,6 +727,8 @@ STRINGS: Dict[str, str] = {
     "ask.source_in_memory": "The source is ready. The note is still pending.",
     "ask.unconfirmed_date": "The sources read did not confirm the opening hours for that date.",
     "ask.simulated_power": "The energy reading is simulated.",
+    "ask.unverified_urls": "Note: These links were not verified by a live web search in this turn ({urls}).",
+    "ask.unverified_urls_no_media": "Note: These links were not verified by a live web search in this turn ({urls}). No website images or map excerpts were fetched.",
     "ask.output_limit": "The answer is incomplete. The model reached its output limit.",
     "work.dossier_progress": "{done} of {total} dossier sections are saved. You can continue later.",
     "work.status.dossier": "Dossier progress: {done}/{total} sections saved · {written} {unit} · {stage}",

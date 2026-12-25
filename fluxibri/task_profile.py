@@ -171,7 +171,7 @@ _PRIVATE_LOCATION = re.compile(_ACTION_PREFIX + rf"{_LOCATION_QUESTION}\s+{_POSS
 _WORDING_REQUEST = re.compile(
     _REQUEST_PREFIX + r"(?:uebersetz\w*|formulier\w*|paraphrasier\w*|translate|rephrase)\b")
 _EVIDENCE_ACTION = r"(?:zeig\w*|nenn\w*|verlink\w*|find\w*|such\w*|show|find|give|link)"
-_EVIDENCE_MEDIA = r"(?:foto\w*|bilder?|video\w*|links?|quellen?|photos?|images?|sources?)"
+_EVIDENCE_MEDIA = r"(?:foto\w*|webseitenbild\w*|bilder?|bildenr|biler|video\w*|links?|quellen?|quellne|quelen|photos?|images?|sources?)"
 _EVIDENCE_SUBJECT = (
     r"\b(?:von|vom|zu(?:m|r)?|ueber|fuer|in|of|about|for)\s+"
     r"(?:(?:den|dem|der|die|das|the)\s+)?"
@@ -189,8 +189,17 @@ _PERSONAL_MEDIA = re.compile(
     r"(?:mein\w*|dein\w*|unser\w*|mir|dir|uns|my|our)\b")
 _FICTIONAL_VISIT = re.compile(r"\b(?:fiktiv\w*|erfundene?\w*|ausgedacht\w*|fictional|imaginary)\b")
 _TEXT_OR_LINKS_ONLY = re.compile(r"\b(?:nur (?:links?|quellen?|text)|(?:text|links?|sources?) only)\b")
-_MAP_MEDIA = r"(?:(?:3d[- ]?)?karten?|kartenausschnitt\w*|maps?)"
-_OTHER_MEDIA = r"(?:medien|bilder?|foto\w*|video\w*|media|images?|photos?)"
+_MAP_MEDIA = r"(?:(?:3d[- ]?)?karten?|kart(?:en|ne)ausschnit\w*|katenauschnitt\w*|maps?)"
+# Context follow-ups like "jetzt einmal zusammengefasst mit quellen und bildern
+# und kartenausschnitten anreichern" omit the subject because it is already in
+# the conversation history.
+_RICH_ENRICH_VERBS = r"(?:anreichern|bereichern|ergaenz\w*|zusammenfass\w*|aufbereit\w*|beleg\w*|zeigen|zeig\w*|verlink\w*|nachweis\w*)"
+_RICH_FOLLOWUP = re.compile(
+    rf"(?=[^.!?]*\b(?:mit|inkl\.?|inklusive|samt|plus|und|sowie|with|including)\b[^.!?]*\b(?:{_EVIDENCE_MEDIA}|{_MAP_MEDIA})\b)"
+    rf"(?=[^.!?]*\b(?:{_RICH_ENRICH_VERBS}|quellen?|quellne|quelen|webseitenbild\w*|{_MAP_MEDIA})\b)"
+    rf"[^.!?]*\b(?:{_EVIDENCE_MEDIA}|{_MAP_MEDIA})\b"
+)
+_OTHER_MEDIA = r"(?:medien|webseitenbild\w*|bilder?|bildenr|biler|foto\w*|video\w*|media|images?|photos?)"
 _NO_ANSWER_MEDIA = re.compile(
     r"\b(?:ohne|kein\w*|without|no)\s+(?:(?:zusaetzlich\w*|extern\w*|eingebettet\w*|embedded)\s+)?"
     rf"(?:{_MAP_MEDIA}\s+(?:und|oder|and|or)\s+)?{_OTHER_MEDIA}\b")
@@ -320,10 +329,12 @@ def prohibits_web(folded: str) -> bool:
                 or (_PRIVATE_EVIDENCE.search(folded) and _public_evidence_candidate(folded)))
 
 
-def _public_evidence_candidate(folded: str) -> bool:
+def _public_evidence_candidate(folded: str, *, has_context: bool = False) -> bool:
     if _FICTIONAL_VISIT.search(folded) or _WORDING_REQUEST.match(folded):
         return False
     if _EXPLICIT_EVIDENCE.match(folded) or _LOCATION_REQUEST.search(folded):
+        return True
+    if has_context and _RICH_FOLLOWUP.search(folded):
         return True
     if _VISIT_CHOICE.search(folded) and _PUBLIC_VENUE.search(folded) and _PLACE_DETAIL.search(folded):
         return True
@@ -340,25 +351,26 @@ def _public_evidence_candidate(folded: str) -> bool:
                 and _VISIT_CONTEXT.search(context) and _VISIT_AREA.search(context))
 
 
-def public_evidence_requested(text: str) -> bool:
+def public_evidence_requested(text: str, *, has_context: bool = False) -> bool:
     """Whether an actionable public recommendation or evidence request needs a read."""
     folded = intent_text(text)
-    return _public_evidence_candidate(folded) and not prohibits_web(folded)
+    return (_public_evidence_candidate(folded, has_context=has_context)
+            and not prohibits_web(folded))
 
 
-def public_evidence_tool(text: str) -> str:
+def public_evidence_tool(text: str, *, has_context: bool = False) -> str:
     """Read an explicitly supplied page, otherwise look up the public topic."""
-    if not public_evidence_requested(text):
+    if not public_evidence_requested(text, has_context=has_context):
         return ""
     return "web_fetch" if single_page_url(text) else "web_search"
 
 
-def rich_answer_requested(text: str) -> bool:
+def rich_answer_requested(text: str, *, has_context: bool = False) -> bool:
     """Opt in to more than a source link for a concrete public request."""
     folded = intent_text(text)
     if _TEXT_OR_LINKS_ONLY.search(folded) or _NO_ANSWER_MEDIA.search(folded):
         return False
-    return public_evidence_requested(folded)
+    return public_evidence_requested(folded, has_context=has_context)
 
 
 def answer_map_allowed(text: str) -> bool:
@@ -436,8 +448,13 @@ def needs_artifact_research(text: str) -> bool:
     return _artifact_steps(text) in (RESEARCH_AND_WRITE, FETCH_AND_WRITE)
 
 _LONG_PROMPT_CHARS = 500
+_LONG_PROMPT_WORDS = 35
 _MANY_QUESTIONS = 2
 _LONG_OUTPUT_TOKENS = 512
+_TRAVEL_PLANNING = re.compile(
+    r"\b(?:rundroute\w*|reiseroute\w*|urlaubsroute\w*|roadtrip\w*|geheimtipps?|"
+    r"c(?:am|ma)pingpl(?:ae|a)tz\w*|stellpl(?:ae|a)tz\w*|itinerary)\b"
+)
 
 # Work that needs more than one short hop: a source to weigh, not a fact to
 # look up. Written on folded text (umlauts already expanded to ae/oe/ue).
@@ -777,8 +794,10 @@ def required_tier(text: str, *, explicit: str = "",
     raw = str(text or "")
     folded = fold_text(raw)
     features = []
-    if len(folded.strip()) >= _LONG_PROMPT_CHARS:
+    if len(folded.strip()) >= _LONG_PROMPT_CHARS or len(folded.split()) >= _LONG_PROMPT_WORDS:
         features.append("long_prompt")
+    if _TRAVEL_PLANNING.search(folded):
+        features.append("travel_planning")
     if raw.count("?") >= _MANY_QUESTIONS:
         features.append("many_questions")
     if _ANALYSIS.search(folded):
@@ -974,7 +993,8 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
               operator_model: str = "", job_class: str = "interactive",
               tools=(), required_tool: str = "", capability_only: bool = False,
               infer_work: bool = True, tool_budget: int = 0,
-              work_steps=None, permission_text: str | None = None) -> TurnPlan:
+              work_steps=None, permission_text: str | None = None,
+              has_context: bool = False) -> TurnPlan:
     """Plan a turn from intent and the tools the caller actually exposes."""
     available = frozenset(tools)
     permission_text = text if permission_text is None else permission_text
@@ -1025,7 +1045,8 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     denied.update(MUTATING_TOOLS - permitted_writes)
     if required_tool in denied:
         required_tool = ""
-    evidence_tool = public_evidence_tool(permission_text) if WEB_READ_TOOLS & available else ""
+    evidence_tool = (public_evidence_tool(permission_text, has_context=has_context)
+                     if WEB_READ_TOOLS & available else "")
     if not (required_tool or planned_work or completed_work or permitted_writes or capability_only):
         if evidence_tool in available - denied:
             required_tool = evidence_tool

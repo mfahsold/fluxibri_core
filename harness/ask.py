@@ -33,7 +33,9 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from fluxibri.api import ApiError, ControlClient
-from fluxibri.answer_sources import SourceCollector, clean_sources, map_places
+from fluxibri.answer_sources import (
+    SourceCollector, clean_sources, find_unverified_urls, map_places,
+)
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket
 from fluxibri import documents
 from fluxibri.model_output import has_tool_protocol
@@ -555,17 +557,34 @@ def _run(arguments, parser, report):
     operator_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
     if operator_model == AUTO_TEXT_MODEL:
         operator_model = ""
+    has_context = bool(context_turns)
     required_tool = ""
     capability_only = False
     if not arguments.memory_only:
-        required_tool = BROWSER_TOOL if requested_browser_url else intent._tool_for_turn(lowered)
+        required_tool = (BROWSER_TOOL if requested_browser_url
+                         else intent._tool_for_turn(lowered, has_context=has_context))
         capability_only = intent.capability_only(lowered)
     plan = plan_turn(question, calibration=load_calibration(),
                      operator_model=operator_model,
                      tools=tool_names if arguments.runner == "pi" else (),
                      required_tool=required_tool,
                      capability_only=capability_only,
-                     infer_work=not arguments.memory_only)
+                     infer_work=not arguments.memory_only,
+                     has_context=has_context)
+    # Keep multi-turn planning/research conversations on a capable model instead
+    # of dropping back to the smallest edge worker on a short reply.
+    if (has_context and not operator_model and not capability_only
+            and plan.floor == "small" and context_turns):
+        from dataclasses import replace as _replace
+        from fluxibri.task_profile import Requirement as _Requirement, required_tier as _req_tier
+        prev = context_turns[-1] if isinstance(context_turns[-1], dict) else {}
+        prev_user = str(prev.get("user") or "")
+        prev_assistant = str(prev.get("assistant") or "")
+        if (prev.get("sources") or len(prev_assistant) >= 240
+                or _req_tier(prev_user).tier == "large"):
+            upgraded = _Requirement("large", "context_continuation",
+                                    plan.requirement.features + ("context_continuation",))
+            plan = _replace(plan, requirement=upgraded, floor="large", model="")
     local_file = named_document or previous_document
     visual_document = (local_file if local_file and topic is None and not requested_browser_url
                        and not plan.work_steps and documents.visual_request(question, local_file) else "")
@@ -681,8 +700,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     memory = (None if allowed_browser_url or visual_document
               or prohibits_memory(intent_text(question)) else _load_memory(arguments))
     task = work["request"] if work else question
-    sources = SourceCollector(rich=not work and rich_answer_requested(task),
-                              previews=arguments.answer_previews)
+    sources = SourceCollector(rich=not work and rich_answer_requested(
+        task, has_context=bool(context_turns)), previews=arguments.answer_previews)
     tracked_dossier = work is not None and "dossier" in work
     confirmed_document = ""
     vision_version = ""
@@ -1244,6 +1263,18 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     truncated = (status == 200 and
                  (payload.get("choices") or [{}])[0].get("finish_reason") == "length")
     cards = sources.for_answer(answer) if status == 200 and not incomplete else []
+    unverified_urls = []
+    unverified_note = ""
+    if status == 200 and not incomplete and not truncated:
+        allowed_urls_text = "\n".join([str(question or ""), str(browser_receipt or "")])
+        unverified_urls = find_unverified_urls(
+            answer, verified_sources=sources.cards, allowed_text=allowed_urls_text)
+        if unverified_urls:
+            key = ("ask.unverified_urls_no_media"
+                   if sources.rich and not cards else "ask.unverified_urls")
+            unverified_note = t(key, urls=", ".join(unverified_urls[:4]))
+            answer = answer.rstrip() + "\n\n" + unverified_note
+            report(unverified_urls=unverified_urls[:8])
     if status == 200 and not incomplete and not truncated:
         document_sources = documents.citations(answer, document_evidence)
         if document_sources:
@@ -1251,12 +1282,14 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             answer = documents.citation_text(answer, document_sources)
     if not shown_by_terminal or unconfirmed_date or simulated_power:
         print(answer, flush=truncated)
+    elif unverified_note:
+        print("\n" + unverified_note, flush=truncated)
     if cards:
         print("\n" + format_answer_sources(cards))
         places = (map_places(cards, answer)
                   if answer_map_allowed(question) and answer_map_allowed(task) else [])
         report(sources=cards, **({"map_places": places} if places else {}))
-    if status == 200 and not incomplete and not truncated and not shown_by_terminal:
+    if status == 200 and not incomplete and not truncated and (not shown_by_terminal or unverified_note):
         report(answer=answer)
     if incomplete or status != 200:
         report(error=answer, error_type=(payload.get("error") or {}).get("type", ""),

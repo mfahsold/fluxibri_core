@@ -22,7 +22,7 @@ _OPENING_HOURS = re.compile(
 _WEB_COMMAND = re.compile(
     r"(?:^|[.!?;]\s*|\b(?:aber|und dann|und|danach|anschliessend)\s+)"
     r"(?:(?:also|okay|ok|ja|nein|doch|jetzt|nun|gerne?|bitte|hallo|hey|hi|moin|fluxibri|aeh|aehm)[, ]+)*"
-    r"(?:suche\b|such (?:mal|bitte|nach|im)\b|recherchiere\b|"
+    r"(?:suche\b|such (?:(?:noch|mal|bitte|gezielt|weiter|genauer|intensiver|gruendlicher|ausfuehrlicher|fuer mich|mir|uns)\s+){0,4}(?:nach|im)\b|recherchiere\b|"
     r"google\b|schau(?:e)? (?:bitte )?nach\b|"
     r"(?:mach(?:e)?|fuehr(?:e)?)\s+(?:(?:mir|uns|bitte|mal|jetzt|nun|dazu)\s+)*"
     r"(?:eine\s+)?(?:[\w-]+\s+){0,2}recherch(?:e|en)\b)")
@@ -40,7 +40,9 @@ _RESEARCH_ENRICHMENT = re.compile(
     rf"[^.!?]*\b(?:(?:mit|durch|anhand)\s+(?:ein(?:er|em)\s+)?(?:{_RESEARCH_QUALIFIER}[-\s]+)*"
     rf"(?:recherch(?:e|en)|web[- ]?suche)\b|"
     rf"(?:(?:hoch|brand)?aktuell\w*|neuest\w*)\s+(?:[\w-]+\s+){{0,2}}"
-    rf"(?:recherch\w*|quellen?|studien|erkenntniss\w*|ergebniss\w*|forschungen|entwicklungen|news|nachrichten)\b)"
+    rf"(?:recherch\w*|quellen?|studien|erkenntniss\w*|ergebniss\w*|forschungen|entwicklungen|news|nachrichten)\b|"
+    rf"(?:mit|inkl\.?|inklusive|samt)\s+(?:[\w-]+\s+){{0,3}}"
+    rf"(?:quellen?|quellne|quelen|webseitenbild\w*|bilder?|bildenr|fotos?|kart(?:en|ne)ausschnit\w*|maps?)\b)"
 )
 _CURRENT_FINDINGS = (
     r"(?:erkenntniss\w*|forschungsergebniss\w*|forschungen|entwicklung\w*|"
@@ -178,7 +180,7 @@ class ToolIntent:
         return any(len(word) >= 3 and word not in cls.WEB_REQUEST_FILLER
                    for word in words)
 
-    def _tool_for_turn(self, lowered: str) -> str:
+    def _tool_for_turn(self, lowered: str, *, has_context: bool = False) -> str:
         folded = intent_text(lowered)
         forced = next((tool for verbs, tool in self._READ_INTENTS
                        if any(re.search(r"\b" + v + r"\b", folded) for v in verbs)), "")
@@ -193,7 +195,8 @@ class ToolIntent:
         if browser_target(lowered):
             return "browser_open"
         web_denied = "web_fetch" in tool_prohibitions(lowered)
-        evidence_tool = public_evidence_tool(lowered) if not web_denied else ""
+        evidence_tool = (public_evidence_tool(lowered, has_context=has_context)
+                         if not web_denied else "")
         if not web_denied and (explicit_fetch_requested(folded) or evidence_tool == "web_fetch"):
             return "web_fetch"
         writes = () if prohibits_writes(folded) else write_intents(folded)

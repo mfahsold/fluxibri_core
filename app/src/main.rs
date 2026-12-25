@@ -1749,25 +1749,7 @@ impl App {
         match tag {
             SEND => self.send(target),
             NEW_CHAT if self.tab == Tab::Ask => {
-                self.close_booth();
-                self.conversation = None;
-                self.document = None;
-                self.draft = None;
-                self.clarification = None;
-                self.memory_only = false;
-                self.live.clear();
-                self.input.setStringValue(&string(""));
-                self.ask_copy.clear();
-                self.copy_text.clear();
-                self.ask_notes.clear();
-                self.model3d.mode = false;
-                self.model3d.ask = None;
-                self.model3d.submission = None;
-                self.model3d.poll_unavailable = None;
-                self.set_notes(Vec::new());
-                self.feedback("");
-                self.layout();
-                self.focus();
+                self.reset_ask_conversation();
             }
             ATTACH if self.can_attach() || self.tab == Tab::Tasks => self.choose(),
             REMOVE => {
@@ -2126,6 +2108,12 @@ impl App {
                 json!({"prompt": draft}),
                 "Queuing…",
             );
+        } else if self.tab == Tab::Ask
+            && self.draft.is_none()
+            && self.clarification.is_none()
+            && matches!(draft.as_str(), "/clear" | "/new" | "/reset")
+        {
+            self.reset_ask_conversation();
         } else if self.tab == Tab::Ask && (!draft.is_empty() || self.draft.is_some()) {
             let attachment = self.draft.take();
             let prompt = if !draft.is_empty() {
@@ -2168,6 +2156,28 @@ impl App {
             };
             self.rpc(request, ask_method(memory), params, progress);
         }
+    }
+
+    fn reset_ask_conversation(&mut self) {
+        self.close_booth();
+        self.conversation = None;
+        self.document = None;
+        self.draft = None;
+        self.clarification = None;
+        self.memory_only = false;
+        self.live.clear();
+        self.input.setStringValue(&string(""));
+        self.ask_copy.clear();
+        self.copy_text.clear();
+        self.ask_notes.clear();
+        self.model3d.mode = false;
+        self.model3d.ask = None;
+        self.model3d.submission = None;
+        self.model3d.poll_unavailable = None;
+        self.set_notes(Vec::new());
+        self.feedback("");
+        self.layout();
+        self.focus();
     }
 
     fn change_tab(&mut self) {

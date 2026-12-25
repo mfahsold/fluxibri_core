@@ -211,7 +211,8 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   let turnInstructions = "";
   const researching = () => !disableTools && !toolRoundComplete &&
     requiredTier === "large" && prepareTool === forcedTool &&
-    PREPARATION_TOOLS.has(forcedTool) && toolAllowed(forcedTool);
+    PREPARATION_TOOLS.has(forcedTool) && !WEB_READ_TOOLS.has(forcedTool) &&
+    toolAllowed(forcedTool);
   const toolAllowed = (name: string) => {
     const readOnly = publicLookup || (!orderedTurn && WEB_READ_TOOLS.has(prepareTool));
     return !disableTools && !toolRoundComplete &&
