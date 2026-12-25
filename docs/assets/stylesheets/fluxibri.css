@@ -1009,3 +1009,20 @@
     padding: 1.1rem 1.15rem;
   }
 }
+
+/* Subtle Visual Section Break (Neon Hairline Without Meta Copy) */
+.fx-section-break {
+  height: 2px;
+  border: 0;
+  border-radius: 999px;
+  margin: 2.8rem 0 2.1rem;
+  background: linear-gradient(90deg, #ffca28 0%, #00f5a0 40%, #00e5ff 72%, #c084fc 100%);
+  box-shadow: 0 0 18px rgba(0, 229, 255, 0.28);
+}
+
+.md-typeset .fx-section-break + h2,
+.md-typeset .fx-section-break + a + h2 {
+  border-top: none;
+  padding-top: 0.1em;
+  margin-top: 0.2em;
+}

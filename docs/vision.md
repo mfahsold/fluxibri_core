@@ -1,25 +1,19 @@
 ---
 title: "Vision & Product Thesis"
-description: "Why Fluxibri makes household solar energy and mixed local devices first-class inputs to private AI — plain-language vision first, engineering direction below."
+description: "Why Fluxibri makes household solar energy and mixed local devices first-class inputs to private AI."
 updated: 2026-12-25
 ---
 
 <div class="fx-page-hero">
-  <div class="fx-eyebrow">Start Here · Vision &amp; Product Thesis</div>
+  <div class="fx-eyebrow">Vision &amp; Product Thesis</div>
   <h1>AI built around <span>your roof's sun</span> — not a data center.</h1>
   <p><strong>Fluxibri</strong> turns uneven solar power and mixed personal computers into one private, honest AI system — agile on low-watt devices when clouds pass, and unlocking full creative studio power when the roof is bathed in sunlight.</p>
   <div class="fx-actions">
-    <a class="fx-btn fx-btn-primary" href="#part-1-the-vision-in-plain-language">Read the Vision</a>
+    <a class="fx-btn fx-btn-primary" href="#core-commitments">Core Commitments</a>
     <a class="fx-btn fx-btn-secondary" href="../guide/">Household Guide</a>
-    <a class="fx-btn fx-btn-tech" href="#part-2-for-engineers-direction-and-proof">Engineering Direction</a>
+    <a class="fx-btn fx-btn-tech" href="#engineering-direction">Engineering Direction</a>
   </div>
 </div>
-
----
-
-<span class="fx-part-badge fx-part-everyone">Part 1 · Plain-Language Vision</span>
-
-## Part 1: The Vision in Plain Language
 
 Most AI software rests on two data-center illusions: **infinite electricity** and **identical server racks**. Neither holds inside a real home or independent studio.
 
@@ -36,7 +30,7 @@ Most AI software rests on two data-center illusions: **infinite electricity** an
 
 Instead of pretending your house is a cloud rack, **Fluxibri treats both realities as first-class inputs**. You ask once; the system checks available energy, privacy, and sleeping hardware to decide *whether* and *where* the work runs right now.
 
-### Four Core Commitments
+## Core Commitments
 
 <div class="grid cards" markdown>
 
@@ -58,7 +52,7 @@ Instead of pretending your house is a cloud rack, **Fluxibri treats both realiti
 
 </div>
 
-### How a Solar Home Works as One Assistant
+## A Solar Home as One Assistant
 
 <div class="fx-solar-grid">
   <div class="fx-solar-card fx-sunny">
@@ -77,7 +71,7 @@ Instead of pretending your house is a cloud rack, **Fluxibri treats both realiti
 
 ![How Fluxibri schedules AI across a 24-hour solar day](assets/blog/fluxibri-solar-day-decisions.png)
 
-### Seven Product Principles
+## Seven Principles
 
 <div class="fx-principle-grid">
   <div class="fx-principle-card">
@@ -131,12 +125,12 @@ Instead of pretending your house is a cloud rack, **Fluxibri treats both realiti
   </div>
 </div>
 
-### Who Fluxibri Is Built For
+## Built For
 
 <div class="fx-audience-grid">
   <div class="fx-audience-card fx-aud-home">
-    <div class="fx-track-kicker">Everyday Use</div>
-    <div class="fx-track-title">Solar Households &amp; Studios</div>
+    <div class="fx-track-kicker">Homes &amp; Studios</div>
+    <div class="fx-track-title">Solar Households</div>
     <p>A private assistant for voice, documents, receipts, research, photos, and 3D on computers you already own.</p>
     <div class="fx-track-links"><a href="../guide/">Household guide</a> · <a href="../user-journey/">Everyday examples</a></div>
   </div>
@@ -144,7 +138,7 @@ Instead of pretending your house is a cloud rack, **Fluxibri treats both realiti
     <div class="fx-track-kicker">Home Fleets</div>
     <div class="fx-track-title">Local Systems Operators</div>
     <p>Deterministic energy rules, near-zero standby memory, and clear diagnostics across mixed Apple, Linux, and Pi devices.</p>
-    <div class="fx-track-links"><a href="../install/">Install</a> · <a href="../operations/">Operations runbook</a></div>
+    <div class="fx-track-links"><a href="../install/">Install</a> · <a href="../operations/">Operations</a></div>
   </div>
   <div class="fx-audience-card fx-aud-tech">
     <div class="fx-track-kicker">Integrations</div>
@@ -156,7 +150,7 @@ Instead of pretending your house is a cloud rack, **Fluxibri treats both realiti
 
 <a id="where-fluxibri-fits"></a>
 
-### Where Fluxibri Fits — and Deliberate Boundaries
+## Where Fluxibri Fits
 
 | Ecosystem / Need | Role Compared to Fluxibri |
 |---|---|
@@ -167,7 +161,7 @@ Instead of pretending your house is a cloud rack, **Fluxibri treats both realiti
 
 You can try the full solar policy on any laptop before connecting a physical smart meter: [Try the simulated solar day](index.md#try-the-energy-policy-without-models).
 
-### What "Working Well" Means
+## What Working Well Means
 
 - **Clear provenance:** Every reply shows which local device and model answered and how long it took.
 - **Helpful refusals:** Missing or low power readings return a plain explanation and when to try again.
@@ -175,25 +169,17 @@ You can try the full solar policy on any laptop before connecting a physical sma
 - **Confirmed durability:** Saved notes, dossiers, and tasks are marked done only after local writes succeed.
 - **Same contract everywhere:** Mac app, terminal, scripts, editors, and local tools share one consistent set of rules.
 
-<div class="fx-part-divider">
-  <span class="fx-part-badge fx-part-tech">End of Plain-Language Vision · Technical Section Below</span>
-  <div class="fx-part-divider-title">From here down: Engineering Direction, Silicon Targets &amp; Evaluation Method</div>
-  <p>Looking for everyday usage instead of hardware profiles and metrics? Head straight to the <a href="../guide/">Household guide</a> or <a href="../user-journey/">Everyday examples</a>.</p>
-</div>
+<div class="fx-section-break"></div>
 
-<span class="fx-part-badge fx-part-tech">Part 2 · Engineering &amp; Verification</span>
-
-## Part 2: For Engineers — Direction and Proof
-
-### Near-Term Engineering Direction
+## Engineering Direction
 
 1. **Live plant &amp; physical room-audio calibration:** Expand recorded traces on physical inverter telemetry alongside simulated solar baselines, including end-to-end microphone-to-speaker refusal/recovery drills and hardware rail power calibration across shared hosts.
 2. **Sustained native-silicon profiling:** Characterize long-context KV envelopes, multi-cycle NPU stability, and concurrent thermal behavior across `fluxibri-server` ROCm (`Uni-Merge-9B-DomainMix-16in1-Q8_0`), Apple MLX (`Gemma 4 12B`), Jetson CUDA (`Uni-Merge-2B-DomainMix-16in1-Q8_0`), Snapdragon Hexagon HTP v73 (`Qwen 3.5 4B` / `9B`) + Oryon CPU (`Qwen4-35B-A3B AD-IQ2-Quality-v3`), and Raspberry Pi 5 (`fluxibri-ax-vision` + Tarkh v2.4.1 DFlash2).
 3. **Evidence-driven model selection:** Expand `fluxibri/model_selector.py` from compact smoke suites toward adequately powered paired benchmarks with fixed global reference scales (avoiding relative min-max rank reversal), keeping deterministic code-level guards for destructive tool calls.
 4. **Calm native client craft:** Keep saved artifacts, live routing stages, energy state, and recovery actions legible in both the Rust/AppKit macOS workspace and terminal TUI.
 
-### What We Measure
+## What We Measure
 
 Every published evaluation tracks requests completed within the household solar budget alongside refusal reasons, time to first token, end-to-end latency, quality on fixed rubrics, and **watt-hours per completed request** (`Wh/req`) — always naming host, model pack, context window, concurrency, warm/cold state, and power source.
 
-- [Benchmarks &amp; model selection](benchmarks.md) · [Architecture &amp; routing](architecture.md) · [Hardware, models &amp; measurements](models.md) · [System invariants (Lean 4)](invariants.md) · [Status &amp; roadmap](prd.md) · [Decisions (ADR)](decisions.md)
+[Benchmarks &amp; model selection](benchmarks.md) · [Architecture &amp; routing](architecture.md) · [Models &amp; hardware](models.md) · [Formal proofs (Lean 4)](invariants.md) · [Status &amp; roadmap](prd.md) · [Decisions (ADR)](decisions.md)

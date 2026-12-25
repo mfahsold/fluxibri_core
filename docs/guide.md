@@ -7,7 +7,7 @@ search:
 ---
 
 <div class="fx-page-hero">
-  <div class="fx-eyebrow">Start Here · Everyday Household Guide</div>
+  <div class="fx-eyebrow">Household Guide</div>
   <h1>Using Fluxibri <span>at home</span> — simply.</h1>
   <p>Ask by voice or text, attach a photo or bill, find saved notes, and leave tasks for the next sunny hour — zero technical background needed.</p>
   <div class="fx-actions">
@@ -202,7 +202,7 @@ Exported OKF 0.3 Markdown vaults are compatible with upstream [Knowledge Compile
 
 ---
 
-<span class="fx-part-badge">Part 2 · Personal configuration & troubleshooting</span>
+<div class="fx-section-break"></div>
 
 ## Personal voice settings
 

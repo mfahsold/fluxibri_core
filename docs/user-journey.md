@@ -5,7 +5,7 @@ updated: 2026-12-15
 ---
 
 <div class="fx-page-hero">
-  <div class="fx-eyebrow">Start Here · Everyday Examples</div>
+  <div class="fx-eyebrow">Everyday Examples</div>
   <h1>A real day <span>with Fluxibri</span>.</h1>
   <p>Walk through sunny mornings, low-battery evenings, hands-free voice conversations, saved research, and local documents step by step.</p>
   <div class="fx-actions">

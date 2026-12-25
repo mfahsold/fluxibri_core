@@ -1,6 +1,6 @@
 ---
 title: Fluxibri — Solar-Powered Local AI
-description: Private AI on your own computers, governed by live household solar power — clear overview & key facts for everyone, plus deep technical architecture for engineers.
+description: Private AI on your own computers, governed by live household solar power and battery reserve.
 updated: 2026-12-25
 ---
 
@@ -18,8 +18,8 @@ updated: 2026-12-25
     <strong>Fluxibri</strong> turns one Apple Silicon Mac — or a mixed home fleet of Mac, Jetson, Snapdragon NPU, and Raspberry Pi devices — into one private assistant and creative studio governed by live household solar power and battery reserve. <strong>Zero cloud fallback. Zero subscriptions. Verified in Lean 4.</strong>
   </p>
   <div class="fx-actions">
-    <a class="fx-btn fx-btn-primary" href="#part-1-for-everyone-and-key-facts">Start Here (Non-Technical)</a>
-    <a class="fx-btn fx-btn-tech" href="#part-2-deep-technical-architecture">Engineering &amp; Proofs</a>
+    <a class="fx-btn fx-btn-primary" href="#why-we-built-fluxibri">Overview</a>
+    <a class="fx-btn fx-btn-tech" href="#architecture-and-fleet">Architecture</a>
     <a class="fx-btn fx-btn-secondary" href="vision/">Vision &amp; Thesis</a>
     <a class="fx-btn fx-btn-secondary" href="#try-the-energy-policy-without-models">60-Second Demo</a>
   </div>
@@ -45,28 +45,22 @@ updated: 2026-12-25
 
 <div class="fx-track-grid">
   <div class="fx-track-card fx-track-everyone">
-    <div class="fx-track-kicker">Track A · For Everyone &amp; Households</div>
-    <div class="fx-track-title">Plain-Language Product Guide</div>
-    <p>How a solar AI day feels at home, what Fluxibri can do for your family or studio, honest privacy boundaries, and zero-jargon everyday examples.</p>
-    <div class="fx-track-links"><a href="#part-1-for-everyone-and-key-facts">Read Part 1</a> · <a href="guide/">Household guide</a> · <a href="user-journey/">Everyday examples</a></div>
+    <div class="fx-track-kicker">Everyday Use</div>
+    <div class="fx-track-title">At Home &amp; In the Studio</div>
+    <p>How a solar AI day feels at home, privacy boundaries, voice across rooms, local creative tools, and concrete examples.</p>
+    <div class="fx-track-links"><a href="guide/">Household guide</a> · <a href="user-journey/">Everyday examples</a> · <a href="vision/">Vision</a></div>
   </div>
   <div class="fx-track-card fx-track-tech">
-    <div class="fx-track-kicker">Track B · For Engineers &amp; Integrators</div>
-    <div class="fx-track-title">Systems, Silicon &amp; Formal Proofs</div>
-    <p>Rust Powergate (<code>:8091</code>), non-waking <code>WarmProbe</code>, native ROCm/MLX/CUDA/Hexagon/AX8850 workers, evidence-based routing, 7 Lean 4 suites, and open APIs.</p>
-    <div class="fx-track-links"><a href="#part-2-deep-technical-architecture">Jump to Part 2</a> · <a href="architecture/">Architecture</a> · <a href="benchmarks/">Benchmarks</a> · <a href="models/">Models</a></div>
+    <div class="fx-track-kicker">Engineering</div>
+    <div class="fx-track-title">Systems, Silicon &amp; Proofs</div>
+    <p>Rust Powergate (<code>:8091</code>), non-waking <code>WarmProbe</code>, native ROCm/MLX/CUDA/Hexagon/AX8850 workers, 7 Lean 4 suites, and open APIs.</p>
+    <div class="fx-track-links"><a href="architecture/">Architecture</a> · <a href="benchmarks/">Benchmarks</a> · <a href="models/">Models</a></div>
   </div>
 </div>
 
 ![Fluxibri — Solar-Aware Local AI Overview](assets/blog/fluxibri-vision-hero.png)
 
----
-
-<span class="fx-part-badge fx-part-everyone">Part 1 · Plain-Language Product Overview</span>
-
-## Part 1: For Everyone and Key Facts
-
-### Why We Built Fluxibri
+## Why We Built Fluxibri
 
 Cloud AI sends your questions, family photos, financial documents, and voice recordings to remote data centers — hiding both privacy risks and electricity draw behind a subscription bill. Conventional local AI keeps your data private, yet treats wall power as infinite: heavy models stay pinned in memory day and night, draining wattage even when the sun has set.
 
@@ -89,9 +83,9 @@ Cloud AI sends your questions, family photos, financial documents, and voice rec
 
 ![How Fluxibri schedules AI across a 24-hour solar day](assets/blog/fluxibri-solar-day-decisions.png)
 
-### Key Facts at a Glance
+## Key Facts at a Glance
 
-| Key Fact | What It Means for Your Home or Studio |
+| Key Fact | What It Means at Home or in the Studio |
 |---|---|
 | **100% Local & Private** | Chats, photos, PDFs, Office files, voice audio, and household notes stay on your hardware. Nothing touches the internet unless you explicitly ask for web search. |
 | **Solar- & Battery-Governed** | Connects to your live solar/battery meter — or runs a built-in simulated solar day so you can experience every feature on a regular Mac or laptop right away. |
@@ -99,7 +93,7 @@ Cloud AI sends your questions, family photos, financial documents, and voice rec
 | **Sleeps Automatically** | Heavy AI weights wake on demand and unload when idle behind tiny Rust standby listeners, keeping standby RAM and power draw near zero. |
 | **Open Source & Free (MIT)** | No account, no cloud API key, no monthly fee, and zero telemetry. |
 
-### Current, Stable Everyday Features
+## Everyday Capabilities
 
 <div class="grid cards" markdown>
 
@@ -141,23 +135,19 @@ Cloud AI sends your questions, family photos, financial documents, and voice rec
 
 </div>
 
-!!! tip "How Fluxibri fits alongside tools you may already use"
+!!! tip "Alongside tools you may already use"
 
     - **Home Assistant** reads meters and switches physical appliances; **Fluxibri** reads energy telemetry to govern *AI compute* (and never actuates physical switches).
     - **Ollama / `llama.cpp` / MLX** serve models on one machine; **Fluxibri** adds the solar admission gate, dynamic multi-device routing, lazy standby proxies, voice leases, and durable solar task queues across them.
     - Read more in [Vision & product thesis](vision.md) and our essay [When Your AI Follows the Sun](blog/solar-aware-local-ai.md).
 
-<div class="fx-part-divider">
-  <span class="fx-part-badge fx-part-tech">End of Everyday Overview · Technical Section Below</span>
-  <div class="fx-part-divider-title">From here down: Architecture, Silicon Workers, Proofs &amp; Benchmarks</div>
-  <p>Looking for everyday usage instead of Rust services and GPU numbers? Head straight to the <a href="guide/">Household guide</a>, <a href="user-journey/">Everyday examples</a>, or <a href="blog/solar-aware-local-ai/">When Your AI Follows the Sun</a>.</p>
-</div>
+<div class="fx-section-break"></div>
 
-<span class="fx-part-badge fx-part-tech">Part 2 · Systems Engineering &amp; Verification</span>
+<a id="architecture-and-fleet"></a>
 
-## Part 2: Deep Technical Architecture
+## Architecture & Fleet
 
-*Production architecture, runtime contracts, formal Lean 4 proofs, and measured benchmarks on `main`.*
+*Production runtime contracts, formal Lean 4 proofs, and measured benchmarks on `main`.*
 
 ### 1. Control Plane: Rust Powergate, Python Parity & Non-Waking `WarmProbe`
 
@@ -205,7 +195,7 @@ Every core policy and state machine is formally proved in Lean 4 (`verification/
 | **Live Swarm (`model: "swarm"`, `c=6`, 24 tasks)** | **19/24 (79 %)** in **9.46 s** (**5.17× speedup**, p50 **1.51 s**, **0/24 errors**; routed `rocm: 15`, `jetson: 5`, `pi-worker: 3`, `text: 1`) |
 | **Mac Media & 3D Pipelines** | PxlTshirt 128 px → 2048² RGB + RGBA cutout **0.436 s**; MFLUX 1024² **52.7 s**; Sand3D GLB + PNG **3.6 s** |
 
-Full benchmark methodology, before/after live swarm tables, randomized A/B model upgrades, `t14s` FastRPC stability verification, and Empirical Bayes / Pareto model selection (`fluxibri/model_selector.py`): [Benchmarks & model selection](benchmarks.md) · [Hardware, models & measurements](models.md).
+Full benchmark methodology, before/after live swarm tables, randomized A/B model upgrades, `t14s` FastRPC stability verification, and Empirical Bayes / Pareto model selection (`fluxibri/model_selector.py`): [Benchmarks & model selection](benchmarks.md) · [Models & hardware](models.md).
 
 ## Try the energy policy without models
 
@@ -219,7 +209,7 @@ curl -fsS http://localhost:8091/power
 ```
 
 Watch `decision.allowed`, `decision.tier`, and `decision.reason` change across morning ramp, midday peak, passing clouds, and nightfall, then stop cleanly with `make down`.
-[Connect a real solar meter](power-signals.md) · [Install on your devices](install.md#workstation-macos-apple-silicon)
+[Connect a real solar meter](power-signals.md) · [Install](install.md#workstation-macos-apple-silicon)
 
 <a id="integrate-a-client-or-worker"></a>
 
@@ -227,5 +217,5 @@ Watch `decision.allowed`, `decision.tier`, and `decision.reason` change across m
 
 - **OpenAI-Compatible HTTP (`:8091`):** `/v1/chat/completions` (text, vision, tools, `model3d`), `/v1/images/*` (generations, edits, sprite sheets), `/v1/session*` (voice grants), plus `GET /power`, `GET /channels`, `GET /network`, and `GET /healthz`. [Harness & API contract](harness-contract.md)
 - **Editor Bridge (ACP):** Connect ACP-compatible code editors directly through Powergate (`fluxibri acp`). [ACP bridge](harness-acp-bridge.md)
-- **Read-Only MCP Server & Desktop Bridge:** Native Rust MCP stdio server (`fluxibri mcp`) exposing power status, task queue, 3D artifact status, and optional DeskDive desktop control (`fluxibri desktop`). [Implementation & integration guide](integration-guide.md)
+- **Read-Only MCP Server & Desktop Bridge:** Native Rust MCP stdio server (`fluxibri mcp`) exposing power status, task queue, 3D artifact status, and optional DeskDive desktop control (`fluxibri desktop`). [Integration guide](integration-guide.md)
 - **Governance & Decisions:** Architectural changes, formal invariants, and licensing are tracked in [Status & roadmap](prd.md), [Decisions](decisions.md), and [Licenses](licenses.md).

@@ -1,17 +1,17 @@
 ---
-title: Benchmarks, Model Selection & Verification
+title: Benchmarks & Model Selection
 description: Measured evaluations, before/after live swarm results, randomized A/B model benchmarks, and mathematical model-selection matrices on the Fluxibri fleet.
 updated: 2026-12-25
 ---
 
 <div class="fx-page-hero fx-page-hero-tech">
-  <div class="fx-eyebrow">Engineering &amp; Proofs · Measured Evidence</div>
-  <h1>Benchmarks, <span>Model Selection</span> &amp; Verification</h1>
-  <p>Raw engineering measurements, live swarm before/after results, randomized A/B model upgrades, statistical confidence bounds, and multi-cycle NPU stability tests on the live Fluxibri fleet (<strong>2026-12-25</strong>).</p>
+  <div class="fx-eyebrow">Engineering · Measured Evidence</div>
+  <h1>Benchmarks &amp; <span>Model Selection</span></h1>
+  <p>Live swarm before/after results, randomized A/B model upgrades, statistical confidence bounds, and multi-cycle NPU stability tests on the Fluxibri fleet (<strong>2026-12-25</strong>).</p>
   <div class="fx-actions">
     <a class="fx-btn fx-btn-tech" href="#1-live-swarm-before-vs-after-control-plane-fixes">Swarm Before/After</a>
     <a class="fx-btn fx-btn-secondary" href="#model-selector">Model Selector Matrix</a>
-    <a class="fx-btn fx-btn-primary" href="../guide/">Non-Technical Guide</a>
+    <a class="fx-btn fx-btn-secondary" href="#6-hexagon-npu-fastrpc-stability-test-t14s-patched-fastrpc3ko">NPU Stability</a>
   </div>
 </div>
 
@@ -33,8 +33,6 @@ updated: 2026-12-25
     <span class="fx-kpi-label">Zero 503s after failover fix</span>
   </div>
 </div>
-
-> **Non-technical reader?** This page documents raw engineering measurements, statistical confidence bounds, kernel stability checks, and security tests. For plain-language product features and everyday usage, start with the [Overview](index.md#part-1-for-everyone-and-key-facts) or the [Household Guide](guide.md).
 
 All numbers below were measured directly on the live Fluxibri fleet on **2026-12-25** using compact, deterministically verified test subsets inspired by standard benchmark families (**MMLU-Pro**, **GSM8K**, **HumanEval**, **IFEval**, and **BFCL** — explicitly *not* full public leaderboard runs) plus randomized A/B evaluations and multi-cycle runtime stress tests.
 
@@ -114,7 +112,7 @@ Fluxibri replaces watt-only heuristics with a transparent, model-agnostic multi-
    `p_EB = (k + tau * p0) / (n + tau)` (`tau = 3.0`, pooled Laplace prior `p0 = (K + 1) / (N + 2)`), paired with Wilson 95 % lower confidence bounds (`LCB95`).
 3. **Actual energy per request (not raw watts):**
    `E_wh = (draw_w * latency_p50_ms / 1000) / 3600` — showing that a fast 250 W GPU (`0.52 s` → **`0.0359 Wh/req`**) uses the **exact same energy per answer** as a slow 27 W CPU (`4.78 s` → **`0.0359 Wh/req`**), while `jetson` leads at **`0.0081 Wh/req`** (**4.4× lower**).
-4. **Pareto frontier & statistical honesty:** Computes the exact 3D Pareto frontier (`quality ↑`, `latency ↓`, `energy_wh ↓`), deterministic Beta posterior win probabilities `P(win)`, and paired sample-size estimates for 80 % statistical power. Relative min-max utility normalization can shift rankings if a dominated candidate is removed (independence of irrelevant alternatives); fixed global reference scales are noted as a follow-up improvement.
+4. **Pareto frontier &amp; statistical honesty:** Computes the exact 3D Pareto frontier (`quality ↑`, `latency ↓`, `energy_wh ↓`), deterministic Beta posterior win probabilities `P(win)`, and paired sample-size estimates for 80 % statistical power. Relative min-max utility normalization can shift rankings if a dominated candidate is removed (independence of irrelevant alternatives); fixed global reference scales are noted as a follow-up improvement.
 
 | Profile | #1 Ranked Route | `k/n` | `p_EB` | `LCB95` | `p50` | `Wh/req` | `U` | `P(win)` | Statistical Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -168,4 +166,4 @@ Based on this verified zero-leak result, `t14s-npu:qwen3.5-9b` is re-enabled at 
 
 ## 7. Related Technical Pages
 
-- [Architecture & Routing](architecture.md) · [Hardware, Models & Measurements](models.md) · [System Invariants (Lean 4)](invariants.md) · [Resource Footprint](resource-hotspots.md) · [Operations & Troubleshooting](operations.md)
+- [Architecture &amp; Routing](architecture.md) · [Models &amp; Hardware](models.md) · [Formal Proofs (Lean 4)](invariants.md) · [Resource Footprint](resource-hotspots.md) · [Operations &amp; Troubleshooting](operations.md)

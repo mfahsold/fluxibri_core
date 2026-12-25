@@ -11,11 +11,11 @@
 Fluxibri turns the computers in your home into one private, solar-aware AI assistant and creative studio. It aligns compute with your household's live photovoltaic generation and battery reserve — with **zero cloud fallback, zero API subscriptions, and zero private data leaving your hardware**.
 
 [Website & Docs](https://mfahsold.github.io/fluxibri_core/) ·
-[Part 1: Overview & Key Facts](#part-1-for-everyone-and-key-facts) ·
-[Part 2: Deep Technical Architecture](#part-2-deep-technical-architecture) ·
-[Vision & Thesis](docs/vision.md) ·
-[Product Essay](https://mfahsold.github.io/fluxibri_core/blog/solar-aware-local-ai/) ·
+[Overview](#how-it-works-at-home) ·
+[Vision](docs/vision.md) ·
 [Household Guide](docs/guide.md) ·
+[Architecture](#architecture-and-fleet) ·
+[Benchmarks](docs/benchmarks.md) ·
 [Install](docs/install.md#workstation-macos-apple-silicon)
 
 [![Rust Powergate](https://img.shields.io/badge/Powergate-Rust%20%2B%20Python%20parity-00b89c?style=flat-square&labelColor=051820)](rust-gate/)
@@ -24,18 +24,11 @@ Fluxibri turns the computers in your home into one private, solar-aware AI assis
 [![Native Silicon](https://img.shields.io/badge/Silicon-ROCm%20%C2%B7%20MLX%20%C2%B7%20CUDA%20%C2%B7%20Hexagon%20%C2%B7%20AX8850-a855f7?style=flat-square&labelColor=051820)](docs/models.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-00e696?style=flat-square&labelColor=051820)](LICENSE)
 
-| Choose Your Path | Start Here |
-|---|---|
-| **For everyone & households** *(no coding background needed)* | [Part 1: Plain-Language Overview](#part-1-for-everyone-and-key-facts) · [Household Guide](docs/guide.md) · [Everyday Examples](docs/user-journey.md) · [Vision](docs/vision.md) |
-| **For engineers & integrators** *(architecture, APIs, proofs, benchmarks)* | [Part 2: Technical Architecture](#part-2-deep-technical-architecture) · [Architecture](docs/architecture.md) · [Benchmarks](docs/benchmarks.md) · [Models](docs/models.md) · [API Contract](docs/harness-contract.md) |
-
 ![Fluxibri — Solar-Aware Local AI Overview](docs/assets/blog/fluxibri-vision-hero.png)
 
 ---
 
-## Part 1: For Everyone and Key Facts
-
-### Why Fluxibri Exists
+## How It Works at Home
 
 Cloud AI hides both its electricity draw and your private documents inside remote data centers. Typical self-hosted AI keeps data at home, yet assumes unlimited grid power — keeping heavy models awake 24/7 even after sunset or when the house battery is guarding overnight baseload.
 
@@ -47,7 +40,7 @@ Cloud AI hides both its electricity draw and your private documents inside remot
 
 ![How Fluxibri schedules AI across a 24-hour solar day](docs/assets/blog/fluxibri-solar-day-decisions.png)
 
-### Key Facts at a Glance
+### Key Facts
 
 | Fact | What It Means in Everyday Use |
 |---|---|
@@ -57,7 +50,7 @@ Cloud AI hides both its electricity draw and your private documents inside remot
 | **Near-Zero Standby Draw** | Heavy AI models wake on demand behind sub-megabyte Rust standby proxies and unload automatically when idle, keeping machines cool and silent. |
 | **Open & Free (MIT License)** | No accounts, no monthly fees, no API keys, no telemetry, and no vendor lock-in. |
 
-### Current, Stable Product Capabilities
+### Everyday Capabilities
 
 - **Ask, Read & Compare (`Ask` & Local Documents):** Ask everyday questions, inspect photos, read local PDFs, Markdown, and Office files, or compare two receipts side by side — from the native **macOS menu-bar app** (streaming progress, Markdown/LaTeX answers, Copy/Share) or the `fluxibri` terminal menu. [Household guide](docs/guide.md)
 - **Household Memory & Cited Research Dossiers:** Keeps reviewable household facts and past episodes (`fluxibri memory review`), and compiles multi-section cited web research dossiers that survive solar pauses. [Everyday examples](docs/user-journey.md)
@@ -65,7 +58,7 @@ Cloud AI hides both its electricity draw and your private documents inside remot
 - **Tasks for Sunny Hours:** Queue non-urgent reports, receipt checks, memory reviews, or 3D jobs; Fluxibri starts them automatically when rooftop surplus covers the work and resumes from confirmed checkpoints. [Tasks for later](docs/guide.md#tasks-for-later)
 - **Local Creative Studio (Images, Pixel-Art, 3D & Maps):** Generate and edit local images, take stylized Photo Booth portraits (`fluxibri photo` or `/cheese`), create print-ready 2048 px pixel-art with transparent cutouts, export validated `.glb` 3D objects (`fluxibri 3d`), and explore offline 3D maps (`fluxibri map`). [Media pipelines](docs/pixelart-pipeline.md)
 
-### Where Fluxibri Fits — and Where It Does Not
+### Where Fluxibri Fits
 
 | Need | Recommended Tool |
 |---|---|
@@ -74,15 +67,11 @@ Cloud AI hides both its electricity draw and your private documents inside remot
 | **Serving one model 24/7 on flat-rate grid power** | **MLX / `llama-server` / Ollama** directly |
 | **Hard 24/7 cloud SLAs or multi-tenant SaaS hosting** | **Continuously powered server infrastructure** |
 
-Full product thesis and deliberate boundaries: [Vision & product thesis](docs/vision.md).
+Full product thesis and deliberate boundaries: [Vision & thesis](docs/vision.md).
 
 ---
 
-> **End of Plain-Language Overview — Technical Reference Below**
->
-> If you just want to use Fluxibri at home, stop here and open the [Household Guide](docs/guide.md) or [Everyday Examples](docs/user-journey.md). Everything below documents the Rust control plane, silicon fleet, Lean 4 proofs, and benchmarks.
-
-## Part 2: Deep Technical Architecture
+## Architecture and Fleet
 
 *Production architecture, verified runtime contracts, formal proofs, and measured benchmarks on `main`.*
 

@@ -1,8 +1,8 @@
 site_name: Fluxibri
 site_description: >-
-  Solar-powered local AI across heterogeneous devices: accessible overview and
-  key facts for households, plus deep technical architecture for Rust Powergate,
-  native MLX/CUDA/Hexagon/AX8850 workers, and Lean 4 verified decisions.
+  Solar-powered local AI across heterogeneous home devices — private everyday
+  assistant, creative studio, Rust Powergate, native silicon workers, and
+  Lean 4 formal verification.
 site_url: https://mfahsold.github.io/fluxibri_core/
 repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
@@ -52,30 +52,30 @@ extra_css:
   - assets/stylesheets/fluxibri.css
 
 nav:
-  - Start Here (Everyone):
-      - Overview & Tech Split: index.md
-      - Vision & product thesis: vision.md
-      - Features & capabilities: features.md
+  - Overview:
+      - Home: index.md
+      - Vision & thesis: vision.md
+      - Capabilities: features.md
       - Household guide: guide.md
       - Everyday examples: user-journey.md
       - Essay — Solar-Aware Local AI: blog/solar-aware-local-ai.md
-  - Creative Studio & Media:
-      - Media pipelines (images, pixel-art & 3D): pixelart-pipeline.md
-      - PxlTshirt print workflow & feedback: pxltshirt-integration.md
-      - Unsloth MLX, training & artifacts: unsloth-workflow.md
-  - Engineering & Proofs:
+  - Studio & Media:
+      - Images, pixel-art & 3D: pixelart-pipeline.md
+      - PxlTshirt print workflow: pxltshirt-integration.md
+      - Unsloth MLX & fine-tuning: unsloth-workflow.md
+  - Engineering:
       - Architecture & routing: architecture.md
       - Benchmarks & model selection: benchmarks.md
       - Energy signals & policy: power-signals.md
-      - Hardware, models & measurements: models.md
-      - Resource footprint & tuning: resource-hotspots.md
-      - System invariants (Lean 4): invariants.md
-  - APIs & Integration:
-      - Implementation & integration guide: integration-guide.md
+      - Models & hardware: models.md
+      - Resource footprint: resource-hotspots.md
+      - Formal proofs (Lean 4): invariants.md
+  - APIs:
+      - Integration guide: integration-guide.md
       - Harness & API contract: harness-contract.md
       - Editor bridge (ACP): harness-acp-bridge.md
-  - Install & Operations:
-      - Install on your devices: install.md
+  - Install & Ops:
+      - Install: install.md
       - Operations & troubleshooting: operations.md
       - Status & roadmap: prd.md
       - Decisions (ADR): decisions.md

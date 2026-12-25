@@ -1,29 +1,23 @@
 ---
-title: Features and capabilities
-description: Current, stable Fluxibri capabilities — non-technical feature overview & key facts first, followed by deep technical specifications across Powergate, native workers, Lean 4 proofs, and protocols.
+title: Capabilities
+description: Current, stable Fluxibri capabilities on main — from everyday home use to Powergate routing, native silicon workers, Lean 4 proofs, and protocols.
 updated: 2026-12-25
 ---
 
 <div class="fx-page-hero">
-  <div class="fx-eyebrow">Start Here · Current Stable Capabilities</div>
+  <div class="fx-eyebrow">Capabilities</div>
   <h1>What Fluxibri <span>does today</span>.</h1>
-  <p>Only production-verified capabilities on <code>main</code> — starting with a plain-language overview for households and studios, followed by the full engineering specification below.</p>
+  <p>Production-verified capabilities on <code>main</code> — everyday features first, followed by the underlying control plane, native workers, and protocols.</p>
   <div class="fx-actions">
-    <a class="fx-btn fx-btn-primary" href="#part-1-everyday-capabilities-key-facts">Everyday Features</a>
-    <a class="fx-btn fx-btn-tech" href="#part-2-deep-technical-feature-reference">Technical Spec</a>
+    <a class="fx-btn fx-btn-primary" href="#everyday-capabilities">Everyday Capabilities</a>
+    <a class="fx-btn fx-btn-tech" href="#system-reference">System Reference</a>
     <a class="fx-btn fx-btn-secondary" href="../guide/">Household Guide</a>
   </div>
 </div>
 
----
-
-<span class="fx-part-badge fx-part-everyone">Part 1 · Non-Technical Overview</span>
-
-## Part 1 — Everyday Capabilities & Key Facts
+## Everyday Capabilities
 
 Fluxibri turns one or more personal computers in your home into a private AI assistant and creative studio that follows your household's live solar power and battery reserve.
-
-### Key Facts
 
 <div class="fx-solar-grid">
   <div class="fx-solar-card fx-sunny">
@@ -40,9 +34,7 @@ Fluxibri turns one or more personal computers in your home into a private AI ass
   </div>
 </div>
 
-### What You Can Do Today
-
-| Capability Area | Everyday Benefit | Where to Start |
+| Capability Area | What It Does | Where to Go |
 |---|---|---|
 | **Ask, Photos &amp; Documents** | Ask everyday questions, describe or OCR photos, inspect local PDFs, Markdown, and Office files, or compare two receipts side by side. | [Household guide](guide.md) |
 | **Memory &amp; Research Dossiers** | Keep reviewable household facts and past episodes, and compile multi-section cited web research dossiers up to book length. | [Everyday examples](user-journey.md) |
@@ -50,15 +42,9 @@ Fluxibri turns one or more personal computers in your home into a private AI ass
 | **Tasks for Sunny Hours** | Queue long reports, receipt comparisons, memory reviews, or 3D builds to run automatically during solar surplus with crash-safe resume. | [Tasks for later](guide.md#tasks-for-later) |
 | **Images, Pixel-Art, 3D &amp; Maps** | Create and edit local images, snap stylized Photo Booth portraits (`/cheese`), render print-ready 2048 px pixel-art with transparent cutouts, export `.glb` 3D objects, and explore offline 3D maps. | [Media pipelines](pixelart-pipeline.md) |
 
-<div class="fx-part-divider">
-  <span class="fx-part-badge fx-part-tech">End of Everyday Overview · Technical Section Below</span>
-  <div class="fx-part-divider-title">From here down: Control Plane, Native Workers, Protocols &amp; Proofs</div>
-  <p>Just want to use Fluxibri at home? Open the <a href="../guide/">Household guide</a> or <a href="../user-journey/">Everyday examples</a> instead.</p>
-</div>
+<div class="fx-section-break"></div>
 
-<span class="fx-part-badge fx-part-tech">Part 2 · Technical Feature Specification</span>
-
-## Part 2 — Deep Technical Feature Reference
+## System Reference
 
 ### 1. Solar-Aware Routing & Rust Powergate (`rust-gate/`, `powergate/`)
 
@@ -80,7 +66,7 @@ See [Energy signals and policy](power-signals.md), [Architecture and routing](ar
   - **Snapdragon ThinkPad T14s Hexagon HTP v73 NPU &amp; Oryon CPU:** Supervised by `fluxibri-cdsprpcd.service` with patched `fastrpc3.ko`, serving `qwen3.5-4b` across 3 HTP sessions (`:8087`, **148.5 tok/s** prefill / **11.0 tok/s** decode at ~15 W), on-demand `qwen3.5-9b` across 4 HTP sessions (`:8098`, **93.1 / 6.8 tok/s**, 4-cycle zero-leak verified), and on-demand `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) CPU MoE (`:8089`, **12.9 tok/s** warm baseline).
   - **Raspberry Pi 5 AX8850 Vision &amp; Tarkh v2.4.1 DFlash2 MoE:** Native Rust `fluxibri-ax-vision` (`528 KiB` RSS) driving AX8850 PCIe NPU binaries directly (`:8082` `ax-vision` in **0.75 s** at **5 W**, with `workers/pi-vision/npu_server.py` stdlib parity), plus dedicated 16 GB Pi 5 `Qwen4-35B-A3B` on Tarkh v2.4.1 with DFlash2 adaptive speculative decoding (`:8191`, **9.7 tok/s** warm / **19.2 tok/s** burst).
 
-See [Hardware, models &amp; measurements](models.md), [Benchmarks &amp; model selection](benchmarks.md), and [Resource footprint](resource-hotspots.md).
+See [Models &amp; hardware](models.md), [Benchmarks &amp; model selection](benchmarks.md), and [Resource footprint](resource-hotspots.md).
 
 ### 3. Text, Vision, Documents, Research Dossiers and Two-Tier Memory
 
