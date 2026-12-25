@@ -38,6 +38,7 @@ ExecStart=/opt/fluxibri/fluxibri-on-demand \
     --host 127.0.0.1 --port 18080 \
     --jinja --ctx-size 16384 --parallel 2 --no-kv-unified \
     --flash-attn on --reasoning off \
+    --repeat-penalty 1.1 --presence-penalty 0.2 \
     -ctk q8_0 -ctv q8_0 \
     -ngl 99
 Restart=on-failure

@@ -290,6 +290,7 @@ class TaskProfileTest(unittest.TestCase):
         plan = plan_turn(question, tools=("web_search", "web_fetch", "note_read"),
                          required_tool=ToolIntent()._tool_for_turn(question))
         self.assertEqual(plan.tools, ("web_search",))
+        self.assertEqual(plan.floor, "large")
         self.assertTrue(plan.pi_options()["public_lookup"])
         self.assertEqual(plan.access.allowed(), {"web_search", "web_fetch"})
 

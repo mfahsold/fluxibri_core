@@ -1040,6 +1040,14 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
         requirement = required_tier(text, explicit=explicit_tier)
         if not (explicit_tier or operator_model or required_tool):
             requirement = choose_tier(requirement, calibration)
+    # Live web lookups require reliable structured tool calls and grounded
+    # synthesis; the smallest edge model tends to skip tool_choice and
+    # hallucinate weather/current facts instead.
+    if (not explicit_tier and not operator_model and not planned_work and not completed_work
+            and job_class == "interactive" and requirement.tier == "small"
+            and sequence in (("web_search",), ("web_fetch",))
+            and not dated_opening_request(text)):
+        requirement = Requirement("large", "web_lookup", requirement.features + ("web_lookup",))
     floor = "" if operator_model and not (planned_work or completed_work) else requirement.tier
     model = operator_model or (SMALL_ROUTE if floor == "small" else "")
     public_lookup = (job_class == "interactive" and not planned_work and not permitted_writes

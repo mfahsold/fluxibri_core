@@ -24,6 +24,7 @@ import sys
 import time
 import threading
 import urllib.error
+from urllib.parse import urlsplit
 import urllib.request
 import uuid
 
@@ -177,6 +178,124 @@ def _chat_stream(response, *, on_delta=None):
                 on_delta(content)
         reason = choice.get("finish_reason") or reason
     return 502, {"error": {"type": "upstream", "message": t("ask.vision_stream_ended")}}, {}
+
+
+def _gate_channels_url(base: str) -> str:
+    parsed = urlsplit(str(base or "").strip())
+    if not parsed.scheme or not parsed.netloc:
+        return ""
+    return f"{parsed.scheme}://{parsed.netloc}/channels"
+
+
+def _format_surplus(value) -> str:
+    try:
+        watts = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if abs(watts) >= 1000.0:
+        return f"{watts / 1000.0:.1f} kW solar"
+    return f"{int(round(watts))} W solar"
+
+
+def _parse_warm_header(value):
+    raw = str(value or "").strip().lower()
+    if raw == "true":
+        return True
+    if raw == "false":
+        return False
+    return None
+
+
+class _InflightPoller:
+    """Observe Powergate's /channels active list without waking any backend."""
+
+    def __init__(self, gate_url: str, *, emit_live, show_cli: bool, interval_s: float = 0.7):
+        self.url = _gate_channels_url(gate_url)
+        self.emit_live = emit_live
+        self.show_cli = show_cli
+        self.interval_s = interval_s
+        self._stop = threading.Event()
+        self._thread = None
+        self._seen_key = None
+        self._started = time.monotonic()
+
+    def start(self):
+        if not self.url:
+            return self
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=1.5)
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, *_exc):
+        self.stop()
+
+    def _run(self):
+        while not self._stop.is_set():
+            try:
+                req = urllib.request.Request(self.url, method="GET")
+                with urllib.request.urlopen(req, timeout=1.0) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                active = payload.get("active") if isinstance(payload, dict) else None
+                if isinstance(active, list) and active:
+                    elapsed_ms = (time.monotonic() - self._started) * 1000.0
+                    candidates = [
+                        item for item in active
+                        if isinstance(item, dict)
+                        and float(item.get("elapsed_ms") or 0) <= elapsed_ms + 2000.0
+                    ]
+                    item = candidates[-1] if candidates else None
+                    if item is not None:
+                        channel = str(item.get("channel") or "")
+                        model = str(item.get("model") or "")
+                        tier = str(item.get("required_tier") or "")
+                        phase = str(item.get("phase") or "")
+                        warm = item.get("warm")
+                        surplus_w = item.get("surplus_w")
+                        rejected = item.get("rejected") if isinstance(item.get("rejected"), list) else []
+                        key = (str(item.get("id") or ""), channel, model, warm, phase)
+                        if key != self._seen_key:
+                            self._seen_key = key
+                            self.emit_live(
+                                kind="route",
+                                model=model,
+                                channel=channel,
+                                tier=tier,
+                                warm=warm,
+                                surplus_w=surplus_w,
+                                rejected=rejected,
+                                tokens=0,
+                            )
+                            surplus_note = _format_surplus(surplus_w)
+                            suffix = f" · {surplus_note}" if surplus_note else ""
+                            if phase == "waking" and warm is False:
+                                label = t("ask.waking", channel=channel or "worker",
+                                          model=model or "model")
+                                self.emit_live(kind="stage", stage="waking",
+                                               label=label + suffix, channel=channel,
+                                               model=model, warm=False,
+                                               surplus_w=surplus_w, rejected=rejected)
+                                if self.show_cli:
+                                    print(label + suffix, file=sys.stderr, flush=True)
+                            elif phase == "generating":
+                                if self.show_cli:
+                                    label = t("ask.route_warm" if warm else "ask.route_cold",
+                                              channel=channel or "worker", model=model or "model")
+                                    print(label + suffix, file=sys.stderr, flush=True)
+                                self.emit_live(kind="stage", stage="thinking",
+                                               label=t("ask.thinking"), channel=channel,
+                                               model=model, warm=warm,
+                                               surplus_w=surplus_w, rejected=rejected)
+            except (OSError, ValueError, json.JSONDecodeError):
+                pass
+            self._stop.wait(self.interval_s)
 
 
 def _post_chat_retry(base, content, *, timeout, progress, **options):
@@ -695,7 +814,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             def on_vision_headers(hdrs):
                 emit_live(kind="route", model=hdrs.get("X-Power-Model", ""),
                           channel=hdrs.get("X-Fluxibri-Channel", ""),
-                          tier=hdrs.get("X-Power-Tier", "") or "vision", tokens=0)
+                          tier=hdrs.get("X-Power-Tier", "") or "vision",
+                          warm=_parse_warm_header(hdrs.get("X-Fluxibri-Warm")),
+                          surplus_w=hdrs.get("X-Power-Surplus-W"),
+                          tokens=0)
 
             def on_vision_delta(delta):
                 visible = vision_draft.feed(delta)
@@ -704,9 +826,11 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
 
             options["on_headers"] = on_vision_headers
             options["on_delta"] = on_vision_delta
-        status, payload, headers = _post_chat_retry(
-            arguments.url, content, timeout=arguments.timeout,
-            progress=arguments.progress, stream=True, **options)
+        with (_InflightPoller(arguments.url, emit_live=emit_live, show_cli=arguments.progress)
+              if arguments.progress else ExitStack()):
+            status, payload, headers = _post_chat_retry(
+                arguments.url, content, timeout=arguments.timeout,
+                progress=arguments.progress, stream=True, **options)
         if status == 200:
             served_model = headers.get("X-Power-Model", "") or payload.get("model", "")
             served_channel = headers.get("X-Fluxibri-Channel", "")
@@ -870,11 +994,18 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     elif etype in ("message_start", "tool_execution_start"):
                         draft_filter.reset()
                         writing_announced = False
+                        emit_live(kind="draft_reset")
                     elif etype == "tool_execution_end":
                         draft_filter.reset()
                         writing_announced = False
+                        emit_live(kind="draft_reset")
                         emit_live(kind="stage", stage="writing", label=t("ask.thinking"))
                     elif etype == "message_update":
+                        # Never stream provisional prose while a required tool
+                        # (e.g. web_search) has not executed yet; a small model
+                        # skipping tool_choice would otherwise flash hallucinated text.
+                        if pending and not tool_executed:
+                            return
                         ame = event.get("assistantMessageEvent") or {}
                         if isinstance(ame, dict) and ame.get("type") == "text_delta":
                             visible = draft_filter.feed(str(ame.get("delta") or ""))
@@ -891,10 +1022,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         raise PiTimeout("prompt deadline reached")
                     try:
                         draft_filter.reset()
-                        with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
-                                          tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
-                                          binary=arguments.pi_bin, timeout=remaining) as session:
-                            return session.prompt(prompt, **call_options)
+                        with (_InflightPoller(arguments.url, emit_live=emit_live, show_cli=arguments.progress)
+                              if arguments.progress else ExitStack()):
+                            with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
+                                              tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
+                                              binary=arguments.pi_bin, timeout=remaining) as session:
+                                return session.prompt(prompt, **call_options)
                     except PiError as error:
                         payload = {"error": {"type": error.error_type,
                                              "code": error.error_code,
@@ -961,6 +1094,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     and not allowed_browser_url and not work and not tool_executed
                     and not MUTATING_TOOLS.intersection(plan.access.allowed())
                     and time.monotonic() < deadline):
+                emit_live(kind="draft_reset")
                 if arguments.progress:
                     print(t("ask.retry_larger"),
                           file=sys.stderr, flush=True)
@@ -1043,7 +1177,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             def on_chat_headers(hdrs):
                 emit_live(kind="route", model=hdrs.get("X-Power-Model", ""),
                           channel=hdrs.get("X-Fluxibri-Channel", ""),
-                          tier=hdrs.get("X-Power-Tier", ""), tokens=0)
+                          tier=hdrs.get("X-Power-Tier", ""),
+                          warm=_parse_warm_header(hdrs.get("X-Fluxibri-Warm")),
+                          surplus_w=hdrs.get("X-Power-Surplus-W"),
+                          tokens=0)
 
             def on_chat_delta(delta):
                 visible = chat_draft.feed(delta)
@@ -1053,9 +1190,11 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             chat_options["stream"] = True
             chat_options["on_headers"] = on_chat_headers
             chat_options["on_delta"] = on_chat_delta
-        status, payload, headers = _post_chat_retry(
-            arguments.url, prompt, timeout=arguments.timeout,
-            progress=arguments.progress, **chat_options)
+        with (_InflightPoller(arguments.url, emit_live=emit_live, show_cli=arguments.progress)
+              if arguments.progress else ExitStack()):
+            status, payload, headers = _post_chat_retry(
+                arguments.url, prompt, timeout=arguments.timeout,
+                progress=arguments.progress, **chat_options)
         if status == 200:
             served_model = headers.get("X-Power-Model", "")
             served_channel = headers.get("X-Fluxibri-Channel", "")

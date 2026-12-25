@@ -2677,7 +2677,9 @@ impl App {
                     };
                     for event in &events {
                         self.activity.apply_event(event, now);
-                        if event["kind"] == "draft"
+                        if event["kind"] == "draft_reset" && self.tab == Tab::Ask {
+                            self.live.clear_draft();
+                        } else if event["kind"] == "draft"
                             && self.tab == Tab::Ask
                             && let Some(draft) = event["text"].as_str()
                         {

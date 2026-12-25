@@ -2,6 +2,7 @@ import contextlib
 import base64
 import io
 import json
+import time
 import os
 from pathlib import Path
 import re
@@ -1130,6 +1131,45 @@ class ContinuedWorkTest(unittest.TestCase):
             self.assertEqual(self.ask("--resume", snapshot["id"])[0], 0)
             pi.prompt.assert_not_called()
         search.assert_called_once()
+
+    def test_inflight_poller_reports_cold_start_without_waking(self):
+        events = []
+        payload = json.dumps({
+            "active": [{
+                "id": "r_cold1234",
+                "channel": "jetson",
+                "model": "qwen3.5-2b-unimerge",
+                "required_tier": "small",
+                "warm": False,
+                "phase": "waking",
+                "elapsed_ms": 150,
+                "surplus_w": 9900.0,
+                "rejected": ["t14s-lfm3"],
+            }]
+        }).encode("utf-8")
+
+        class FakeResp:
+            def __enter__(self):
+                return self
+            def __exit__(self, *_exc):
+                return False
+            def read(self):
+                return payload
+
+        with mock.patch("urllib.request.urlopen", return_value=FakeResp()):
+            with ask._InflightPoller(
+                "http://127.0.0.1:8091/v1/chat/completions",
+                emit_live=lambda **kw: events.append(kw),
+                show_cli=False,
+                interval_s=0.05,
+            ):
+                deadline = time.monotonic() + 1.0
+                while len(events) < 2 and time.monotonic() < deadline:
+                    time.sleep(0.02)
+        self.assertTrue(any(e.get("kind") == "route" and e.get("warm") is False
+                            and e.get("channel") == "jetson" for e in events))
+        self.assertTrue(any(e.get("kind") == "stage" and e.get("stage") == "waking"
+                            and "cold start" in e.get("label", "") for e in events))
 
 
 if __name__ == "__main__":

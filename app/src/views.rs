@@ -651,6 +651,9 @@ pub struct ActivityCard {
     model: String,
     channel: String,
     tier: String,
+    warm: Option<bool>,
+    surplus_w: Option<f64>,
+    rejected: Vec<String>,
     finding: String,
     fallback_line: String,
     sections_done: Option<(u64, u64)>,
@@ -707,6 +710,9 @@ impl ActivityCard {
             model: String::new(),
             channel: String::new(),
             tier: String::new(),
+            warm: None,
+            surplus_w: None,
+            rejected: Vec::new(),
             finding: String::new(),
             fallback_line: String::new(),
             sections_done: None,
@@ -737,6 +743,9 @@ impl ActivityCard {
         self.model.clear();
         self.channel.clear();
         self.tier.clear();
+        self.warm = None;
+        self.surplus_w = None;
+        self.rejected.clear();
         self.finding.clear();
         self.fallback_line.clear();
         self.sections_done = None;
@@ -786,9 +795,30 @@ impl ActivityCard {
                 if let Some(t) = event["tier"].as_str().filter(|s| !s.is_empty()) {
                     self.tier = t.to_owned();
                 }
+                if let Some(w) = event["warm"].as_bool() {
+                    self.warm = Some(w);
+                }
+                if let Some(s) = event["surplus_w"].as_f64().or_else(|| {
+                    event["surplus_w"].as_str().and_then(|v| v.parse::<f64>().ok())
+                }) {
+                    self.surplus_w = Some(s);
+                }
+                if let Some(items) = event["rejected"].as_array() {
+                    self.rejected = items
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect();
+                }
                 if self.stage_code == "admitting" {
-                    self.stage_code = "thinking".into();
-                    self.stage_label = "Thinking on worker".into();
+                    if self.warm == Some(false) {
+                        self.stage_code = "waking".into();
+                        let target = if self.channel.is_empty() { "worker" } else { &self.channel };
+                        self.stage_label = format!("Waking {target} (cold start)");
+                    } else {
+                        self.stage_code = "thinking".into();
+                        self.stage_label = "Thinking on worker".into();
+                    }
                 }
             }
             "stage" => {
@@ -810,6 +840,10 @@ impl ActivityCard {
                 } else {
                     match (stage, tool) {
                         ("admitting" | "routing", _) => "Routing via Powergate".into(),
+                        ("waking", _) => {
+                            let target = if self.channel.is_empty() { "worker" } else { &self.channel };
+                            format!("Waking {target} (cold start)")
+                        }
                         ("thinking", _) => "Thinking".into(),
                         ("tool", "web_search") => "Searching the web".into(),
                         ("tool", "web_fetch" | "browser_open") => "Reading web source".into(),
@@ -884,28 +918,50 @@ impl ActivityCard {
         self.badge.setStringValue(&badge_ns);
         self.badge.setToolTip(Some(&badge_ns));
 
+        let power_note = match self.surplus_w {
+            Some(w) if w.abs() >= 1000.0 => format!(" ({:.1} kW)", w / 1000.0),
+            Some(w) => format!(" ({:.0} W)", w),
+            None => String::new(),
+        };
+        let warmth = match self.warm {
+            Some(false) => "cold",
+            Some(true) => "warm",
+            None => "",
+        };
         let step_line = if !self.finding.is_empty() {
             format!("✓ {}", self.finding)
         } else if !self.fallback_line.is_empty() {
             self.fallback_line.clone()
         } else {
-            let tier_suffix = if self.tier.is_empty() {
-                String::new()
-            } else {
-                format!(" ({})", self.tier)
+            let worker_state = match (self.tier.is_empty(), warmth.is_empty()) {
+                (true, true) => String::new(),
+                (false, true) => format!(" ({})", self.tier),
+                (true, false) => format!(" ({warmth})"),
+                (false, false) => format!(" ({}, {warmth})", self.tier),
             };
             match self.stage_code.as_str() {
-                "admitting" | "routing" => "● Powergate  ›  ○ Worker  ›  ○ Answer".into(),
-                "tool" => format!("✓ Powergate  ›  ● Research{tier_suffix}  ›  ○ Answer"),
-                "streaming" | "writing" => {
-                    format!("✓ Powergate  ›  ✓ Worker{tier_suffix}  ›  ● Answer")
+                "admitting" | "routing" => {
+                    format!("● Powergate{power_note}  ›  ○ Worker  ›  ○ Answer")
                 }
-                _ => format!("✓ Powergate  ›  ● Worker{tier_suffix}  ›  ○ Answer"),
+                "waking" => {
+                    let target = if self.channel.is_empty() { "worker" } else { &self.channel };
+                    format!("✓ Powergate{power_note}  ›  ● Waking {target} (cold)  ›  ○ Answer")
+                }
+                "tool" => format!("✓ Powergate{power_note}  ›  ● Research{worker_state}  ›  ○ Answer"),
+                "streaming" | "writing" => {
+                    format!("✓ Powergate{power_note}  ›  ✓ Worker{worker_state}  ›  ● Answer")
+                }
+                _ => format!("✓ Powergate{power_note}  ›  ● Worker{worker_state}  ›  ○ Answer"),
             }
         };
         let detail_ns = string(&step_line);
         self.detail.setStringValue(&detail_ns);
-        self.detail.setToolTip(Some(&detail_ns));
+        let tip = if self.rejected.is_empty() {
+            step_line.clone()
+        } else {
+            format!("{step_line}\nSkipped: {}", self.rejected.join(", "))
+        };
+        self.detail.setToolTip(Some(&string(&tip)));
         let bounds = self.surface.frame();
         if bounds.size.width > 1.0 {
             self.layout_inner(bounds.size.width);

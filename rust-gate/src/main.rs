@@ -33,6 +33,66 @@ use std::time::{Duration, Instant};
 const VOICE_POWER_BUSY: &str = "not enough surplus for voice alongside active model requests";
 const VOICE_IMAGE_BUSY: &str = "a local image render is in progress";
 
+#[derive(Clone)]
+struct ActiveRequest {
+    id: String,
+    requested: String,
+    channel: String,
+    model: String,
+    pool: String,
+    required_tier: String,
+    warm: bool,
+    phase: &'static str,
+    started: Instant,
+    surplus_w: Option<f64>,
+    rejected: Vec<String>,
+}
+
+#[derive(Default)]
+struct ActiveRequests(Mutex<HashMap<String, ActiveRequest>>);
+
+impl ActiveRequests {
+    fn insert(&self, req: ActiveRequest) {
+        self.0.lock().unwrap().insert(req.id.clone(), req);
+    }
+
+    fn set_phase(&self, id: &str, phase: &'static str) {
+        if let Some(entry) = self.0.lock().unwrap().get_mut(id) {
+            entry.phase = phase;
+        }
+    }
+
+    fn remove(&self, id: &str) {
+        self.0.lock().unwrap().remove(id);
+    }
+
+    fn snapshot(&self) -> Vec<Value> {
+        let mut entries: Vec<ActiveRequest> = self.0.lock().unwrap().values().cloned().collect();
+        entries.sort_by_key(|entry| entry.started);
+        entries
+            .into_iter()
+            .map(|entry| {
+                let mut item = json!({
+                    "id": entry.id,
+                    "requested": entry.requested,
+                    "channel": entry.channel,
+                    "model": entry.model,
+                    "pool": entry.pool,
+                    "required_tier": entry.required_tier,
+                    "warm": entry.warm,
+                    "phase": entry.phase,
+                    "elapsed_ms": entry.started.elapsed().as_millis() as u64,
+                    "rejected": entry.rejected,
+                });
+                if let Some(surplus) = entry.surplus_w {
+                    item["surplus_w"] = json!(surplus);
+                }
+                item
+            })
+            .collect()
+    }
+}
+
 struct AppState {
     config: GateConfig,
     circuits: Arc<Circuits>,
@@ -42,6 +102,7 @@ struct AppState {
     ledger: Arc<ChannelLedger>,
     latencies: Arc<LatencyTracker>,
     wanted: Arc<Mutex<HashMap<String, u64>>>,
+    active: Arc<ActiveRequests>,
     client: reqwest::Client,
     warm_probe: Arc<WarmProbe>,
     production: bool,
@@ -1054,8 +1115,10 @@ async fn channel_inventory(data: &AppState) -> Value {
             .filter(|name| name.as_str() != SWARM_ROUTE)
             .cloned(),
     );
+    let active = data.active.snapshot();
     json!({
         "channels": channels,
+        "active": active,
         "voice_busy": voice_busy,
         "energy": ledger,
         "aliases": aliases,
@@ -1096,12 +1159,15 @@ fn header_value(req: &HttpRequest, name: &str) -> Option<String> {
 
 struct ReservationGuard {
     reservations: Arc<Reservations>,
+    active: Arc<ActiveRequests>,
+    request_id: String,
     base: String,
     draw_w: f64,
 }
 
 impl Drop for ReservationGuard {
     fn drop(&mut self) {
+        self.active.remove(&self.request_id);
         self.reservations.release(&self.base, self.draw_w);
     }
 }
@@ -1243,6 +1309,9 @@ fn power_headers(
     headers.push(("X-Fluxibri-Request".into(), request_id.to_string()));
     if let Some(channel) = &route.channel {
         headers.push(("X-Fluxibri-Channel".into(), channel.name.clone()));
+    }
+    if let Some(warm) = route.warm {
+        headers.push(("X-Fluxibri-Warm".into(), bool_text(warm)));
     }
     if metered && job_class == "background" && data.config.policy.background_energy_budget_wh > 0.0 {
         if let Some(snapshot) = data
@@ -2354,8 +2423,24 @@ async fn proxy_inference(
                     .as_ref()
                     .map_or(false, |other| other.base != channel.base)
             });
+        let is_warm = chosen.warm.unwrap_or(true);
+        data.active.insert(ActiveRequest {
+            id: id.to_string(),
+            requested: chosen.requested.clone(),
+            channel: channel.name.clone(),
+            model: chosen.served_model.clone(),
+            pool: chosen.pool.clone(),
+            required_tier: chosen.required_tier.clone(),
+            warm: is_warm,
+            phase: if is_warm { "generating" } else { "waking" },
+            started,
+            surplus_w: chosen.decision.as_ref().map(|d| d.surplus_w),
+            rejected: chosen.rejected.clone().unwrap_or_default(),
+        });
         let guard = ReservationGuard {
             reservations: data.reservations.clone(),
+            active: data.active.clone(),
+            request_id: id.to_string(),
             base: channel.base.clone(),
             draw_w: channel.draw_w,
         };
@@ -2518,6 +2603,7 @@ async fn proxy_inference(
                 );
             }
         };
+        data.active.set_phase(id, "generating");
         let status = response.status().as_u16();
         let headers = upstream_headers(&response);
         let is_stream = routed_payload
@@ -2875,6 +2961,7 @@ async fn main() -> std::io::Result<()> {
         ledger: Arc::new(ChannelLedger::default()),
         latencies: Arc::new(LatencyTracker::default()),
         wanted: Arc::new(Mutex::new(HashMap::new())),
+        active: Arc::new(ActiveRequests::default()),
         client,
         warm_probe: Arc::new(WarmProbe::new()),
         production: args.production,
@@ -2938,6 +3025,7 @@ mod tests {
             ledger: Arc::new(ChannelLedger::default()),
             latencies: Arc::new(LatencyTracker::default()),
             wanted: Arc::new(Mutex::new(HashMap::new())),
+            active: Arc::new(ActiveRequests::default()),
             client,
             warm_probe: Arc::new(WarmProbe::new()),
             production: false,

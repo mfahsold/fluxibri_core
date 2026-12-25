@@ -509,6 +509,8 @@ class Handler(BaseHTTPRequestHandler):
     ledger = ChannelLedger()
     latencies = LatencyTracker()
     warm_probe = WarmProbe()
+    active_lock = threading.Lock()
+    active_requests = {}
     # How often a request wanted a channel that was cooling down.  A host-side
     # lease reads this to decide whether starting an on-demand unit is useful;
     # it is a demand signal, never a permission.
@@ -723,8 +725,27 @@ class Handler(BaseHTTPRequestHandler):
             aliases = [SWARM_ROUTE] + sorted(
                 name for name in self.settings.model_aliases if name != SWARM_ROUTE
             )
+            with self.active_lock:
+                now_m = time.monotonic()
+                active_out = [
+                    {
+                        "id": entry["id"],
+                        "requested": entry["requested"],
+                        "channel": entry["channel"],
+                        "model": entry["model"],
+                        "pool": entry["pool"],
+                        "required_tier": entry["required_tier"],
+                        "warm": entry["warm"],
+                        "phase": entry["phase"],
+                        "elapsed_ms": max(0, int((now_m - entry["started"]) * 1000)),
+                        "rejected": list(entry["rejected"]),
+                        **({"surplus_w": entry["surplus_w"]} if entry.get("surplus_w") is not None else {}),
+                    }
+                    for entry in sorted(self.active_requests.values(), key=lambda e: e["started"])
+                ]
             return self.send_json(200, {
                 "channels": channels_out,
+                "active": active_out,
                 "voice_busy": voice_busy,
                 "energy": ledger,
                 "aliases": aliases,
@@ -1157,8 +1178,26 @@ class Handler(BaseHTTPRequestHandler):
                     rejected=tuple(candidate.channel.name for candidate in candidates),
                     warm=None,
                 )
+            if chosen is not None:
+                is_warm = bool(log_route.warm) if log_route.warm is not None else True
+                with self.active_lock:
+                    self.active_requests[self.request_id] = {
+                        "id": self.request_id,
+                        "requested": log_route.requested,
+                        "channel": chosen.channel.name,
+                        "model": log_route.served_model,
+                        "pool": log_route.pool,
+                        "required_tier": log_route.required_tier,
+                        "warm": is_warm,
+                        "phase": "generating" if is_warm else "waking",
+                        "started": started,
+                        "surplus_w": log_route.decision.surplus_w if log_route.decision is not None else None,
+                        "rejected": tuple(log_route.rejected or ()),
+                    }
             rejection = self.forward_admitted(body, payload, log_route, job_class, metered, started)
         finally:
+            with self.active_lock:
+                self.active_requests.pop(self.request_id, None)
             if chosen is not None:
                 self.reservations.release(chosen.channel)
         if rejection:
@@ -1209,6 +1248,8 @@ class Handler(BaseHTTPRequestHandler):
             headers["X-Power-Model"] = routed
         headers["X-Fluxibri-Request"] = self.request_id
         headers["X-Fluxibri-Channel"] = channel.name
+        if route.warm is not None:
+            headers["X-Fluxibri-Warm"] = "true" if route.warm else "false"
         if (metered and job_class == "background"
                 and self.settings.policy.background_energy_budget_wh > 0):
             headers["X-Power-Wh-Remaining"] = str(self.energy.snapshot(
@@ -1245,6 +1286,10 @@ class Handler(BaseHTTPRequestHandler):
             # never got here (they are answered above, before any byte)
             return self.forward_stream(body, channel, headers, metered, job_class, started)
         status, resp_headers, data = self.forward(body, channel)
+        with self.active_lock:
+            entry = self.active_requests.get(self.request_id)
+            if entry is not None:
+                entry["phase"] = "generating"
         outcome = self.response_outcome(status, data)
         self.finish_forward(channel, metered, job_class, started, status, False, outcome)
         return self.emit(status, resp_headers, data, headers)
@@ -1410,6 +1455,10 @@ class Handler(BaseHTTPRequestHandler):
             self.finish_forward(channel, metered, job_class, started, 502, False, "upstream_error")
             return self.emit(502, [("Content-Type", "application/json")],
                              self.upstream_error(channel, str(exc)), extra_headers)
+        with self.active_lock:
+            entry = self.active_requests.get(self.request_id)
+            if entry is not None:
+                entry["phase"] = "generating"
         if response.headers.get_content_type() != "text/event-stream" or response.status >= 400:
             status, headers, data = self.read_upstream(response, channel)
             outcome = self.response_outcome(status, data)
