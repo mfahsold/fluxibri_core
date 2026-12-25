@@ -32,7 +32,7 @@ ExecStart=/opt/fluxibri/fluxibri-on-demand \
     --alias gemma-4-12b \
     --host 127.0.0.1 --port 18088 \
     --jinja --ctx-size 32768 --parallel 2 --no-kv-unified \
-    --flash-attn on \
+    --flash-attn on --reasoning off \
     -ctk q8_0 -ctv q8_0 \
     -ngl 99
 Restart=on-failure
