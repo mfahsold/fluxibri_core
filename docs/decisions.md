@@ -1,10 +1,79 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Decisions
+
+## 2026-12-25 — Shared PxlTshirt print profile, explicit-on-demand outline, and print quality report
+
+- **Shape.** `fluxibri/print_profile.py` is the single pure-data contract for
+  the `pxltshirt-print` preset (art direction, Stage-1 background/dehalo
+  defaults, Stage-2 palette/target/dpi/outline/cleanup defaults, DTF minimum
+  feature area, positive-only prompt composition and prompt-risk inspection).
+  Stage 1 (`workers/apple-image/server.py`) and Stage 2
+  (`workers/pixelart/server.py`, `fluxibri/pixelart.py`) both consume it and
+  advertise `print_profile_defaults`. Stage 1 `preset: "pxltshirt-print"`
+  appends the shared positive art direction once, defaults to
+  `background: "#E0B400"` and `dehalo: true`, and returns additive
+  `print_prompt_lettering`, `print_prompt_frame` and
+  `print_negative_prompt_ignored` warnings. Stage 2 defaults to lineless
+  `outline: 1`, applies a deterministic 1-native-pixel silhouette outline only
+  when the client explicitly passes `outline: 2|3`, and enables conservative
+  mask cleanup (`pixel_cleanup`, `min_island_pixels`, `min_hole_pixels`).
+  `fluxibri/pixelart_quality.py` adds pure native-grid helpers
+  (`clean_binary_mask`, `apply_pixel_outline`, `analyze_pixel_grid`,
+  `quality_warnings`) and the print response carries additive
+  `render_settings.quality` plus `small_dtf_feature` / `motif_touches_edge`
+  warnings.
+- **Why.** PxlTshirt needs one stable print contract instead of duplicated
+  defaults across stages. Auto-drawing a dark outline over Stage-1 artwork
+  caused doubled borders, so lineless is the print default and outline is
+  explicit only. Prompt warnings catch lettering/frame words that FLUX.2
+  renders as ghost captions or baked rims, and quality metrics make DTF
+  feature size, margins and edge clipping observable before upload.
+- **Tests.** `tests/session/test_pixelart.py` (profile composition, cleanup,
+  outline geometry, quality report/warnings), `tests/session/test_pixelart_worker.py`
+  (preset baseline and edge-clipping warning),
+  `tests/session/test_pixelart_pxltshirt.py` (cleanup, explicit outline,
+  small-feature warning, capabilities), `tests/session/test_apple_image_worker.py`
+  (Stage-1 preset prompt/defaults/layers/warnings), and
+  `tests/session/test_image_runtime.py` (request validation).
+- **Boundary.** FLUX.2 remains positive-only: negative prompts are never sent
+  to it and a supplied one produces `print_negative_prompt_ignored`. Outline
+  codes stay explicit within `1–3`; soft matte stays opt-in for DTF binary
+  alpha.
+
+## 2026-12-25 — Image matte corner fallback, explicit Stage-1 mask layers, and print lettering guard
+
+- **Shape.** `fluxibri/matting.py` adds `corner_flood_mask` and the
+  `corner_flood` cutout strategy (tried automatically after strict
+  `border_flood`), plus `key_foreground()` returning the final soft matte
+  alongside the keyed image while keeping `apply_background_key()`'s two-value
+  return compatible. Stage 1 (`workers/apple-image/server.py`) accepts
+  `include_soft_matte` and emits additive `data[0].layers.cutout` (RGBA) and
+  `layers.soft_matte` (L) when keying succeeds or `background: "transparent"`,
+  reports `render_settings.layers`, and adds a `background_key_fallback`
+  warning when no separable foreground exists instead of implying a mask. The
+  Photo Booth print path (`app/src/photo.rs`) selects/designs from the cutout
+  reference rather than the raw capture and avoids lettering keywords in the
+  Stage-1 prompt; `fluxibri/photo_design.py` rejects briefs whose
+  `artwork_prompt` repeats the slogan or requests lettering/logo/watermark.
+- **Why.** PxlTshirt reported light-gray corner remnants on landscapes, no
+  Stage-1 mask layers, and doubled/offset caption text. Corner flood recovers
+  near-uniform corner backdrops when a horizon touches the perimeter; explicit
+  mask layers let clients use the motif-silhouette matte before pixelation;
+  and removing text keywords from FLUX.2 prompts plus rejecting lettering in
+  the art brief prevents baked ghost lettering under the compositor headline.
+- **Tests.** `tests/session/test_pixelart.py` (corner flood and auto strategy),
+  `tests/session/test_apple_image_worker.py` (Stage-1 cutout/soft_matte layers
+  and transparent output), `tests/session/test_photo_design.py` (lettering
+  rejection), `tests/session/test_pixelart_pxltshirt.py`, and
+  `tests/session/test_image_runtime.py` all pass.
+- **Boundary.** Soft matte remains opt-in for `pxltshirt-print` because DTF
+  print cutouts require binary `0/255` alpha; Stage-1 `background_key_fallback`
+  stays explicit and never invents a foreground mask.
 
 ## 2026-12-24 — Fleet-wide bare-metal component harmonization and static ARM64 delivery
 

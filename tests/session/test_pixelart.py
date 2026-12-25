@@ -2,12 +2,18 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from fluxibri.matting import (border_flood_mask, peel_sticker_halo,
+from fluxibri.matting import (auto_foreground_mask, border_flood_mask,
+                              corner_flood_mask, peel_sticker_halo,
                               vision_foreground_mask, vision_matting_available)
 from fluxibri.pixelart import (auto_native_grid, build_pixelart_pipeline, cutout_alpha,
                                make_pixelart, nearest_upscale, nearest_upscale_to_canvas,
                                palette_lock, plan_print_native_grid, snap_to_grid,
                                sprite_sheet, valid_print_native_grids)
+from fluxibri.pixelart_quality import (analyze_pixel_grid, apply_pixel_outline,
+                                       clean_binary_mask, quality_warnings)
+from fluxibri.print_profile import (PRINT_ART_DIRECTION, compose_print_prompt,
+                                    inspect_print_prompt, prepare_stage1_prompt,
+                                    print_profile_defaults, validate_print_profile)
 
 
 def sample(size=(32, 32)):
@@ -261,6 +267,32 @@ class CutoutAndMattingTest(unittest.TestCase):
         self.assertEqual(cleaned_boat.getpixel((80, 70)), 255)     # hull preserved!
         self.assertEqual(cleaned_boat.getpixel((80, 108)), 255)    # water base still preserved!
 
+    def test_corner_flood_recovers_light_gray_corners_on_non_uniform_perimeter(self):
+        # Full-bleed landscape touches the left/right edges, so perimeter
+        # uniformity is below 0.92, yet the four corners share a light-gray
+        # backdrop remnant that must be removed instead of leaking into cutouts.
+        scene = Image.new("RGB", (160, 160), (212, 212, 208))
+        draw = ImageDraw.Draw(scene)
+        draw.rectangle((0, 60, 159, 100), fill=(42, 86, 130))     # horizon touches left/right edges
+        draw.rectangle((48, 40, 111, 119), fill=(196, 60, 38))    # motif overlaps horizon
+        self.assertIsNone(border_flood_mask(scene))
+        corner = corner_flood_mask(scene)
+        self.assertIsNotNone(corner)
+        mask, dominant, uniformity = corner
+        self.assertEqual(dominant, (212, 212, 208))
+        self.assertGreater(uniformity, 0.9)
+        self.assertEqual(mask.getpixel((2, 2)), 0)
+        self.assertEqual(mask.getpixel((157, 2)), 0)
+        self.assertEqual(mask.getpixel((2, 157)), 0)
+        self.assertEqual(mask.getpixel((80, 60)), 255)
+        self.assertEqual(mask.getpixel((80, 105)), 255)
+        self.assertEqual(mask.getpixel((2, 80)), 255)   # horizon touching the edge stays
+        self.assertEqual(mask.getpixel((80, 140)), 0)
+        # Auto strategy picks corner_flood when strict border_flood cannot.
+        auto_mask, source = auto_foreground_mask(scene)
+        self.assertEqual(source, "corner_flood")
+        self.assertIsNotNone(auto_mask)
+
     def test_apple_vision_gpu_matting_when_available(self):
         if not vision_matting_available():
             self.skipTest("macOS Apple Vision matting unavailable on this platform")
@@ -278,6 +310,94 @@ class CutoutAndMattingTest(unittest.TestCase):
         self.assertEqual(matte.mode, "L")
         self.assertLess(matte.getpixel((4, 4)), 32)
         self.assertGreater(matte.getpixel((128, 128)), 220)
+
+
+class PixelQualityAndPrintProfileTest(unittest.TestCase):
+    def test_clean_binary_mask_removes_lint_and_fills_pinholes_but_keeps_lines(self):
+        mask = Image.new("L", (12, 12), 0)
+        draw = ImageDraw.Draw(mask)
+        draw.rectangle((2, 2, 8, 8), fill=255)
+        draw.line(((8, 5), (11, 5)), fill=255)   # connected 1px line must stay
+        mask.putpixel((10, 10), 255)             # isolated 1px lint
+        mask.putpixel((4, 4), 0)                 # isolated 1px pinhole
+        cleaned, stats = clean_binary_mask(
+            mask, min_island_pixels=2, min_hole_pixels=2,
+        )
+        self.assertEqual(stats["removed_islands"], 1)
+        self.assertEqual(stats["removed_island_pixels"], 1)
+        self.assertEqual(stats["filled_holes"], 1)
+        self.assertEqual(cleaned.getpixel((10, 10)), 0)
+        self.assertEqual(cleaned.getpixel((4, 4)), 255)
+        self.assertEqual(cleaned.getpixel((10, 5)), 255)
+        self.assertEqual(cleaned.getpixel((8, 8)), 255)
+
+    def test_apply_pixel_outline_expands_silhouette_by_one_native_pixel(self):
+        image = Image.new("RGB", (10, 10), (220, 180, 30))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((3, 3, 6, 6), fill=(200, 40, 30))
+        mask = Image.new("L", (10, 10), 0)
+        ImageDraw.Draw(mask).rectangle((3, 3, 6, 6), fill=255)
+        outlined, dilated, count = apply_pixel_outline(image, mask, color=(16, 16, 18))
+        self.assertEqual(dilated.getbbox(), (2, 2, 8, 8))
+        self.assertGreater(count, 0)
+        self.assertEqual(outlined.getpixel((2, 2)), (16, 16, 18))
+        self.assertEqual(outlined.getpixel((3, 3)), (200, 40, 30))
+        self.assertEqual(outlined.getpixel((0, 0)), (220, 180, 30))
+
+    def test_analyze_pixel_grid_reports_margins_features_and_dtf_warnings(self):
+        image = Image.new("RGB", (8, 8), (224, 180, 0))
+        mask = Image.new("L", (8, 8), 0)
+        ImageDraw.Draw(mask).rectangle((2, 2, 5, 5), fill=255)
+        report = analyze_pixel_grid(image, mask, scale=2)
+        self.assertEqual(report["bbox_native"], [2, 2, 6, 6])
+        self.assertEqual(report["margins_final_px"], [4, 4, 4, 4])
+        self.assertFalse(report["touches_edge"])
+        self.assertEqual(report["foreground_pixels"], 16)
+        self.assertEqual(report["coverage"], 0.25)
+        self.assertEqual(report["smallest_island_pixels"], 16)
+        self.assertEqual(report["smallest_feature_final_px"], 8.0)
+        self.assertEqual(report["min_feature_area_final_px2"], 64)
+        self.assertTrue(report["dtf_min_feature_met"])
+        self.assertEqual(quality_warnings(report), [])
+
+        # A lone native pixel at 4x scale is a 4x4 px cluster, below the 8 px DTF target.
+        lint_mask = Image.new("L", (8, 8), 0)
+        lint_mask.putpixel((6, 6), 255)
+        tiny = analyze_pixel_grid(image, lint_mask, scale=4)
+        self.assertEqual(tiny["min_feature_area_final_px2"], 16)
+        self.assertFalse(tiny["dtf_min_feature_met"])
+        self.assertEqual([w["code"] for w in quality_warnings(tiny)], ["small_dtf_feature"])
+
+        edge_mask = Image.new("L", (8, 8), 0)
+        ImageDraw.Draw(edge_mask).rectangle((0, 2, 5, 5), fill=255)
+        edge = analyze_pixel_grid(image, edge_mask, scale=2)
+        self.assertTrue(edge["touches_edge"])
+        self.assertEqual([w["code"] for w in quality_warnings(edge)],
+                         ["motif_touches_edge"])
+
+    def test_print_profile_composes_direction_once_and_warns_about_risky_terms(self):
+        self.assertEqual(validate_print_profile("pxltshirt-print"), "pxltshirt-print")
+        self.assertIsNone(validate_print_profile(None))
+        with self.assertRaises(ValueError):
+            validate_print_profile("another-profile")
+        composed, added = compose_print_prompt("  retro boat emblem ")
+        self.assertTrue(added)
+        self.assertIn("retro boat emblem", composed)
+        self.assertIn(PRINT_ART_DIRECTION, composed)
+        again, added_again = compose_print_prompt(composed)
+        self.assertFalse(added_again)
+        self.assertEqual(again, composed)
+        prompt, added, warnings = prepare_stage1_prompt(
+            "harbour badge with bold text and a sticker outline",
+        )
+        self.assertTrue(added)
+        self.assertEqual({item["code"] for item in warnings},
+                         {"print_prompt_lettering", "print_prompt_frame"})
+        self.assertEqual(inspect_print_prompt("a clean mountain emblem"), [])
+        defaults = print_profile_defaults()
+        self.assertEqual(defaults["stage2"]["outline"], 1)
+        self.assertTrue(defaults["stage2"]["binary_alpha"])
+        self.assertEqual(defaults["stage2"]["dtf_min_feature_area"], 64)
 
 
 if __name__ == "__main__":

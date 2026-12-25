@@ -36,7 +36,8 @@ instead of talking directly to workers:
   `target_native_grid` 12–2048, `max_native_grid` 12–2048, `outline`,
   `pixel_perfect`, `variation`, `quantizer`, `dither` including
   `smooth-gradients`, `palette_foreground`, `binary_alpha`,
-  `include_legacy_cutout_alias`, `require_cutout`, `dpi`, and
+  `include_legacy_cutout_alias`, `require_cutout`, `dpi`, `pixel_cleanup`,
+  `min_island_pixels`, `min_hole_pixels`, and
   `preset: "pxltshirt-print"`). Bounded worker-specific extension fields
   (`mask`, `frames`, `cols`, `rows`, `padding`) pass through unchanged.
 - **Pixel-art outline semantics:** `outline=1` is lineless, `2` is natural
@@ -53,7 +54,14 @@ behind an on-demand proxy so MLX weights unload cleanly after each idle window:
 
 - **Per-request generation controls:** `steps` (`1–50`), `guidance`
   (`0.0–30.0`), and `negative_prompt` map directly to MFLUX `--steps`,
-  `--guidance`, and `--negative-prompt`.
+  `--guidance`, and `--negative-prompt` (CFG models only; FLUX.2 is
+  positive-only).
+- **Print preset (`preset: "pxltshirt-print"`):** appends the shared
+  positive-only print art direction once, defaults `background` to `#E0B400`
+  and `dehalo` to `true`, and returns additive `prompt_direction_added` /
+  `prompt_warnings` plus `print_prompt_lettering`, `print_prompt_frame` and
+  `print_negative_prompt_ignored` warnings. Capabilities advertise
+  `presets`, `supports_print_preset` and `print_profile_defaults`.
 - **Reference isolation & studio background keying (`fluxibri/matting.py`):**
   on `POST /v1/images/edits`, `isolate_reference: true` (enabled automatically
   when `background` is set) strips the input photo's sky/background via uniform
@@ -75,7 +83,7 @@ pixel-art edit backend (XPixel MLX 4-bit on FLUX.2-klein-4B via
 `pixelart` pipeline from `fluxibri/pixelart.py`:
 
 ```text
-XPixel MLX edit / base renderer  ──►  server matting / dehalo  ──►  palette_lock  ──►  nearest_upscale(_to_canvas)  ──►  cutout + soft_matte layers
+XPixel MLX edit / base renderer  ──►  server matting / dehalo  ──►  optional mask cleanup + explicit outline  ──►  palette_lock  ──►  nearest_upscale(_to_canvas)  ──►  cutout + soft_matte layers + print quality report
 ```
 
 - **XPixel MLX edit renderer (`--xpixel`):** installed via
@@ -86,13 +94,20 @@ XPixel MLX edit / base renderer  ──►  server matting / dehalo  ──►  
   and optional `pixel_perfect`).
 - **Print preset (`preset: "pxltshirt-print"`):** the production recipe for
   PxlTshirt. It requires `/v1/images/edits` with a reference image, defaults to
-  `target: "4000x4000"`, `palette: 32`, `binary_alpha: true`, `dpi: 300`, and
+  `target: "4000x4000"`, `palette: 32`, `binary_alpha: true`, `dpi: 300`,
+  `outline: 1` (lineless), `dehalo: true`, `pixel_cleanup: true` and
   `include_legacy_cutout_alias: false`. By default it chooses the largest exact
   native grid between 500 and 2048; callers can pass `target_native_grid`
   (`128–2048`, e.g. `512` on `4096x4096` for chunky `8×` DTF clusters from a
   `1536` or `2048` Stage-1 image) or `max_native_grid` (`128–2048`) to decouple
   Stage-1 composition resolution from final pixel cluster size. Raw
-  `native_size` overrides remain rejected (`invalid_preset`). See
+  `native_size` overrides remain rejected (`invalid_preset`). Explicit
+  `outline: 2|3` draws a native-grid silhouette rim; `pixel_cleanup` removes
+  isolated mask lint and fills pinholes (`min_island_pixels` /
+  `min_hole_pixels`, `1–64`). The preset returns `render_settings.quality`
+  (bbox, margins, coverage, palette count, DTF minimum feature, island/hole
+  counts, edge clipping) and additive `small_dtf_feature` /
+  `motif_touches_edge` warnings. See
   [PxlTshirt print workflow](pxltshirt-integration.md).
 - **High-detail grids (`native_size` 128–2048):** above XPixel's 96-px limit,
   the worker snaps a high-resolution reference/renderer output to the requested
@@ -127,7 +142,8 @@ XPixel MLX edit / base renderer  ──►  server matting / dehalo  ──►  
   posts `/_fluxibri/unload` to idle proxies on `:8090` and `:8094`. `GET /healthz`
   and `GET /v1/models` advertise `auto_matting`, `vision_matting`,
   `cutout_sources`, `cutout_strategies`, `dither_modes`, `decoupled_native_grid`,
-  and `layers` (`["cutout", "soft_matte"]`).
+  `print_profile_defaults`, `pixel_cleanup`, `quality_report`,
+  `outline_modes`, and `layers` (`["cutout", "soft_matte"]`).
 
 ## 3. 3D pipeline and Sand3D HTTP render worker (`:8097`)
 

@@ -207,14 +207,16 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "system.hello":
             return {"protocol": PROTOCOL_VERSION, "service": "fluxibri-sessiond",
                     "pid": os.getpid(), "version": VERSION,
-                    "capabilities": ["voice", "sessions", "profiles", "events", "diagnostics", "workspace"]}
+                    "capabilities": ["voice", "sessions", "profiles", "events",
+                                     "diagnostics", "workspace", "system_status"]}
         if method == "system.capabilities":
             return {"voice": True, "text": False, "tasks": True,
                     "audio": True, "events": True, "text_work": True, "text_ask": True,
                     "ask_memory_only": True,
                     "workspace": True, "workspace_summary": True, "image_requests": True, "image_queue": True,
                     "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled,
-                    "dossier_settings": True, "desktop": True}
+                    "dossier_settings": True, "desktop": True,
+                    "system_status": True}
         if method == "desktop.status":
             from .desktop import status as desktop_status
             profile = service.effective_config(params.get("profile"))
@@ -340,6 +342,19 @@ class ControlHandler(socketserver.StreamRequestHandler):
             profile = service.effective_config()
             return collect_fleet(gate_url=str(profile["runtime"].get("gate_url", "")),
                                  timeout=1.0, probe_session=False, passive_only=True)
+        if method == "system.status":
+            unknown = sorted(set(params) - {"profile"})
+            if unknown:
+                raise ApiError("bad_request",
+                               "system.status only accepts profile")
+            profile = service.effective_config(params.get("profile"))
+            from .system_status import collect_system_status
+            return collect_system_status(
+                str(profile["runtime"].get("gate_url", "")),
+                timeout=1.0,
+                queue=task_queue_summary(service.tasks_dir),
+                sessions=service.list_sessions(),
+            )
         if method in ("status.get", "workspace.status"):
             profile = service.effective_config(params.get("profile"))
             from .power import PowerClient, workspace_power
@@ -363,6 +378,14 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     result["sessions"] = service.workspace_sessions(limit)
                 if params.get("include_queue") is True:
                     result["queue"] = task_queue_summary(service.tasks_dir)
+                if params.get("include_system") is True:
+                    from .system_status import collect_system_status
+                    result["system"] = collect_system_status(
+                        str(profile["runtime"].get("gate_url", "")),
+                        timeout=1.0, power=status,
+                        queue=task_queue_summary(service.tasks_dir),
+                        sessions=service.list_sessions(),
+                    )
             return result
         if method == "workspace.queue":
             result = task_queue_summary(service.tasks_dir)
@@ -585,11 +608,13 @@ class ControlClient:
                     break
         raise ConnectionError("invalid reply from the session service")
 
-    def workspace_status(self, *, recent_sessions=None, include_queue=False, profile=None):
+    def workspace_status(self, *, recent_sessions=None, include_queue=False,
+                         include_system=False, profile=None):
         options = {"profile": profile} if profile is not None else {}
         try:
             recent = {"recent_sessions": recent_sessions} if recent_sessions is not None else {}
-            return self.call("workspace.status", include_queue=include_queue, **recent, **options)
+            return self.call("workspace.status", include_queue=include_queue,
+                             include_system=include_system, **recent, **options)
         except ApiError as error:
             if error.code != "method_not_found":
                 raise
@@ -599,6 +624,10 @@ class ControlClient:
         if recent_sessions is None:
             status.pop("sessions", None)
         return status
+
+    def system_status(self, *, profile=None):
+        options = {"profile": profile} if profile is not None else {}
+        return self.call("system.status", **options)
 
     def attach(self, session_id: str):
         return _AttachedSession(self.path, session_id, self.timeout)

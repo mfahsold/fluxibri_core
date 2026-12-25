@@ -81,6 +81,17 @@
     }
   },
   {
+    "name": "system_status",
+    "effect": "local_read",
+    "private_result": true,
+    "preparation": true,
+    "description": "Einfacher Überblick über das ganze Fluxibri-System: Energie und Freigaben sowie Geräte, Modelle und Auslastung im Haus. Nennt keine internen Schalter; schlafende On-Demand-Geräte werden nur aus der Übersicht gemeldet.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
     "name": "memory_save",
     "effect": "repeat_safe_write",
     "description": "Dem Haus eine ausdrücklich gewünschte Aussage merken. Gib in text den vollständigen Wortlaut der Aussage aus der aktuellen Nutzeranfrage wieder, ohne Umformulierung, Ergänzung oder Auslassung. Lass kind für einen Dauer-Fakt weg; nutze kind=episode ausschließlich für einen Tagebucheintrag.",

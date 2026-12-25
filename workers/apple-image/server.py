@@ -24,8 +24,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from fluxibri.image_runtime import (IMAGE_TIMEOUT, MAX_IMAGE_REPLY, image_request,  # noqa: E402
                                     reference_bytes)
 from fluxibri.matting import (BACKGROUND_PRESETS, apply_background_key,  # noqa: E402
-                              format_hex_rgb, measure_perimeter_uniformity,
-                              parse_background_spec, vision_matting_available)
+                              format_hex_rgb, key_foreground,
+                              measure_perimeter_uniformity, parse_background_spec,
+                              vision_matting_available)
+from fluxibri.print_profile import (PRINT_DEFAULT_BACKGROUND,  # noqa: E402
+                                    PRINT_DEFAULT_DEHALO, PRINT_PROFILE,
+                                    prepare_stage1_prompt, print_profile_defaults,
+                                    validate_print_profile)
 
 COMMANDS = {"generate": "mflux-generate-flux2", "edit": "mflux-generate-flux2-edit"}
 MODEL = "flux2-klein-4b"
@@ -136,6 +141,10 @@ class Handler(BaseHTTPRequestHandler):
             "supports_background_control": True,
             "supports_isolate_reference": True,
             "supports_dehalo": True,
+            "supports_soft_matte": True,
+            "presets": [PRINT_PROFILE],
+            "supports_print_preset": True,
+            "print_profile_defaults": print_profile_defaults(),
             "background_presets": ["transparent", *sorted(BACKGROUND_PRESETS)],
             "vision_matting": has_vision,
         }
@@ -190,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TimeoutError) as error:
             return self.error(400, "invalid_request", str(error))
         try:
-            rendered, seed, render_settings = self.render(operation, payload, reference)
+            rendered, seed, render_settings, layers, warnings = self.render(operation, payload, reference)
         except subprocess.TimeoutExpired as error:
             elapsed_ms = int((time.monotonic() - started) * 1000)
             self._log_event(
@@ -218,12 +227,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.error(502, "render_failed",
                               "The image render could not finish within the worker limits.",
                               detail=detail)
-        self.reply(200, {
+        entry = {"b64_json": rendered}
+        if layers:
+            entry["layers"] = layers
+        response = {
             "model": self.server.model_name,
             "seed": seed,
             "render_settings": render_settings,
-            "data": [{"b64_json": rendered}],
-        })
+            "data": [entry],
+        }
+        if warnings:
+            response["warnings"] = warnings
+        self.reply(200, response)
 
     def _prepare_reference(
         self,
@@ -264,6 +279,23 @@ class Handler(BaseHTTPRequestHandler):
         return buf.getvalue(), True, source, None
 
     def render(self, operation, payload, reference):
+        payload = dict(payload)
+        preset = validate_print_profile(payload.get("preset"))
+        warnings: list[dict[str, str]] = []
+        prompt_direction_added = False
+        prompt_warning_codes: list[str] = []
+        prompt_text = payload["prompt"]
+        if preset == PRINT_PROFILE:
+            prompt_text, prompt_direction_added, prompt_warnings = prepare_stage1_prompt(
+                prompt_text, profile=preset,
+            )
+            warnings.extend(prompt_warnings)
+            prompt_warning_codes = [item["code"] for item in prompt_warnings]
+            if payload.get("background") is None:
+                payload["background"] = PRINT_DEFAULT_BACKGROUND
+            if "dehalo" not in payload:
+                payload["dehalo"] = PRINT_DEFAULT_DEHALO
+
         steps = payload.get("steps")
         effective_steps = self.server.steps if steps is None else int(steps)
         guidance_val = payload.get("guidance")
@@ -272,6 +304,7 @@ class Handler(BaseHTTPRequestHandler):
         bg_spec = payload.get("background")
         dehalo = bool(payload.get("dehalo", False))
         dehalo_width = int(payload.get("dehalo_width", 2))
+        include_soft_matte = bool(payload.get("include_soft_matte", False))
         strategy = str(payload.get("cutout_strategy") or "auto").strip().lower()
 
         supports_neg = not _is_flux2_family(self.server.model_name)
@@ -281,6 +314,12 @@ class Handler(BaseHTTPRequestHandler):
         if requested_guidance is not None and not supports_guidance and float(requested_guidance) != 1.0:
             effective_guidance = 1.0
             guidance_ignored = True
+        if preset and negative_prompt and not supports_neg:
+            warnings.append({
+                "code": "print_negative_prompt_ignored",
+                "message": "FLUX.2 has no negative-prompt branch; the print profile "
+                           "uses positive-only art direction instead.",
+            })
 
         ref_isolated = False
         ref_isolation_source = None
@@ -299,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
             folder = Path(temporary)
             output = folder / "output.png"
             prompt = folder / "prompt.txt"
-            prompt.write_text(payload["prompt"], encoding="utf-8")
+            prompt.write_text(prompt_text, encoding="utf-8")
             seed = payload.get("seed", secrets.randbits(32))
             cmd_entry = COMMANDS[operation]
             executable = Path(cmd_entry) if os.path.isabs(cmd_entry) else (Path(sys.executable).parent / cmd_entry)
@@ -351,10 +390,15 @@ class Handler(BaseHTTPRequestHandler):
             background_source = None
             background_fallback = None
             final_bytes = output.read_bytes()
+            layers = {}
             if bg_spec:
                 vision_fn = getattr(self.server, "vision_fn", None)
+                parsed_bg = parse_background_spec(bg_spec)
+                want_layers = include_soft_matte or (
+                    parsed_bg is not None and parsed_bg[0] == "transparent"
+                )
                 try:
-                    keyed_img, background_source = apply_background_key(
+                    keyed_img, background_source, key_mask = key_foreground(
                         raw_rgb,
                         bg_spec,
                         strategy=strategy,
@@ -367,13 +411,40 @@ class Handler(BaseHTTPRequestHandler):
                     keyed_img.save(out_buf, format="PNG")
                     final_bytes = out_buf.getvalue()
                     background_keyed = True
+                    if want_layers and key_mask is not None:
+                        cutout_rgba = raw_rgb.copy().convert("RGBA")
+                        cutout_rgba.putalpha(key_mask)
+                        cutout_buf = BytesIO()
+                        cutout_rgba.save(cutout_buf, format="PNG")
+                        matte_buf = BytesIO()
+                        key_mask.save(matte_buf, format="PNG")
+                        cutout_b64 = base64.b64encode(cutout_buf.getvalue()).decode("ascii")
+                        layers = {
+                            "cutout": {
+                                "b64_json": cutout_b64,
+                                "format": "png",
+                                "channels": 4,
+                            },
+                            "soft_matte": {
+                                "b64_json": base64.b64encode(matte_buf.getvalue()).decode("ascii"),
+                                "format": "png",
+                                "channels": 1,
+                            },
+                        }
+                        if parsed_bg is not None and parsed_bg[0] == "transparent":
+                            layers["cutout"]["b64_json"] = None
                 except RuntimeError as error:
                     background_fallback = _sanitize_log_detail(str(error), 200) or "no_foreground_subject"
                     self._log_event(
                         f"Image worker: background_key_fallback bg={bg_spec} "
                         f"strategy={strategy} reason={background_fallback}"
                     )
-                    parsed_bg = parse_background_spec(bg_spec)
+                    warnings.append({
+                        "code": "background_key_fallback",
+                        "message": "Background keying found no separable foreground; "
+                                   "the raw render was returned. Retry with a clearer "
+                                   "silhouette or request transparent output explicitly.",
+                    })
                     if parsed_bg is not None and parsed_bg[0] == "transparent":
                         out_buf = BytesIO()
                         raw_rgb.convert("RGBA").save(out_buf, format="PNG")
@@ -395,12 +466,25 @@ class Handler(BaseHTTPRequestHandler):
                 "background_keyed": background_keyed,
                 "background_source": background_source,
                 "dehalo": dehalo,
+                "include_soft_matte": include_soft_matte,
+                "layers": sorted(layers),
+                "preset": preset,
+                "prompt_direction_added": prompt_direction_added,
+                "prompt_warnings": prompt_warning_codes,
             }
             if ref_isolation_fallback is not None:
                 render_settings["reference_isolation_fallback"] = ref_isolation_fallback
             if background_fallback is not None:
                 render_settings["background_fallback"] = background_fallback
-            return base64.b64encode(final_bytes).decode("ascii"), seed, render_settings
+            if layers and layers.get("cutout", {}).get("b64_json") is None:
+                layers["cutout"]["b64_json"] = base64.b64encode(final_bytes).decode("ascii")
+            encoded = base64.b64encode(final_bytes).decode("ascii")
+            estimated = len(encoded) + sum(
+                len(layer["b64_json"]) for layer in layers.values()
+            )
+            if estimated + 8192 > MAX_IMAGE_REPLY:
+                raise RuntimeError("The output exceeds the image transport limit")
+            return encoded, seed, render_settings, layers, warnings
 
 
 def main(argv=None):

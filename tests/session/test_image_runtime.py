@@ -74,8 +74,16 @@ class TestImageRequest(unittest.TestCase):
             dehalo=True,
             dehalo_width=3,
             cutout_strategy="auto",
+            preset="pxltshirt-print",
+            pixel_cleanup=True,
+            min_island_pixels=2,
+            min_hole_pixels=3,
         )
         out = image_request("generate", data)
+        self.assertEqual(out["preset"], "pxltshirt-print")
+        self.assertTrue(out["pixel_cleanup"])
+        self.assertEqual(out["min_island_pixels"], 2)
+        self.assertEqual(out["min_hole_pixels"], 3)
         self.assertEqual(out["native_size"], 2048)
         self.assertEqual(out["target_native_grid"], 512)
         self.assertEqual(out["dither"], "smooth-gradients")
@@ -104,6 +112,10 @@ class TestImageRequest(unittest.TestCase):
             {"cutout_strategy": "magic"},
             {"quantizer": "unknown"},
             {"dither": "noise"},
+            {"preset": "other-print"},
+            {"pixel_cleanup": "yes"},
+            {"min_island_pixels": 0},
+            {"min_hole_pixels": 65},
         ):
             with self.subTest(overrides=overrides):
                 with self.assertRaises(ValueError):

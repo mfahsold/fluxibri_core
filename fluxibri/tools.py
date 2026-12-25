@@ -27,7 +27,7 @@ import stat
 import tempfile
 import time
 import unicodedata
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1366,6 +1366,34 @@ class FluxibriToolbox:
                 self.power_source = power_source(power)
                 grant_s = self._grant_seconds_fn() if self._grant_seconds_fn else 0
                 return format_power_status(power, grant_seconds=grant_s)
+            if name == "system_status":
+                from .system_status import build_system_status, format_system_status_text
+
+                self.power_source = "unknown"
+                if not self.gate_url:
+                    return model_text("system_tool.no_gate")
+                fetch_json = self._get_json_fn or get_json
+                try:
+                    raw_power = fetch_json(self.gate_url + "/power", 8.0)
+                except Exception:
+                    raw_power = None
+                power = raw_power if isinstance(raw_power, Mapping) else None
+                if power is not None:
+                    self.power_source = power_source(dict(power))
+                inventory_error = ""
+                channels = None
+                try:
+                    raw_channels = fetch_json(self.gate_url + "/channels", 8.0)
+                except Exception:
+                    inventory_error = "unreachable"
+                else:
+                    if isinstance(raw_channels, Mapping):
+                        channels = raw_channels
+                    else:
+                        inventory_error = "invalid"
+                snapshot = build_system_status(power, channels,
+                                               inventory_error=inventory_error)
+                return format_system_status_text(snapshot)
             if name == "document_read":
                 from . import documents
                 self.document_result = None

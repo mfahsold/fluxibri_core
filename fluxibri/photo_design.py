@@ -18,6 +18,11 @@ MAX_SLOGAN = 56
 MAX_ARTWORK_PROMPT = 700
 MAX_REPLY = 32 * 1024
 DESIGN_TIMEOUT = 120
+_ARTWORK_LETTERING_RE = re.compile(
+    r"\b(text|lettering|letters|typography|typeface|font|slogan|caption|"
+    r"wordmark|watermark|logo|logos)\b",
+    re.IGNORECASE,
+)
 
 SYSTEM_PROMPT = """You are the art director for a playful Lixity T-shirt print.
 Use the supplied photo as visual reference and the optional style as a creative
@@ -108,6 +113,10 @@ def _validated_brief(response: dict) -> dict:
         artwork = _bounded_text(brief["artwork_prompt"], MAX_ARTWORK_PROMPT)
         if len(slogan.split()) > 7:
             raise ValueError("The slogan exceeds seven words.")
+        normalized_slogan = " ".join(slogan.split()).casefold().strip(" .,!?;:„“\"'")
+        normalized_art = " ".join(artwork.split()).casefold()
+        if (normalized_slogan and normalized_slogan in normalized_art) or _ARTWORK_LETTERING_RE.search(artwork):
+            raise ValueError("The artwork prompt must not request lettering or repeat the slogan.")
         if brief["layout"] not in ("headline_above", "headline_below") or brief["ink"] not in ("dark", "light"):
             raise ValueError("Unsupported design layout or ink.")
         return {"slogan": slogan, "artwork_prompt": artwork,

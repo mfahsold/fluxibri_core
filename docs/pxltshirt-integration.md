@@ -73,13 +73,34 @@ brutalist stamp lockup composition, garment preview, and final order upload.
 | `negative_prompt` | Optional string (up to 4000 chars) passed to MFLUX `--negative-prompt`. |
 | `steps`, `guidance` | Optional per-request overrides (`steps` 1–50, `guidance` 0.0–30.0). |
 | `isolate_reference` | On `/v1/images/edits`, isolates the input photo's foreground subject onto the requested studio key (or neutral grey `#D8D8D8`) before MFLUX runs, preventing input sky/water palette leakage into Stage 1 corners. Defaults to `true` when `background` is set. |
-| `background` | `"chroma"` / `"marigold"` (`#E0B400`), `"transparent"` (returns RGBA PNG), `"white"`, `"neutral"`, `"chroma-green"`, `"chroma-magenta"`, or `"#RRGGBB"`. Normalizes outer background pixels after MFLUX finishes. |
+| `background` | `"chroma"` / `"marigold"` (`#E0B400`), `"transparent"` (returns RGBA PNG with soft alpha), `"white"`, `"neutral"`, `"chroma-green"`, `"chroma-magenta"`, or `"#RRGGBB"`. Normalizes outer background pixels after MFLUX finishes. |
+| `include_soft_matte` | Optional boolean. When background keying succeeds, adds `data[0].layers.cutout` (RGBA with the motif-silhouette mask) and `data[0].layers.soft_matte` (continuous 1-channel L PNG). `background: "transparent"` always includes both layers. |
 | `dehalo`, `dehalo_width` | Optional boolean + integer (`1–6`, default `2`) peeling thin white die-cut sticker halos around non-white motifs. |
+| `preset` | Optional `"pxltshirt-print"`. Appends the shared positive-only print art direction once, defaults `background` to `#E0B400` and `dehalo` to `true` when omitted, and reports `render_settings.prompt_direction_added` / `prompt_warnings`. |
+
+Stage 1 prompt warnings are additive and actionable: `print_prompt_lettering`
+flags lettering/caption/logo words that FLUX.2 can bake as ghost text,
+`print_prompt_frame` flags frame/outline words that survive matting as a
+doubled rim, and `print_negative_prompt_ignored` notes that FLUX.2 has no
+negative-prompt branch (the preset relies on positive art direction instead).
+Capabilities (`/healthz`, `/v1/models`) advertise `presets`,
+`supports_print_preset` and `print_profile_defaults`.
+
+Stage 1 can therefore emit an RGBA soft mask directly: use
+`background: "transparent"` (or `background: "#RRGGBB"` plus
+`include_soft_matte: true`). The mask is cut at the motif silhouette via the
+same `border_flood` / `corner_flood` / `vision` matting chain as Stage 2, not at
+a rectangular frame. If no separable foreground exists (for example a full-bleed
+landscape), Fluxibri does not silently fabricate a mask: `render_settings`
+reports `background_keyed: false`, `background_fallback`, and the response
+includes a `background_key_fallback` warning while returning the raw render.
+`corner_flood` also recovers near-uniform light corner remnants on scenes whose
+full perimeter is not uniform, such as a landscape horizon touching two edges.
 
 Responses include `render_settings` (`steps`, `guidance`, `negative_prompt_used`,
 `reference_isolated`, `reference_isolation_source`, `raw_corner_rgb`,
 `raw_perimeter_uniformity`, `background`, `background_keyed`,
-`background_source`, `dehalo`).
+`background_source`, `dehalo`, `include_soft_matte`, `layers`).
 
 ### Stage 2 — Print pixel-art & cutout stage (`image:pixelart`, `pxltshirt-print`)
 
@@ -124,14 +145,38 @@ Responses include `render_settings` (`steps`, `guidance`, `negative_prompt_used`
   2. Transparent RGBA `image` alpha (`"reference_alpha"`)
   3. Uniform-perimeter 4-connected flood-fill (`"border_flood"`, when server
      `--auto-matting` is enabled and perimeter uniformity `>= 0.92`)
-  4. Configured external `--segmenter` (`"segmenter"`, e.g. BiRefNet-HR)
-  5. macOS 14+ Apple Vision GPU/ANE foreground instance mask (`"vision"`)
+  4. Light-corner 4-connected flood-fill (`"corner_flood"`, when the four
+     corner patches agree within tolerance even if a horizon or subject touches
+     the perimeter; strips light-gray corner remnants)
+  5. Configured external `--segmenter` (`"segmenter"`, e.g. BiRefNet-HR)
+  6. macOS 14+ Apple Vision GPU/ANE foreground instance mask (`"vision"`)
   You can force a specific mode via `cutout_strategy`: `"auto"` (default),
-  `"border_flood"`, `"vision"`, or `"segmenter"`.
+  `"border_flood"`, `"corner_flood"`, `"vision"`, or `"segmenter"`.
 - **Dithering (`dither`):** `"none"` (default), `"smooth-gradients"` (aliases
   `"gradient-ordered"`, `"gradient-bayer"` — gentle ordered Bayer dithering
   restricted to smooth continuous gradients away from hard edges), `"ordered"`,
   `"rasterize"`, or `"floyd-steinberg"`.
+- **Outline and cleanup defaults under `pxltshirt-print`:** `outline` defaults
+  to `1` (lineless) so Stage-1 artwork keeps its own silhouette and no doubled
+  dark rim appears. Passing `outline: 2` or `3` explicitly draws a crisp
+  1-native-pixel silhouette outline on the grid-snap path (and reports
+  `outline_explicit: true`, `outline_applied: true`, `outline_pixels`).
+  `pixel_cleanup` defaults to `true` and removes isolated 1-pixel mask lint
+  (`min_island_pixels: 2`) while filling 1-pixel pinholes
+  (`min_hole_pixels: 2`); both thresholds accept `1–64`. Linked thin lines and
+  intentionally larger holes stay intact, and cleanup runs on the native grid
+  so cost never scales with the delivery canvas.
+- **Print quality report (`render_settings.quality`):** evaluated on the
+  native grid before upscaling. It reports `native_grid`, `scale_factor`,
+  `foreground_pixels`, `coverage`, `palette_colors_used`, `bbox_native`,
+  `bbox_final`, `margins_final_px`, `touches_edge`, `island_count`,
+  `smallest_island_pixels`, `hole_count`, `smallest_hole_pixels`,
+  `smallest_feature_final_px`, `min_feature_area_final_px2` and
+  `dtf_min_feature_met` (`>= 64` final px², i.e. an `8 px` feature).
+  `warnings` gains `small_dtf_feature` when the smallest cluster is below that
+  target and `motif_touches_edge` when the motif reaches the canvas border.
+  `render_settings` also reports `pixel_cleanup_stats` and the applied
+  `outline` state.
 
 ### Response
 
@@ -142,13 +187,15 @@ On success the response contains:
 | `preset` | `"pxltshirt-print"` |
 | `data[0].b64_json` | Opaque RGB PNG of the full target canvas, 300 dpi PNG metadata |
 | `data[0].layers.cutout.b64_json` | RGBA cutout PNG with binary `0/255` alpha snapped to the pixel grid and 300 dpi metadata |
-| `data[0].layers.soft_matte.b64_json` | Optional 1-channel 8-bit continuous alpha matte PNG when `include_soft_matte: true` |
+| `data[0].layers.soft_matte.b64_json` | Optional 1-channel 8-bit continuous alpha matte PNG when `include_soft_matte: true` (or Stage 1 `background: "transparent"`) |
 | `effective_native_size`, `native_grid` | Actual pixel-art detail grid, never the canvas size alone |
-| `render_settings.cutout_source` | `"mask"`, `"reference_alpha"`, `"border_flood"`, `"vision"`, or `"segmenter"` |
+| `render_settings.cutout_source` | `"mask"`, `"reference_alpha"`, `"border_flood"`, `"corner_flood"`, `"vision"`, or `"segmenter"` |
 | `render_settings.target_native_grid`, `max_native_grid` | Requested decoupled print grid constraints |
 | `render_settings.scale_factor`, `scaled_size`, `padding` | Exact integer scale and any letterbox padding; the preset produces zero padding |
 | `render_settings.source_grid`, `source_limited` | Reference/base size before snapping and whether the source limited detail |
 | `render_settings.dither`, `dehalo`, `dpi`, `preset` | Applied print post-processing settings |
+| `render_settings.quality` | Native-grid print metrics (bbox, margins, coverage, palette count, DTF minimum feature, island/hole counts, edge clipping) |
+| `render_settings.pixel_cleanup`, `pixel_cleanup_stats`, `outline_explicit`, `outline_applied`, `outline_pixels` | Applied mask cleanup and explicit outline diagnostics |
 | `crop_bbox`, `canvas_size` | Visible cutout bounds inside the full canvas |
 
 ### Errors and refusals the client must handle
@@ -168,13 +215,22 @@ On success the response contains:
 1. Poll `/power` on Powergate and respect the `image` capability verdict.
 2. Call `POST /v1/images/generations` or `POST /v1/images/edits` with
    `model: "image:flux2-klein-4b"`, `width`/`height` `1024` or `1536`,
-   `background: "#E0B400"` (or `"chroma"`), and a concise `negative_prompt`
-   excluding sticker outlines and text.
+   `preset: "pxltshirt-print"` (which supplies the flat marigold `#E0B400`
+   backdrop, positive art direction and dehalo default), or pass
+   `background: "#E0B400"` explicitly. On FLUX.2 do not rely on
+   `negative_prompt`; check the returned `prompt_warnings` and rewrite
+   lettering/frame terms instead.
 3. On photo edits, leave `isolate_reference: true` enabled so harbour water or
    twilight sky backgrounds are stripped on Apple Vision ANE/GPU before MFLUX
    conditioning.
 4. Keep typography and brutalist stamp bars in the PxlTshirt vector/canvas
-   compositor so 1–3 word slogans stay razor-sharp.
+   compositor so 1–3 word slogans stay razor-sharp, and never pass words that
+   describe lettering (such as "text" or "logo") into the Stage-1 prompt: on
+   FLUX.2 those can produce faint baked-in ghost lettering that collides with
+   the crisp compositor caption. Ask for one centered illustration on a flat
+   uniform backdrop instead. Keep dark border/frame strokes out of the artwork
+   prompt as well — a baked frame is preserved by every matte and looks like a
+   doubled outline; use Stage 2 `outline: 1` only if the worker supports it.
 
 ### 2. Pixel-art print stage (`pxltshirt-print`)
 
@@ -187,17 +243,27 @@ On success the response contains:
    feature clusters at `4096×4096`), pass `target: "4096x4096"` with
    `target_native_grid: 512` (or `max_native_grid: 768`). For finer `4 px`
    clusters, omit `target_native_grid` (`1024` grid on `4096×4096`).
-3. Enable `dither: "smooth-gradients"` for scenic/sky badges and `dehalo: true`
-   whenever Stage-1 prompts risk thin white sticker outlines.
+3. Keep the lineless default (`outline: 1`); request `outline: 2` or `3` only
+   when the design intentionally needs a crisp pixel silhouette rim. Enable
+   `dither: "smooth-gradients"` for scenic/sky badges. `dehalo` and
+   `pixel_cleanup` default to `true` under the preset; disable either
+   explicitly if a design relies on thin white rims or single-pixel detail.
+4. Inspect `render_settings.quality` before upload; reject
+   `dtf_min_feature_met: false` or `touches_edge: true` for cut transfers.
 
 ### 3. Validate before upload
 
 Accept the result only when all checks pass:
 
-- HTTP 200, `preset == "pxltshirt-print"`, no `warnings`;
+- HTTP 200, `preset == "pxltshirt-print"`, no `warnings` (`source_limited`,
+  `canvas_padding`, `cutout_unavailable`, `small_dtf_feature`,
+  `motif_touches_edge`);
 - `data[0].layers.cutout` exists, is RGBA, and has binary `0/255` alpha;
 - `render_settings.padding == [0, 0, 0, 0]` and `source_limited is False`;
 - `render_settings.scale_factor >= 4` (`8` recommended for chunky retro prints);
+- `render_settings.quality.dtf_min_feature_met is True`,
+  `render_settings.quality.touches_edge is False`, and margins cover your
+  transfer safe area;
 - PNG dimensions equal `target` and PNG `dpi` is `300`.
 
 ### 4. Print-size calculation

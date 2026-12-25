@@ -1393,14 +1393,11 @@ pub fn render_photo(
         return Err("Describe the style in up to 1400 characters.".into());
     }
     let print = if matches!(mode, RenderMode::Print) {
-        let scene = workspace.file("print-reference.jpg");
+        let scene = workspace.file("reference.jpg");
         progress(&RenderProgress::new(
             "Reading the photo and designing the print…",
             false,
         ));
-        process(
-            json!({"operation":"shirt_reference", "input":workspace.file("capture"), "output":scene}),
-        )?;
         let brief = fluxibri_control::call(
             socket,
             "image.design",
@@ -1472,7 +1469,7 @@ pub fn render_photo(
         render(
             "edit",
             format!(
-                "{art} Keep the motif fully inside the image. No text, lettering, logos or watermarks."
+                "{art} One centered illustration on a flat uniform backdrop, motif fully inside the frame."
             ),
             Some(photo_reference(&workspace.file("reference.jpg"))?),
         )?;

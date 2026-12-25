@@ -8,7 +8,7 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
 - Accepts extension fields: `palette` (`0` = lossless true colour, or
   `2–256` colours, default `32`), `target` (`WxH` from `256` to `5120`,
   multiples of `16`, default `4096x4096`), `cutout` (boolean),
-  `cutout_strategy` (`auto`, `border_flood`, `vision`, `segmenter`),
+  `cutout_strategy` (`auto`, `border_flood`, `corner_flood`, `vision`, `segmenter`),
   `dehalo` (boolean; peels thin `1–6 px` white sticker halos while preserving
   thick badge frames), `dehalo_width` (`1–6`, default `2`),
   `include_soft_matte` (boolean; emits 1-channel 8-bit `layers.soft_matte`),
@@ -28,6 +28,8 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   and the fixed `preset: "pxltshirt-print"`. The preset requires
   `/v1/images/edits` with a reference image, defaults to
   `target: "4000x4000"`, `palette: 32`, `binary_alpha: true`, `dpi: 300`,
+  `outline: 1` (lineless), `dehalo: true`, `pixel_cleanup: true` (with
+  `min_island_pixels: 2`, `min_hole_pixels: 2`), and
   `include_legacy_cutout_alias: false`, and chooses the largest exact native
   grid between 500 and 2048 without padding — or honours an explicit decoupled
   `target_native_grid` / `max_native_grid` (`128–2048`, for example `512` on
@@ -36,7 +38,13 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   when no explicit `mask` is supplied; otherwise `--auto-matting` extracts the
   mask automatically on the server. Masks are snapped to the same native grid
   and upscaled with the same integer scale/padding as the image, so cutout
-  edges stay on the pixel grid.
+  edges stay on the pixel grid. Passing `outline: 2` or `3` explicitly draws a
+  crisp 1-native-pixel silhouette outline; `pixel_cleanup` removes isolated
+  1-pixel lint and fills pinholes. The preset returns a native-grid
+  `render_settings.quality` report (bbox, margins, coverage, palette count,
+  smallest DTF feature, island/hole counts, edge clipping) and additive
+  `small_dtf_feature` / `motif_touches_edge` warnings. Both image workers
+  advertise `print_profile_defaults` in capabilities.
   See [PxlTshirt print workflow](../../docs/pxltshirt-integration.md).
 - **High-detail grid (`native_size > 96`):** XPixel's model-side limit is 96
   native pixels. For `native_size` `128–2048`, an edit reference or a
@@ -47,7 +55,10 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   `crop_bbox`, `grid_snapped`, `source_grid`, `source_limited`, `preset`, `dpi`,
   `xpixel_used`, `target_native_grid`, `max_native_grid`, `cutout_source`,
   `dehalo`). Legacy or non-preset requests may also return `warnings`
-  (`cutout_unavailable`, `source_limited`, `canvas_padding`).
+  (`cutout_unavailable`, `source_limited`, `canvas_padding`). The print preset
+  additionally reports `small_dtf_feature` and `motif_touches_edge` from the
+  quality report, and records `pixel_cleanup_stats`, `outline_explicit`,
+  `outline_applied` and `outline_pixels` in `render_settings`.
   The output canvas can be 4000–5120 px, but the real detail is the native
   grid: use a base render at least as large as `native_size` (for example a
   1536 px MFLUX composition snapped to `target_native_grid: 512` or `768` at
@@ -113,6 +124,7 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   `target_range`, `native_size_range`, `native_size_presets`,
   `xpixel_native_size_range`, `high_detail_grid`, `variation_range`, `max_edge`,
   `binary_alpha`, `cutout_bbox`, `scale_factor`, `memory_release`,
+  `print_profile_defaults`, `pixel_cleanup`, `quality_report`, `outline_modes`,
   `max_request_bytes`, `max_reference_edge`) so consumers can discover features
   instead of guessing.
 - **License boundary:** XPixel code and the FLUX.2 base are Apache-2.0;

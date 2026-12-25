@@ -141,27 +141,35 @@ Read the full [PxlTshirt print workflow and integration feedback](pxltshirt-inte
 for the fixed preset, DTF research and acceptance checklist. Short version:
 
 - **Base stage (`image:flux2-klein-4b`):** render a prompt-directed subject at
-  `1024–1536 px` with `background: "#E0B400"` (or `"chroma"`), optional
-  `negative_prompt` / `guidance` / `steps`, and `isolate_reference: true` on
-  `/v1/images/edits` so customer photo backgrounds are stripped before MFLUX
-  conditioning and outer corners match the requested studio key colour.
+  `1024–1536 px` with `preset: "pxltshirt-print"` (or explicit
+  `background: "#E0B400"`), optional `guidance` / `steps`, and
+  `isolate_reference: true` on `/v1/images/edits` so customer photo backgrounds
+  are stripped before MFLUX conditioning and outer corners match the requested
+  studio key colour. The preset supplies positive-only art direction and
+  dehalo defaults, and returns `prompt_warnings` for lettering/frame terms that
+  FLUX.2 can turn into ghost text or a doubled rim; FLUX.2 ignores
+  `negative_prompt`.
 - **Production conversion (`image:pixelart`):** `POST /v1/images/edits` through
   the gate with `preset: "pxltshirt-print"`, the base64 reference `image`,
   `width`/`height`, and `target` (`"4096x4096"`, `"4000x4000"`, or `"3840x3840"`).
   Pass `target_native_grid` (e.g. `512` on `4096x4096` for chunky `8×` DTF
   clusters) or `max_native_grid` (`768`) to decouple Stage-1 resolution from
   print cluster size, and `dither: "smooth-gradients"` for scenic/sky gradients.
-  Do not send `native_size` or `size` with the preset.
+  The preset defaults to lineless `outline: 1`, `dehalo: true` and conservative
+  mask cleanup (`pixel_cleanup: true`); request `outline: 2|3` only when a
+  pixel rim is intended. Do not send `native_size` or `size` with the preset.
 - **Server-side matting:** with `--auto-matting` enabled on the pixel-art
   worker, uniform-perimeter flood-fill (`border_flood`) and Apple Vision GPU
   matting (`vision`) extract `data[0].layers.cutout` (and optional
   `layers.soft_matte`) server-side without client CPU `BEN2-ONNX`. Optional
   `dehalo: true` peels thin white die-cut sticker halos.
 - **Output checks:** reject `warnings` (`source_limited`, `canvas_padding`,
-  `cutout_unavailable`), verify `data[0].layers.cutout` is RGBA at 300 dpi with
-  binary `0/255` alpha and zero padding; then run a small physical transfer
-  check. See the [research notes and print-size
-  formulas](pxltshirt-integration.md#research-measurement-notes-updated-2026-12-25).
+  `cutout_unavailable`, `small_dtf_feature`, `motif_touches_edge`), verify
+  `data[0].layers.cutout` is RGBA at 300 dpi with binary `0/255` alpha and zero
+  padding, and inspect `render_settings.quality`
+  (`dtf_min_feature_met`, `touches_edge`, margins, coverage, palette count);
+  then run a small physical transfer check. See the [research notes and
+  print-size formulas](pxltshirt-integration.md#research-measurement-notes-updated-2026-12-25).
 - **Gate behaviour:** each stage is admitted by Powergate and may return
   `503`/`429` with `Retry-After`; on-demand cold starts return
   `503 model_loading` and should show waiting progress and retry within the

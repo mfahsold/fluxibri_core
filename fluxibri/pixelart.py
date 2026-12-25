@@ -8,12 +8,19 @@ from __future__ import annotations
 
 from PIL import Image, ImageChops, ImageFilter
 
+from .pixelart_quality import clean_binary_mask
+from .print_profile import (
+    EXPLICIT_PRINT_MIN_NATIVE_SIZE,
+    PRINT_DEFAULT_MIN_HOLE_PIXELS,
+    PRINT_DEFAULT_MIN_ISLAND_PIXELS,
+    PRINT_MIN_NATIVE_SIZE,
+    PRINT_PROFILE,
+    print_profile_defaults,
+)
+
 
 MAX_NATIVE_SIZE = 2048
 NATIVE_SIZE_PRESETS = (128, 192, 256, 320, 512, 640, 768, 1000, 1024, 1536, 2000, 2048)
-PRINT_PROFILE = "pxltshirt-print"
-PRINT_MIN_NATIVE_SIZE = 500
-EXPLICIT_PRINT_MIN_NATIVE_SIZE = 128
 
 _QUANTIZERS = {
     "mediancut": Image.Quantize.MEDIANCUT,
@@ -420,6 +427,30 @@ def _step_palette_lock(ctx):
     return ctx
 
 
+def _step_pixel_cleanup(ctx):
+    """Clean the native mask and snapshot native state for print QA.
+
+    Runs on the native grid right after palette lock and before nearest
+    upscaling, so cleanup cost never scales with the delivery canvas.
+    """
+    image = ctx["image"]
+    mask = ctx.get("mask")
+    ctx = dict(ctx)
+    stats = None
+    if mask is not None and ctx.get("pixel_cleanup"):
+        cleaned, stats = clean_binary_mask(
+            mask,
+            min_island_pixels=int(ctx.get("min_island_pixels", PRINT_DEFAULT_MIN_ISLAND_PIXELS)),
+            min_hole_pixels=int(ctx.get("min_hole_pixels", PRINT_DEFAULT_MIN_HOLE_PIXELS)),
+        )
+        ctx["mask"] = cleaned
+        mask = cleaned
+    ctx["cleanup_stats"] = stats
+    ctx["native_image"] = image.copy()
+    ctx["native_mask"] = mask.copy() if mask is not None else None
+    return ctx
+
+
 def _step_upscale(ctx):
     image = ctx["image"]
     target = ctx.get("target")
@@ -480,6 +511,7 @@ def build_pixelart_pipeline(*, include_cutout=False, segmenter=None):
 
     steps = [
         Step("palette_lock", _step_palette_lock),
+        Step("pixel_cleanup", _step_pixel_cleanup),
         Step("nearest_upscale", _step_upscale, when=lambda ctx: ctx.get("target") is not None),
     ]
     if include_cutout:
@@ -510,6 +542,7 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
         cutout_sources.append("segmenter")
     if auto_matting:
         cutout_sources.append("border_flood")
+        cutout_sources.append("corner_flood")
         if vision_matting:
             cutout_sources.append("vision")
     return {
@@ -523,6 +556,7 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
         "native_size_range": [12, MAX_NATIVE_SIZE],
         "native_size_presets": list(NATIVE_SIZE_PRESETS),
         "print_profiles": [PRINT_PROFILE],
+        "print_profile_defaults": print_profile_defaults(),
         "decoupled_native_grid": True,
         "xpixel_native_size_range": [12, 96],
         "high_detail_grid": True,
@@ -536,8 +570,11 @@ def describe_pixelart_capabilities(*, renderer=False, segmenter=False, xpixel=Fa
         "vision_matting": bool(vision_matting),
         "cutout": cutout,
         "cutout_sources": cutout_sources,
-        "cutout_strategies": ["auto", "border_flood", "vision", "segmenter"],
+        "cutout_strategies": ["auto", "border_flood", "corner_flood", "vision", "segmenter"],
         "dehalo": True,
+        "pixel_cleanup": True,
+        "quality_report": True,
+        "outline_modes": [1, 2, 3],
         "layers": ["cutout", "soft_matte"],
         "cutout_contract": "RGBA layer + optional soft_matte layer + mask payload per operation contract",
         "cutout_bbox": True,

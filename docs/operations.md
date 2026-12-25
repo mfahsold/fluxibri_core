@@ -1629,8 +1629,12 @@ and the local image worker's `/v1/models` lists `flux2-klein-4b`.
 
 API clients can post JSON with `prompt`, `width` and `height` to
 `/v1/images/generations`. `/v1/images/edits` takes the same fields and one
-base64 reference in `image`. Both accept an optional `seed`, `steps`, and
-`guidance`; the launcher exposes `FLUXIBRI_IMAGE_STEPS`,
+base64 reference in `image`. Both accept an optional `seed`, `steps`,
+`guidance`, and `preset: "pxltshirt-print"` (shared print art direction,
+`#E0B400` background/dehalo defaults, and prompt-lettering/frame warnings);
+`/v1/images/edits` also accepts `background`, `include_soft_matte` and
+`isolate_reference`, returning additive `layers.cutout` / `layers.soft_matte`
+when keying succeeds. The launcher exposes `FLUXIBRI_IMAGE_STEPS`,
 `FLUXIBRI_IMAGE_LOW_RAM`, `FLUXIBRI_IMAGE_RENDER_EDGE`,
 `FLUXIBRI_IMAGE_MAX_REFERENCE_EDGE`, and `FLUXIBRI_IMAGE_TIMEOUT`. Results
 are PNG bytes in `data[0].b64_json`. The worker image side is limited to

@@ -871,6 +871,51 @@ def local_power_requested(folded: str) -> bool:
     return False
 
 
+_SYSTEM_STRONG = re.compile(
+    r"\b(?:system|cluster|flotte|fleet|hardware|geraet\w*|rechner\w*|"
+    r"maschine\w*|knoten|node\w*|worker\w*|gpu\w*|npu\w*|auslastung|kapazitaet\w*)\b")
+_SYSTEM_MODELS = re.compile(r"\bmodell\w*\b")
+_SYSTEM_STATUS_WORD = re.compile(
+    r"\b(?:status|uebersicht|zustand|zeig\w*|liste|nenne|welche\w*|wer|was|"
+    r"wie viele|wie geht|wie ist|wie steht|wie hoch|wie voll|gibt es|laeuft|laufen|"
+    r"erreichbar|online|offline|verfuegbar|belegt|ausgelastet|frei|bereit|aktiv|da)\b")
+_SYSTEM_MODEL_WORD = re.compile(
+    r"\b(?:welche\w*|laufen|laeuft|geladen|verfuegbar|bereit|aktiv|im haus|"
+    r"bei uns|gerade|aktuell|jetzt|status|uebersicht|zeig\w*)\b")
+_SYSTEM_META = re.compile(
+    r"\b(?:was ist (?:ein|eine|einer|einen|einem)|was sind|wie funktioniert|"
+    r"erklaer\w*|beschreib\w*)\b")
+_SYSTEM_BARE = re.compile(
+    r"^(?:(?:der|die|das) )?(?:system(?:status|uebersicht|zustand)?|"
+    r"cluster(?:status)?|geraete(?:status|uebersicht)?|flotte|fleet|hardware|"
+    r"auslastung|modelle?|was laeuft(?: gerade)?|wer ist (?:da|online)|"
+    r"laeuft alles(?: rund)?|alles (?:ok|okay|gut))[?.! ]*$")
+
+
+def system_status_requested(folded: str) -> bool:
+    """Recognize a request for a plain overview of devices, models and load."""
+    for clause in re.split(r"[?!;]|\.(?:\s|$)|\bund\b", folded):
+        stripped = clause.strip()
+        if not stripped:
+            continue
+        if _SYSTEM_BARE.fullmatch(stripped):
+            return True
+        if re.search(
+                r"\b(?:ist|sind)\s+(?:denn\s+)?(?:gerade\s+)?(?:alles|alle)\s+"
+                r"(?:erreichbar|online|offline|bereit|verfuegbar|ok|okay|gut|frei)\b",
+                stripped):
+            return True
+        if _SYSTEM_META.search(stripped):
+            continue
+        if (_SYSTEM_STRONG.search(stripped)
+                and _SYSTEM_STATUS_WORD.search(stripped)):
+            return True
+        if (_SYSTEM_MODELS.search(stripped)
+                and _SYSTEM_MODEL_WORD.search(stripped)):
+            return True
+    return False
+
+
 def tool_prohibitions(text: str) -> frozenset[str]:
     """Explicit limits on the current request, including a continuation."""
     folded = intent_text(text)
@@ -937,6 +982,8 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     denied = set(tool_prohibitions(permission_text))
     if "power_status" in available and not local_power_requested(folded):
         denied.add("power_status")
+    if "system_status" in available and not system_status_requested(folded):
+        denied.add("system_status")
     if required_tool in denied:
         required_tool = ""
     if "memory_search" in available:
@@ -946,7 +993,8 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
             denied.add("memory_search")
     inferred = ()
     if work_steps is None and infer_work and required_tool in (
-            "", "web_search", "web_fetch", "note_write", "power_status", "current_time"):
+            "", "web_search", "web_fetch", "note_write", "power_status",
+            "system_status", "current_time"):
         inferred = _artifact_steps(text)
         if not available.issuperset(inferred) or denied.intersection(inferred):
             inferred = ()
@@ -1034,6 +1082,8 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
         denied |= {"browser_open"}
     if not local_power_requested(folded):
         denied.add("power_status")
+    if not system_status_requested(folded):
+        denied.add("system_status")
     if not document_path(text or ""):
         denied.add("document_read")
     if not dossier_settings_requested(folded):

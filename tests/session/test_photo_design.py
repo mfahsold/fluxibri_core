@@ -69,7 +69,10 @@ class PhotoDesignTest(unittest.TestCase):
         self.assertEqual(plan_photo_print(self.url, PNG), BRIEF)
         for bad in (dict(BRIEF, layout="freeform"), dict(BRIEF, ink=["dark"]),
                     dict(BRIEF, extra="hidden"), dict(BRIEF, slogan="x" * 57),
-                    dict(BRIEF, artwork_prompt="x" * 701)):
+                    dict(BRIEF, artwork_prompt="x" * 701),
+                    dict(BRIEF, artwork_prompt="Sonne tanken. as bold lettering"),
+                    dict(BRIEF, artwork_prompt="A sunny badge with a slogan banner"),
+                    dict(BRIEF, artwork_prompt="A badge spelled Sonne tanken.")):
             with self.subTest(bad=bad):
                 message["content"] = json.dumps(bad)
                 with self.assertRaises(PhotoDesignError) as error:

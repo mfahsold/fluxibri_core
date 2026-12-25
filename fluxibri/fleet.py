@@ -105,7 +105,9 @@ def _probe_channel(channel: Dict[str, Any], timeout: float, *, passive_only: boo
     if passive_only:
         # These are observations reported by the gate, not a liveness probe.
         result.update({key: channel.get(key) for key in
-                       ("circuit_open", "last_outcome", "last_status", "wanted")})
+                       ("circuit_open", "last_outcome", "last_status", "wanted",
+                        "backend_running", "max_inflight", "voice_yield")})
+        result["reported_latency_ms"] = channel.get("latency_ms")
         return {**result, "live_models": [], "ok": None, "latency_ms": None,
                 "detail": "not probed"}
     if on_demand:

@@ -14,6 +14,7 @@ import urllib.parse
 import urllib.request
 
 from .matting import CUTOUT_STRATEGIES, parse_background_spec
+from .print_profile import validate_print_profile
 
 
 def _env_int(name: str, default: int, minimum: int = 1) -> int:
@@ -127,6 +128,9 @@ def image_request(operation, data, *, allow_extra=True):
     background = data.get("background")
     if background is not None:
         parse_background_spec(background)
+    preset = data.get("preset")
+    if preset is not None:
+        validate_print_profile(preset)
     for axis in ("width", "height"):
         if axis in data or known:
             size = data.get(axis)
@@ -170,6 +174,7 @@ def image_request(operation, data, *, allow_extra=True):
         "include_soft_matte",
         "dehalo",
         "isolate_reference",
+        "pixel_cleanup",
     ):
         value = data.get(flag)
         if value is not None and type(value) is not bool:
@@ -177,12 +182,16 @@ def image_request(operation, data, *, allow_extra=True):
     dehalo_width = data.get("dehalo_width")
     if dehalo_width is not None and (type(dehalo_width) is not int or not 1 <= dehalo_width <= 6):
         raise ValueError("Image dehalo_width must be an integer between 1 and 6.")
+    for limit_name in ("min_island_pixels", "min_hole_pixels"):
+        limit = data.get(limit_name)
+        if limit is not None and (type(limit) is not int or not 1 <= limit <= 64):
+            raise ValueError("Image %s must be an integer between 1 and 64." % limit_name)
     cutout_strategy = data.get("cutout_strategy")
     if cutout_strategy is not None and (
         not isinstance(cutout_strategy, str)
         or cutout_strategy.strip().lower() not in CUTOUT_STRATEGIES
     ):
-        raise ValueError("Image cutout_strategy must be auto, border_flood, vision, or segmenter.")
+        raise ValueError("Image cutout_strategy must be auto, border_flood, corner_flood, vision, or segmenter.")
     quantizer = data.get("quantizer")
     if quantizer is not None and (not isinstance(quantizer, str) or
                                   quantizer.lower() not in

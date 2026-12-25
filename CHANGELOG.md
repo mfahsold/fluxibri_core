@@ -12,6 +12,30 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Stage-1 mask layers, landscape corner matting, and print lettering guard.**
+  `fluxibri/matting.py` adds `corner_flood` (automatic after `border_flood`)
+  to remove near-uniform light corner remnants on landscapes whose perimeter
+  is not fully uniform, and `key_foreground()` returns the final matte for
+  explicit layers. Stage 1 (`workers/apple-image/server.py`) accepts
+  `include_soft_matte` and returns additive `layers.cutout` (RGBA) and
+  `layers.soft_matte` (L) whenever background keying succeeds or
+  `background: "transparent"` is requested, with an explicit
+  `background_key_fallback` warning when no subject can be separated. Photo
+  Booth prints now design from the cutout reference and avoid lettering
+  keywords in the FLUX.2 prompt, and `photo_design` rejects briefs that request
+  lettering/logos or repeat the slogan to prevent ghost/doubled captions.
+- **Shared PxlTshirt print profile, explicit outline and print quality report.**
+  `fluxibri/print_profile.py` now owns the shared `pxltshirt-print` contract
+  for both Stage 1 and Stage 2. Stage 1 accepts `preset: "pxltshirt-print"`,
+  appends positive-only print art direction once, defaults to
+  `background: "#E0B400"` and `dehalo: true`, and warns about prompt lettering,
+  frame/outline words and ignored FLUX.2 negative prompts. Stage 2 defaults to
+  lineless `outline: 1`, applies a native-pixel silhouette outline only when
+  `outline: 2|3` is explicitly requested, performs conservative mask lint/hole
+  cleanup (`pixel_cleanup`, `min_island_pixels`, `min_hole_pixels`), and adds
+  `render_settings.quality` metrics with `small_dtf_feature` and
+  `motif_touches_edge` warnings. Both workers advertise
+  `print_profile_defaults` in capabilities.
 - **PxlTshirt print pipeline: studio background keying, Apple Vision & border flood-fill matting, decoupled print grids, smooth-gradient dithering, and warm peer retention.**
   Stage 1 (`workers/apple-image/server.py`) now accepts per-request `steps`,
   `guidance`, `negative_prompt`, pre-MFLUX customer-photo isolation

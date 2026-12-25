@@ -41,6 +41,18 @@ from fluxibri.pixelart import (ALL_DITHER_NAMES, EXPLICIT_PRINT_MIN_NATIVE_SIZE,
                                nearest_upscale, nearest_upscale_to_canvas,
                                plan_print_native_grid, snap_to_grid,
                                sprite_sheet, valid_print_native_grids)
+from fluxibri.pixelart_quality import (analyze_pixel_grid,  # noqa: E402
+                                       apply_pixel_outline, clean_binary_mask,
+                                       quality_warnings)
+from fluxibri.print_profile import (PRINT_DEFAULT_DEHALO,  # noqa: E402
+                                    PRINT_DEFAULT_DITHER, PRINT_DEFAULT_PALETTE,
+                                    PRINT_DEFAULT_PIXEL_CLEANUP,
+                                    PRINT_DEFAULT_TARGET, PRINT_DEFAULT_DPI,
+                                    PRINT_DEFAULT_MIN_HOLE_PIXELS,
+                                    PRINT_DEFAULT_MIN_ISLAND_PIXELS,
+                                    PRINT_DEFAULT_OUTLINE,
+                                    PRINT_DTF_MIN_FEATURE_AREA,
+                                    PRINT_OUTLINE_COLORS, compose_print_prompt)
 from workers.pixelart.gradient_segmenter import gradient_mask  # noqa: E402
 
 MODEL = "pixelart-xpixel"
@@ -281,7 +293,9 @@ class Handler(BaseHTTPRequestHandler):
             raise WorkerError("invalid_preset",
                               "pxltshirt-print requires /v1/images/edits with a reference image",
                               status=400, stage="request")
-        palette = int(raw.pop("palette", 32))
+        palette = int(raw.pop(
+            "palette", PRINT_DEFAULT_PALETTE if print_preset else 32,
+        ))
         if not (palette == 0 or 2 <= palette <= 256):
             raise WorkerError("invalid_palette",
                               "palette must be 0 (no quantization) or between 2 and 256",
@@ -318,9 +332,13 @@ class Handler(BaseHTTPRequestHandler):
         if variation < 0 or variation > 11:
             raise WorkerError("invalid_variation", "variation must be between 0 and 11",
                               status=400, stage="request")
+        outline_explicit = "outline" in raw
         outline = raw.pop("outline", None)
         pixel_perfect = raw.pop("pixel_perfect", True)
-        default_outline, default_native_size = ((2, 80), (1, 80), (3, 80))[variation % 3]
+        variation_outline, default_native_size = ((2, 80), (1, 80), (3, 80))[variation % 3]
+        default_outline = (
+            PRINT_DEFAULT_OUTLINE if print_preset else variation_outline
+        )
         try:
             outline = default_outline if outline is None else int(outline)
             if native_value is not None:
@@ -345,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
                               "native_size must be between 12 and %d"
                               % MAX_NATIVE_SIZE,
                               status=400, stage="request")
-        target_default = "4000x4000" if print_preset else "4096x4096"
+        target_default = PRINT_DEFAULT_TARGET if print_preset else "4096x4096"
         target_parts = str(raw.pop("target", target_default)).lower().split("x")
         try:
             target = tuple(int(x) for x in target_parts)
@@ -360,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
                 "target must be WxH between 256 and %d, multiples of 16"
                 % self.server.max_target_edge, status=400, stage="request")
         mask_b64 = raw.pop("mask", None)
-        dpi = raw.pop("dpi", 300 if print_preset else None)
+        dpi = raw.pop("dpi", PRINT_DEFAULT_DPI if print_preset else None)
         if dpi is not None:
             if type(dpi) is not int or not 72 <= dpi <= 1200:
                 raise WorkerError("invalid_dpi",
@@ -371,7 +389,9 @@ class Handler(BaseHTTPRequestHandler):
             raise WorkerError("invalid_quantizer",
                               "quantizer must be mediancut, maxcoverage, fastoctree or libimagequant",
                               status=400, stage="request")
-        dither_raw = str(raw.pop("dither", "none")).lower()
+        dither_raw = str(raw.pop(
+            "dither", PRINT_DEFAULT_DITHER if print_preset else "none",
+        )).lower()
         if dither_raw not in ALL_DITHER_NAMES:
             raise WorkerError("invalid_dither",
                               "dither must be none, ordered, smooth-gradients, rasterize or floyd-steinberg",
@@ -380,7 +400,7 @@ class Handler(BaseHTTPRequestHandler):
         cutout_strategy = str(raw.pop("cutout_strategy", "auto")).strip().lower()
         if cutout_strategy not in CUTOUT_STRATEGIES:
             raise WorkerError("invalid_cutout_strategy",
-                              "cutout_strategy must be auto, border_flood, vision, or segmenter",
+                              "cutout_strategy must be auto, border_flood, corner_flood, vision, or segmenter",
                               status=400, stage="request")
 
         def flag(name, default):
@@ -397,12 +417,33 @@ class Handler(BaseHTTPRequestHandler):
         include_legacy = flag("include_legacy_cutout_alias",
                               False if print_preset else True)
         include_soft_matte = flag("include_soft_matte", False)
-        dehalo = flag("dehalo", False)
+        dehalo = flag("dehalo", PRINT_DEFAULT_DEHALO if print_preset else False)
         dehalo_width = raw.pop("dehalo_width", 2)
         if type(dehalo_width) is not int or not 1 <= dehalo_width <= 6:
             raise WorkerError("invalid_dehalo_width",
                               "dehalo_width must be an integer between 1 and 6",
                               status=400, stage="request")
+        pixel_cleanup = flag(
+            "pixel_cleanup", PRINT_DEFAULT_PIXEL_CLEANUP if print_preset else False,
+        )
+        min_island_pixels = raw.pop(
+            "min_island_pixels",
+            PRINT_DEFAULT_MIN_ISLAND_PIXELS if print_preset else 1,
+        )
+        min_hole_pixels = raw.pop(
+            "min_hole_pixels",
+            PRINT_DEFAULT_MIN_HOLE_PIXELS if print_preset else 1,
+        )
+        for limit_name, limit_value in (
+            ("min_island_pixels", min_island_pixels),
+            ("min_hole_pixels", min_hole_pixels),
+        ):
+            if type(limit_value) is not int or not 1 <= limit_value <= 64:
+                raise WorkerError(
+                    "invalid_" + limit_name,
+                    "%s must be an integer between 1 and 64" % limit_name,
+                    status=400, stage="request",
+                )
         model_name = raw.get("model")
         if model_name not in (None, ""):
             if not isinstance(model_name, str):
@@ -522,7 +563,8 @@ class Handler(BaseHTTPRequestHandler):
             "native_size": native_size, "native_explicit": native_explicit,
             "target_native_grid": target_native_grid,
             "max_native_grid": max_native_grid,
-            "outline": outline, "pixel_perfect": pixel_perfect, "cutout": cutout,
+            "outline": outline, "outline_explicit": outline_explicit,
+            "pixel_perfect": pixel_perfect, "cutout": cutout,
             "reference": reference, "mask_image": mask_image,
             "cutout_source": cutout_source,
             "cutout_strategy": cutout_strategy,
@@ -534,6 +576,9 @@ class Handler(BaseHTTPRequestHandler):
             "include_soft_matte": include_soft_matte,
             "dehalo": dehalo,
             "dehalo_width": dehalo_width,
+            "pixel_cleanup": pixel_cleanup,
+            "min_island_pixels": min_island_pixels,
+            "min_hole_pixels": min_hole_pixels,
         }
 
     def do_POST(self):
@@ -631,7 +676,8 @@ class Handler(BaseHTTPRequestHandler):
         native_explicit=False,
         target_native_grid=None,
         max_native_grid=None,
-        outline=2,
+        outline=PRINT_DEFAULT_OUTLINE,
+        outline_explicit=False,
         pixel_perfect=False,
         cutout=False,
         reference=None,
@@ -649,6 +695,9 @@ class Handler(BaseHTTPRequestHandler):
         include_soft_matte=False,
         dehalo=False,
         dehalo_width=2,
+        pixel_cleanup=False,
+        min_island_pixels=PRINT_DEFAULT_MIN_ISLAND_PIXELS,
+        min_hole_pixels=PRINT_DEFAULT_MIN_HOLE_PIXELS,
     ):
         seed = payload.get("seed", secrets.randbits(32))
         source = "placeholder"
@@ -691,7 +740,10 @@ class Handler(BaseHTTPRequestHandler):
                 folder = Path(tmp)
                 output = folder / "base.png"
                 prompt = folder / "prompt.txt"
-                prompt.write_text(payload["prompt"], encoding="utf-8")
+                backend_prompt = payload["prompt"]
+                if preset == PRINT_PROFILE:
+                    backend_prompt, _added = compose_print_prompt(backend_prompt)
+                prompt.write_text(backend_prompt, encoding="utf-8")
                 ref_path = ""
                 if ref_bytes is not None:
                     ref_file = folder / ("reference.png" if ref_bytes.startswith(b"\x89PNG\r\n\x1a\n") else "reference.jpg")
@@ -878,6 +930,34 @@ class Handler(BaseHTTPRequestHandler):
         if binary_alpha and mask_image is not None and native_rgba:
             mask_image = _threshold_mask(mask_image, self.server.segmenter_threshold)
 
+        precleaned_mask = False
+        cleanup_stats = None
+        if pixel_cleanup and mask_image is not None and not native_rgba:
+            mask_image, cleanup_stats = clean_binary_mask(
+                mask_image,
+                min_island_pixels=min_island_pixels,
+                min_hole_pixels=min_hole_pixels,
+            )
+            if palette_mask is not None:
+                palette_mask = mask_image
+            if raw_soft_matte is not None:
+                raw_soft_matte = mask_image.copy()
+            precleaned_mask = True
+
+        outline_applied = False
+        outline_pixels = 0
+        if (outline_explicit and outline in PRINT_OUTLINE_COLORS
+                and not native_rgba and mask_image is not None):
+            base, outlined_mask, outline_pixels = apply_pixel_outline(
+                base, mask_image, color=PRINT_OUTLINE_COLORS[outline],
+            )
+            mask_image = outlined_mask
+            if palette_mask is not None:
+                palette_mask = outlined_mask
+            if raw_soft_matte is not None:
+                raw_soft_matte = outlined_mask.copy()
+            outline_applied = True
+
         def safe_segmenter(image):
             try:
                 mask = segmenter_fn(image)
@@ -912,11 +992,16 @@ class Handler(BaseHTTPRequestHandler):
             "quantizer": quantizer,
             "dither": dither,
             "cutout_mode": "layer",
+            "pixel_cleanup": pixel_cleanup and not precleaned_mask,
+            "min_island_pixels": min_island_pixels,
+            "min_hole_pixels": min_hole_pixels,
         })
 
         primary_image = result["image"]
         cutout_image = result.get("cutout_image")
         steps = list(result["steps"])
+        if outline_applied:
+            steps.insert(0, "pixel_outline")
         if dehalo and cutout_image is not None:
             steps.append("dehalo")
         crop_bbox = None
@@ -963,6 +1048,16 @@ class Handler(BaseHTTPRequestHandler):
                    (target[1] - scaled_size[1]) // 2,
                    target[0] - scaled_size[0] - (target[0] - scaled_size[0]) // 2,
                    target[1] - scaled_size[1] - (target[1] - scaled_size[1]) // 2]
+
+        quality_report = None
+        if preset == PRINT_PROFILE and result.get("native_image") is not None:
+            quality_report = analyze_pixel_grid(
+                result["native_image"],
+                result.get("native_mask"),
+                scale=scale,
+                padding=tuple(padding),
+                dtf_min_feature_area=PRINT_DTF_MIN_FEATURE_AREA,
+            )
 
         save_options = {"format": "PNG"}
         if dpi is not None:
@@ -1040,6 +1135,11 @@ class Handler(BaseHTTPRequestHandler):
                 "code": "canvas_padding",
                 "message": "The target is not an exact integer multiple of the native grid.",
             })
+        if quality_report is not None:
+            warnings.extend(quality_warnings(
+                quality_report,
+                dtf_min_feature_area=PRINT_DTF_MIN_FEATURE_AREA,
+            ))
         render_settings = {
             "native_size": native_size,
             "requested_native_size": native_size,
@@ -1052,6 +1152,9 @@ class Handler(BaseHTTPRequestHandler):
             "source_limited": source_limited,
             "xpixel_used": xpixel_used,
             "outline": outline,
+            "outline_explicit": outline_explicit,
+            "outline_applied": outline_applied,
+            "outline_pixels": outline_pixels,
             "palette": palette,
             "pixel_perfect": pixel_perfect,
             "target": list(target),
@@ -1067,10 +1170,19 @@ class Handler(BaseHTTPRequestHandler):
             "cutout_source": cutout_source if cutout_image is not None else None,
             "cutout_strategy": cutout_strategy,
             "dehalo": dehalo,
+            "pixel_cleanup": pixel_cleanup,
+            "min_island_pixels": min_island_pixels,
+            "min_hole_pixels": min_hole_pixels,
+            "pixel_cleanup_stats": (
+                cleanup_stats if cleanup_stats is not None
+                else result.get("cleanup_stats")
+            ),
             "canvas_size": canvas_size,
             "preset": preset,
             "dpi": dpi,
         }
+        if quality_report is not None:
+            render_settings["quality"] = quality_report
         if crop_bbox is not None:
             render_settings["crop_bbox"] = crop_bbox
         response = {

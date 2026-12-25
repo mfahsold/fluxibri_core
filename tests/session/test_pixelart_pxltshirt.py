@@ -267,5 +267,107 @@ class PixelArtPxlTshirtUpgradesTest(unittest.TestCase):
         self.assertEqual(unloads, ["/_fluxibri/unload"])
 
 
+class PixelArtPrintQualityTest(unittest.TestCase):
+    def _start(self, **options):
+        server = pixelart_server.PixelArtServer(
+            ("127.0.0.1", 0),
+            auto_matting=True,
+            quiet=True,
+            **options,
+        )
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(lambda: (server.shutdown(), server.server_close(), thread.join(timeout=2)))
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    def _print_payload(self, **overrides):
+        reference = Image.new("RGB", (256, 256), (224, 180, 0))
+        ImageDraw.Draw(reference).rectangle((50, 50, 69, 69), fill=(32, 64, 128))
+        mask = Image.new("L", (256, 256), 0)
+        draw = ImageDraw.Draw(mask)
+        draw.rectangle((50, 50, 69, 69), fill=255)
+        mask.putpixel((200, 200), 255)  # isolated lint island
+        mask.putpixel((55, 55), 0)      # isolated pinhole
+        return {
+            "prompt": "harbour badge emblem",
+            "width": 256,
+            "height": 256,
+            "preset": "pxltshirt-print",
+            "target": "512x512",
+            "target_native_grid": 256,
+            "image": _png_b64(reference),
+            "mask": _png_b64(mask),
+            **overrides,
+        }
+
+    def test_print_preset_defaults_clean_lint_fill_pinholes_and_report_quality(self):
+        base = self._start()
+        status, health = _http_json(base + "/healthz")
+        self.assertEqual(status, 200)
+        defaults = health["capabilities"]["print_profile_defaults"]
+        self.assertEqual(defaults["stage1"]["background"], "#E0B400")
+        self.assertEqual(defaults["stage2"]["outline"], 1)
+        self.assertEqual(defaults["stage2"]["dtf_min_feature_area"], 64)
+
+        status, body = _http_json(base + "/v1/images/edits", self._print_payload())
+        self.assertEqual(status, 200, body)
+        settings = body["render_settings"]
+        self.assertEqual(settings["outline"], 1)
+        self.assertTrue(settings["dehalo"])
+        self.assertTrue(settings["pixel_cleanup"])
+        self.assertEqual(settings["min_island_pixels"], 2)
+        self.assertEqual(settings["min_hole_pixels"], 2)
+        self.assertEqual(settings["pixel_cleanup_stats"]["removed_islands"], 1)
+        self.assertEqual(settings["pixel_cleanup_stats"]["filled_holes"], 1)
+        self.assertFalse(settings["outline_applied"])
+        self.assertEqual(settings["outline_pixels"], 0)
+        quality = settings["quality"]
+        self.assertEqual(quality["foreground_pixels"], 400)
+        self.assertEqual(quality["bbox_native"], [50, 50, 70, 70])
+        self.assertEqual(quality["margins_final_px"], [100, 100, 372, 372])
+        self.assertEqual(quality["scale_factor"], 2)
+        self.assertTrue(quality["dtf_min_feature_met"])
+        self.assertFalse(quality["touches_edge"])
+        self.assertNotIn("warnings", body)
+
+        cutout = Image.open(BytesIO(base64.b64decode(
+            body["data"][0]["layers"]["cutout"]["b64_json"])))
+        alpha = cutout.getchannel("A")
+        self.assertEqual(alpha.getpixel((200 * 2, 200 * 2)), 0)   # lint removed
+        self.assertEqual(alpha.getpixel((55 * 2, 55 * 2)), 255)   # pinhole filled
+        self.assertEqual(alpha.getpixel((50 * 2, 50 * 2)), 255)
+
+    def test_explicit_print_outline_is_applied_on_grid_snap_path_only_when_requested(self):
+        base = self._start()
+        status, body = _http_json(base + "/v1/images/edits", self._print_payload(outline=3))
+        self.assertEqual(status, 200, body)
+        settings = body["render_settings"]
+        self.assertTrue(settings["outline_explicit"])
+        self.assertTrue(settings["outline_applied"])
+        self.assertGreater(settings["outline_pixels"], 0)
+        self.assertEqual(settings["outline"], 3)
+        self.assertIn("pixel_outline", body["steps"])
+        self.assertEqual(settings["quality"]["bbox_native"], [49, 49, 71, 71])
+        cutout = Image.open(BytesIO(base64.b64decode(
+            body["data"][0]["layers"]["cutout"]["b64_json"])))
+        self.assertEqual(cutout.getchannel("A").getpixel((49 * 2, 49 * 2)), 255)
+        self.assertEqual(cutout.getchannel("A").getpixel((48 * 2, 48 * 2)), 0)
+        outline_pixel = cutout.getpixel((49 * 2, 49 * 2))
+        self.assertLess(sum(outline_pixel[:3]), 180)
+
+    def test_small_dtf_feature_warning_is_reported_when_cleanup_disabled(self):
+        base = self._start()
+        status, body = _http_json(base + "/v1/images/edits", self._print_payload(
+            pixel_cleanup=False, min_island_pixels=1, min_hole_pixels=1,
+        ))
+        self.assertEqual(status, 200, body)
+        quality = body["render_settings"]["quality"]
+        self.assertEqual(quality["smallest_island_pixels"], 1)
+        self.assertEqual(quality["min_feature_area_final_px2"], 4)
+        self.assertFalse(quality["dtf_min_feature_met"])
+        self.assertEqual([item["code"] for item in body["warnings"]],
+                         ["small_dtf_feature"])
+
+
 if __name__ == "__main__":
     unittest.main()

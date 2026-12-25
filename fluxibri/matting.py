@@ -50,7 +50,7 @@ BACKGROUND_PRESETS: dict[str, tuple[int, int, int]] = {
     "gray": (216, 216, 216),
     "grey": (216, 216, 216),
 }
-CUTOUT_STRATEGIES = ("auto", "border_flood", "vision", "segmenter")
+CUTOUT_STRATEGIES = ("auto", "border_flood", "corner_flood", "vision", "segmenter")
 _HEX_COLOR_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
 _vision_compile_lock = threading.Lock()
 
@@ -132,33 +132,23 @@ def measure_perimeter_uniformity(
     return dominant, matching / max(1, len(samples))
 
 
-def border_flood_mask(
-    image: Image.Image,
+def _flood_background_mask(
+    rgb: Image.Image,
+    dominant: tuple[int, int, int],
     *,
-    tolerance: int = 18,
-    step_tolerance: int = 10,
-    min_uniformity: float = 0.92,
-) -> tuple[Image.Image, tuple[int, int, int], float] | None:
-    """Extract a 4-connected foreground mask when the outer border is uniform.
-
-    Returns ``(mask_L, border_rgb, uniformity)`` or ``None`` if the perimeter
-    is not uniform enough or flood-fill fails to isolate a bounded subject.
-    """
-    if image.width < 4 or image.height < 4:
-        return None
-    rgb = image.convert("RGB")
+    tolerance: int,
+    step_tolerance: int,
+    seed_is_background=None,
+) -> Image.Image | None:
+    """Flood a 4-connected background region matching ``dominant`` from border seeds."""
     width, height = rgb.size
-    dominant, uniformity = measure_perimeter_uniformity(rgb, tolerance=tolerance)
-    if uniformity < min_uniformity:
-        return None
-
     raw = rgb.tobytes()
     dr, dg, db = dominant
     total = width * height
     visited = bytearray(total)
     queue: deque[int] = deque()
 
-    def matches_seed(idx: int) -> bool:
+    def matches(idx: int) -> bool:
         off = idx * 3
         return (
             abs(raw[off] - dr) <= tolerance
@@ -167,7 +157,9 @@ def border_flood_mask(
         )
 
     def try_seed(idx: int) -> None:
-        if not visited[idx] and matches_seed(idx):
+        if not visited[idx] and matches(idx) and (
+            seed_is_background is None or seed_is_background(idx)
+        ):
             visited[idx] = 1
             queue.append(idx)
 
@@ -187,46 +179,21 @@ def border_flood_mask(
         pr, pg, pb = raw[off], raw[off + 1], raw[off + 2]
         x = idx % width
         y = idx // width
-        if x > 0:
-            n = idx - 1
-            if not visited[n]:
-                noff = n * 3
-                nr, ng, nb = raw[noff], raw[noff + 1], raw[noff + 2]
-                if (abs(nr - dr) <= max_drift and abs(ng - dg) <= max_drift and abs(nb - db) <= max_drift
-                        and abs(nr - pr) <= step_tolerance and abs(ng - pg) <= step_tolerance
-                        and abs(nb - pb) <= step_tolerance):
-                    visited[n] = 1
-                    queue.append(n)
-        if x + 1 < width:
-            n = idx + 1
-            if not visited[n]:
-                noff = n * 3
-                nr, ng, nb = raw[noff], raw[noff + 1], raw[noff + 2]
-                if (abs(nr - dr) <= max_drift and abs(ng - dg) <= max_drift and abs(nb - db) <= max_drift
-                        and abs(nr - pr) <= step_tolerance and abs(ng - pg) <= step_tolerance
-                        and abs(nb - pb) <= step_tolerance):
-                    visited[n] = 1
-                    queue.append(n)
-        if y > 0:
-            n = idx - width
-            if not visited[n]:
-                noff = n * 3
-                nr, ng, nb = raw[noff], raw[noff + 1], raw[noff + 2]
-                if (abs(nr - dr) <= max_drift and abs(ng - dg) <= max_drift and abs(nb - db) <= max_drift
-                        and abs(nr - pr) <= step_tolerance and abs(ng - pg) <= step_tolerance
-                        and abs(nb - pb) <= step_tolerance):
-                    visited[n] = 1
-                    queue.append(n)
-        if y + 1 < height:
-            n = idx + width
-            if not visited[n]:
-                noff = n * 3
-                nr, ng, nb = raw[noff], raw[noff + 1], raw[noff + 2]
-                if (abs(nr - dr) <= max_drift and abs(ng - dg) <= max_drift and abs(nb - db) <= max_drift
-                        and abs(nr - pr) <= step_tolerance and abs(ng - pg) <= step_tolerance
-                        and abs(nb - pb) <= step_tolerance):
-                    visited[n] = 1
-                    queue.append(n)
+        for valid, neighbor in (
+            (x > 0, idx - 1),
+            (x + 1 < width, idx + 1),
+            (y > 0, idx - width),
+            (y + 1 < height, idx + width),
+        ):
+            if not valid or visited[neighbor]:
+                continue
+            noff = neighbor * 3
+            nr, ng, nb = raw[noff], raw[noff + 1], raw[noff + 2]
+            if (abs(nr - dr) <= max_drift and abs(ng - dg) <= max_drift and abs(nb - db) <= max_drift
+                    and abs(nr - pr) <= step_tolerance and abs(ng - pg) <= step_tolerance
+                    and abs(nb - pb) <= step_tolerance):
+                visited[neighbor] = 1
+                queue.append(neighbor)
 
     bg_count = sum(visited)
     fg_ratio = 1.0 - (bg_count / max(1, total))
@@ -234,7 +201,106 @@ def border_flood_mask(
         return None
     lut = bytes((255, 0))
     mask_bytes = visited.translate(lut + bytes(254))
-    return Image.frombytes("L", (width, height), bytes(mask_bytes)), dominant, uniformity
+    return Image.frombytes("L", (width, height), bytes(mask_bytes))
+
+
+def border_flood_mask(
+    image: Image.Image,
+    *,
+    tolerance: int = 18,
+    step_tolerance: int = 10,
+    min_uniformity: float = 0.92,
+) -> tuple[Image.Image, tuple[int, int, int], float] | None:
+    """Extract a 4-connected foreground mask when the outer border is uniform.
+
+    Returns ``(mask_L, border_rgb, uniformity)`` or ``None`` if the perimeter
+    is not uniform enough or flood-fill fails to isolate a bounded subject.
+    """
+    if image.width < 4 or image.height < 4:
+        return None
+    rgb = image.convert("RGB")
+    dominant, uniformity = measure_perimeter_uniformity(rgb, tolerance=tolerance)
+    if uniformity < min_uniformity:
+        return None
+    mask = _flood_background_mask(
+        rgb,
+        dominant,
+        tolerance=tolerance,
+        step_tolerance=step_tolerance,
+    )
+    if mask is None:
+        return None
+    return mask, dominant, uniformity
+
+
+def corner_flood_mask(
+    image: Image.Image,
+    *,
+    tolerance: int = 18,
+    step_tolerance: int = 10,
+    min_corner_uniformity: float = 0.75,
+) -> tuple[Image.Image, tuple[int, int, int], float] | None:
+    """Recover light-corner backgrounds when the full perimeter is not uniform.
+
+    Landscapes and full-bleed scenes often leave a near-uniform backdrop in
+    the four corners while a subject, frame, or horizon touches one side. The
+    strict perimeter test rejects that image, so this strategy samples the
+    corner patches, takes their dominant colour, and floods only matching
+    border pixels inward. Returns ``(mask_L, corner_rgb, uniformity)``.
+    """
+    if image.width < 8 or image.height < 8:
+        return None
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    patch_w = max(2, min(16, width // 8))
+    patch_h = max(2, min(16, height // 8))
+    raw = rgb.tobytes()
+    channels = ([], [], [])
+    for x0, y0 in (
+        (0, 0),
+        (width - patch_w, 0),
+        (0, height - patch_h),
+        (width - patch_w, height - patch_h),
+    ):
+        for y in range(y0, y0 + patch_h):
+            row = y * width * 3
+            for x in range(x0, x0 + patch_w):
+                off = row + x * 3
+                channels[0].append(raw[off])
+                channels[1].append(raw[off + 1])
+                channels[2].append(raw[off + 2])
+    if not channels[0]:
+        return None
+    count = len(channels[0])
+    dominant = tuple(sorted(channel)[count // 2] for channel in channels)
+    matching = sum(
+        1
+        for i in range(count)
+        if max(abs(channels[0][i] - dominant[0]),
+               abs(channels[1][i] - dominant[1]),
+               abs(channels[2][i] - dominant[2])) <= tolerance
+    )
+    uniformity = matching / max(1, count)
+    if uniformity < min_corner_uniformity:
+        return None
+
+    def corner_seed(idx: int) -> bool:
+        x = idx % width
+        y = idx // width
+        return (
+            not (patch_w <= x < width - patch_w and patch_h <= y < height - patch_h)
+        )
+
+    mask = _flood_background_mask(
+        rgb,
+        dominant,
+        tolerance=tolerance,
+        step_tolerance=step_tolerance,
+        seed_is_background=corner_seed,
+    )
+    if mask is None:
+        return None
+    return mask, dominant, uniformity
 
 
 def peel_sticker_halo(
@@ -373,7 +439,9 @@ def auto_foreground_mask(
     """Select and run the best foreground mask extractor for ``image``."""
     mode = (strategy or "auto").strip().lower()
     if mode not in CUTOUT_STRATEGIES:
-        raise ValueError("cutout_strategy must be auto, border_flood, vision, or segmenter")
+        raise ValueError(
+            "cutout_strategy must be auto, border_flood, corner_flood, vision, or segmenter"
+        )
 
     if mode == "auto" and "A" in image.getbands():
         alpha = image.getchannel("A")
@@ -386,6 +454,13 @@ def auto_foreground_mask(
         if flood is not None:
             return flood[0], "border_flood"
         if mode == "border_flood":
+            return None, None
+
+    if mode in ("auto", "corner_flood"):
+        corner = corner_flood_mask(image, tolerance=tolerance)
+        if corner is not None:
+            return corner[0], "corner_flood"
+        if mode == "corner_flood":
             return None, None
 
     if mode in ("auto", "segmenter") and callable(segmenter_fn):
@@ -413,7 +488,7 @@ def auto_foreground_mask(
     return None, None
 
 
-def apply_background_key(
+def key_foreground(
     image: Image.Image,
     background_spec: str,
     *,
@@ -425,11 +500,16 @@ def apply_background_key(
     threshold: int = 128,
     segmenter_fn=None,
     vision_fn=None,
-) -> tuple[Image.Image, str]:
-    """Composite the foreground of ``image`` onto a studio key colour or transparent RGBA."""
+) -> tuple[Image.Image, str, Image.Image | None]:
+    """Composite onto a studio key or transparent RGBA and return the final mask.
+
+    The third element is the continuous or thresholded L-mode matte used for
+    the composite, so callers can emit an explicit ``soft_matte`` layer instead
+    of having to re-derive it post-hoc.
+    """
     parsed = parse_background_spec(background_spec)
     if parsed is None:
-        return image.copy(), "none"
+        return image.copy(), "none", None
     kind, rgb_color = parsed
     source = "explicit_mask"
     if mask is None:
@@ -453,7 +533,36 @@ def apply_background_key(
     if kind == "transparent":
         out = rgb.copy().convert("RGBA")
         out.putalpha(mask_l)
-        return out, source
+        return out, source, mask_l
     assert rgb_color is not None
     backdrop = Image.new("RGB", rgb.size, rgb_color)
-    return Image.composite(rgb, backdrop, mask_l), source
+    return Image.composite(rgb, backdrop, mask_l), source, mask_l
+
+
+def apply_background_key(
+    image: Image.Image,
+    background_spec: str,
+    *,
+    mask: Image.Image | None = None,
+    strategy: str = "auto",
+    dehalo: bool = False,
+    dehalo_width: int = 2,
+    binary_alpha: bool = False,
+    threshold: int = 128,
+    segmenter_fn=None,
+    vision_fn=None,
+) -> tuple[Image.Image, str]:
+    """Composite the foreground of ``image`` onto a studio key colour or transparent RGBA."""
+    out, source, _mask = key_foreground(
+        image,
+        background_spec,
+        mask=mask,
+        strategy=strategy,
+        dehalo=dehalo,
+        dehalo_width=dehalo_width,
+        binary_alpha=binary_alpha,
+        threshold=threshold,
+        segmenter_fn=segmenter_fn,
+        vision_fn=vision_fn,
+    )
+    return out, source

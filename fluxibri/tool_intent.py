@@ -7,7 +7,7 @@ from .tools import document_path
 from .task_profile import (
     browser_target, explicit_fetch_requested, intent_text, local_lookup_scope, local_power_requested,
     needs_artifact_research, prohibits_web, prohibits_writes, public_evidence_tool, required_tier,
-    tool_prohibitions, write_intents,
+    system_status_requested, tool_prohibitions, write_intents,
 )
 
 _WEATHER = re.compile(r"\b(?:wetter|wettervorhersage)\b")
@@ -218,6 +218,8 @@ class ToolIntent:
             return "web_search"
         if writes:
             return writes[0][1]
+        if system_status_requested(folded):
+            return "system_status"
         if local_power_requested(folded):
             return "power_status"
         return ""

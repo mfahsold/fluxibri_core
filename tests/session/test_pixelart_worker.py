@@ -547,7 +547,9 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         self.assertEqual(body["render_settings"]["padding"], [0, 0, 0, 0])
         self.assertEqual(body["render_settings"]["dpi"], 300)
         self.assertFalse(body["render_settings"]["source_limited"])
-        self.assertNotIn("warnings", body)
+        self.assertTrue(body["render_settings"]["quality"]["touches_edge"])
+        self.assertEqual([w["code"] for w in body["warnings"]],
+                         ["motif_touches_edge"])
         item = body["data"][0]
         self.assertNotIn("cutout_b64_json", item)
         self.assertIn("cutout", item["layers"])
