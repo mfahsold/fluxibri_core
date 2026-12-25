@@ -2,7 +2,8 @@
 # Runs as a separate container over HTTP/MCP; no EdgeEver code lives inside
 # fluxibri_core (which remains MIT-licensed).
 #
-# Supports linux/amd64 and linux/arm64 (e.g. Raspberry Pi 5 or fluxibri-server).
+# Supports linux/amd64 and linux/arm64 (e.g. fluxibri-server or Raspberry Pi 5).
+# Prefer running on a Linux node (0 MB Docker VM overhead on macOS).
 # Keep all data strictly local in the mounted /data volume.
 
 services:
@@ -10,6 +11,9 @@ services:
     image: ${EDGE_EVER_IMAGE:-ghcr.io/tianma-if/edgeever}:${EDGE_EVER_VERSION:-v2.43.0}
     container_name: fluxibri-edgeever
     restart: unless-stopped
+    init: true
+    mem_limit: ${EDGE_EVER_MEM_LIMIT:-512m}
+    stop_grace_period: 15s
     ports:
       - "${EDGE_EVER_BIND:-127.0.0.1}:${EDGE_EVER_PORT:-8787}:8787"
     environment:
@@ -17,6 +21,11 @@ services:
       DATA_DIR: "/data"
     volumes:
       - edgeever_data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8787/api/health >/dev/null || exit 1"]
       interval: 30s

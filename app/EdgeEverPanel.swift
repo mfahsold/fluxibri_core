@@ -139,9 +139,9 @@ private func onboardingHTML(url: String, status: String) -> String {
         <h1>\(headline)</h1>
         <p>\(lead)</p>
         <div class="meta">\(safeURL)</div>
-        <h2>1. Start optional EdgeEver container (AGPL-3.0, outside MIT core)</h2>
-        <pre>cd deploy/optional/edgeever
-    EDGE_EVER_AUTH_PASSWORD="change-me" docker compose up -d</pre>
+        <h2>1. Run the guided installer (prefers Linux nodes · 0 MB Mac VM RAM)</h2>
+        <pre>fluxibri workspace install
+    # or preview first: make install-edgeever DEVICE=fluxibri-server DRY=1</pre>
         <h2>2. Connect Fluxibri (~/.fluxibri/edgeever.json)</h2>
         <pre>{
       "url": "http://127.0.0.1:8787",

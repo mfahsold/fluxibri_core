@@ -77,6 +77,7 @@ HELP_SECTIONS = (
     ("Status and fleet", (
         ("fluxibri status [--json] [--url URL]", "power, vision, voice and queue summary"),
         ("fluxibri fleet", "live probe of gate, workers, channels and services"),
+        ("fluxibri nodes [list|check|register|deploy]", "guided onboarding and rollout for nodes"),
         ("fluxibri doctor", "diagnose the installed chain"),
         ("fluxibri hosts [--url URL]", "list configured channels by host"),
         ("fluxibri dev on|off|status", "temporary development energy override"),
@@ -99,6 +100,7 @@ HELP_SECTIONS = (
         ("fluxibri acp", "ACP editor bridge over stdio"),
         ("fluxibri mcp [--socket PATH]", "read-only status and queue tools over MCP stdio"),
         ("fluxibri desktop status|setup|doctor|config|run|ui|mcp", "DeskDive desktop bridge through Powergate"),
+        ("fluxibri workspace status|install|resolve", "optional EdgeEver collaborative workspace"),
         ("fluxibri tui", "start the terminal menu explicitly"),
     )),
     ("Service and configuration", (
@@ -697,6 +699,13 @@ def main(argv=None):
         return status(rest)
     if command == "fleet":
         return fleet(rest)
+    if command == "nodes":
+        return run_script("onboard_node.py", *rest)
+    if command == "workspace":
+        sub = rest[0] if rest else "status"
+        if sub == "install":
+            return run_script("install_edgeever.py", *rest[1:])
+        return subprocess.call([sys.executable, "-m", "fluxibri.edgeever_bridge", sub, *rest[1:]], cwd=str(REPO))
     if command == "dev":
         return dev(rest)
     if command == "task":

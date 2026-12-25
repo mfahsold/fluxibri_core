@@ -1,0 +1,740 @@
+#!/usr/bin/env python3
+"""Guided, idempotent installer for the optional external EdgeEver workspace.
+
+EdgeEver (AGPL-3.0) runs strictly outside MIT-licensed ``fluxibri_core`` as a
+separate lightweight container (single Bun + SQLite process). This routine
+follows ``scripts/install_remote.sh`` conventions: SSH targets come from
+``~/.fluxibri/hosts.json`` (never committed), existing ``.env`` passwords are
+preserved, and ``--dry-run`` prints every action without changing anything.
+
+Examples:
+    python3 scripts/install_edgeever.py
+    python3 scripts/install_edgeever.py --device fluxibri-server --dry-run
+    python3 scripts/install_edgeever.py --device fluxibri-server --install-docker
+    python3 scripts/install_edgeever.py --local --memory-limit 512m
+    python3 scripts/install_edgeever.py --configure-only --url http://node:8787
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+import getpass
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import secrets
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+import urllib.error
+import urllib.parse
+import urllib.request
+
+REPO = Path(__file__).resolve().parents[1]
+COMPOSE_SOURCE = REPO / "deploy" / "optional" / "edgeever" / "compose.yaml"
+DEFAULT_HOSTS_FILE = Path.home() / ".fluxibri" / "hosts.json"
+DEFAULT_CONFIG_PATH = Path.home() / ".fluxibri" / "edgeever.json"
+DEFAULT_IMAGE = "ghcr.io/tianma-if/edgeever"
+DEFAULT_VERSION = "v2.43.0"
+DEFAULT_PORT = 8787
+DEFAULT_MEM_LIMIT = "512m"
+DEFAULT_NOTEBOOK = "Fluxibri Workspace"
+DEFAULT_REMOTE_DIR = "$HOME/fluxibri-edgeever"
+
+# Prefer spacious x86_64 server first, then Raspberry Pi, then other Linux nodes.
+PREFERRED_DEVICES = ("fluxibri-server", "pi", "pi-worker", "t14s", "jetson")
+MEM_LIMIT_RE = re.compile(r"^[1-9]\d{0,5}[mMgG]$")
+VERSION_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+KERNEL_RE = re.compile(r"(\d+)\.(\d+)")
+HOST_RE = re.compile(r"^[A-Za-z0-9._-]+(?:@[A-Za-z0-9._:-]+)?$")
+
+
+@dataclass(frozen=True)
+class HostProbe:
+    ok: bool
+    os_name: str = ""
+    kernel: str = ""
+    arch: str = ""
+    mem_avail_mb: int = 0
+    disk_avail_gb: float = 0.0
+    has_docker: bool = False
+    has_compose: bool = False
+    daemon_running: bool = False
+    error: str = ""
+
+
+def parse_kernel_version(raw: str) -> Optional[Tuple[int, int]]:
+    match = KERNEL_RE.search(str(raw or ""))
+    if not match:
+        return None
+    return int(match.group(1)), int(match.group(2))
+
+
+def is_kernel_supported(raw: str, minimum: Tuple[int, int] = (5, 6)) -> bool:
+    parsed = parse_kernel_version(raw)
+    return parsed is not None and parsed >= minimum
+
+
+def validate_mem_limit(value: str) -> str:
+    cleaned = str(value or "").strip()
+    if not MEM_LIMIT_RE.fullmatch(cleaned):
+        raise ValueError(
+            f"invalid memory limit {value!r}: expected e.g. 256m, 512m, or 1g"
+        )
+    return cleaned.lower()
+
+
+def validate_port(value: int) -> int:
+    port = int(value)
+    if not (1 <= port <= 65535):
+        raise ValueError(f"invalid port {value!r}: must be 1..65535")
+    return port
+
+
+def validate_version(value: str) -> str:
+    cleaned = str(value or "").strip()
+    if not cleaned or not VERSION_RE.fullmatch(cleaned):
+        raise ValueError(f"invalid EdgeEver image tag {value!r}")
+    return cleaned
+
+
+def validate_ssh_target(target: str) -> str:
+    cleaned = str(target or "").strip()
+    if not cleaned or not HOST_RE.fullmatch(cleaned):
+        raise ValueError(
+            f"invalid SSH target {target!r}: expected user@host or SSH alias"
+        )
+    return cleaned
+
+
+def load_hosts(hosts_file: Optional[Path] = None) -> Dict[str, str]:
+    path = hosts_file or Path(os.environ.get("FLUXIBRI_HOSTS_FILE") or DEFAULT_HOSTS_FILE)
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        str(k): str(v).strip()
+        for k, v in raw.items()
+        if isinstance(k, str) and isinstance(v, str) and v.strip()
+    }
+
+
+def recommend_device(hosts: Dict[str, str]) -> Optional[str]:
+    for name in PREFERRED_DEVICES:
+        if hosts.get(name):
+            return name
+    for name in sorted(hosts):
+        if hosts.get(name):
+            return name
+    return None
+
+
+def hostname_from_ssh_target(target: str) -> str:
+    cleaned = str(target or "").strip()
+    if "@" in cleaned:
+        return cleaned.split("@", 1)[1]
+    return cleaned
+
+
+def macos_docker_warning(system: Optional[str] = None, hosts: Optional[Dict[str, str]] = None) -> str:
+    sys_name = system if system is not None else platform.system()
+    if sys_name != "Darwin":
+        return ""
+    rec = recommend_device(hosts or {})
+    hint = (
+        f"Empfehlung: Nutze deinen Linux-Node '{rec}' "
+        f"(z. B. `python3 scripts/install_edgeever.py --device {rec}`) — "
+        "dort gibt es 0 MB VM-Overhead."
+        if rec
+        else "Empfehlung: Installiere EdgeEver auf einem kleinen Linux-Node im LAN "
+        "(0 MB VM-Overhead) oder nutze Colima/OrbStack mit kleinerem RAM-Limit."
+    )
+    return (
+        "Hinweis zu Docker auf macOS: Docker Desktop startet eine dauerhafte "
+        "Linux-VM, die oft 2–4+ GiB RAM im Leerlauf belegt. EdgeEver selbst ist "
+        "nur ein kleiner Bun+SQLite-Prozess.\n"
+        f"  {hint}"
+    )
+
+
+def render_env(
+    *,
+    password: str,
+    bind: str,
+    port: int,
+    mem_limit: str,
+    version: str = DEFAULT_VERSION,
+    image: str = DEFAULT_IMAGE,
+) -> str:
+    validated_port = validate_port(port)
+    validated_mem = validate_mem_limit(mem_limit)
+    validated_ver = validate_version(version)
+    lines = [
+        f"EDGE_EVER_IMAGE={image}",
+        f"EDGE_EVER_VERSION={validated_ver}",
+        f"EDGE_EVER_BIND={bind}",
+        f"EDGE_EVER_PORT={validated_port}",
+        f"EDGE_EVER_MEM_LIMIT={validated_mem}",
+        f"EDGE_EVER_AUTH_PASSWORD={password}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def write_edgeever_config(
+    *,
+    url: str,
+    token: str,
+    notebook: str = DEFAULT_NOTEBOOK,
+    path: Optional[Path] = None,
+) -> Path:
+    cfg_path = path or DEFAULT_CONFIG_PATH
+    cleaned_url = str(url or "").strip().rstrip("/")
+    parsed = urllib.parse.urlparse(cleaned_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError(f"invalid EdgeEver URL {url!r}: expected http(s)://host:port")
+    cleaned_token = str(token or "").strip()
+    if not cleaned_token:
+        raise ValueError("MCP token must not be empty")
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "url": cleaned_url,
+        "token": cleaned_token,
+        "notebook": str(notebook or DEFAULT_NOTEBOOK).strip() or DEFAULT_NOTEBOOK,
+        "enabled": True,
+    }
+    tmp = cfg_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(cfg_path)
+    os.chmod(cfg_path, 0o600)
+    return cfg_path
+
+
+def read_existing_config(path: Optional[Path] = None) -> Dict[str, object]:
+    cfg_path = path or DEFAULT_CONFIG_PATH
+    if not cfg_path.is_file():
+        return {}
+    try:
+        raw = json.loads(cfg_path.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def parse_probe_output(output: str) -> HostProbe:
+    kv: Dict[str, str] = {}
+    for line in str(output or "").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            kv[k.strip()] = v.strip()
+    try:
+        mem_mb = int(kv.get("MEM_AVAIL_MB") or "0")
+    except ValueError:
+        mem_mb = 0
+    try:
+        disk_gb = float(kv.get("DISK_AVAIL_GB") or "0")
+    except ValueError:
+        disk_gb = 0.0
+    return HostProbe(
+        ok=True,
+        os_name=kv.get("OS", ""),
+        kernel=kv.get("KERNEL", ""),
+        arch=kv.get("ARCH", ""),
+        mem_avail_mb=mem_mb,
+        disk_avail_gb=disk_gb,
+        has_docker=kv.get("DOCKER") == "1",
+        has_compose=kv.get("COMPOSE") == "1",
+        daemon_running=kv.get("DAEMON") == "1",
+    )
+
+
+def _ssh_base(target: str, key: str = "") -> List[str]:
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "StrictHostKeyChecking=yes"]
+    if key:
+        cmd += ["-o", "IdentitiesOnly=yes", "-i", key]
+    cmd += ["--", target]
+    return cmd
+
+
+_PROBE_SHELL = (
+    'printf "OS=%s\\nKERNEL=%s\\nARCH=%s\\n" "$(uname -s)" "$(uname -r)" "$(uname -m)"; '
+    'if command -v free >/dev/null 2>&1; then '
+    '  awk \'/^Mem:/ {print "MEM_AVAIL_MB=" $7}\' <(free -m); '
+    'else echo "MEM_AVAIL_MB=0"; fi; '
+    'df -Pk / 2>/dev/null | awk \'NR==2 {printf "DISK_AVAIL_GB=%.1f\\n", $4/1024/1024}\'; '
+    'if command -v docker >/dev/null 2>&1; then echo "DOCKER=1"; else echo "DOCKER=0"; fi; '
+    'if docker compose version >/dev/null 2>&1; then echo "COMPOSE=1"; else echo "COMPOSE=0"; fi; '
+    'if docker info >/dev/null 2>&1; then echo "DAEMON=1"; else echo "DAEMON=0"; fi'
+)
+
+
+def probe_local() -> HostProbe:
+    if platform.system() == "Darwin":
+        docker = shutil.which("docker") is not None
+        compose = False
+        daemon = False
+        if docker:
+            compose = subprocess.run(
+                ["docker", "compose", "version"], capture_output=True
+            ).returncode == 0
+            daemon = subprocess.run(
+                ["docker", "info"], capture_output=True
+            ).returncode == 0
+        stat = shutil.disk_usage("/")
+        return HostProbe(
+            ok=True,
+            os_name="Darwin",
+            kernel=platform.release(),
+            arch=platform.machine(),
+            mem_avail_mb=0,
+            disk_avail_gb=round(stat.free / (1024 ** 3), 1),
+            has_docker=docker,
+            has_compose=compose,
+            daemon_running=daemon,
+        )
+    r = subprocess.run(["bash", "-c", _PROBE_SHELL], capture_output=True, text=True)
+    if r.returncode != 0:
+        return HostProbe(ok=False, error=r.stderr.strip() or "local probe failed")
+    return parse_probe_output(r.stdout)
+
+
+def probe_remote(target: str, key: str = "") -> HostProbe:
+    r = subprocess.run(
+        [*_ssh_base(target, key), f"bash -c {shlex.quote(_PROBE_SHELL)}"],
+        capture_output=True,
+        text=True,
+    )
+    if r.returncode != 0:
+        err = (r.stderr or "").strip().replace(target, "<host>")
+        return HostProbe(ok=False, error=err or f"ssh failed (exit {r.returncode})")
+    return parse_probe_output(r.stdout)
+
+
+def docker_install_command() -> str:
+    return (
+        "sudo apt-get update && "
+        "sudo apt-get install -y docker.io docker-compose-v2 && "
+        "sudo systemctl enable --now docker && "
+        "sudo usermod -aG docker \"$USER\""
+    )
+
+
+def wait_for_health(
+    url: str,
+    *,
+    timeout_s: float = 90.0,
+    interval_s: float = 2.0,
+    opener: Optional[Callable[..., object]] = None,
+) -> bool:
+    health_url = url.rstrip("/") + "/api/health"
+    deadline = time.monotonic() + timeout_s
+    fetch = opener or urllib.request.urlopen
+    while time.monotonic() < deadline:
+        try:
+            with fetch(health_url, timeout=4) as resp:  # type: ignore[attr-defined]
+                if getattr(resp, "status", 200) == 200:
+                    return True
+        except (OSError, urllib.error.URLError, ValueError):
+            pass
+        time.sleep(interval_s)
+    return False
+
+
+def _print_probe(label: str, probe: HostProbe) -> None:
+    if not probe.ok:
+        print(f"✗ {label} nicht erreichbar: {probe.error}")
+        return
+    parts = [f"{probe.os_name} {probe.arch}", f"Kernel {probe.kernel}"]
+    if probe.mem_avail_mb:
+        parts.append(f"{probe.mem_avail_mb / 1024:.1f} GiB RAM frei")
+    if probe.disk_avail_gb:
+        parts.append(f"{probe.disk_avail_gb:.1f} GiB frei")
+    print(f"✓ {label}: " + " · ".join(parts))
+    if probe.has_docker and probe.has_compose and probe.daemon_running:
+        print("  ✓ Docker & Docker Compose v2 laufen.")
+    elif probe.has_docker and not probe.daemon_running:
+        print("  ! Docker ist installiert, aber der Dienst läuft noch nicht.")
+    else:
+        print("  ! Docker / Docker Compose v2 noch nicht installiert.")
+
+
+def _prompt_mcp_and_write_config(
+    *,
+    base_url: str,
+    notebook: str,
+    token: str,
+    non_interactive: bool,
+    dry_run: bool,
+) -> None:
+    existing = read_existing_config()
+    chosen_token = token.strip()
+    if not chosen_token and existing.get("token") and existing.get("url", "").rstrip("/") == base_url.rstrip("/"):
+        chosen_token = str(existing["token"])
+    print("\n── Nächster Schritt: Fluxibri verbinden (nur 1× nötig) ──")
+    print(f"1. Öffne im Browser: {base_url}")
+    print(f"2. Erstelle ein Notizbuch namens: {notebook}")
+    print("3. Öffne Profile → API / MCP → Custom access (Read/write) → nur dieses Notizbuch.")
+    print("4. Optional: Settings → AI / Provider → Base URL = http://<dein-mac>:8091/v1, Model = agent")
+    if not chosen_token and not non_interactive and not dry_run and sys.stdin.isatty():
+        entered = getpass.getpass("\nMCP-Token hier einfügen (Enter zum Überspringen): ").strip()
+        if entered:
+            chosen_token = entered
+    if not chosen_token:
+        print(
+            "\nSobald du den Token hast, speichere ihn sicher mit:\n"
+            f"  python3 scripts/install_edgeever.py --configure-only --url {base_url}"
+        )
+        return
+    if dry_run:
+        print(f"+ (dry-run) schreibe {DEFAULT_CONFIG_PATH} (mode 0600) für {base_url} / {notebook}")
+        return
+    path = write_edgeever_config(url=base_url, token=chosen_token, notebook=notebook)
+    print(f"✓ Verbindung gespeichert: {path} (mode 0600)")
+
+
+def _choose_target_interactively(hosts: Dict[str, str]) -> Tuple[str, str]:
+    options: List[Tuple[str, str, str]] = []
+    for name in sorted(hosts, key=lambda n: (PREFERRED_DEVICES.index(n) if n in PREFERRED_DEVICES else 99, n)):
+        options.append(("remote", name, hosts[name]))
+    options.append(("local", "local", "dieser Rechner"))
+    print("\nWähle das Ziel für EdgeEver:")
+    for idx, (kind, name, _desc) in enumerate(options, 1):
+        tag = " (empfohlen · 0 MB Mac-VM-RAM)" if idx == 1 and kind == "remote" else ""
+        if kind == "local" and platform.system() == "Darwin":
+            tag = " (Achtung: Docker Desktop VM belegt 2–4+ GiB RAM)"
+        print(f"  {idx}) {name}{tag}")
+    while True:
+        raw = input(f"Auswahl [1]: ").strip() or "1"
+        if raw.isdigit() and 1 <= int(raw) <= len(options):
+            kind, name, target = options[int(raw) - 1]
+            return kind, (name if kind == "remote" else "")
+        print("Bitte eine gültige Zahl eingeben.")
+
+
+def _run_remote_install(
+    *,
+    device: str,
+    target: str,
+    key: str,
+    port: int,
+    mem_limit: str,
+    version: str,
+    install_docker: bool,
+    dry_run: bool,
+    yes: bool,
+    notebook: str,
+    token: str,
+) -> int:
+    target = validate_ssh_target(target)
+    probe = probe_remote(target, key) if not dry_run else HostProbe(ok=True, os_name="Linux", kernel="6.0+", arch="auto", has_docker=True, has_compose=True, daemon_running=True)
+    if dry_run:
+        print(f"== EdgeEver Dry-Run auf '{device}' ==")
+    else:
+        _print_probe(device, probe)
+        if not probe.ok:
+            return 1
+        if probe.os_name == "Linux" and not is_kernel_supported(probe.kernel):
+            print(f"✗ Kernel {probe.kernel} ist zu alt (EdgeEver braucht Linux >= 5.6).", file=sys.stderr)
+            return 1
+        if not (probe.has_docker and probe.has_compose):
+            if not install_docker:
+                if not yes and sys.stdin.isatty():
+                    ans = input("Docker & Docker Compose v2 jetzt auf dem Node installieren? [j/N]: ").strip().lower()
+                    install_docker = ans in ("j", "ja", "y", "yes")
+                else:
+                    print("\nDocker fehlt auf diesem Linux-Node. Führe erneut mit --install-docker aus:")
+                    print(f"  python3 scripts/install_edgeever.py --device {device} --install-docker")
+                    return 1
+            if install_docker:
+                cmd = docker_install_command()
+                print(f"+ ssh {device} {cmd}")
+                r = subprocess.run([*_ssh_base(target, key), cmd])
+                if r.returncode != 0:
+                    print("✗ Docker-Installation fehlgeschlagen. Prüfe sudo-Rechte auf dem Node.", file=sys.stderr)
+                    return r.returncode
+                print("Hinweis: Falls 'docker compose' nach usermod noch Rechtefehler zeigt, "
+                      "einmal neu per SSH verbinden oder erneut starten.")
+
+    remote_dir = DEFAULT_REMOTE_DIR
+    password = secrets.token_urlsafe(24)
+    env_text = render_env(
+        password=password,
+        bind="0.0.0.0",
+        port=port,
+        mem_limit=mem_limit,
+        version=version,
+    )
+    compose_text = COMPOSE_SOURCE.read_text(encoding="utf-8")
+    ssh = _ssh_base(target, key)
+
+    if dry_run:
+        print(f"+ ssh {device} mkdir -p {remote_dir}")
+        print(f"+ (dry-run) sync {COMPOSE_SOURCE.relative_to(REPO)} -> {device}:{remote_dir}/compose.yaml")
+        print(f"+ (dry-run) create {remote_dir}/.env (0600, mem_limit={mem_limit}, bind=0.0.0.0, port={port}) if missing")
+        if install_docker:
+            print(f"+ ssh {device} {docker_install_command()}")
+        print(f"+ ssh {device} 'cd {remote_dir} && docker compose up -d'")
+        host_display = hostname_from_ssh_target(target)
+        _prompt_mcp_and_write_config(
+            base_url=f"http://{host_display}:{port}",
+            notebook=notebook,
+            token=token,
+            non_interactive=yes,
+            dry_run=True,
+        )
+        return 0
+
+    r = subprocess.run([*ssh, f"mkdir -p {remote_dir}"])
+    if r.returncode != 0:
+        return r.returncode
+
+    r = subprocess.run(
+        [*ssh, f"cat > {remote_dir}/compose.yaml"],
+        input=compose_text,
+        text=True,
+    )
+    if r.returncode != 0:
+        return r.returncode
+
+    check_env = subprocess.run([*ssh, f"test -s {remote_dir}/.env"])
+    created_env = check_env.returncode != 0
+    if created_env:
+        r = subprocess.run(
+            [*ssh, f"umask 077 && cat > {remote_dir}/.env"],
+            input=env_text,
+            text=True,
+        )
+        if r.returncode != 0:
+            return r.returncode
+        print(f"✓ Neue {remote_dir}/.env erstellt (mem_limit={mem_limit}, Passwort sicher generiert).")
+    else:
+        print(f"✓ Bestehende {remote_dir}/.env bleibt unverändert (Passwort erhalten).")
+
+    up_cmd = (
+        f"cd {remote_dir} && "
+        "(docker compose up -d || sudo -n docker compose up -d)"
+    )
+    print(f"+ ssh {device} {up_cmd}")
+    r = subprocess.run([*ssh, up_cmd])
+    if r.returncode != 0:
+        print("✗ Container konnte nicht gestartet werden.", file=sys.stderr)
+        return r.returncode
+
+    host_display = hostname_from_ssh_target(target)
+    base_url = f"http://{host_display}:{port}"
+    print(f"Warte auf Healthcheck unter {base_url}/api/health …")
+    if wait_for_health(base_url, timeout_s=90.0):
+        print(f"✓ EdgeEver läuft und antwortet unter {base_url}")
+    else:
+        print(f"! Healthcheck unter {base_url}/api/health hat nach 90 s noch nicht geantwortet.")
+        print(f"  Prüfe auf dem Node: cd {remote_dir} && docker compose logs --tail=40")
+
+    if created_env:
+        print("\nLogin-Passwort (nur bei Erstinstallation angezeigt — bitte sicher speichern):")
+        print(f"  {password}")
+
+    _prompt_mcp_and_write_config(
+        base_url=base_url,
+        notebook=notebook,
+        token=token,
+        non_interactive=yes,
+        dry_run=False,
+    )
+    return 0
+
+
+def _run_local_install(
+    *,
+    port: int,
+    mem_limit: str,
+    version: str,
+    dry_run: bool,
+    yes: bool,
+    notebook: str,
+    token: str,
+    hosts: Dict[str, str],
+) -> int:
+    warning = macos_docker_warning(hosts=hosts)
+    if warning:
+        print(f"\n⚠  {warning}\n")
+
+    target_dir = COMPOSE_SOURCE.parent
+    env_path = target_dir / ".env"
+    password = secrets.token_urlsafe(24)
+    env_text = render_env(
+        password=password,
+        bind="127.0.0.1",
+        port=port,
+        mem_limit=mem_limit,
+        version=version,
+    )
+    base_url = f"http://127.0.0.1:{port}"
+
+    if dry_run:
+        print("== EdgeEver lokaler Dry-Run ==")
+        print(f"+ (dry-run) erstelle {env_path} (0600, mem_limit={mem_limit}, bind=127.0.0.1, port={port}) falls fehlend")
+        print(f"+ (dry-run) docker compose -f {COMPOSE_SOURCE} up -d")
+        _prompt_mcp_and_write_config(
+            base_url=base_url,
+            notebook=notebook,
+            token=token,
+            non_interactive=yes,
+            dry_run=True,
+        )
+        return 0
+
+    probe = probe_local()
+    _print_probe("local", probe)
+    if not probe.has_docker or not probe.has_compose:
+        print("✗ Docker & Docker Compose v2 werden für den lokalen Betrieb benötigt.", file=sys.stderr)
+        return 1
+    if not probe.daemon_running:
+        print("✗ Der Docker-Dienst läuft nicht. Starte Docker (oder wähle einen Linux-Node).", file=sys.stderr)
+        return 1
+
+    created_env = not env_path.exists()
+    if created_env:
+        env_path.write_text(env_text, encoding="utf-8")
+        os.chmod(env_path, 0o600)
+        print(f"✓ Neue {env_path} erstellt (mem_limit={mem_limit}).")
+    else:
+        print(f"✓ Bestehende {env_path} bleibt unverändert.")
+
+    r = subprocess.run(["docker", "compose", "-f", str(COMPOSE_SOURCE), "up", "-d"])
+    if r.returncode != 0:
+        return r.returncode
+
+    print(f"Warte auf Healthcheck unter {base_url}/api/health …")
+    if wait_for_health(base_url, timeout_s=90.0):
+        print(f"✓ EdgeEver läuft unter {base_url}")
+    else:
+        print(f"! Healthcheck antwortet noch nicht. Logs: docker compose -f {COMPOSE_SOURCE} logs --tail=40")
+
+    if created_env:
+        print("\nLogin-Passwort (nur bei Erstinstallation angezeigt — bitte sicher speichern):")
+        print(f"  {password}")
+
+    _prompt_mcp_and_write_config(
+        base_url=base_url,
+        notebook=notebook,
+        token=token,
+        non_interactive=yes,
+        dry_run=False,
+    )
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Guided installer for the optional external EdgeEver workspace."
+    )
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--device", help="Device alias from ~/.fluxibri/hosts.json (e.g. fluxibri-server, pi)")
+    target.add_argument("--local", action="store_true", help="Run EdgeEver locally with Docker Compose")
+    parser.add_argument("--host", help="Explicit SSH target (user@host), overrides ~/.fluxibri/hosts.json")
+    parser.add_argument("--key", default="", help="Optional SSH private key path")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--memory-limit", default=DEFAULT_MEM_LIMIT, help="Container RAM cap, e.g. 512m or 1g")
+    parser.add_argument("--version", default=DEFAULT_VERSION, help="Pinned GHCR image tag")
+    parser.add_argument("--notebook", default=DEFAULT_NOTEBOOK)
+    parser.add_argument("--token", default="", help="Notebook-scoped EdgeEver MCP token")
+    parser.add_argument("--url", default="", help="Server URL for --configure-only")
+    parser.add_argument("--configure-only", action="store_true", help="Only write ~/.fluxibri/edgeever.json")
+    parser.add_argument("--install-docker", action="store_true", help="Install Docker + Compose v2 on remote Linux host if missing")
+    parser.add_argument("--dry-run", action="store_true", help="Print actions without changing anything")
+    parser.add_argument("--yes", action="store_true", help="Non-interactive mode")
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        port = validate_port(args.port)
+        mem_limit = validate_mem_limit(args.memory_limit)
+        version = validate_version(args.version)
+    except ValueError as error:
+        print(f"✗ {error}", file=sys.stderr)
+        return 2
+
+    if args.configure_only:
+        existing = read_existing_config()
+        url = str(args.url or existing.get("url") or f"http://127.0.0.1:{port}").strip()
+        _prompt_mcp_and_write_config(
+            base_url=url,
+            notebook=args.notebook,
+            token=args.token,
+            non_interactive=args.yes,
+            dry_run=args.dry_run,
+        )
+        return 0
+
+    hosts = load_hosts()
+    device = str(args.device or "").strip()
+    use_local = bool(args.local)
+
+    if not device and not use_local and not args.host:
+        warning = macos_docker_warning(hosts=hosts)
+        if warning:
+            print(warning)
+        if not args.yes and sys.stdin.isatty():
+            kind, picked = _choose_target_interactively(hosts)
+            use_local = kind == "local"
+            device = picked
+        else:
+            rec = recommend_device(hosts)
+            if rec:
+                device = rec
+            else:
+                use_local = True
+
+    if use_local:
+        return _run_local_install(
+            port=port,
+            mem_limit=mem_limit,
+            version=version,
+            dry_run=args.dry_run,
+            yes=args.yes,
+            notebook=args.notebook,
+            token=args.token,
+            hosts=hosts,
+        )
+
+    ssh_target = str(args.host or hosts.get(device) or "").strip()
+    if not ssh_target:
+        print(
+            f"✗ Kein SSH-Ziel für '{device}' gefunden. "
+            "Nutze --host user@host oder trage es in ~/.fluxibri/hosts.json ein.",
+            file=sys.stderr,
+        )
+        return 2
+    label = device or hostname_from_ssh_target(ssh_target)
+    return _run_remote_install(
+        device=label,
+        target=ssh_target,
+        key=args.key,
+        port=port,
+        mem_limit=mem_limit,
+        version=version,
+        install_docker=args.install_docker,
+        dry_run=args.dry_run,
+        yes=args.yes,
+        notebook=args.notebook,
+        token=args.token,
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

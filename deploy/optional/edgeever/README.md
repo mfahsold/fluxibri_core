@@ -10,22 +10,41 @@ MCP (`/mcp`).
 > contacted only over HTTP/MCP (`fluxibri/edgeever_bridge.py`). No EdgeEver
 > source code is copied or linked into `fluxibri_core`.
 
-## 1. Deploy on a low-power LAN host (`pi5` arm64 or `fluxibri-server` amd64)
+## Why Docker uses RAM (and how to keep it near zero)
+
+EdgeEver itself is a **single lightweight Bun + SQLite process** (no Postgres,
+no Redis, no bundled LLM). There is no official standalone server binary, so
+Docker is the standard self-hosting path — the RAM cost depends entirely on
+*where* Docker runs:
+
+| Host | Docker overhead | Recommended? |
+|---|---|---|
+| **macOS + Docker Desktop** | **2–4+ GiB idle** (always-on Linux VM) | No — only for quick tests |
+| **macOS + Colima / OrbStack** | Much lower VM footprint (`~512–1024 MiB` cap) | Okay if you have no Linux node |
+| **Linux node (`fluxibri-server` / `pi`)** | **0 MiB VM overhead** — native container capped at `mem_limit: 512m` | **Yes (recommended)** |
+| **Your Mac when EdgeEver runs on a LAN node** | **0 MiB Docker RAM** (only `WKWebView` while the Workspace window is open) | **Best** |
+
+## 1. Guided one-command install (recommended)
+
+Use the installer routine (mirrors `scripts/install_remote.sh` and reads
+`~/.fluxibri/hosts.json` without ever committing host addresses):
 
 ```sh
-cd deploy/optional/edgeever
-cp .env.example .env 2>/dev/null || cat > .env <<'EOF'
-EDGE_EVER_VERSION=v2.43.0
-EDGE_EVER_BIND=0.0.0.0
-EDGE_EVER_PORT=8787
-EDGE_EVER_AUTH_PASSWORD=replace-with-a-long-random-password
-EOF
-docker compose up -d
-docker compose ps
+# Interactive guide (checks nodes, warns about macOS Docker Desktop VM, walks through setup)
+fluxibri workspace install
+
+# Or directly via Make / script:
+make install-edgeever DEVICE=fluxibri-server DRY=1   # preview every step first
+make install-edgeever DEVICE=fluxibri-server         # deploy onto Linux node
 ```
 
-*(Pin `EDGE_EVER_VERSION` to the release you want to run; the official GHCR
-image supports both `linux/amd64` and `linux/arm64` on kernel `>= 5.6`.)*
+What the installer does automatically:
+- Warns if you try to run locally on macOS and recommends a Linux node from `~/.fluxibri/hosts.json`.
+- Checks Linux kernel `>= 5.6`, free RAM, free disk space, and Docker Compose v2.
+- If Docker is missing on Linux, offers an explicit `--install-docker` option (never installs system packages silently).
+- Generates a strong random `EDGE_EVER_AUTH_PASSWORD` on first install and preserves existing `.env` files on re-runs.
+- Copies `compose.yaml` with `mem_limit: 512m` and bounded log rotation (`10m × 3`).
+- Starts EdgeEver, waits for `/api/health`, and writes `~/.fluxibri/edgeever.json` (`0600`) once you provide your notebook-scoped MCP token.
 
 ## 2. Wire Fluxibri's inference cluster into EdgeEver
 
@@ -43,21 +62,23 @@ endpoint pointing at your local gate:
 3. Save the connection settings on the Fluxibri host with mode `0600`:
 
 ```sh
-cat > ~/.fluxibri/edgeever.json <<'EOF'
-{
-  "url": "http://<edgeever-host>:8787",
-  "token": "<paste-notebook-scoped-mcp-token>",
-  "notebook": "Fluxibri Workspace",
-  "enabled": true
-}
-EOF
-chmod 600 ~/.fluxibri/edgeever.json
+python3 scripts/install_edgeever.py --configure-only --url http://<edgeever-host>:8787
 ```
 
 Alternatively, pass environment variables: `EDGEEVER_URL`, `EDGEEVER_TOKEN`,
 and optionally `EDGEEVER_NOTEBOOK` (default: `Fluxibri Workspace`).
 
-## 4. Collaborative `@fluxibri` comment workflow
+## 4. Manual Docker Compose (advanced)
+
+```sh
+cd deploy/optional/edgeever
+cp .env.example .env
+# Edit .env to set a long random EDGE_EVER_AUTH_PASSWORD (and EDGE_EVER_BIND=0.0.0.0 on LAN hosts)
+docker compose up -d
+docker compose ps
+```
+
+## 5. Collaborative `@fluxibri` comment workflow
 
 EdgeEver does not expose native inline comment threads, so Fluxibri uses a
 revision-safe Markdown marker protocol inside workspace notes:
@@ -66,12 +87,12 @@ revision-safe Markdown marker protocol inside workspace notes:
 - [ ] @fluxibri: shorten day 5 and focus more on the west coast
 ```
 
-Running `process_note_comments()` reads the current note + revision, executes
-the requested update (using `expectedRevision` for optimistic concurrency),
-and marks handled items as `- [x] @fluxibri: ...`. Every edit stays visible in
-EdgeEver's built-in revision history.
+Running `process_note_comments()` (or clicking **Kommentare abarbeiten** in the
+desktop **More → Workspace (EdgeEver)…** window) reads the current note +
+revision, executes the requested update with `expectedRevision`, and marks
+handled items as `- [x] @fluxibri: ...`.
 
-## 5. Regular model selection hygiene
+## 6. Regular model selection hygiene
 
 Use the existing Pareto evaluator to re-check which models deserve the `large`,
 `burst`, and `verifier` roles as new open-weight releases appear:

@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         app config check-exporter up down \
-        install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust
+        install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server install-edgeever nodes fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -92,6 +92,15 @@ install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server
 	bash scripts/install_remote.sh --device "$(@:install-%=%)" $(if $(HOST),--host "$(HOST)") \
 	  $(if $(KEY),--key "$(KEY)") $(if $(filter 1,$(DRY)),--dry-run) $(if $(filter 1,$(DIRTY)),--allow-dirty) \
 	  $(if $(filter 1,$(RESTART)),--restart)
+
+install-edgeever: ## Guided EdgeEver workspace installer (DEVICE=..., HOST=..., DRY=1, INSTALL_DOCKER=1, LOCAL=1)
+	$(PY) scripts/install_edgeever.py $(if $(DEVICE),--device "$(DEVICE)") $(if $(HOST),--host "$(HOST)") \
+	  $(if $(KEY),--key "$(KEY)") $(if $(MEM),--memory-limit "$(MEM)") \
+	  $(if $(filter 1,$(LOCAL)),--local) $(if $(filter 1,$(DRY)),--dry-run) \
+	  $(if $(filter 1,$(INSTALL_DOCKER)),--install-docker)
+
+nodes: ## Guided node onboarding and rollout menu
+	$(PY) scripts/onboard_node.py
 
 fleet: ## Live hardware & service inventory across all configured nodes
 	$(PY) -m fluxibri.fleet
