@@ -1,0 +1,21 @@
+[Unit]
+Description=Fluxibri generic on-demand worker (%i)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+Environment="FLUXIBRI_WORKER_PROFILE_DIR=%h/.config/fluxibri/workers"
+EnvironmentFile=-%h/.config/fluxibri/workers/%i.env
+ExecStart=/usr/bin/python3 %h/fluxibri_core/scripts/worker_profile.py exec ${FLUXIBRI_WORKER_PROFILE_DIR}/%i.json
+Restart=on-failure
+RestartPreventExitStatus=78 126 127
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

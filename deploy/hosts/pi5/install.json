@@ -6,7 +6,8 @@
   "sudo": true,
   "files": [
     "workers/pi-vision/npu_server.py:/opt/npu-vision/fluxibri_server.py",
-    "workers/on_demand.py:/opt/npu-vision/on_demand.py"
+    "workers/on_demand.py:/opt/npu-vision/on_demand.py",
+    "deploy/hosts/pi5/pi-asr.py:/opt/voice/pi-asr.py"
   ],
   "units": [
     "deploy/hosts/pi5/npu-vision.service:npu-vision.service",
