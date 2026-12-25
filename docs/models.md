@@ -45,6 +45,13 @@ below record the exact host, runtime, pack, and measurements.
 
 ## Context and KV budget (2026-12-16)
 
+> **Active December 25, 2026 context windows:** In the upgraded fleet catalog above,
+> Jetson CUDA (`qwen3.5-4b`, `:8080`) runs **two 16,384-token slots** (`--ctx-size 32768 --parallel 2`, `-fa on`),
+> ThinkPad T14s Hexagon NPU runs **16,384 tokens** on both `:8087` (`qwen3.5-4b`, 3-HTP) and `:8098` (`qwen3.5-9b`, 4-HTP),
+> T14s CPU (`qwen4-35b-a3b` `AD-IQ2-Quality-v3`, `:8089`) and Pi 5 Tarkh v2.4.1 (`:8191`) run **8,192 tokens**,
+> and Mac Unsloth Core MLX (`gemma-4-12B-it-4bit`, `:8090`) runs **8,192 tokens** (`--max-kv-size 8192`).
+> The dated `2026-12-16` analytical table below preserves the original KV-per-token derivation from the mid-December qualification pass.
+
 The effective window of one conversation is the **smallest** of: the model's
 context, the KV memory the host can spare, and the harness's own session
 budget. Today the model setting is the binding limit; the Pi session grows

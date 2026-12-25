@@ -24,6 +24,7 @@ from xml.parsers.expat import ExpatError
 
 REPO = Path(__file__).resolve().parents[1]
 APP = REPO / "app"
+ICON = APP / "Assets" / "AppIcon.icns"
 BUILD = REPO / "build"
 CACHE = BUILD / "menu.noindex"
 TARGET = CACHE / "Fluxibri Dev.app"
@@ -39,12 +40,14 @@ AUDIO_EXPORTS = ("microphone_allowed", "audio_create", "audio_stop", "audio_rele
 def check():
     for source in ("Cargo.toml", "Cargo.lock", "VoiceAudio.swift", "PhotoCapture.swift", "Info.plist"):
         assert (APP / source).is_file()
+    assert ICON.is_file()
     text = (APP / "src" / "main.rs").read_text(encoding="utf-8")
     assert '"session.ask"' in text
     assert "session::workspace_status" in text
     with (APP / "Info.plist").open("rb") as handle:
         plist = plistlib.load(handle)
     assert plist["CFBundleExecutable"] == "Fluxibri"
+    assert plist["CFBundleIconFile"] == "AppIcon"
     assert plist["LSUIElement"] is True
     assert plist["NSMicrophoneUsageDescription"]
     assert plist["NSCameraUsageDescription"]
@@ -163,6 +166,7 @@ def compile_bundle(target, development):
     # macOS requires a positive first component in the build version.
     info["CFBundleVersion"] = f"{major + 1}.{minor}.{patch}"
     (target / "Contents" / "Info.plist").write_bytes(plistlib.dumps(info))
+    shutil.copy2(ICON, resources / "AppIcon.icns")
 
     (resources / "config.json").write_text(json.dumps({
         "sessionSocket": str(default_socket()),

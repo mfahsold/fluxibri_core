@@ -8,12 +8,17 @@ repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
 edit_uri: edit/main/docs/
 docs_dir: docs
-copyright: MIT · Fluxibri
+copyright: MIT License · Fluxibri — Solar-Powered Local AI
 
 theme:
   name: material
   custom_dir: docs_overrides
   language: en
+  logo: assets/logo.svg
+  favicon: assets/favicon.png
+  font:
+    text: Plus Jakarta Sans
+    code: JetBrains Mono
   features:
     - navigation.sections
     - navigation.tabs
@@ -30,27 +35,30 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: teal
-      accent: amber
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: teal
-      accent: amber
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Switch to light mode
 
+extra_css:
+  - assets/stylesheets/fluxibri.css
+
 nav:
   - Overview & Key Facts:
       - Start here (Overview & Tech Split): index.md
+      - Vision & product thesis: vision.md
       - Features & capabilities: features.md
       - Household guide: guide.md
       - Everyday examples: user-journey.md
       - Essay — Solar-Aware Local AI: blog/solar-aware-local-ai.md
-      - Vision & boundaries: vision.md
   - Workflows & Studio:
       - Media pipelines (images, pixel-art & 3D): pixelart-pipeline.md
       - PxlTshirt print workflow & feedback: pxltshirt-integration.md

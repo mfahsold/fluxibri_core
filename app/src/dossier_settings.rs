@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, ControlRow, GAP, INSET, button, description, label, rect, show_window, string,
-    workspace_window,
+    CONTROL_HEIGHT, ControlRow, GAP, INSET, button, description, inset_surface, label, rect,
+    show_window, string, workspace_window,
 };
 use crate::{Incoming, post, session};
 
@@ -125,12 +125,16 @@ impl Window {
         let status_label = label("Active profile", 13.0, true, mtm);
         status_label.setFrame(rect(INSET, 314.0, width, 18.0));
         root.addSubview(&status_label);
-        let (output, report) = report_box(rect(INSET, 336.0, width, 88.0), mtm);
+        let status_card = inset_surface(mtm);
+        status_card.setFrame(rect(INSET, 336.0, width, 88.0));
+        root.addSubview(&status_card);
+        let (output, report) = report_box(rect(INSET + 6.0, 340.0, width - 12.0, 80.0), mtm);
         description(&report, "Active dossier profile");
         root.addSubview(&output);
 
         let reset = button("Reset defaults", None, RESET, target, mtm);
         let save = button("Save", None, SAVE, target, mtm);
+        save.setBezelColor(Some(&NSColor::controlAccentColor()));
         let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
         actions.leading(&reset);
         actions.trailing(&save);

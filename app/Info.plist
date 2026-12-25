@@ -7,6 +7,7 @@
     <key>CFBundleIdentifier</key><string>org.fluxibri.ask</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>Fluxibri</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Fluxibri uses the microphone when you start a voice conversation.</string>

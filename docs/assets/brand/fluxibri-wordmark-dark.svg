@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 104" width="540" height="104" role="img" aria-label="Fluxibri — Solar-Powered Local AI">
+  <defs>
+    <linearGradient id="fwd-bg" x1="10" y1="8" x2="90" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#154652"/>
+      <stop offset="55%" stop-color="#0C2A32"/>
+      <stop offset="100%" stop-color="#07191E"/>
+    </linearGradient>
+    <linearGradient id="fwd-sun" x1="22" y1="74" x2="78" y2="24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="55%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#FEF08A"/>
+    </linearGradient>
+    <linearGradient id="fwd-wing" x1="16" y1="24" x2="70" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="50%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <linearGradient id="fwd-amber" x1="26" y1="20" x2="58" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="55%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <linearGradient id="fwd-accent" x1="118" y1="0" x2="340" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem squircle (88x88 at x=8, y=8) -->
+  <g transform="translate(8, 8) scale(1.375)">
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#fwd-bg)" stroke="#5EEAD4" stroke-opacity="0.42" stroke-width="1.4"/>
+    <path d="M 16.5 43.5 A 18.5 18.5 0 1 1 48.5 34.5" fill="none" stroke="url(#fwd-sun)" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M 52 15.5 L 53.3 18.7 L 56.5 20 L 53.3 21.3 L 52 24.5 L 50.7 21.3 L 47.5 20 L 50.7 18.7 Z" fill="#FEF08A"/>
+    <path d="M 21 12.5 C 28.5 14 33.8 19.2 35.2 26.2 L 26.5 26.8 C 23.2 21.5 21.4 17.2 21 12.5 Z" fill="url(#fwd-amber)"/>
+    <path d="M 10.5 17.5 C 19.5 17.2 28.5 21.4 34.8 28.6 L 25.4 34.4 C 18.2 30.2 13.2 24.4 10.5 17.5 Z" fill="url(#fwd-wing)"/>
+    <path d="M 34.5 22.8 C 38.2 22.6 41.4 24.8 42.3 28.2 C 42.9 30.8 41.7 34.2 38.6 37.8 L 30.5 46.8 L 27.6 41.2 C 28.8 35.2 30.8 27.4 34.5 22.8 Z" fill="#14B8A6"/>
+    <path d="M 27.8 40.8 L 17.5 50.5 L 24.8 49.4 L 22.6 53.5 L 31.2 46.2 Z" fill="#2DD4BF"/>
+    <path d="M 41.6 25.8 L 50.2 21.8 L 42.1 28.3 Z" fill="#FEF08A"/>
+    <circle cx="38.2" cy="26.5" r="1.35" fill="#07181D"/>
+    <circle cx="38.6" cy="26.1" r="0.5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Wordmark & Tagline (Dark mode: crisp ice-white + luminous teal + solar gold) -->
+  <text x="118" y="56" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="800" letter-spacing="-1.1" fill="#F1F8FA">Flux<tspan fill="#5EEAD4">ibri</tspan></text>
+  <circle cx="282" cy="26" r="4.2" fill="#FBBF24"/>
+  <rect x="120" y="67" width="44" height="3" rx="1.5" fill="url(#fwd-accent)"/>
+  <text x="174" y="72" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.8" fill="#FDE68A">SOLAR-POWERED LOCAL AI</text>
+  <text x="120" y="91" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="500" fill="#9CB6BF">Private household fleet · Native MLX, CUDA &amp; NPU · Verified in Lean 4</text>
+</svg>

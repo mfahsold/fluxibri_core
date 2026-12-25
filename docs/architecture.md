@@ -524,7 +524,7 @@ uses the configured audio worker URLs after Powergate grants the session.
 | `18087` | T14s loopback | on-demand Hexagon NPU backend behind the `:8087` proxy |
 | `18089` | T14s loopback | on-demand Qwen4 CPU backend behind the `:8089` proxy |
 | `18096` | T14s loopback | on-demand Dust backend behind the `:8096` proxy |
-| `18098` | T14s loopback | on-demand Qwen3-8B multi-session NPU backend behind the `:8098` proxy |
+| `18098` | T14s loopback | on-demand Qwen 3.5 9B 4-HTP multi-session NPU backend behind the `:8098` proxy |
 | `18185` | Pi 5 loopback | on-demand Phonon TTS backend behind the `:8185` proxy |
 | `18186` | Pi 5 loopback | on-demand sanoTTS backend behind the `:8186` proxy |
 | `8789` | workstation loopback (optional) | Tachyon place lookup for local 3D maps |
@@ -542,10 +542,11 @@ the only admission and routing authority; on-demand channels are marked
 `on_demand: true` so fleet/doctor probes do not wake them. Pi Vosk ASR
 (`:8086`) is the documented exception: it stays resident because the big
 model takes ~76 s to load from SD, longer than the voice fallback deadline
-(2026-12-23). On the T14s the
-optional `:8098` lane runs Qwen3-8B across three virtual Hexagon sessions
-(layer split) with `--no-host`, because one session's 32-bit FastRPC IOVA
-window does not fit an 8B pack; LFM3 remains the always-available fast lane.
+(2026-12-23). On the T14s,
+`:8087` runs Qwen 3.5 4B across three virtual Hexagon HTP v73 sessions (`-ts 3,3,2`)
+and `:8098` runs Qwen 3.5 9B across four virtual Hexagon sessions (`-ts 3,3,3,2`,
+layer split) with `--no-host`, because a single session's 32-bit FastRPC IOVA
+window cannot fit multi-gigabyte packs on its own.
 
 The workstation's `:8091` Powergate is the sole decision authority, and `:8090`
 is owned by the workstation's unified Unsloth Core MLX server (retiring the

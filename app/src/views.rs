@@ -41,6 +41,103 @@ pub fn rect(x: f64, y: f64, w: f64, h: f64) -> NSRect {
     NSRect::new(NSPoint::new(x, y), NSSize::new(w, h))
 }
 
+pub fn load_app_icon() -> Option<Retained<NSImage>> {
+    let bundled = std::env::current_exe()
+        .ok()
+        .and_then(|exe| Some(exe.parent()?.parent()?.join("Resources/AppIcon.icns")))
+        .filter(|p| p.is_file());
+    let fallback = Path::new(env!("CARGO_MANIFEST_DIR")).join("Assets/AppIcon.icns");
+    let icon_path = bundled.or_else(|| fallback.is_file().then_some(fallback))?;
+    let path_str = icon_path.to_str()?;
+    NSImage::initWithContentsOfFile(NSImage::alloc(), &string(path_str))
+}
+
+pub fn menu_bar_icon(voice_active: bool) -> Retained<NSImage> {
+    use objc2::ClassType;
+    use objc2::runtime::Bool;
+
+    let handler = RcBlock::new(move |_: NSRect| -> Bool {
+        let pt = |x: f64, y: f64| NSPoint::new(x, y);
+
+        // Secondary wing feather (two-tone template alpha depth)
+        NSColor::blackColor().colorWithAlphaComponent(0.62).setFill();
+        let lower_wing = NSBezierPath::bezierPath();
+        lower_wing.moveToPoint(pt(7.8, 8.9));
+        lower_wing.lineToPoint(pt(2.1, 12.1));
+        lower_wing.lineToPoint(pt(5.0, 12.4));
+        lower_wing.lineToPoint(pt(9.0, 10.0));
+        lower_wing.closePath();
+        lower_wing.fill();
+
+        // Primary swept wing
+        NSColor::blackColor().setFill();
+        let upper_wing = NSBezierPath::bezierPath();
+        upper_wing.moveToPoint(pt(8.3, 9.5));
+        upper_wing.lineToPoint(pt(1.7, 15.9));
+        upper_wing.lineToPoint(pt(5.3, 15.5));
+        upper_wing.lineToPoint(pt(9.8, 11.3));
+        upper_wing.closePath();
+        upper_wing.fill();
+
+        // Hummingbird head, arched chest, and forked tail
+        let body = NSBezierPath::bezierPath();
+        body.moveToPoint(pt(9.7, 11.3));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(12.3, 11.8), pt(10.7, 12.3), pt(11.7, 12.3));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(11.6, 9.2), pt(12.6, 11.0), pt(12.2, 9.9));
+        body.curveToPoint_controlPoint1_controlPoint2(pt(8.8, 5.7), pt(10.9, 7.7), pt(9.9, 6.5));
+        body.lineToPoint(pt(4.1, 2.1));
+        body.lineToPoint(pt(6.3, 5.0));
+        body.lineToPoint(pt(3.2, 4.2));
+        body.lineToPoint(pt(7.6, 8.3));
+        body.closePath();
+        body.fill();
+
+        // Precision needle beak
+        let beak = NSBezierPath::bezierPath();
+        beak.moveToPoint(pt(12.0, 11.6));
+        beak.lineToPoint(pt(16.2, 13.2));
+        beak.lineToPoint(pt(12.0, 10.5));
+        beak.closePath();
+        beak.fill();
+
+        if voice_active {
+            NSColor::blackColor().colorWithAlphaComponent(0.85).setStroke();
+            for radius in [2.2_f64, 3.8_f64] {
+                let wave = NSBezierPath::bezierPath();
+                wave.setLineWidth(1.1);
+                wave.setLineCapStyle(NSLineCapStyle::Round);
+                wave.appendBezierPathWithArcWithCenter_radius_startAngle_endAngle(
+                    pt(13.2, 12.1),
+                    radius,
+                    -32.0,
+                    58.0,
+                );
+                wave.stroke();
+            }
+        } else {
+            // Solar spark + subtle halo ring
+            let spark = NSBezierPath::bezierPathWithOvalInRect(rect(13.9, 14.3, 2.1, 2.1));
+            spark.fill();
+            NSColor::blackColor().colorWithAlphaComponent(0.42).setStroke();
+            let halo = NSBezierPath::bezierPathWithOvalInRect(rect(12.9, 13.3, 4.1, 4.1));
+            halo.setLineWidth(0.8);
+            halo.stroke();
+        }
+        Bool::YES
+    });
+
+    let image: Retained<NSImage> = unsafe {
+        msg_send![
+            NSImage::class(),
+            imageWithSize: NSSize::new(18.0, 18.0),
+            flipped: false,
+            drawingHandler: &*handler
+        ]
+    };
+    image.setTemplate(true);
+    image
+}
+
 pub fn workspace_window(
     title: &str,
     width: f64,
@@ -550,7 +647,10 @@ impl ActivityCard {
     pub fn new(mtm: MainThreadMarker) -> Self {
         let surface = inset_surface(mtm);
         surface.setContentViewMargins(NSSize::new(0.0, 0.0));
-        surface.setCornerRadius(11.0);
+        surface.setCornerRadius(12.0);
+        surface.setBorderWidth(1.0);
+        surface.setBorderColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.34));
+        surface.setFillColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.06));
         surface.setHidden(true);
         description(&surface, "Active request progress");
 
@@ -1579,22 +1679,21 @@ impl Timeline {
         let y = self.bottom;
         let card = NSBox::new(mtm);
         card.setBoxType(NSBoxType::Custom);
-        if is_draft {
-            card.setBorderWidth(0.5);
-            card.setBorderColor(&NSColor::controlAccentColor().colorWithAlphaComponent(0.35));
-        } else {
-            card.setBorderWidth(0.0);
-        }
         card.setContentViewMargins(NSSize::new(0.0, 0.0));
-        card.setCornerRadius(13.0);
-        let color = if user {
-            NSColor::systemTealColor().colorWithAlphaComponent(0.16)
+        card.setCornerRadius(14.0);
+        if user {
+            card.setBorderWidth(0.75);
+            card.setBorderColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.32));
+            card.setFillColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.14));
         } else if is_draft {
-            NSColor::controlAccentColor().colorWithAlphaComponent(0.05)
+            card.setBorderWidth(1.0);
+            card.setBorderColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.45));
+            card.setFillColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.06));
         } else {
-            NSColor::labelColor().colorWithAlphaComponent(0.045)
-        };
-        card.setFillColor(&color);
+            card.setBorderWidth(0.75);
+            card.setBorderColor(&NSColor::separatorColor());
+            card.setFillColor(&NSColor::controlBackgroundColor());
+        }
 
         let canvas = Canvas::new(rect(0.0, 0.0, width, 1.0), mtm);
         card.setContentView(Some(&canvas));

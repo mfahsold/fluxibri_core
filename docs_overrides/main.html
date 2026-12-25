@@ -2,15 +2,16 @@
 
 {% block extrahead %}
   {{ super() }}
+  <link rel="icon" type="image/svg+xml" href="{{ 'assets/favicon.svg' | url }}">
   {% if page.canonical_url %}
     {% set title = (page.meta.title or page.title) | striptags %}
     {% if not page.is_homepage %}
-      {% set title = title ~ " - " ~ config.site_name %}
+      {% set title = title ~ " — " ~ config.site_name %}
     {% endif %}
     {% set description = page.meta.description or config.site_description %}
     {% set image_path = page.meta.social_image or "assets/social-card.png" %}
     {% set image_url = config.site_url ~ image_path %}
-    {% set image_alt = page.meta.social_image_alt or "Fluxibri — solar-aware AI on your own hardware. A solar panel connects to three local devices." %}
+    {% set image_alt = page.meta.social_image_alt or "Fluxibri — Solar-Powered Local AI across Apple Silicon, Jetson CUDA, Snapdragon Hexagon NPU, and Raspberry Pi, governed by Rust Powergate and verified in Lean 4." %}
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ config.site_name | e }}">
     <meta property="og:title" content="{{ title | e }}">

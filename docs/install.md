@@ -251,7 +251,7 @@ Add these workers after the workstation is ready.
 |---|---|---|---|
 | Apple Silicon Mac | MLX text and vision on `:8090`; Powergate on `:8091` | launchd | `bash install.sh` |
 | NVIDIA Jetson | llama.cpp CUDA on `:8080` | systemd | `make install-jetson` |
-| Snapdragon ThinkPad T14s | Hexagon NPU on `:8087` (LFM3) and `:8098` (on-demand Qwen3-8B); on-demand CPU on `:8089` | user systemd | `make install-t14s` |
+| Snapdragon ThinkPad T14s | Hexagon NPU on `:8087` (Qwen 3.5 4B 3-HTP) and `:8098` (on-demand Qwen 3.5 9B 4-HTP); on-demand 35B MoE CPU on `:8089` | user systemd | `make install-t14s` |
 | Raspberry Pi 5 | NPU vision on `:8082`, speech recognition on `:8086` and speech synthesis on `:8186` | systemd | `make install-pi` for vision |
 
 `scripts/install_remote.sh` ships the committed tree over ssh, unpacks it to
@@ -316,7 +316,7 @@ make install-jetson RESTART=1
 fluxibri fleet
 ```
 
-`llama.service` checks that the weight file (`/opt/fluxibri/models/gemma4-e2b.gguf`)
+`llama.service` checks that the weight file (`/opt/fluxibri/models/qwen3.5-4b.gguf`)
 exists and that CUDA is visible (`--list-devices`) in `ExecStartPre` before
 binding `:8080`. A missing weight or GPU init failure therefore fails cleanly
 instead of falling back silently to CPU.

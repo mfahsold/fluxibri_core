@@ -459,8 +459,11 @@ struct App {
     root: Retained<Canvas>,
     width: f64,
     height: f64,
+    energy_bar: Retained<NSBox>,
+    energy_dot: Retained<NSBox>,
     energy: Retained<NSTextField>,
     energy_values: Retained<NSTextField>,
+    menu_voice_active: std::cell::Cell<bool>,
     navigation: Retained<NSSegmentedControl>,
     new_chat: Retained<NSButton>,
     voice_card: Retained<NSView>,
@@ -537,6 +540,9 @@ impl App {
     fn new(target: &Delegate, mtm: MainThreadMarker, height: f64) -> Self {
         let native = NSApplication::sharedApplication(mtm);
         native.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
+        if let Some(icon) = views::load_app_icon() {
+            unsafe { native.setApplicationIconImage(Some(&icon)) };
+        }
         let menu = NSMenu::new(mtm);
         let edit = NSMenu::new(mtm);
         edit.setTitle(&string("Edit"));
@@ -594,12 +600,28 @@ impl App {
         window.setDelegate(Some(ProtocolObject::from_ref(target)));
         let status_item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.0);
         if let Some(menu_button) = status_item.button(mtm) {
-            menu_button.setTitle(&string("☀ Fluxibri"));
+            let icon = views::menu_bar_icon(false);
+            menu_button.setImage(Some(&icon));
+            menu_button.setImagePosition(NSCellImagePosition::ImageLeading);
+            menu_button.setTitle(&string("Fluxibri"));
+            views::description(&menu_button, "Fluxibri");
             unsafe {
                 menu_button.setTarget(Some(target.as_ref()));
                 menu_button.setAction(Some(sel!(toggle:)));
             }
         }
+        let energy_bar = views::inset_surface(mtm);
+        energy_bar.setContentViewMargins(objc2_foundation::NSSize::new(0.0, 0.0));
+        energy_bar.setCornerRadius(8.0);
+        root.addSubview(&energy_bar);
+        let energy_dot = NSBox::new(mtm);
+        energy_dot.setBoxType(NSBoxType::Custom);
+        energy_dot.setTitlePosition(NSTitlePosition::NoTitle);
+        energy_dot.setContentViewMargins(objc2_foundation::NSSize::new(0.0, 0.0));
+        energy_dot.setBorderWidth(0.0);
+        energy_dot.setCornerRadius(4.0);
+        energy_dot.setFillColor(&NSColor::tertiaryLabelColor());
+        root.addSubview(&energy_dot);
         let energy = label("Checking Fluxibri…", 12.0, true, mtm);
         energy.setAlignment(NSTextAlignment::Left);
         root.addSubview(&energy);
@@ -845,8 +867,11 @@ impl App {
             root,
             width: WIDTH,
             height,
+            energy_bar,
+            energy_dot,
             energy,
             energy_values,
+            menu_voice_active: std::cell::Cell::new(false),
             navigation,
             new_chat,
             voice_card,
@@ -1611,14 +1636,13 @@ impl App {
             action_width,
             CONTROL_HEIGHT,
         ));
-        if let Some(button) = self.status_item.button(self.mtm) {
-            let title = if active {
-                "🎙 Fluxibri"
-            } else {
-                "☀ Fluxibri"
-            };
-            if button.title().to_string() != title {
-                button.setTitle(&string(title));
+        if self.menu_voice_active.get() != active {
+            self.menu_voice_active.set(active);
+            if let Some(button) = self.status_item.button(self.mtm) {
+                let icon = views::menu_bar_icon(active);
+                button.setImage(Some(&icon));
+                button.setImagePosition(NSCellImagePosition::ImageLeading);
+                button.setTitle(&string("Fluxibri"));
             }
         }
     }
@@ -1818,31 +1842,76 @@ impl App {
 
     fn relayout_energy(&self, title: &str, values: &str) {
         let content = self.content_width();
+        self.energy_bar.setFrame(rect(INSET, 5.0, content, 24.0));
+        self.energy_dot.setFrame(rect(INSET + 9.0, 13.0, 8.0, 8.0));
+        let inner_left = INSET + 23.0;
+        let inner_right = self.width - INSET - 9.0;
+        let inner_span = (inner_right - inner_left).max(0.0);
         let detail = !values.is_empty();
         let values_width = if detail {
-            (self.energy_values.fittingSize().width.ceil() + GAP).min(content)
+            (self.energy_values.fittingSize().width.ceil() + GAP).min(inner_span)
         } else {
             0.0
         };
         let title_width = if detail {
-            (content - values_width - GAP).max(0.0)
+            (inner_span - values_width - GAP).max(0.0)
         } else {
-            content
+            inner_span
         };
         let _ = title;
-        self.energy.setFrame(rect(INSET, 9.0, title_width, 18.0));
+        self.energy.setFrame(rect(inner_left, 8.0, title_width, 18.0));
         self.energy_values.setFrame(rect(
-            self.width - INSET - values_width,
-            10.0,
+            inner_right - values_width,
+            8.5,
             values_width,
             17.0,
         ));
+    }
+
+    fn apply_energy_theme(&self, title: &str) {
+        let (dot, fill, border) = if title.starts_with("Power available")
+            || title.starts_with("Solar available")
+        {
+            (
+                NSColor::systemGreenColor(),
+                NSColor::systemTealColor().colorWithAlphaComponent(0.09),
+                NSColor::systemTealColor().colorWithAlphaComponent(0.28),
+            )
+        } else if title.starts_with("Waiting") {
+            (
+                NSColor::systemOrangeColor(),
+                NSColor::systemOrangeColor().colorWithAlphaComponent(0.09),
+                NSColor::systemOrangeColor().colorWithAlphaComponent(0.28),
+            )
+        } else if title == "Development mode" {
+            (
+                NSColor::systemTealColor(),
+                NSColor::controlBackgroundColor(),
+                NSColor::separatorColor(),
+            )
+        } else if title.contains("unavailable") {
+            (
+                NSColor::systemRedColor(),
+                NSColor::systemRedColor().colorWithAlphaComponent(0.07),
+                NSColor::systemRedColor().colorWithAlphaComponent(0.25),
+            )
+        } else {
+            (
+                NSColor::tertiaryLabelColor(),
+                NSColor::controlBackgroundColor(),
+                NSColor::separatorColor(),
+            )
+        };
+        self.energy_dot.setFillColor(&dot);
+        self.energy_bar.setFillColor(&fill);
+        self.energy_bar.setBorderColor(&border);
     }
 
     fn set_energy(&self, title: &str, values: &str, reason: Option<&str>) {
         let detail = !values.is_empty();
         self.energy.setStringValue(&string(title));
         self.energy_values.setStringValue(&string(values));
+        self.apply_energy_theme(title);
         self.relayout_energy(title, values);
         self.energy_values.setHidden(!detail);
         let tooltip = [Some(title), detail.then_some(values), reason]
@@ -1851,6 +1920,7 @@ impl App {
             .collect::<Vec<_>>()
             .join("\n");
         let tooltip = string(&tooltip);
+        self.energy_bar.setToolTip(Some(&tooltip));
         self.energy.setToolTip(Some(&tooltip));
         self.energy_values.setToolTip(Some(&tooltip));
     }

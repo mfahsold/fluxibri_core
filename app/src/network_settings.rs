@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, ControlRow, GAP, INSET, button, description, label, rect, show_window, string,
-    workspace_window,
+    CONTROL_HEIGHT, ControlRow, GAP, INSET, button, description, inset_surface, label, rect,
+    show_window, string, workspace_window,
 };
 use crate::{Incoming, post, session};
 
@@ -39,21 +39,24 @@ impl Window {
         }
         let root = crate::views::Canvas::new(rect(0.0, 0.0, WIDTH, HEIGHT), mtm);
         let width = WIDTH - 2.0 * INSET;
+        let mode_card = inset_surface(mtm);
+        mode_card.setFrame(rect(INSET, 10.0, width, 36.0));
+        root.addSubview(&mode_card);
         let mode_label = label("Connection", 13.0, true, mtm);
-        mode_label.setFrame(rect(INSET, 20.0, 120.0, 18.0));
+        mode_label.setFrame(rect(INSET + 10.0, 19.0, 120.0, 18.0));
         root.addSubview(&mode_label);
         let mode = NSPopUpButton::new(mtm);
-        mode.setFrame(rect(WIDTH - INSET - 152.0, 14.0, 152.0, CONTROL_HEIGHT));
+        mode.setFrame(rect(WIDTH - INSET - 160.0, 14.0, 152.0, CONTROL_HEIGHT));
         mode.addItemWithTitle(&string("LAN"));
         mode.addItemWithTitle(&string("Tailscale"));
         description(&mode, "Connection");
         root.addSubview(&mode);
         let hosts = label("Tailscale worker addresses", 13.0, true, mtm);
-        hosts.setFrame(rect(INSET, 55.0, width, 18.0));
+        hosts.setFrame(rect(INSET, 56.0, width, 18.0));
         root.addSubview(&hosts);
         let format = label("One LAN host = Tailscale IP per line.", 12.0, false, mtm);
         format.setTextColor(Some(&NSColor::secondaryLabelColor()));
-        format.setFrame(rect(INSET, 75.0, width, 17.0));
+        format.setFrame(rect(INSET, 76.0, width, 17.0));
         root.addSubview(&format);
 
         let (input, editor) = text_box(rect(INSET, 100.0, width, 105.0), true, mtm);
@@ -61,15 +64,19 @@ impl Window {
         root.addSubview(&input);
 
         let status_label = label("Connection status", 13.0, true, mtm);
-        status_label.setFrame(rect(INSET, 219.0, width, 18.0));
+        status_label.setFrame(rect(INSET, 217.0, width, 18.0));
         root.addSubview(&status_label);
-        let (output, report) = text_box(rect(INSET, 243.0, width, 70.0), false, mtm);
+        let status_card = inset_surface(mtm);
+        status_card.setFrame(rect(INSET, 240.0, width, 74.0));
+        root.addSubview(&status_card);
+        let (output, report) = text_box(rect(INSET + 6.0, 244.0, width - 12.0, 66.0), false, mtm);
         description(&report, "Connection status");
         root.addSubview(&output);
 
         let check = button("Check connection", None, CHECK, target, mtm);
         let save = button("Save", None, SAVE, target, mtm);
         let apply = button("Save and apply", None, APPLY, target, mtm);
+        apply.setBezelColor(Some(&NSColor::controlAccentColor()));
         let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
         actions.leading(&check);
         actions.trailing(&apply);

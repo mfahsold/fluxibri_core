@@ -1,190 +1,113 @@
 ---
-title: "Vision"
-description: "Fluxibri's direction for solar-powered inference across a swarm of heterogeneous local workers."
+title: "Vision & Product Thesis"
+description: "Why Fluxibri makes household solar energy and mixed local silicon first-class inputs to AI — our product thesis, seven design principles, and deliberate boundaries."
 updated: 2026-12-25
 ---
 
-# Vision
+# Vision & Product Thesis
 
-Fluxibri makes changing energy and hardware availability part of a local
-inference request. A client submits a task. Powergate uses the measured
-energy budget, the required capability and model tier, and live worker
-capacity to decide whether and where it runs. The client can keep the same
-interface as the model or device changes.
+> **In one sentence:** Fluxibri turns a home's uneven solar power and mixed personal computers into **one private, honest, formally verified AI system** — agile like a hummingbird on low-watt nectar when clouds pass, and unlocking full multimodal studio compute when the roof is bathed in sunlight.
 
-A household solar installation is the reference deployment. Production,
-load, and battery state vary over the day, and the devices have different
-memory, accelerators, and power draws. The same setup supports text and
-vision requests, stages of a voice conversation, and work queued for a later
-solar window.
+Most AI systems are built around two data-center illusions: **infinite electricity** and **identical server racks**. Neither holds inside a real home or independent studio:
+
+1. **Energy rises and falls across the day.** Rooftop photovoltaics, household appliances, and battery state of charge shift continuously from morning coffee to midday surplus to overnight reserve.
+2. **Home hardware is naturally heterogeneous.** An Apple Silicon Mac on a desk, a compact NVIDIA Jetson on a shelf, a Snapdragon laptop with an ultra-efficient NPU, and a 5-watt Raspberry Pi 5 in the living room each excel at different tasks and wattages.
+
+Fluxibri makes both realities **first-class inputs to every AI request**. A person or client asks once; **Powergate** (`:8091`) checks the live energy budget, required quality floor, context window, and sleeping/warm silicon across the house to decide *whether* and *where* the work runs right now.
+
+---
 
 ## Product thesis
 
-Fluxibri is a **local, energy-aware inference layer** that turns a household's
-uneven solar power and mixed hardware into one predictable contract. The goal
-is not to hide the machines or run the biggest model; it is to make every
-admitted request explainable, bounded and useful at the moment the house can
-afford it.
+Fluxibri is a **local, energy-aware inference and workflow layer** — not a cloud wrapper and not a cluster orchestrator. The goal is never to hide your hardware or keep the largest possible model pinned in RAM 24/7. The goal is to make every admitted turn **private, explainable, bounded, and genuinely affordable** at the exact moment your house runs it.
 
-- **Energy is a first-class input.** The same prompt can be admitted now,
-  deferred to a sunnier window, or refused because the signal is stale. The
-  reason is visible to the person and usable by a client's retry logic.
-- **Heterogeneity is normal.** A Mac MLX server, Jetson CUDA worker, Pi audio
-  and vision boards, and a Snapdragon NPU/GPU/CPU laptop contribute through
-  native runtimes rather than a lowest-common-denominator cluster runtime.
-- **Local and legible by default.** Decisions, models and work stay on the
-  installation; the gate is small, auditable and fail-closed; clients show
-  refusals, progress and saved state without pretending work happened.
-- **Evidence over enthusiasm.** A faster model or a new runtime is promoted
-  only after fixed-task measurements, failure tests and documented limits.
+<div class="grid cards" markdown>
 
-## Product principles
+-   :material-solar-power-variant-outline:{ .lg .middle } **1. Energy Is a First-Class Input**
 
-1. **One authority.** Powergate decides admission, capacity and routing; other
-   components own their state and honor the verdict.
-2. **Fail closed, degrade explicitly.** No silent cloud fallback, hidden queue
-   or unannounced downgrade. Optional experiments stay opt-in with safe
-   fallbacks.
-3. **Contracts at the seams.** OpenAI-compatible HTTP, JSON energy, worker
-   health/models, session API and ACP let clients, models and hosts evolve
-   independently.
-4. **Born local.** No cloud dependency, cluster control plane or web UI in the
-   runtime path. Web search/read tools and model downloads are explicit
-   operator or user actions.
-5. **Durable useful work.** Conversations, dossiers, background tasks and
-   voice grants survive interruptions and resume from confirmed state.
-6. **Measured, not assumed.** Numbers carry host, pack, workload, concurrency,
-   warm/cold state and power source; unmeasured paths remain named gaps.
-7. **Boring operations.** One gate, native service managers, a clear runbook,
-   versioned releases and rollback matter more than orchestration novelty.
+    The exact same prompt can run on a 12B workstation model during midday surplus, route to a 15 W NPU or 20 W edge GPU in late afternoon, queue for tomorrow's sun if it is batch work, or fail closed when meter telemetry goes stale.
 
-## A swarm of native workers
+-   :material-chip:{ .lg .middle } **2. Heterogeneity Is Normal**
 
-A workstation, a Jetson, a Raspberry Pi, and a Snapdragon laptop can each
-contribute capabilities through their native CPU, GPU, or NPU runtime.
-Powergate assigns one model request to one eligible worker. A conversation
-or a multi-step task can use several workers in sequence. Independent
-requests can run concurrently when both the power and slot budgets allow.
+    Apple MLX, NVIDIA CUDA, Qualcomm Hexagon HTP NPU, Axera AX8850 PCIe NPU, and ARM64 CPU workers contribute through their **native** runtimes — never forced through a lowest-common-denominator container abstraction.
 
-Multi-agent work rides the same gate. The pi-swarm extension coordinates
-a local team: a coordinator plans the run, workers implement in isolated
-git worktrees, and a verifier signs off. Every member sends the `fleet`
-alias and Powergate picks the worker; a member never names a model. The
-gate serialises naturally: a waiting member makes no model call at all.
-After a run finishes, the harness extracts lessons (sign-off verdict, silent
-members, tool errors, budget outcome) and writes them as bi-temporal facts
-into household memory. The next run retrieves relevant lessons through the
-harness library index and injects them into its planning prompt. A
-contrastive probe runs two prompt variants on the same task and reports
-which signed off, so prompt changes are evidence-based.
+-   :material-shield-lock-outline:{ .lg .middle } **3. Local & Legible by Default**
 
-Voice is a concrete example. Speech recognition, language inference, and
-speech synthesis can run on separate devices. The session owner manages the
-voice grant and conversation; Powergate owns the energy decision. Workers
-keep their own models and use the host's service manager. This model of a
-swarm operates through configured channels. An operator can put a distributed
-worker behind one channel. Its runtime owns the split across devices, and
-its power budget must cover all participating hardware.
-[Architecture](architecture.md)
+    Prompts, files, voice audio, and household notes remain on your hardware. There is **no silent cloud fallback**. Refusals, model provenance (`model · channel · time`), and queued checkpoints are shown plainly in the Mac menu-bar app and terminal.
 
-## Who it is for
+-   :material-check-decagram-outline:{ .lg .middle } **4. Proofs & Measurements Over Hype**
 
-- **Operators** run an installation they control, attach workers and
-  telemetry, and see why a request ran or had to wait.
-- **Integrators** use OpenAI-compatible requests, the energy endpoint, or ACP.
-  Pi is the reference agent harness. Harnesses own tool loops and queues.
-  [Harness contract](harness-contract.md)
-- **People using the reference clients** can ask or speak, check why work
-  is paused, and reopen the saved conversation or note. The household
-  workflow is a practical test of the underlying layer.
-  [User journeys](user-journey.md)
+    Core admission, multi-node routing, context fitting, memory packing, swarm transitions, and artifact rollback invariants are proved in **Lean 4** (`verification/`). Models earn promotion through fixed-task benchmarks and hash-verified qualification.
 
-## Where Fluxibri fits
+</div>
 
-A solar household may have enough power for a short question at breakfast,
-more for a batch job at midday, and a different set of devices free in the
-evening. Fluxibri uses one policy to decide whether that work can run and
-which local worker can take it. Background tasks wait for a grant. A tracked
-report can resume from confirmed work when its next step is admitted.
+---
 
-Ollama runs and serves local models. LocalAI serves several inference
-backends behind a common API. Home Assistant uses energy data in
-dashboards and automations, and its Assist feature controls home devices by
-voice. Fluxibri applies a household energy decision to model requests and
-lets people see the effect on their voice, text and queued work.
-[Ollama](https://docs.ollama.com/faq) · [LocalAI](https://localai.io/docs/start/overview/index.html) · [Home Assistant energy](https://www.home-assistant.io/docs/energy/solar-panels/) · [Home Assistant Assist](https://www.home-assistant.io/voice_control)
+## Seven product principles
 
-Use a model server directly for a single always-powered endpoint. Fit Fluxibri
-to work that can pause when power or capacity is unavailable. Services with
-guaranteed response times, emergency assistance, and deployments that serve
-multiple independent tenants require infrastructure designed for those uses.
-The solar simulator lets you exercise the policy before connecting a meter.
-[Try the simulated solar day](index.md#try-the-energy-policy-without-models)
+1. **One authority.** Powergate (`fluxibri-gate` on `:8091`, with 100% parity-tested Python `powergate/` rollback) decides admission, capacity, and routing; every client, voice session, scheduler, and agent honors its verdict.
+2. **Fail closed, degrade explicitly.** Never fall back to a cloud API, hide a slow queue behind a synchronous call, or silently downgrade below an explicit quality floor (`X-Required-Tier: large`).
+3. **Contracts at the seams.** OpenAI-compatible HTTP, `/power` JSON telemetry, `/healthz` non-waking `WarmProbe`, `~/.fluxibri/session.sock`, ACP, and read-only MCP allow clients, models, and devices to evolve independently.
+4. **Born local, near-zero idle cost.** Heavy backends sleep behind sub-megabyte Rust `fluxibri-on-demand` standby listeners and unload automatically after idle windows. Web search and model downloads happen only when explicitly requested.
+5. **Durable useful work.** Conversations, multi-section research dossiers, receipt comparisons, 3D builds, and voice sessions survive power pauses and resume from confirmed local checkpoints.
+6. **Measured, not assumed.** Every published number names its host, model pack, context window, concurrency, warm/cold state, and power source; unmeasured paths stay explicitly labeled.
+7. **Boring operations.** One small Rust gate, native OS service managers (`launchd` and `systemd`), declarative host profiles (`deploy/hosts/*`), idempotent SSH rollouts, and one-command release audits (`make release-audit`) beat orchestration complexity.
+
+---
+
+## One swarm of native workers
+
+Instead of treating local AI as a single chat box tied to one GPU, Fluxibri composes specialized silicon across the house through configured channels and dynamic model pools (`MODEL_POOLS_JSON`):
+
+- **Interactive & multimodal turns:** Unified `Gemma 4 12B` on Apple Silicon Unsloth Core MLX (`:8090`) handles high-nuance German/English reasoning, tool calls, and image understanding, while `Qwen 3.5 4B` on Jetson CUDA (`:8080`) and `Qwen 3.5 4B` / `Qwen 3.5 9B` on Snapdragon Hexagon HTP v73 (`:8087` / `:8098`) serve fast, low-watt everyday turns, and on-demand `Qwen4 35B-A3B` (`:8089` Oryon CPU and `:8191` Tarkh v2.4.1 DFlash2 Pi 5) adds deep MoE capacity when surplus allows.
+- **Room-to-room split voice (`fluxibri voice`):** A 5 W Raspberry Pi 5 captures room speech with Vosk (`:8086`) and speaks replies via `sanoTTS` (`:8186`) or Phonon (`:8185`), while Powergate leases time-bounded energy grants (`/v1/session`) and routes reasoning turns to an eligible brain node.
+- **Local creative & 3D studio:** Lazy-loaded MFLUX image synthesis (`:8094`), sub-second PxlTshirt 2048 px pixel-art & RGBA cutouts (`:8096`), isolated networkless Blender Sand3D `.glb` generation (`:8097`), and offline 3D maps (`:8789`) share the same energy budget and native macOS workspace.
+- **Recursive multi-agent coding swarms (`harness/swarm.py`):** A coordinator plans multi-file work, parallel members execute in isolated Git worktrees via the `fleet` alias, and a verifier signs off. Waiting agents hold zero model slots when energy is tight, and post-run lessons are written as bi-temporal facts into household memory and validated with contrastive probes. [Architecture](architecture.md)
+
+---
+
+## Who Fluxibri is built for
+
+- **Solar households & studios** who want a private everyday assistant (voice, documents, receipts, research, photos, 3D) that runs on hardware they already own and respects rooftop sunshine and battery reserves. [Household guide](guide.md) · [Everyday examples](user-journey.md)
+- **Systems operators** who run mixed Apple, ARM64, Jetson, Snapdragon, and Raspberry Pi hardware and want deterministic admission, near-zero standby RAM, and clear refusal diagnostics. [Operations runbook](operations.md)
+- **Tool & agent integrators** building on OpenAI-compatible HTTP (`:8091`), `/power` energy verdicts, ACP editor bridges (`fluxibri acp`), or read-only MCP status tools (`fluxibri mcp`). [Harness contract](harness-contract.md) · [Integration guide](integration-guide.md)
+
+<a id="where-fluxibri-fits"></a>
+
+## Where Fluxibri fits — and deliberate boundaries
+
+Good products state their non-goals as clearly as their features:
+
+| Ecosystem / Need | Role Compared to Fluxibri |
+|---|---|
+| **[Ollama](https://docs.ollama.com/faq) / [LocalAI](https://localai.io/docs/start/overview/index.html) / `llama.cpp` / MLX** | Great model servers for a single endpoint. Use them directly if you run one always-powered desktop on flat grid power. Fluxibri sits *in front of* native workers when energy budgets, sleep/wake memory, and multi-device routing matter. |
+| **[Home Assistant Energy](https://www.home-assistant.io/docs/energy/solar-panels/) & [Assist](https://www.home-assistant.io/voice_control)** | Home Assistant visualizes home energy and switches physical relays, lights, and appliances. Fluxibri consumes solar/battery telemetry to govern *AI inference and creative compute* — it never actuates physical electrical loads. |
+| **24/7 SLA APIs, emergency services & multi-tenant cloud** | Out of scope by design. Workloads that cannot pause during a power deficit or serve untrusted multi-tenant internet traffic belong on continuously powered server infrastructure. |
+| **Cluster orchestrators & runtime web dashboards** | Deliberately excluded. Fluxibri ships a native macOS menu-bar app, a fast terminal TUI/CLI, and local JSON/HTTP/socket contracts — zero web-server attack surface in the runtime path. |
+
+You can exercise the full solar policy on any laptop before connecting a physical smart meter: [Try the simulated solar day](index.md#try-the-energy-policy-without-models).
+
+---
 
 ## What "works" means
 
-1. An admitted request runs on an eligible local model. The client can
-   observe the served model and channel.
-2. Missing valid energy data or insufficient capacity produces a specific
-   refusal. A client can use the reason and any retry guidance to decide
-   what to do next.
-3. The next request follows the current valid energy data and the active
-   policy. Background work waits for solar surplus; the policy can allow
-   limited interactive text on a battery buffer or an explicitly enabled
-   cheap tariff.
-4. Fluxibri shows what completed, what is waiting, and what needs attention.
-   A conversation or task appears as saved after its local write succeeds.
-   Work resumes from the last confirmed step, and resuming voice acquires a
-   fresh grant.
-5. The same local inference and energy contracts work with or without the
-   reference clients. Inference stays on local workers.
+1. **Transparent provenance:** Every admitted turn runs on an eligible local worker and stamps the served model, channel, and elapsed time on the reply.
+2. **Actionable refusals:** Missing, stale, or insufficient energy telemetry produces a structured refusal (`HTTP 503` / `429`) with a clear human explanation and machine-readable `Retry-After` guidance.
+3. **Workload separation:** Interactive turns can use solar surplus, a configured battery reserve, or an explicitly enabled cheap tariff; background batch tasks wait strictly for solar surplus within a daily Wh ledger.
+4. **Confirmed durability:** Conversations, notes, dossiers, and tasks appear as saved only after local writes succeed, and resume cleanly from their last confirmed checkpoint.
+5. **Open seams:** The exact same local inference and energy contracts work from the Mac menu-bar app, terminal TUI, curl, ACP editors, and MCP clients.
 
-## Strategy and near-term plan
+---
 
-1. **Validate admission on a real plant.** Record allowed and refused text,
-   vision and background requests under changing measured surplus. Complete
-   the managed voice check from physical microphone to speaker, including
-   refusal and recovery. Keep simulated runs labeled as baselines.
-2. **Measure native workers under load.** Compare throughput, latency, quality
-   and energy on fixed tasks, separating warm and cold starts. Calibrate draw
-   estimates and concurrency on shared devices; avoid benchmarking two large
-   resident workers together on a 16 GiB host. Qualify the T14s Hexagon NPU
-   (Qwen3.5-4B/Qwen3.5-9B), Oryon CPU lane and Adreno X1-85 Vulkan/Rusticl compute
-   with sustained tests and hardware telemetry.
-3. **Improve task-to-model routing from evidence.** Test varied requests, tool
-   use and interrupted work. Use reviewed outcomes and placement measurements
-   to calibrate model floors and candidate packs; never promote from release
-   notes alone.
-4. **Finish the Rust migration with a real cutover gate.** Port the remaining
-   proxy/routing, slot reservation, context, network-profile and inventory
-   contracts under parity and failure tests. Python stays authoritative until
-   a documented cutover drill, benchmark and rollback are proven.
-5. **Keep clients usable and work durable.** Make saved artifacts,
-   interruptions, refusals and next actions legible in the terminal and native
-   menu-bar app through the shared session API. Keep the optional small text pilot and specialist
-   experiments (Webxtract, Pokka speech) opt-in and outside default routes
-   until qualified; the unified Mac Gemma worker uses Unsloth Core MLX in
-   production.
-6. **Recursive harnessing.** Continue feeding extracted experience into the
-   planning prompt and make prompt/configuration improvements evidence-based
-   through contrastive probes.
+## Near-term engineering direction
 
-The [product requirements](prd.md) define acceptance. Reproducible
-[model measurements](models.md) and the [operations runbook](operations.md#acceptance-evidence)
-distinguish automated coverage, simulated-power generation, and checks
-against real energy and audio hardware. The
-[architecture](architecture.md) records decision boundaries and migration
-gates; [AGENTS.md](https://github.com/mfahsold/fluxibri_core/blob/main/AGENTS.md) records the working method.
+1. **Live plant & physical room-audio calibration:** Expand recorded traces on physical inverter telemetry alongside simulated solar baselines, including full microphone-to-speaker voice refusal and recovery drills and hardware rail power calibration across shared hosts.
+2. **Sustained native-silicon profiling:** Continue characterizing long-context KV envelopes and concurrent thermal behavior across Apple MLX (`Gemma 4 12B`), Jetson CUDA (`Qwen 3.5 4B`), Snapdragon Hexagon HTP v73 (`Qwen 3.5 4B` 3-HTP & `Qwen 3.5 9B` 4-HTP) + Oryon CPU (`Qwen4 35B-A3B AD-IQ2-Quality-v3`), and Raspberry Pi 5 (`fluxibri-ax-vision` + `Tarkh v2.4.1` DFlash2).
+3. **Evidence-driven routing & recursive harnessing:** Refine model quality floors, context margins, and contrastive prompt probes from reviewed real-world task outcomes — never promoting packs from vendor release notes alone.
+4. **Calm, legible native client craft:** Keep saved artifacts, live routing stages, energy state, and recovery actions effortless to read in both the native Rust/AppKit macOS workspace and terminal TUI.
 
-## Deliberate limits
+Acceptance criteria, dated measurements, and architectural decisions live in [Status & roadmap](prd.md), [Hardware, models & measurements](models.md), [Operations](operations.md#acceptance-evidence), and [Decisions (ADR)](decisions.md).
 
-Fluxibri serves inference on a trusted local installation. Its scope leaves
-out cluster management, hosted inference fallback, multi-tenancy, model
-training, and an application web UI. The harness owns its queue. Public
-documentation can be hosted independently of the runtime.
+## What we measure
 
-## What to measure
-
-Track the share of requests served within the measured solar budget together
-with refusal reasons, time to result, output quality, and energy per completed
-task. Report the workload, hardware, model, and power source with any result.
+Every evaluation tracks the share of requests completed within the household solar budget alongside refusal reasons, time to first token, end-to-end completion time, output quality on fixed rubrics, and watt-hours per completed task — always reporting workload, host, model pack, and power source together.

@@ -1,28 +1,56 @@
 ---
 title: Fluxibri — Solar-Powered Local AI
 description: Private AI on your own computers, governed by live household solar power — clear overview & key facts for everyone, plus deep technical architecture for engineers.
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 <a id="fluxibri-solar-powered-local-ai-inference"></a>
 
-# Fluxibri — Solar-Powered Local AI
-
-Fluxibri runs AI privately on the computers in your home and aligns heavy compute with your household's live solar power and battery reserve — with **zero cloud fallback, zero API subscriptions, and zero data leaving your hardware**.
+<div class="fx-hero">
+  <div class="fx-eyebrow">☀ Solar-Aware Local AI · 100% On Your Hardware</div>
+  <h1>Private AI that follows <span>your roof's sun</span>.</h1>
+  <p class="fx-hero-lead">
+    <strong>Fluxibri</strong> turns one Apple Silicon Mac — or a mixed home fleet of Mac, Jetson, Snapdragon NPU, and Raspberry Pi devices — into one private assistant and creative studio governed by live household solar power and battery reserve. <strong>Zero cloud fallback. Zero subscriptions. Verified in Lean 4.</strong>
+  </p>
+  <div class="fx-actions">
+    <a class="fx-btn fx-btn-primary" href="#part-1-for-everyone-and-key-facts">Start with Overview &amp; Key Facts</a>
+    <a class="fx-btn fx-btn-secondary" href="#part-2-deep-technical-architecture">Technical Architecture</a>
+    <a class="fx-btn fx-btn-secondary" href="vision/">Our Vision &amp; Thesis</a>
+    <a class="fx-btn fx-btn-secondary" href="#try-the-energy-policy-without-models">60-Second Solar Demo</a>
+  </div>
+  <div class="fx-stats">
+    <div class="fx-stat">
+      <span class="fx-stat-value fx-amber">0 Cloud Calls</span>
+      <span class="fx-stat-label">Fail-closed privacy; data stays home</span>
+    </div>
+    <div class="fx-stat">
+      <span class="fx-stat-value">6.1 MB / 0.5 MiB</span>
+      <span class="fx-stat-label">Rust Powergate &amp; static standby proxy RSS</span>
+    </div>
+    <div class="fx-stat">
+      <span class="fx-stat-value">4 Silicon Runtimes</span>
+      <span class="fx-stat-label">Native MLX, CUDA, Hexagon &amp; AX8850</span>
+    </div>
+    <div class="fx-stat">
+      <span class="fx-stat-value fx-amber">7 Lean 4 Suites</span>
+      <span class="fx-stat-label">Proved admission, routing &amp; rollback</span>
+    </div>
+  </div>
+</div>
 
 <div class="grid cards" markdown>
 
 -   :material-home-heart:{ .lg .middle } **Part 1 — For Everyone & Key Facts**
 
-    Plain-language overview, everyday household capabilities, privacy guarantees, and where Fluxibri fits — no engineering background required.
+    Plain-language overview, how a solar AI day feels at home, everyday features, privacy guarantees, and where Fluxibri fits — no engineering background required.
 
-    [Read Part 1: Overview & Key Facts](#part-1-for-everyone-and-key-facts) · [Household guide](guide.md)
+    [Read Part 1](#part-1-for-everyone-and-key-facts) · [Household guide](guide.md) · [Everyday examples](user-journey.md)
 
 -   :material-cpu-64-bit:{ .lg .middle } **Part 2 — Deep Technical Architecture**
 
-    Rust Powergate (`:8091`), non-waking `WarmProbe`, heterogeneous MLX/CUDA/Hexagon/AX8850 workers, 7 Lean 4 proof suites, open protocols, and benchmarks.
+    Rust Powergate (`:8091`), non-waking `WarmProbe`, native MLX/CUDA/Hexagon/AX8850 workers, 7 Lean 4 proof suites, open protocols, and live fleet benchmarks.
 
-    [Jump to Part 2: Technical Deep Dive](#part-2-deep-technical-architecture) · [Architecture](architecture.md)
+    [Jump to Part 2](#part-2-deep-technical-architecture) · [Architecture](architecture.md) · [Models & measurements](models.md)
 
 </div>
 
@@ -30,29 +58,42 @@ Fluxibri runs AI privately on the computers in your home and aligns heavy comput
 
 ---
 
+<span class="fx-part-badge fx-part-everyone">Part 1 · Plain-Language Product Overview</span>
+
 ## Part 1: For Everyone and Key Facts
 
-### How Fluxibri Works in Everyday Life
+### Why We Built Fluxibri
 
-Cloud AI sends your questions, documents, and voice recordings to remote data centers. Typical self-hosted AI keeps data at home, but treats electricity as infinite — leaving power-hungry models pinned in memory day and night.
+Cloud AI sends your questions, family photos, financial documents, and voice recordings to remote data centers — hiding both privacy risks and electricity draw behind a subscription bill. Conventional local AI keeps your data private, yet treats wall power as infinite: heavy models stay pinned in memory day and night, draining wattage even when the sun has set.
 
-**Fluxibri links your local AI directly to your home's real energy budget:**
+**Fluxibri brings your AI into harmony with your home's real energy budget:**
 
-- **Sunny hours (solar surplus):** Your full local AI studio is unlocked — deep answers, spoken conversation, image and 3D creation, and queued research reports run on free rooftop sunshine.
-- **Passing clouds or morning/evening:** Fast everyday questions route automatically to quiet, low-watt hardware, while heavy background jobs pause safely at a checkpoint and resume when the sun returns.
-- **Low battery at night:** Fluxibri tells you honestly when the next solar window opens instead of silently uploading your private requests to a cloud service.
+<div class="fx-solar-grid">
+  <div class="fx-solar-card fx-sunny">
+    <div class="fx-solar-title">☀ Sunny Hours — Full Fleet Unlocked</div>
+    <p>When rooftop panels produce surplus energy, Fluxibri unlocks everything: deep multimodal reasoning, natural room-to-room voice, local image and 3D creation, and queued research dossiers.</p>
+  </div>
+  <div class="fx-solar-card fx-clouds">
+    <div class="fx-solar-title">⛅ Passing Clouds &amp; Evening — Agile &amp; Quiet</div>
+    <p>Everyday questions route automatically to 5–20 W low-power hardware (NPU or compact edge GPU), while heavy background tasks pause safely at a checkpoint and resume when sunshine returns.</p>
+  </div>
+  <div class="fx-solar-card fx-night">
+    <div class="fx-solar-title">🌙 Low Battery — Honest Protection</div>
+    <p>When household reserves are protecting overnight baseload, Fluxibri tells you clearly when the next window opens — instead of secretly uploading private data to a cloud fallback.</p>
+  </div>
+</div>
 
 ![How Fluxibri schedules AI across a 24-hour solar day](assets/blog/fluxibri-solar-day-decisions.png)
 
 ### Key Facts at a Glance
 
-| Key Fact | What You Get |
+| Key Fact | What It Means for Your Home or Studio |
 |---|---|
 | **100% Local & Private** | Chats, photos, PDFs, Office files, voice audio, and household notes stay on your hardware. Nothing touches the internet unless you explicitly ask for web search. |
-| **Solar- & Battery-Governed** | Connects to your live solar/battery meter — or runs a built-in simulated solar day so you can try everything on a regular laptop or Mac. |
-| **One Mac or a Multi-Device Fleet** | Starts on a single Apple Silicon Mac and optionally pools low-watt computers (Raspberry Pi 5, NVIDIA Jetson, Snapdragon ThinkPad) into one assistant. |
-| **Near-Zero Idle Footprint** | Heavy AI models wake on demand and unload automatically when idle, keeping standby RAM and wattage minimal. |
-| **Free & Open Source (MIT)** | No accounts, no monthly fees, no API keys, and no hidden telemetry. |
+| **Solar- & Battery-Governed** | Connects to your live solar/battery meter — or runs a built-in simulated solar day so you can experience every feature on a regular Mac or laptop right away. |
+| **Starts on One Mac, Scales to a Fleet** | Runs cleanly on a single Apple Silicon Mac and optionally pools low-watt devices (Raspberry Pi 5, NVIDIA Jetson, Snapdragon ThinkPad) as one unified assistant. |
+| **Sleeps Automatically** | Heavy AI weights wake on demand and unload when idle behind tiny Rust standby listeners, keeping standby RAM and power draw near zero. |
+| **Open Source & Free (MIT)** | No account, no cloud API key, no monthly fee, and zero telemetry. |
 
 ### Current, Stable Everyday Features
 
@@ -60,39 +101,55 @@ Cloud AI sends your questions, documents, and voice recordings to remote data ce
 
 -   :material-chat-processing-outline:{ .lg .middle } **Ask, Read & Compare**
 
-    Ask questions, inspect photos, read local PDFs/Office/Markdown files, and compare receipts from the **macOS menu-bar app** (with Markdown/LaTeX & Copy/Share) or terminal menu (`fluxibri`).
+    Ask everyday questions, inspect photos, read local PDFs, Office, and Markdown files, or compare two receipts from the **native macOS menu-bar app** (with Markdown/LaTeX & Copy/Share) or `fluxibri` terminal menu.
 
     [Household guide](guide.md) · [Everyday examples](user-journey.md)
 
+-   :material-notebook-check-outline:{ .lg .middle } **Household Memory & Cited Dossiers**
+
+    Keep reviewable household facts and past conversations (`fluxibri memory review`), and compile multi-section cited web research dossiers that checkpoint cleanly across solar pauses.
+
+    [Memory & dossiers](features.md#3-text-vision-documents-research-dossiers-and-two-tier-memory)
+
 -   :material-microphone-outline:{ .lg .middle } **Fluxibri Voice**
 
-    Talk hands-free (`fluxibri voice`) with local speech recognition, language understanding, and natural speech synthesis split cleanly across rooms and devices.
+    Speak hands-free (`fluxibri voice`) with local speech recognition, language understanding, and natural German speech synthesis split cleanly across rooms and low-watt devices.
 
     [Talk to the house](guide.md#talk-to-the-house)
 
 -   :material-weather-sunny-alert:{ .lg .middle } **Tasks for Sunny Hours**
 
-    Queue non-urgent reports, cited web research dossiers, receipt checks, or 3D jobs; Fluxibri runs them automatically when solar surplus covers the work.
+    Queue non-urgent research reports, receipt checks, memory reviews, or 3D builds now; Fluxibri starts them automatically when rooftop solar surplus covers the job.
 
     [Tasks for later](guide.md#tasks-for-later)
 
--   :material-palette-outline:{ .lg .middle } **Images, Pixel-Art, 3D & Maps**
+-   :material-palette-outline:{ .lg .middle } **Images, Photo Booth & Print Pixel-Art**
 
-    Generate and edit local images, take stylized Photo Booth portraits, create print-ready pixel-art with transparent cutouts, export `.glb` 3D models, and render offline 3D maps.
+    Generate and edit local images, snap stylized Photo Booth portraits (`/cheese`), and render print-ready 2048 px pixel-art with crisp transparent cutouts in under half a second.
 
     [Media pipelines](pixelart-pipeline.md) · [Print workflow](pxltshirt-integration.md)
 
+-   :material-cube-scan:{ .lg .middle } **Validated 3D Objects & Offline Maps**
+
+    Turn descriptions into verified `.glb` 3D models and PNG previews inside an isolated offline Blender container (`fluxibri 3d`), and explore local 3D city maps (`fluxibri map`).
+
+    [Make a 3D design](guide.md#make-a-3d-design) · [Open a 3D map](guide.md#open-a-3d-map)
+
 </div>
 
-!!! info "Where Fluxibri fits — and where it does not"
+!!! tip "How Fluxibri fits alongside tools you may already use"
 
-    Fluxibri is built for private, solar-aware AI across personal computers. For switching physical smart-home appliances, use a home-automation platform such as Home Assistant. For a single always-on model on grid power, a plain model server is simpler; for strict 24/7 SLA deadlines, use continuously powered infrastructure. See [Vision & boundaries](vision.md#where-fluxibri-fits) and the full essay [When Your AI Follows the Sun](blog/solar-aware-local-ai.md).
+    - **Home Assistant** reads meters and switches physical appliances; **Fluxibri** reads energy telemetry to govern *AI compute* (and never actuates physical switches).
+    - **Ollama / `llama.cpp` / MLX** serve models on one machine; **Fluxibri** adds the solar admission gate, dynamic multi-device routing, lazy standby proxies, voice leases, and durable solar task queues across them.
+    - Read more in [Vision & product thesis](vision.md) and our essay [When Your AI Follows the Sun](blog/solar-aware-local-ai.md).
 
 ---
 
+<span class="fx-part-badge fx-part-tech">Part 2 · Systems Engineering &amp; Verification</span>
+
 ## Part 2: Deep Technical Architecture
 
-*Production architecture, verified runtime contracts, formal proofs, and measured benchmarks on `main`.*
+*Production architecture, runtime contracts, formal Lean 4 proofs, and measured benchmarks on `main`.*
 
 ### 1. Control Plane: Rust Powergate, Python Parity & Non-Waking `WarmProbe`
 
@@ -100,7 +157,7 @@ Cloud AI sends your questions, documents, and voice recordings to remote data ce
 - **Readable Reference & Instant Rollback (`powergate/`):** Dependency-free Python stdlib implementation kept in 100% behavioral parity by shared golden and randomized test suites (`make verify-rust`).
 - **Dynamic Model-Pool Arbitration:** `MODEL_POOLS_JSON` candidates carry `quality_rank`, `floor`, and `role`. Both gates score candidates across capability, tool/vision requirements, tier `floor` (`X-Required-Tier: large` never downgrades to a `floor: "small"` worker), exact context-window token counting (`chat` / `responses` with peer overflow recounting), host contention, EWMA latency, circuit breakers, and Voice I/O yield.
 - **Non-Waking `WarmProbe` & Explainable Logs:** A bounded, cached read-only `/healthz` probe (**1.4 ms median** across 50 concurrent calls) tracks real `backend_running` state without waking idle models. Prompt-free `gate.request` logs record `candidate_count`, `rejected`, `warm`, and `score`.
-- **Bare-Metal Rust Standby Proxy (`workers/on-demand-rust/`, `fluxibri-on-demand`):** Minimal-dependency Rust proxy (**0.6–1.7 MiB RSS** on macOS arm64; static `aarch64-unknown-linux-musl` binary on every Linux ARM64 node — 11–30× smaller than Python) invoked directly by LaunchAgents and systemd units with SSE/chunked streaming, process-group idle reaping, and `POST /_fluxibri/unload` (`workers/on_demand.py` stays in parity as the zero-dependency Python fallback).
+- **Bare-Metal Rust Standby Proxy (`workers/on-demand-rust/`, `fluxibri-on-demand`):** Minimal-dependency Rust proxy (**0.6–1.7 MiB RSS** on macOS arm64; **0.44–0.55 MiB RSS** static `aarch64-unknown-linux-musl` binary on every Linux ARM64 node — 11–37× smaller than Python) invoked directly by LaunchAgents and systemd units with SSE/chunked streaming, process-group idle reaping, and `POST /_fluxibri/unload` (`workers/on_demand.py` stays in parity as the zero-dependency Python fallback).
 
 [Architecture & routing](architecture.md) · [Energy signals & policy](power-signals.md) · [Resource footprint](resource-hotspots.md)
 
@@ -109,8 +166,8 @@ Cloud AI sends your questions, documents, and voice recordings to remote data ce
 | Platform | Native Runtime | Stable Production Capabilities |
 |---|---|---|
 | **Apple Silicon Mac** | Unsloth Core MLX (`workers/unsloth-text/`), MFLUX (`:8094`), XPixel (`:8096`), isolated Docker Sand3D/Blender (`:8097`) | Unified Gemma 4 12B text + vision (`:8090`), local image generation/editing, 128–2048 px pixel-art & RGBA cutouts, validated GLB + PNG 3D export, `fluxibri-sessiond`, Powergate `:8091` |
-| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` | Fast 20 W interactive 4B text & tool calling (Unsloth Qwen 3.5 4B UD-Q4_K_XL GGUF, `:8080`) |
-| **ThinkPad T14s (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + ARM64 CPU `llama.cpp` | 15 W NPU text (`qwen3.5-4b` `:8087`, `qwen3.5-9b` `:8098`) and on-demand `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) MoE (`:8089`) |
+| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` | Fast 20 W interactive 4B text, voice brain & tool calling (Unsloth Qwen 3.5 4B `UD-Q4_K_XL` GGUF, `:8080`, two 16K slots) |
+| **ThinkPad T14s (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + Oryon ARM64 CPU `llama.cpp` | 15 W NPU text (`qwen3.5-4b` 3-HTP `:8087`, `qwen3.5-9b` 4-HTP `:8098`) and on-demand `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) MoE (`:8089`) |
 | **Raspberry Pi 5** | Native Rust `fluxibri-ax-vision` + AX8850 PCIe NPU & CPU audio | Bare-metal 5 W single-turn vision (`ax-vision` `:8082`), Vosk German ASR (`:8086`), adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`), Tarkh v2.4.1 `Qwen4-35B-A3B` DFlash2 CPU (`:8191`) |
 
 - **Opt-In Fine-Tuning & Hash-Verified Promotion:** Export local opted-in session/feedback datasets (`scripts/unsloth_dataset.py`), train LoRA/QLoRA on MLX + export GGUF (`scripts/unsloth_train.py`), and promote to nodes with SHA-256 verification, sidecar backups, live contract qualification, and automatic rollback (`scripts/promote_unsloth_artifact.py`). [Unsloth workflow](unsloth-workflow.md)
@@ -131,9 +188,9 @@ Every core policy and state machine is formally proved in Lean 4 (`verification/
 | **Rust Powergate (`:8091`)** | **6.1 MB peak RSS** (vs 26.1 MB Python); `/power` **3,768 rps**, `/channels` **3,047 rps**, 0 errors |
 | **Rust `fluxibri-on-demand` Proxy** | **0.6–1.7 MiB idle RSS** on macOS arm64 (vs 19.3 MiB Python); **0.44–0.55 MiB RSS** static musl on Linux arm64; 50-call `WarmProbe` **1.4 ms median** |
 | **Mac M2 Pro — Gemma 4 12B (Unsloth MLX)** | Cold load **11.8 s**; warm TTFT **0.61 s**; vision **5.85 s**; 4,798-token context **23.97 s** |
-| **Jetson Orin Nano — Qwen 3.5 4B (CUDA)** | **58.8 tok/s** prefill / **15.4 tok/s** decode (`UD-Q4_K_XL`, 16K ctx, 2 concurrent slots) |
+| **Jetson Orin Nano — Qwen 3.5 4B (CUDA)** | **58.8 tok/s** prefill / **15.4 tok/s** decode (`UD-Q4_K_XL`, two 16K slots, ~920 MiB free RAM) |
 | **ThinkPad T14s — Hexagon NPU & ARM64 MoE** | `qwen3.5-4b` NPU (**148.5 tok/s** prefill / **11.0 tok/s** decode, **~15 W**) + `qwen3.5-9b` NPU (**93.1 / 6.8 tok/s**) + `qwen4-35b-a3b` (`AD-IQ2-Quality-v3`) CPU (**12.9 tok/s**) |
-| **Raspberry Pi 5 — Vision, Voice & Tarkh v2.4.1** | AX8850 vision **0.75 s** (**5 W**); Tarkh v2.4.1 `Qwen4-35B-A3B` **8.8–9.1 tok/s** (burst **19.2 tok/s** DFlash2); sanoTTS **0.524 s**; Vosk ASR **1.22 s** |
+| **Raspberry Pi 5 — Vision, Voice & Tarkh v2.4.1** | AX8850 vision **0.75 s** (**5 W**, `528 KiB` Rust worker RSS); Tarkh v2.4.1 `Qwen4-35B-A3B` **8.8–9.1 tok/s** (burst **19.2 tok/s** DFlash2); sanoTTS **0.524 s**; Vosk ASR **1.22 s** |
 | **Mac Media & 3D Pipelines** | PxlTshirt 128 px → 2048² RGB + RGBA cutout **0.436 s**; MFLUX 1024² **52.7 s**; Sand3D GLB + PNG **3.6 s** |
 
 Full benchmark methodology and per-host conditions: [Hardware, models & measurements](models.md).
