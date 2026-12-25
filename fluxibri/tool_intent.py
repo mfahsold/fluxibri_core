@@ -4,6 +4,7 @@ import re
 
 from .search_core import dated_opening_request
 from .tools import document_path
+from .work_recall import research_followup
 from .task_profile import (
     browser_target, explicit_fetch_requested, intent_text, local_lookup_scope, local_power_requested,
     needs_artifact_research, prohibits_web, prohibits_writes, public_evidence_tool, required_tier,
@@ -215,6 +216,7 @@ class ToolIntent:
         )
         if not web_denied and (
                 needs_artifact_research(folded)
+                or (research_followup(lowered) and not writes)
                 or (web_command and (not writes or web_command.start() <= writes[0][0]))):
             return "web_search"
         if writes and writes[0][0] == 0:

@@ -44,6 +44,11 @@ _PROGRESS_QUESTION = re.compile(
     r"(?:wie weit bist du(?: (?:denn|schon|jetzt|damit))*|"
     r"bist du(?: (?:denn|schon|jetzt|damit))* fertig|"
     r"(?:recherchierst|suchst|schreibst) du(?: (?:denn|das|noch|schon|immer|daran|gerade))+)")
+_RESEARCH_FOLLOWUP = re.compile(
+    r"(?=.*\b(?:such(?:e|en)?|recherchier(?:e|en)?|schau(?:e|en)?)\b)"
+    r"(?=.*\b(?:allgemeiner|breiter|genauer|konkreter|tiefer|mehr|dazu|darueber|"
+    r"zu (?:dem|diesem) thema|zum thema)\b)")
+
 _FILLER = SEARCH_NOISE_WORDS | frozenset(
     "ab aber als am an auf aus bei bis das dein dem den denn der des die dir doch "
     "dort du durch ein eine einem einen einer eines es fuer gern gerne ich ihr im "
@@ -65,6 +70,11 @@ def _spoken_request(text: str) -> str:
 
 def generic_continuation(text: str) -> bool:
     return bool(CONTINUE_REQUEST.fullmatch(_spoken_request(text)))
+
+
+def research_followup(text: str) -> bool:
+    """A search follow-up that points back to the previous topic."""
+    return bool(_RESEARCH_FOLLOWUP.search(fold_text(_spoken_request(text))))
 
 
 def work_progress_requested(text: str) -> bool:

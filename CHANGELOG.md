@@ -12,6 +12,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Workspace chat focus, refusal guidance, and research follow-ups.**
+  The macOS Workspace window now keeps EdgeEver's own AI chat sidebar
+  collapsed and hidden (`edgeever.aiSidebar.open=false` plus injected CSS),
+  making Fluxibri's Ask/Voice chat the only chat surface in the side-by-side
+  layout. Ask now names the next step for busy-slot (429 `capacity`) and
+  context-window (413 `context_window`) refusals, including any `Retry-After`
+  wait. Voice and Ask treat research follow-ups such as "Such bitte allgemeiner
+  zu dem Thema." as a `web_search` request resolved from the conversation
+  context instead of falling back to `tool_choice: auto`.
 - **Stage-1 mask layers, landscape corner matting, and print lettering guard.**
   `fluxibri/matting.py` adds `corner_flood` (automatic after `border_flood`)
   to remove near-uniform light corner remnants on landscapes whose perimeter

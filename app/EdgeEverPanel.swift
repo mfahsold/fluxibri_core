@@ -229,6 +229,16 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         return name == .darkAqua
     }
 
+    private func edgeEverSidebarScript() -> String {
+        """
+        (function() {
+          try {
+            window.localStorage.setItem("edgeever.aiSidebar.open", "false");
+          } catch (e) {}
+        })();
+        """
+    }
+
     private func fluxibriThemeScript(isDark: Bool) -> String {
         let darkFlag = isDark ? "true" : "false"
         return """
@@ -240,6 +250,9 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
               root.lang = "en-US";
               root.classList.toggle("dark", Boolean(dark));
               root.style.colorScheme = dark ? "dark" : "light";
+              try {
+                window.localStorage.setItem("edgeever.aiSidebar.open", "false");
+              } catch (e) {}
               var id = "fluxibri-edgeever-theme";
               var style = document.getElementById(id);
               if (!style) {
@@ -289,6 +302,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
                 "  --workspace-selection: #1a3a31 !important;",
                 "}",
                 "html, body { -webkit-font-smoothing: antialiased; }",
+                "aside[aria-label*=\\"chat\\" i], aside[aria-label*=\\"assistant\\" i], aside[aria-label*=\\"assistent\\" i] { display: none !important; }",
                 "@media (max-width: 960px) { body { font-size: 13.5px; } }"
               ].join("\n");
             } catch (e) {}
@@ -460,6 +474,12 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
+        let sidebarScript = WKUserScript(
+            source: edgeEverSidebarScript(),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: true
+        )
+        config.userContentController.addUserScript(sidebarScript)
         let themeScript = WKUserScript(
             source: fluxibriThemeScript(isDark: systemPrefersDark()),
             injectionTime: .atDocumentEnd,

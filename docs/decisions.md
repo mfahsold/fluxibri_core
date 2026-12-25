@@ -6,6 +6,21 @@ updated: 2026-12-25
 
 # Decisions
 
+## 2026-12-25 — EdgeEver workspace hides its own chat sidebar
+
+- **Shape.** The macOS Workspace WKWebView sets EdgeEver's
+  `edgeever.aiSidebar.open` preference to `false` at document start and hides
+  any assistant `aside` via injected CSS. Fluxibri's own Ask and Voice chat is
+  the only visible chat surface in the side-by-side Workspace. EdgeEver's
+  built-in AI panel remains externally isolated and still requires an explicit
+  SSH reverse tunnel to reach loopback-only Powergate.
+- **Why.** The empty right-hand chat panel next to the real Fluxibri chat
+  confused non-technical users (D1 in the 2026-12-25 product review). Hiding it
+  per config keeps the MVP single-purpose without changing EdgeEver's AGPL
+  boundary or its optional power-user path.
+- **Tests.** `swiftc -typecheck app/EdgeEverPanel.swift`; live workspace scan
+  through `python3 -m fluxibri.edgeever_bridge resolve`.
+
 ## 2026-12-25 — Shared PxlTshirt print profile, explicit-on-demand outline, and print quality report
 
 - **Shape.** `fluxibri/print_profile.py` is the single pure-data contract for

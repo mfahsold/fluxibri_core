@@ -74,6 +74,13 @@ class TaskProfileTest(unittest.TestCase):
         self.assertEqual(intent._tool_for_turn("Lies diese Webseite: https://example.org/"),
                          "web_fetch")
 
+    def test_research_followup_forces_a_context_search(self):
+        intent = ToolIntent()
+        for phrase in ("Such bitte allgemeiner zu dem Thema.",
+                       "Recherchiere bitte breiter dazu."):
+            self.assertEqual(intent._tool_for_turn(phrase.lower()), "web_search", phrase)
+        self.assertEqual(intent._tool_for_turn("Wie backe ich Brot?"), "")
+
     def test_explicit_dossier_has_ordered_search_and_write(self):
         plan = plan_turn("Dossier zum aktuellen Stand der Kernfusion",
                          required_tool="note_write", tools=("web_search", "note_write"))

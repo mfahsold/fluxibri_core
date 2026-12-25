@@ -102,7 +102,7 @@ from fluxibri.work_checkpoint import (
     DossierLengthError, checkpoint, confirm_step, dossier_limits, dossier_progress, remaining_steps,
     short_draft, work_prompt,
 )
-from fluxibri.work_recall import continuation_topic, generic_continuation, recall_work, work_progress_requested
+from fluxibri.work_recall import continuation_topic, generic_continuation, recall_work, research_followup, work_progress_requested
 
 logger = logging.getLogger("fluxibri_voice")
 
@@ -1189,7 +1189,7 @@ class ChainServer(ToolIntent):
 
     def _research_context(self, heard: str) -> str:
         """Resolve a short confirmation against the latest substantive request."""
-        if generic_continuation(heard):
+        if generic_continuation(heard) or research_followup(heard):
             for role, words in reversed(self.history[-8:]):
                 if role != "user" or continuation_topic(words) is not None:
                     continue

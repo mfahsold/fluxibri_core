@@ -369,7 +369,7 @@ def explain_http_reply(status: int, payload: Any,
     wait = format_wait(hdrs.get("Retry-After"))
     retry = t("http.retry_wait", wait=wait) if wait else ""
     if kind == "capacity":
-        return t("http.capacity")
+        return t("http.capacity", retry=retry)
     if kind == "power_busy":
         return t("http.power_busy")
     if status == 429:

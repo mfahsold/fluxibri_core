@@ -52,6 +52,15 @@ class FriendlyTest(unittest.TestCase):
         text = friendly(200, {"choices": [{"message": {"content": ""}}]}, {})
         self.assertIn("no visible answer", text)
 
+    def test_busy_and_context_refusals_name_the_next_step(self):
+        busy = friendly(429, {"error": {"type": "capacity"}}, {"Retry-After": "30"})
+        self.assertIn("busy", busy)
+        self.assertIn("30", busy)
+        self.assertIn("not sent", busy)
+        context = friendly(413, {"error": {"type": "context_window"}}, {})
+        self.assertIn("context window", context)
+        self.assertIn("Shorten", context)
+
     def test_on_demand_loading_is_shown_as_starting_not_unreachable(self):
         text = friendly(503, {"error": {
             "type": "model_loading", "code": "model_loading", "loading": True,

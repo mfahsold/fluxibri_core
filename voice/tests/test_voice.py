@@ -488,7 +488,8 @@ class FieldBugRegressionTests(unittest.TestCase):
             calls.append(include_pi_guard)
             return "prompt-%d" % len(calls)
 
-        with patch.object(chain, "compose_voice_system_prompt", fake):
+        with patch.object(chain, "compose_voice_system_prompt", fake), \
+                patch("fluxibri.edgeever_bridge.workspace_system_note", return_value=""):
             first = self.server._system_prompt()
             second = self.server._system_prompt()
             guarded = self.server._system_prompt(pi_guard=True)

@@ -56,6 +56,8 @@ chat tools `workspace_list`/`workspace_read`/`workspace_write`, and
 
 By design, Powergate binds strictly to loopback (`127.0.0.1:8091`) — do **not**
 rebind it to `0.0.0.0` just to reach it from a separate Linux Docker host.
+The macOS Workspace window keeps EdgeEver's own chat sidebar collapsed and
+hidden by default, so Fluxibri's Ask/Voice chat remains the only chat surface.
 If you also want EdgeEver's optional built-in AI button inside the browser UI
 on a remote node, forward Powergate explicitly via an SSH reverse tunnel
 (or run a loopback-bound host gateway mapping) and point EdgeEver **Settings →
