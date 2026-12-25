@@ -26,12 +26,16 @@
     "name": "web_fetch",
     "effect": "web_read",
     "preparation": true,
-    "description": "Eine öffentliche Webseite als Text holen.",
+    "description": "Eine öffentliche Webseite als Text holen. Bei langen Seiten erscheint zusätzlich eine kompakte Gliederung (smart_digest); ein bestimmter Abschnitt lässt sich danach gezielt mit section (z. B. s2 oder Überschrift) ohne erneuten Seitenabruf lesen.",
     "parameters": {
       "type": "object",
       "properties": {
         "url": {
           "type": "string"
+        },
+        "section": {
+          "type": "string",
+          "description": "Optionaler Abschnittsschlüssel (z. B. s2) oder Überschrift aus einer zuvor angezeigten Gliederung."
         }
       },
       "required": [

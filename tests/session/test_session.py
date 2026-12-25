@@ -374,6 +374,26 @@ class ServiceTests(unittest.TestCase):
         self.assertTrue(self.runtimes[0].stopped)
         self.assertEqual(power.release_calls, ["grant-short"])
 
+    def test_idle_listening_voice_session_releases_powergate_grant(self):
+        power = FakePower(grant=PowerAdmission("grant-idle-long", 7200))
+        self.service.power_factory = lambda profile: power
+        with mock.patch.dict("os.environ", {"FLUXIBRI_VOICE_IDLE_SECONDS": "0.35"}):
+            session = self.service.create_session()
+            started = self.service.start(session["id"])
+            self.assertEqual(started["lifecycle"], Lifecycle.ACTIVE.value)
+            deadline = time.monotonic() + 4.0
+            state = started
+            while time.monotonic() < deadline:
+                state = self.service.get(session["id"])
+                if state["lifecycle"] == Lifecycle.CLOSED.value and power.release_calls:
+                    break
+                time.sleep(0.05)
+        self.assertEqual(state["lifecycle"], Lifecycle.CLOSED.value)
+        self.assertEqual(state["power"], PowerState.RELEASED.value)
+        self.assertEqual(state["seconds_left"], 0)
+        self.assertTrue(self.runtimes[0].stopped)
+        self.assertEqual(power.release_calls, ["grant-idle-long"])
+
     def test_runtime_start_failure_releases_grant(self):
         power = FakePower()
         self.service.power_factory = lambda profile: power

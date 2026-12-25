@@ -23,6 +23,7 @@ from .power import PowerAdmission, PowerClient
 from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
 
 CONTEXT_TURNS = 8
+DEFAULT_VOICE_IDLE_SECONDS = 180.0
 from .text_runtime import TextRuntime
 from .ui_strings import refusal, t
 from .voice_runtime import VoiceRuntime
@@ -102,6 +103,7 @@ class SessionService:
         self._attached: Dict[str, int] = {}
         self._lease_deadlines: Dict[str, float] = {}
         self._revocation_deadlines: Dict[str, float] = {}
+        self._voice_idle_since: Dict[str, float] = {}
         self._global_lock = threading.RLock()
         # Acquire before any session lock when resolving work across sessions.
         self._work_lock = threading.RLock()
@@ -363,6 +365,7 @@ class SessionService:
                         detail=repr(error)))
                     self._cleanup(session_id)
                     return self._require(session_id).public()
+                self._voice_idle_since[session_id] = time.monotonic()
                 self._update(
                     session,
                     lifecycle=Lifecycle.ACTIVE,
@@ -370,6 +373,8 @@ class SessionService:
                     metadata={"audio_socket": str(runtime_socket),
                               "started_at": time.time()},
                 )
+                log.info("voice.started session=%s grant=%s seconds=%d tts_tier=%s",
+                         session_id, grant_id[:8] if grant_id else "-", seconds, admission.tts_tier)
                 threading.Thread(target=self._watch_runtime,
                                  args=(session_id, runtime), daemon=True).start()
             else:
@@ -390,7 +395,8 @@ class SessionService:
                         self._cleanup(session_id, release=False, stop_runtime=True)
                     return
                 deadline = self._lease_deadlines.get(session_id)
-                if deadline is not None and time.monotonic() >= deadline:
+                now_mono = time.monotonic()
+                if deadline is not None and now_mono >= deadline:
                     session = self._require(session_id)
                     expired = False
                     with self._lock_for(session_id):
@@ -404,6 +410,25 @@ class SessionService:
                                 "power", retryable=True))
                             expired = True
                     if expired:
+                        return
+                idle_limit = self._voice_idle_limit_s()
+                if (idle_limit > 0.0
+                        and session.lifecycle == Lifecycle.ACTIVE
+                        and session.activity == VoiceActivity.LISTENING
+                        and session.pending_turn is None
+                        and now_mono - self._voice_idle_since.get(session_id, now_mono) >= idle_limit):
+                    ended_idle = False
+                    with self._lock_for(session_id):
+                        idle_s = time.monotonic() - self._voice_idle_since.get(session_id, time.monotonic())
+                        if (session.lifecycle == Lifecycle.ACTIVE
+                                and session.activity == VoiceActivity.LISTENING
+                                and session.pending_turn is None
+                                and idle_s >= idle_limit):
+                            log.info("voice.idle_release session=%s grant=%s idle_s=%.1f",
+                                     session_id, session.grant_id[:8] if session.grant_id else "-", idle_s)
+                            self.end(session_id)
+                            ended_idle = True
+                    if ended_idle:
                         return
                 time.sleep(0.25)
             session = self._require(session_id)
@@ -437,6 +462,7 @@ class SessionService:
             scope = {"memory_only": True} if memory_only else {}
             session.metadata.pop("memory_only", None)
             session.metadata.update(scope)
+            self._voice_idle_since[session_id] = time.monotonic()
             session.conversation.pending_turn = {"turn_id": turn,
                                                  "user": str(transcript)[:4000],
                                                  "at": time.time(), **scope}
@@ -497,6 +523,7 @@ class SessionService:
         session.conversation = conversation
         if activity is not None:
             session.activity = activity
+        self._voice_idle_since[session.id] = time.monotonic()
         self.events.publish("session.changed", self._public(session))
 
     def fail_turn(self, session_id: str, turn: str, failure: Failure, work_id: str = "") -> bool:
@@ -507,6 +534,8 @@ class SessionService:
             if (session.kind != SessionKind.VOICE or session.lifecycle != Lifecycle.ACTIVE
                     or not turn or pending.get("turn_id") != turn):
                 return False
+            log.error("turn.failed session=%s turn=%s stage=%s code=%s detail=%s",
+                      session_id, turn, failure.stage, failure.code, failure.detail or failure.message)
             work = self._focused_work(session)
             fields = {"failure": failure.public()}
             if work and work_id == work["id"]:
@@ -736,6 +765,7 @@ class SessionService:
                 state = VoiceActivity(activity)
             except ValueError:
                 raise ValueError("unknown voice activity %r" % activity)
+            self._voice_idle_since[session_id] = time.monotonic()
             self._update(session, activity=state)
             return session.public()
 
@@ -853,6 +883,7 @@ class SessionService:
 
         with self._global_lock:
             self._attached.pop(session_id, None)
+            self._voice_idle_since.pop(session_id, None)
             if final_power is not None or stop_runtime:
                 self._lease_deadlines.pop(session_id, None)
             if stop_runtime:
@@ -883,6 +914,9 @@ class SessionService:
                     log.warning("Powergate did not confirm lease release for %s", session_id)
             self._update(session, power=final_power or (
                 PowerState.RELEASED if released else PowerState.UNKNOWN), seconds_left=0)
+        if grant_id:
+            log.info("voice.lease_released session=%s grant=%s confirmed=%s",
+                     session_id, grant_id[:8], released is True)
         self.events.publish("session.cleanup", {
             "session_id": session_id,
             "grant_released": released is True,
@@ -899,3 +933,15 @@ class SessionService:
                 self.end(session_id)
             except KeyError:
                 pass
+
+
+    @staticmethod
+    def _voice_idle_limit_s() -> float:
+        raw = os.environ.get("FLUXIBRI_VOICE_IDLE_SECONDS", "").strip()
+        if not raw:
+            return DEFAULT_VOICE_IDLE_SECONDS
+        try:
+            val = float(raw)
+        except ValueError:
+            return DEFAULT_VOICE_IDLE_SECONDS
+        return val if val > 0.0 else 0.0

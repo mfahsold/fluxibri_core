@@ -1850,6 +1850,19 @@ fn set_header(headers: &mut Vec<(String, String)>, key: &str, value: String) {
     }
 }
 
+fn log_gate_failover(id: &str, failed_channel: &str, reason: &str, status: u16, attempt: usize) {
+    gate_log(
+        "gate.failover",
+        &[
+            ("id".into(), id.to_string()),
+            ("failed_channel".into(), failed_channel.to_string()),
+            ("reason".into(), reason.to_string()),
+            ("status".into(), status.to_string()),
+            ("attempt".into(), attempt.to_string()),
+        ],
+    );
+}
+
 async fn proxy_inference(
     req: &HttpRequest,
     data: web::Data<AppState>,
@@ -1918,6 +1931,8 @@ async fn proxy_inference(
     let mut payload = payload;
     let mut context_tried: Vec<(Route, Rejection)> = Vec::new();
     let mut context_fitted = false;
+    let mut failed_bases: HashSet<String> = HashSet::new();
+    let can_failover_pool = !is_image_path(&path) && task.as_deref() != Some(MODEL3D_TASK);
 
     loop {
         let (signals, stale, reading_error) = if metered {
@@ -2016,6 +2031,14 @@ async fn proxy_inference(
         }
 
         let mut candidates = pool_routes(&route, payload.as_ref(), &data.config, &path);
+        if !failed_bases.is_empty() {
+            candidates.retain(|candidate| {
+                candidate
+                    .channel
+                    .as_ref()
+                    .map_or(false, |channel| !failed_bases.contains(&channel.base))
+            });
+        }
         let mut has_strictly_wider = false;
         if !context_tried.is_empty() && context_fitted {
             candidates = vec![context_tried[0].0.clone()];
@@ -2162,6 +2185,7 @@ async fn proxy_inference(
                 }
             }
             let route_channel = route.channel.as_ref().map(|channel| channel.name.clone());
+            let mut busy_detail: Option<(&'static str, Option<String>)> = None;
             let (status, error_type, reason) = match kind {
                 "circuit" => {
                     let name = route_channel.unwrap_or_default();
@@ -2172,11 +2196,18 @@ async fn proxy_inference(
                         format!("channel '{}' is cooling down after upstream errors", name),
                     )
                 }
-                "busy" => (
-                    429,
-                    "capacity",
-                    "all eligible model slots are busy".to_string(),
-                ),
+                "busy" => {
+                    let (blocker, grant_prefix) =
+                        data.reservations.busy_blocker(&candidates, &data.config, single);
+                    let message = match blocker {
+                        "voice_lease" => "local host is reserved by an active voice session",
+                        "image_exclusive" => "host is reserved by an active image render",
+                        "voice_yield" => "worker host is reserved for active speech I/O",
+                        _ => "all eligible model slots are busy",
+                    };
+                    busy_detail = Some((blocker, grant_prefix));
+                    (429, "capacity", message.to_string())
+                }
                 _ => (
                     503,
                     "power_busy",
@@ -2200,6 +2231,12 @@ async fn proxy_inference(
             if kind == "circuit" {
                 extra.push(("circuit", "open".to_string()));
             }
+            if let Some((blocker, ref grant_prefix)) = busy_detail {
+                extra.push(("blocker", blocker.to_string()));
+                if let Some(prefix) = grant_prefix {
+                    extra.push(("voice_grant", prefix.clone()));
+                }
+            }
             log_gate_request(
                 &data,
                 &denied,
@@ -2212,16 +2249,14 @@ async fn proxy_inference(
                 wait,
                 &extra,
             );
-            return json_error(
-                id,
-                status,
-                error_type,
-                &reason,
-                &[
-                    ("Retry-After", wait.to_string()),
-                    ("X-Fluxibri-Error-Type", error_type.to_string()),
-                ],
-            );
+            let mut err_headers = vec![
+                ("Retry-After", wait.to_string()),
+                ("X-Fluxibri-Error-Type", error_type.to_string()),
+            ];
+            if let Some((blocker, _)) = busy_detail {
+                err_headers.push(("X-Fluxibri-Blocker", blocker.to_string()));
+            }
+            return json_error(id, status, error_type, &reason, &err_headers);
         }
         let Some(mut chosen) = chosen else {
             return json_error(
@@ -2249,12 +2284,26 @@ async fn proxy_inference(
         );
         chosen.warm = Some(!channel.on_demand() || warm.get(&channel.base).copied().unwrap_or(false));
         chosen.score = data.reservations.last_score(&channel.base);
+        let has_pool_fallback = can_failover_pool
+            && candidates.iter().any(|candidate| {
+                candidate
+                    .channel
+                    .as_ref()
+                    .map_or(false, |other| other.base != channel.base)
+            });
         let guard = ReservationGuard {
             reservations: data.reservations.clone(),
             base: channel.base.clone(),
             draw_w: channel.draw_w,
         };
         let mut extra_headers = power_headers(&chosen, &job_class, metered, &data, id);
+        if !failed_bases.is_empty() {
+            set_header(
+                &mut extra_headers,
+                "X-Fluxibri-Failover-Count",
+                failed_bases.len().to_string(),
+            );
+        }
 
         let mut routed_payload: Option<Value> = None;
         if let Some(original) = payload.as_ref().filter(|value| value.is_object()) {
@@ -2322,6 +2371,11 @@ async fn proxy_inference(
                         context_tried.push((chosen.clone(), rejection));
                         continue;
                     }
+                    if rejection.kind == "context_unavailable" && has_pool_fallback {
+                        failed_bases.insert(channel.base.clone());
+                        log_gate_failover(id, &channel.name, "context_unavailable", rejection.status, failed_bases.len());
+                        continue;
+                    }
                     return rejection.response(id);
                 }
                 if chosen.decision.is_some() {
@@ -2378,6 +2432,12 @@ async fn proxy_inference(
                     502,
                     "upstream_error",
                 );
+                drop(guard);
+                if has_pool_fallback {
+                    failed_bases.insert(channel.base.clone());
+                    log_gate_failover(id, &channel.name, "connect_error", 502, failed_bases.len());
+                    continue;
+                }
                 return emit_buffered(
                     id,
                     502,
@@ -2534,6 +2594,12 @@ async fn proxy_inference(
                     502,
                     "upstream_error",
                 );
+                drop(guard);
+                if has_pool_fallback {
+                    failed_bases.insert(channel.base.clone());
+                    log_gate_failover(id, &channel.name, "read_error", 502, failed_bases.len());
+                    continue;
+                }
                 return emit_buffered(
                     id,
                     502,
@@ -2558,6 +2624,11 @@ async fn proxy_inference(
             outcome,
         );
         drop(guard);
+        if (502..=504).contains(&status) && outcome == "upstream_error" && has_pool_fallback {
+            failed_bases.insert(channel.base.clone());
+            log_gate_failover(id, &channel.name, "http_5xx", status, failed_bases.len());
+            continue;
+        }
         return emit_buffered(id, status, &headers, bytes, &extra_headers);
     }
 }
@@ -4092,4 +4163,146 @@ mod tests {
         assert_eq!(body["error"]["message"], "use POST");
     }
 
+    #[actix_web::test]
+    async fn pool_fails_over_on_pre_stream_upstream_502() {
+        use actix_web::test;
+        let broken = StubServer::start(|_| {
+            json_reply(
+                502,
+                json!({"error": {"type": "upstream", "message": "on-demand backend failed to start: backend exited with status signal"}}),
+            )
+        });
+        let sse_body =
+            b"data: {\"choices\":[{\"delta\":{\"content\":\"recovered\"}}]}\n\ndata: [DONE]\n\n"
+                .to_vec();
+        let healthy = StubServer::start(move |_| StubReply {
+            status: 200,
+            headers: vec![("Content-Type".into(), "text/event-stream".into())],
+            body: sse_body.clone(),
+        });
+        let channels = json!({
+            "broken": {
+                "base": broken.url() + "/v1",
+                "capability": "text",
+                "draw_w": 8,
+                "max_inflight": 1,
+                "models": ["npu-9b"],
+            },
+            "text": {
+                "base": healthy.url() + "/v1",
+                "capability": "text",
+                "draw_w": 25,
+                "max_inflight": 1,
+                "models": ["mac-12b"],
+            }
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("POLICY_JSON".into(), chat_policy_json()),
+            ("MODEL_SMALL".into(), "broken:npu-9b".into()),
+            ("MODEL_LARGE".into(), "broken:npu-9b".into()),
+            (
+                "MODEL_POOLS_JSON".into(),
+                r#"{"large":[{"model":"text:mac-12b"}]}"#.into(),
+            ),
+        ])
+        .unwrap();
+        let app =
+            test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure))
+                .await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(
+                    r#"{"model":"agent","stream":true,"messages":[{"role":"user","content":"write dossier"}]}"#,
+                )
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 200);
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Channel").unwrap(),
+            "text"
+        );
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Failover-Count").unwrap(),
+            "1"
+        );
+        let body = test::read_body(response).await;
+        assert!(String::from_utf8_lossy(&body).contains("recovered"));
+        assert_eq!(broken.requests().len(), 1);
+        assert_eq!(healthy.requests().len(), 1);
+    }
+
+    #[actix_web::test]
+    async fn image_blocked_by_active_voice_lease_reports_voice_lease_blocker() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| json_reply(200, json!({"data": []})));
+        let channels = json!({
+            "voice": {
+                "base": stub.url() + "/v1",
+                "capability": "text",
+                "draw_w": 20,
+                "max_inflight": 1,
+                "models": ["chain"],
+                "host_group": "local",
+            },
+            "image": {
+                "base": stub.url() + "/v1",
+                "capability": "image",
+                "draw_w": 35,
+                "max_inflight": 1,
+                "models": ["flux2-klein-4b"],
+                "host_group": "local",
+            }
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("POLICY_JSON".into(), chat_policy_json()),
+            ("MODEL_SMALL".into(), "voice:chain".into()),
+            ("MODEL_LARGE".into(), "voice:chain".into()),
+            ("MODEL_IMAGE".into(), "image:flux2-klein-4b".into()),
+        ])
+        .unwrap();
+        let app_state = web::Data::new(state(cfg));
+        let (grant, denied) = app_state.reservations.start_voice(
+            "chain",
+            300,
+            &app_state.config.policy,
+            None,
+            "local",
+            false,
+            "",
+        );
+        assert!(grant.is_some() && denied.is_none());
+        let app = test::init_service(App::new().app_data(app_state).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/images/generations")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(r#"{"model":"image:flux2-klein-4b","prompt":"bird"}"#)
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 429);
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Error-Type").unwrap(),
+            "capacity"
+        );
+        assert_eq!(
+            response.headers().get("X-Fluxibri-Blocker").unwrap(),
+            "voice_lease"
+        );
+        let body: Value = test::read_body_json(response).await;
+        assert_eq!(
+            body["error"]["message"],
+            "local host is reserved by an active voice session"
+        );
+        assert_eq!(stub.requests().len(), 0);
+    }
 }

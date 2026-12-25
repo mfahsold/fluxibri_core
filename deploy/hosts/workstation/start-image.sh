@@ -11,6 +11,11 @@ if [[ ! -x "$worker/.venv/bin/python" || ! -d "$model" ]]; then
     printf '%s\n' 'Install the optional MFLUX environment and local model pack first.' >&2
     exit 1
 fi
+release_args=(
+    --release-url "http://127.0.0.1:8090/_fluxibri/unload"
+    --release-url "http://127.0.0.1:8095/_fluxibri/unload"
+    --release-url "http://127.0.0.1:8096/_fluxibri/unload"
+)
 worker_args=(
     --model "$model"
     --model-name "${FLUXIBRI_IMAGE_MODEL_NAME:-flux2-klein-4b}"
@@ -18,6 +23,7 @@ worker_args=(
     --max-edge "${FLUXIBRI_IMAGE_RENDER_EDGE:-4096}"
     --steps "${FLUXIBRI_IMAGE_STEPS:-4}"
     --max-reference-edge "${FLUXIBRI_IMAGE_MAX_REFERENCE_EDGE:-4096}"
+    "${release_args[@]}"
 )
 if [[ -n "${FLUXIBRI_IMAGE_GUIDANCE:-}" ]]; then
     worker_args+=(--guidance "$FLUXIBRI_IMAGE_GUIDANCE")
@@ -31,6 +37,7 @@ proxy_args=(
     --backend-host 127.0.0.1 --backend-port "$backend_port"
     --idle-seconds "${FLUXIBRI_ON_DEMAND_IDLE_SECONDS:-900}"
     --start-timeout "${FLUXIBRI_ON_DEMAND_START_TIMEOUT:-300}"
+    "${release_args[@]}"
     --
     "$worker/.venv/bin/python" "$worker/server.py" "${worker_args[@]}"
 )

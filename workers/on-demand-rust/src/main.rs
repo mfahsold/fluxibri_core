@@ -123,6 +123,51 @@ fn format_request_log(method: &str, status: Option<u16>, headers: &[(String, Str
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ReleasePeer {
+    host: String,
+    port: u16,
+    path: String,
+}
+
+fn parse_release_url(raw: &str) -> Result<ReleasePeer, String> {
+    let rest = raw
+        .strip_prefix("http://")
+        .ok_or_else(|| format!("--release-url requires http:// loopback URL: {raw}"))?;
+    let (authority, path) = match rest.find('/') {
+        Some(idx) => (&rest[..idx], &rest[idx..]),
+        None => (rest, "/_fluxibri/unload"),
+    };
+    let (host, port_str) = if let Some(bracketed) = authority.strip_prefix('[') {
+        let (h, rem) = bracketed
+            .split_once(']')
+            .ok_or_else(|| format!("invalid --release-url authority: {raw}"))?;
+        let p = rem
+            .strip_prefix(':')
+            .ok_or_else(|| format!("--release-url requires explicit port: {raw}"))?;
+        (h, p)
+    } else {
+        authority
+            .rsplit_once(':')
+            .ok_or_else(|| format!("--release-url requires explicit port: {raw}"))?
+    };
+    let lower = host.to_ascii_lowercase();
+    if !matches!(lower.as_str(), "127.0.0.1" | "localhost" | "::1") {
+        return Err(format!("--release-url must target loopback: {raw}"));
+    }
+    let port = port_str
+        .parse::<u16>()
+        .map_err(|_| format!("invalid --release-url port: {raw}"))?;
+    if path.is_empty() || path.bytes().any(|b| b.is_ascii_control() || b == b' ') {
+        return Err(format!("invalid --release-url path: {raw}"));
+    }
+    Ok(ReleasePeer {
+        host: lower,
+        port,
+        path: path.to_string(),
+    })
+}
+
 #[derive(Clone, Debug)]
 struct Config {
     host: String,
@@ -132,6 +177,7 @@ struct Config {
     idle_seconds: f64,
     start_timeout: f64,
     ready_paths: Vec<String>,
+    release_peers: Vec<ReleasePeer>,
     forward_health: bool,
     quiet: bool,
     command: Vec<String>,
@@ -149,6 +195,7 @@ where
     let mut idle_seconds = DEFAULT_IDLE_SECONDS;
     let mut start_timeout = DEFAULT_START_TIMEOUT;
     let mut ready_paths: Vec<String> = Vec::new();
+    let mut release_peers: Vec<ReleasePeer> = Vec::new();
     let mut forward_health = false;
     let mut quiet = false;
     let mut command: Vec<String> = Vec::new();
@@ -226,6 +273,13 @@ where
                     .ok_or_else(|| "--ready-path requires a value".to_string())?;
                 ready_paths.push(path);
             }
+            "--release-url" => {
+                idx += 1;
+                let url = args
+                    .get(idx)
+                    .ok_or_else(|| "--release-url requires a URL".to_string())?;
+                release_peers.push(parse_release_url(url)?);
+            }
             "--forward-health" => forward_health = true,
             "--quiet" => quiet = true,
             other if other.starts_with('-') => {
@@ -262,6 +316,7 @@ where
         idle_seconds,
         start_timeout,
         ready_paths,
+        release_peers,
         forward_health,
         quiet,
         command,
@@ -282,6 +337,8 @@ struct Backend {
     idle_seconds: f64,
     start_timeout: f64,
     ready_paths: Vec<String>,
+    release_peers: Vec<ReleasePeer>,
+    quiet: bool,
     state: Mutex<BackendState>,
     start_lock: Mutex<()>,
     stop_cv: Condvar,
@@ -296,6 +353,8 @@ impl Backend {
             idle_seconds: config.idle_seconds,
             start_timeout: config.start_timeout,
             ready_paths: config.ready_paths.clone(),
+            release_peers: config.release_peers.clone(),
+            quiet: config.quiet,
             state: Mutex::new(BackendState {
                 process: None,
                 active: 0,
@@ -304,6 +363,47 @@ impl Backend {
             }),
             start_lock: Mutex::new(()),
             stop_cv: Condvar::new(),
+        }
+    }
+
+    fn release_idle_peers(&self) {
+        for peer in &self.release_peers {
+            let Some(addr) = (peer.host.as_str(), peer.port)
+                .to_socket_addrs()
+                .ok()
+                .and_then(|mut it| it.next())
+            else {
+                continue;
+            };
+            let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(500))
+            else {
+                continue;
+            };
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+            let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
+            let host_hdr = if peer.host.contains(':') {
+                format!("[{}]:{}", peer.host, peer.port)
+            } else {
+                format!("{}:{}", peer.host, peer.port)
+            };
+            let req = format!(
+                "POST {} HTTP/1.1\r\nHost: {host_hdr}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                peer.path
+            );
+            if stream.write_all(req.as_bytes()).is_err() {
+                continue;
+            }
+            let mut reader = ConnReader::new(stream);
+            if let Ok(Some(line)) = reader.read_line(4096) {
+                if let Some(code) = parse_status_code(&line) {
+                    if !self.quiet && code != 409 {
+                        write_log(
+                            &format!("release_peer port={} status={code}", peer.port),
+                            false,
+                        );
+                    }
+                }
+            }
         }
     }
 
@@ -382,6 +482,11 @@ impl Backend {
                     return Ok(());
                 }
             }
+            state.process = None;
+        }
+        self.release_idle_peers();
+        {
+            let mut state = self.state.lock().unwrap();
             let mut cmd = Command::new(&self.command[0]);
             cmd.args(&self.command[1..]).stdin(Stdio::null());
             unsafe {
@@ -1454,5 +1559,45 @@ mod tests {
             forward_chunked_stream(&mut up_reader, &mut down_client).unwrap();
         }
         assert_eq!(collector.join().unwrap(), b"data: one\n\n");
+    }
+
+    #[test]
+    fn release_url_validates_loopback_and_notifies_peer_before_spawn() {
+        assert!(parse_release_url("https://127.0.0.1:8090/_fluxibri/unload").is_err());
+        assert!(parse_release_url("http://192.0.2.10:8090/_fluxibri/unload").is_err());
+        let peer = parse_release_url("http://127.0.0.1:8090/_fluxibri/unload").unwrap();
+        assert_eq!(peer.host, "127.0.0.1");
+        assert_eq!(peer.port, 8090);
+        assert_eq!(peer.path, "/_fluxibri/unload");
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let peer_port = listener.local_addr().unwrap().port();
+        let seen = Arc::new(AtomicBool::new(false));
+        let seen_ref = Arc::clone(&seen);
+        let handle = thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let mut reader = ConnReader::new(s.try_clone().unwrap());
+            let first = reader.read_line(1024).unwrap().unwrap();
+            if first.starts_with("POST /_fluxibri/unload ") {
+                seen_ref.store(true, Ordering::SeqCst);
+            }
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+        });
+        let cfg = parse_args([
+            "--port",
+            "8094",
+            "--backend-port",
+            "18094",
+            "--release-url",
+            &format!("http://127.0.0.1:{peer_port}/_fluxibri/unload"),
+            "--quiet",
+            "--",
+            "true",
+        ])
+        .unwrap();
+        let backend = Backend::new(&cfg);
+        backend.release_idle_peers();
+        handle.join().unwrap();
+        assert!(seen.load(Ordering::SeqCst));
     }
 }

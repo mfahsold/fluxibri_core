@@ -152,6 +152,36 @@ class VoiceFailureTests(unittest.TestCase):
         self.assertIn("connection refused", body["detail"])
         self.assertEqual(body["stage"], "brain")
 
+    def test_upstream_worker_502_reports_worker_failure_not_retry_after(self):
+        from harness.pi_adapter import PiError
+
+        class FailingPi:
+            closed = False
+
+            def prompt(self, *_args, **_kwargs):
+                raise PiError(
+                    "on-demand backend failed to start: backend exited with status signal",
+                    status=502,
+                    response={
+                        "error_type": "upstream",
+                        "channel": "t14s-npu",
+                        "request_id": "r_affe3212",
+                    },
+                )
+
+        self.server.pi_session = FailingPi()
+        with self.assertRaises(chain.VoiceFailure) as caught:
+            self.server._think_speak_pi(
+                object(), "Hallo", 0.0
+            )
+        failure = caught.exception
+        self.assertEqual(failure.code, "brain_upstream_failed")
+        self.assertIn("model worker", failure.message)
+        self.assertNotIn("Retry-After", failure.hint)
+        self.assertIn("status=502", failure.detail)
+        self.assertIn("channel=t14s-npu", failure.detail)
+        self.assertIn("request_id=r_affe3212", failure.detail)
+
     def test_refused_power_grant_names_the_reason(self):
         class Refused:
             seconds_left = 0

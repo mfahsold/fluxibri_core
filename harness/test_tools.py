@@ -1094,6 +1094,57 @@ class ToolboxTest(unittest.TestCase):
         self.assertTrue(output.startswith("werkzeug-fehler:"))
         self.assertNotIn("[Antwortregel]", output)
 
+    def test_web_fetch_emits_smart_digest_and_serves_cached_section_per_session(self):
+        calls = []
+        sec1 = "Einleitung zur europäischen Fusionsforschung und ITER-Baufortschritt. " * 22
+        sec2 = "Magnetspulen, Kryostat-Montage und Zeitplan bis zum ersten Plasma 2034. " * 24
+        sec3 = "Finanzierung, Lieferketten der Mitgliedsstaaten und Tritium-Brutmantel. " * 22
+        markup = (
+            "<html><body><main>"
+            f"<h1>Überblick</h1><p>{sec1}</p>"
+            f"<h2>Technik &amp; Zeitplan</h2><p>{sec2}</p>"
+            f"<h2>Finanzierung</h2><p>{sec3}</p>"
+            "</main></body></html>"
+        )
+
+        def fake_fetch(url, max_chars=1500):
+            calls.append((url, max_chars))
+            excerpt = f"Überblick {sec1} Technik & Zeitplan {sec2}"[:max_chars]
+            return tools.FetchedText(excerpt, url, markup)
+
+        toolbox = FluxibriToolbox(web_fetch_fn=fake_fetch)
+        first = toolbox.run_tool("web_fetch", {"url": "https://example.test/fusion"})
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(first.startswith("Quelle: https://example.test/fusion\n"))
+        self.assertIn("Gliederung (smart_digest", first)
+        self.assertIn("[s2] Technik & Zeitplan", first)
+        self.assertIn("[s3] Finanzierung", first)
+
+        # Follow-up section read uses the session-scoped cache without a second HTTP fetch.
+        second = toolbox.run_tool(
+            "web_fetch", {"url": "https://example.test/fusion", "section": "s3"}
+        )
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(second.startswith("Quelle: https://example.test/fusion\n"))
+        self.assertIn("Abschnitt [s3] Finanzierung", second)
+        self.assertIn("Tritium-Brutmantel", second)
+
+        # Heading substring match also resolves cleanly.
+        by_heading = toolbox.run_tool(
+            "web_fetch", {"url": "https://example.test/fusion", "section": "Zeitplan"}
+        )
+        self.assertEqual(len(calls), 1)
+        self.assertIn("Abschnitt [s2] Technik & Zeitplan", by_heading)
+        self.assertIn("Kryostat-Montage", by_heading)
+
+        # Another FluxibriToolbox session never shares the untrusted page cache.
+        other_toolbox = FluxibriToolbox(web_fetch_fn=fake_fetch)
+        uncached = other_toolbox.run_tool(
+            "web_fetch", {"url": "https://example.test/fusion", "section": "s2"}
+        )
+        self.assertEqual(len(calls), 2)
+        self.assertIn("Kryostat-Montage", uncached)
+
 
 class NoteNameTest(unittest.TestCase):
     def test_names_are_flat_and_end_in_md(self):

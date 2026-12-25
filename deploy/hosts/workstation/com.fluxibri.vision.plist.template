@@ -26,6 +26,12 @@
         <string>@IDLE_SECONDS@</string>
         <string>--start-timeout</string>
         <string>240</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8094/_fluxibri/unload</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8095/_fluxibri/unload</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8096/_fluxibri/unload</string>
         <string>--</string>
         <string>@PYTHON@</string>
         <string>@SERVER@</string>

@@ -11,6 +11,9 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from io import BytesIO
 
@@ -26,6 +29,27 @@ from fluxibri.matting import (BACKGROUND_PRESETS, apply_background_key,  # noqa:
 COMMANDS = {"generate": "mflux-generate-flux2", "edit": "mflux-generate-flux2-edit"}
 MODEL = "flux2-klein-4b"
 DEFAULT_MAX_REQUEST_BYTES = 32 * 1024 * 1024
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _release_idle_siblings(urls):
+    """Ask idle loopback on-demand siblings to unload before allocating MLX VRAM."""
+    for url in urls or ():
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme != "http" or (parsed.hostname or "").lower() not in LOOPBACK_HOSTS:
+            continue
+        req = urllib.request.Request(url, data=b"", method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                resp.read(256)
+                print("Image worker: released sibling port=%s status=%s"
+                      % (parsed.port or "-", resp.status), file=sys.stderr, flush=True)
+        except urllib.error.HTTPError as err:
+            if err.code != 409:
+                print("Image worker: sibling release port=%s status=%s"
+                      % (parsed.port or "-", err.code), file=sys.stderr, flush=True)
+        except OSError:
+            pass
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -188,6 +212,8 @@ class Handler(BaseHTTPRequestHandler):
         if reference is not None:
             reference, ref_isolated, ref_isolation_source = self._prepare_reference(reference, payload)
 
+        _release_idle_siblings(getattr(self.server, "release_urls", ()))
+
         with tempfile.TemporaryDirectory(prefix="fluxibri-render-") as temporary:
             folder = Path(temporary)
             output = folder / "output.png"
@@ -266,6 +292,8 @@ def main(argv=None):
     parser.add_argument("--steps", type=int, default=4)
     parser.add_argument("--guidance", type=float, default=None)
     parser.add_argument("--low-ram", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--release-url", action="append", default=[],
+                        help="loopback /_fluxibri/unload URL to notify before rendering")
     args = parser.parse_args(argv)
     if not args.model.is_dir():
         parser.error("--model must point to an existing local model directory")
@@ -282,6 +310,7 @@ def main(argv=None):
         server.steps = args.steps
         server.guidance = args.guidance
         server.low_ram = args.low_ram
+        server.release_urls = tuple(args.release_url)
         server.serve_forever()
 
 

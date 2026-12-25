@@ -9,9 +9,12 @@
       {% set title = title ~ " — " ~ config.site_name %}
     {% endif %}
     {% set description = page.meta.description or config.site_description %}
+    {% set keywords = page.meta.keywords or "solar-powered local AI, local LLM, Apple Silicon MLX, Jetson CUDA, Snapdragon Hexagon NPU, Raspberry Pi, Rust admission gateway, Lean 4 formal verification, sovereign household AI, voice assistant, Fluxibri" %}
     {% set image_path = page.meta.social_image or "assets/social-card.png" %}
     {% set image_url = config.site_url ~ image_path %}
     {% set image_alt = page.meta.social_image_alt or "Fluxibri — Solar-Powered Local AI across Apple Silicon, Jetson CUDA, Snapdragon Hexagon NPU, and Raspberry Pi, governed by Rust Powergate and verified in Lean 4." %}
+    <link rel="canonical" href="{{ page.canonical_url | e }}">
+    <meta name="keywords" content="{{ keywords | e }}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ config.site_name | e }}">
     <meta property="og:title" content="{{ title | e }}">
@@ -33,8 +36,12 @@
         "name": config.site_name,
         "description": description,
         "url": page.canonical_url,
+        "image": image_url,
         "codeRepository": config.repo_url,
-        "license": config.repo_url ~ "/blob/main/LICENSE"
+        "license": config.repo_url ~ "/blob/main/LICENSE",
+        "programmingLanguage": ["Rust", "Python", "Swift", "Lean"],
+        "operatingSystem": ["macOS", "Linux"],
+        "keywords": ["solar-powered AI", "local LLM", "Apple Silicon MLX", "Jetson Orin CUDA", "Snapdragon Hexagon NPU", "Raspberry Pi", "Lean 4", "Rust gateway"]
       } %}
       <script type="application/ld+json">{{ project | tojson }}</script>
     {% endif %}

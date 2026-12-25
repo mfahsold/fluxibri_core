@@ -24,6 +24,12 @@
         <string>@IDLE_SECONDS@</string>
         <string>--start-timeout</string>
         <string>@START_TIMEOUT@</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8090/_fluxibri/unload</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8094/_fluxibri/unload</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8095/_fluxibri/unload</string>
         <string>--</string>
         <string>@WORKER_PYTHON@</string>
         <string>@WORKER_SERVER@</string>
@@ -41,6 +47,8 @@
         <string>http://127.0.0.1:8090/_fluxibri/unload</string>
         <string>--release-url</string>
         <string>http://127.0.0.1:8094/_fluxibri/unload</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8095/_fluxibri/unload</string>
     </array>
     <key>RunAtLoad</key>
     <true/>

@@ -19,6 +19,17 @@ from typing import Optional
 from .config import DEFAULT_VOICE_MODEL
 
 
+def default_voice_log_path(root: Path) -> Path:
+    override = os.environ.get("FLUXIBRI_VOICE_LOG", "").strip()
+    if override:
+        return Path(override).expanduser()
+    if sys.platform == "darwin":
+        mac_logs = Path.home() / "Library" / "Logs"
+        if mac_logs.is_dir():
+            return mac_logs / "fluxibri-voice.log"
+    return Path(root) / "voice" / "voice-server.log"
+
+
 class VoiceRuntime:
     def __init__(self, root: Path, socket_path: Path, profile: dict, grant_id: str = ""):
         self.root = Path(root)
@@ -69,7 +80,8 @@ class VoiceRuntime:
         # runtime receives the lease ID only as session identity metadata.
         env["CHAIN_EXTERNAL_GRANT_ID"] = self.grant_id
         env["CHAIN_EXTERNAL_GRANT_SECONDS"] = str(self.profile.get("grant_seconds", 0))
-        log = self.root / "voice" / "voice-server.log"
+        log = default_voice_log_path(self.root)
+        log.parent.mkdir(parents=True, exist_ok=True)
         self._log_handle = open(log, "ab", buffering=0)
         voice_python = self.root / "voice" / ".venv" / "bin" / "python"
         interpreter = str(voice_python) if voice_python.is_file() else sys.executable

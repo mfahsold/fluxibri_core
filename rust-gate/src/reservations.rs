@@ -1,7 +1,6 @@
 //! Atomic power reservations for model requests and the continuous voice lease.
 //!
-//! Port of `powergate/reservations.py`. The voice lease is complete; model
-//! slot acquisition will be wired when the inference proxy is ported.
+//! Port of `powergate/reservations.py`.
 
 use crate::circuits::Circuits;
 use crate::config::{GateConfig, LOCAL_HOST_GROUP};
@@ -536,6 +535,80 @@ impl Reservations {
             }
         }
         (None, resource_failure.or(circuit_failure))
+    }
+
+    /// Classify the exact physical blocker when `acquire` returned `busy`.
+    pub fn busy_blocker(
+        &self,
+        candidates: &[Route],
+        settings: &GateConfig,
+        single: bool,
+    ) -> (&'static str, Option<String>) {
+        let mut state = self.state.lock().unwrap();
+        let now = mono_now();
+        state.live_voice_at(now);
+        let voice = state.voice.clone();
+        let is_image = candidates
+            .first()
+            .and_then(|route| route.channel.as_ref())
+            .map_or(false, |channel| channel.capability == "image");
+        let any_active = !state.active.is_empty() || voice.is_some();
+        let grant_prefix = voice
+            .as_ref()
+            .map(|grant| grant.id.chars().take(8).collect::<String>());
+        let mut blocker: Option<(&'static str, Option<String>)> = None;
+        for candidate in candidates {
+            let Some(channel) = candidate.channel.as_ref() else {
+                continue;
+            };
+            let host_group = channel.physical_group();
+            let active_slots = state
+                .active
+                .get(&channel.base)
+                .map_or(0, |backend| backend.draws.len());
+            let limit = settings.max_inflight(channel) as usize;
+            if state.image_busy(&host_group) {
+                blocker.get_or_insert(("image_exclusive", None));
+                continue;
+            }
+            if is_image {
+                let host_inflight = state
+                    .active
+                    .values()
+                    .any(|backend| backend.host_group == host_group);
+                if host_inflight {
+                    blocker = Some(("host_inflight", None));
+                    continue;
+                }
+                if voice
+                    .as_ref()
+                    .map_or(false, |grant| grant.host_group == host_group)
+                {
+                    blocker.get_or_insert(("voice_lease", grant_prefix.clone()));
+                    continue;
+                }
+            } else if voice.as_ref().map_or(false, |grant| {
+                !grant.io_host_group.is_empty() && grant.io_host_group == host_group
+            }) {
+                blocker.get_or_insert(("voice_yield", grant_prefix.clone()));
+                continue;
+            }
+            if active_slots >= limit {
+                blocker = Some(("slot_full", None));
+                continue;
+            }
+            if single && any_active {
+                blocker.get_or_insert((
+                    "single_slot",
+                    if state.active.is_empty() {
+                        grant_prefix.clone()
+                    } else {
+                        None
+                    },
+                ));
+            }
+        }
+        blocker.unwrap_or(("slot_full", None))
     }
 
     pub fn last_score(&self, base: &str) -> Option<String> {

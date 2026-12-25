@@ -29,6 +29,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOP_HEADERS = {
@@ -97,7 +98,8 @@ class Backend:
     def __init__(self, command, *, host="127.0.0.1", port=8080,
                  idle_seconds=DEFAULT_IDLE_SECONDS,
                  start_timeout=DEFAULT_START_TIMEOUT,
-                 ready_paths=("/health", "/healthz", "/v1/models")):
+                 ready_paths=("/health", "/healthz", "/v1/models"),
+                 release_urls=()):
         if not command:
             raise ValueError("an on-demand backend needs a command after --")
         self.command = list(command)
@@ -106,6 +108,7 @@ class Backend:
         self.idle_seconds = float(idle_seconds)
         self.start_timeout = float(start_timeout)
         self.ready_paths = tuple(ready_paths)
+        self.release_urls = tuple(release_urls)
         self._lock = threading.Lock()
         self._start_lock = threading.Lock()
         self._process = None
@@ -135,7 +138,26 @@ class Backend:
                 connection.close()
         return False
 
+    def _release_peers(self):
+        for url in self.release_urls:
+            parsed = urllib.parse.urlsplit(url)
+            if parsed.scheme != "http" or (parsed.hostname or "").lower() not in ("127.0.0.1", "localhost", "::1") or not parsed.port:
+                continue
+            conn = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=5.0)
+            try:
+                conn.request("POST", parsed.path or "/_fluxibri/unload")
+                resp = conn.getresponse()
+                resp.read(256)
+            except (OSError, http.client.HTTPException):
+                pass
+            finally:
+                conn.close()
+
     def _spawn(self):
+        with self._lock:
+            if self._process is not None and self._process.poll() is None:
+                return
+        self._release_peers()
         with self._lock:
             if self._process is not None and self._process.poll() is None:
                 return
@@ -396,6 +418,7 @@ def parse_args(argv=None):
     parser.add_argument("--idle-seconds", type=float, default=DEFAULT_IDLE_SECONDS)
     parser.add_argument("--start-timeout", type=float, default=DEFAULT_START_TIMEOUT)
     parser.add_argument("--ready-path", action="append", default=None)
+    parser.add_argument("--release-url", action="append", default=[])
     parser.add_argument("--forward-health", action="store_true",
                         help="forward /health (may wake the backend); /healthz stays lightweight")
     parser.add_argument("--quiet", action="store_true")
@@ -417,7 +440,7 @@ def main(argv=None):
     args = parse_args(argv)
     backend = Backend(args.command, host=args.backend_host, port=args.backend_port,
                       idle_seconds=args.idle_seconds, start_timeout=args.start_timeout,
-                      ready_paths=args.ready_path)
+                      ready_paths=args.ready_path, release_urls=args.release_url)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.daemon_threads = True
     server.backend = backend

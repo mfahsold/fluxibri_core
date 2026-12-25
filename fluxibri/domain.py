@@ -61,11 +61,14 @@ class Failure:
 
     @classmethod
     def from_public(cls, data: Mapping[str, Any]) -> "Failure":
+        raw_detail = str(data.get("detail", ""))
+        clean_detail = " ".join(raw_detail.splitlines())[:1000]
         return cls(code=str(data.get("code", "unknown"))[:64],
                    message=str(data.get("message", ""))[:2000],
                    stage=str(data.get("stage", "session"))[:64],
                    retryable=data.get("retryable") is True,
-                   hint=str(data.get("hint", ""))[:1000])
+                   hint=str(data.get("hint", ""))[:1000],
+                   detail=clean_detail)
 
     def public(self) -> Dict[str, Any]:
         return {

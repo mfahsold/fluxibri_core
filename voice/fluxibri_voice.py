@@ -1787,6 +1787,10 @@ class ChainServer(ToolIntent):
                 return receipt
             busy = _brain_busy_message(error.error_type, error.status)
             reply_failure = _BRAIN_REPLY_FAILURES.get(error.error_type)
+            upstream_failure = (
+                error.status in (502, 504)
+                or error.error_type in ("upstream", "upstream_error")
+            )
             if busy:
                 code, message = "brain_busy", busy
             elif reply_failure:
@@ -1797,6 +1801,9 @@ class ChainServer(ToolIntent):
             elif error.status == 503:
                 code = "brain_power_refused"
                 message = t("voice.brain_power_refused.headline")
+            elif upstream_failure:
+                code = "brain_upstream_failed"
+                message = t("voice.brain_upstream_failed.headline")
             else:
                 code = "brain_failed"
                 message = t("voice.brain_failed.headline")
@@ -1806,13 +1813,25 @@ class ChainServer(ToolIntent):
                 if self.work_checkpoint["evidence"]:
                     message += t("work.evidence_saved")
                 message += t("work.later")
-            hint = (t("work.retry") if busy or reply_failure
-                    else t("work.check_gate"))
+            if busy or reply_failure:
+                hint = t("work.retry")
+            elif upstream_failure:
+                hint = t("work.retry_worker")
+            elif error.retry_after:
+                hint = t("work.check_gate")
+            else:
+                hint = t("work.check_gate_no_retry")
+            resp_meta = error.response if isinstance(getattr(error, "response", None), dict) else {}
+            detail_parts = [f"status={error.status}", str(error)]
+            if resp_meta.get("channel"):
+                detail_parts.append(f"channel={resp_meta['channel']}")
+            if resp_meta.get("request_id"):
+                detail_parts.append(f"request_id={resp_meta['request_id']}")
+            if error.retry_after:
+                detail_parts.append(f"Retry-After={error.retry_after}")
             raise VoiceFailure(
                 code, message,
-                stage="brain", detail="%s%s" % (
-                    error, ("; Retry-After=" + error.retry_after)
-                    if error.retry_after else ""),
+                stage="brain", detail="; ".join(detail_parts),
                 retryable=bool(reply_failure) or error.status in (0, 429, 502, 503, 504),
                 hint=hint)
         if result.get("stop_reason") == "length" and not (

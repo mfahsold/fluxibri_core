@@ -621,6 +621,154 @@ def _readable_source(output: str, *, prefer_article: bool = False) -> str:
     return text
 
 
+_PAGE_SECTION_CACHE_LIMIT = 16
+_PAGE_SECTION_CACHE_TTL_S = 1800.0
+_PAGE_SECTION_MAX_ITEMS = 12
+_PAGE_SECTION_READ_CHARS = 3200
+
+
+class _SectionOutlineExtractor(HTMLParser):
+    """Extract heading-delimited readable sections from raw HTML without chrome."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._skip: List[str] = []
+        self._in_heading: Optional[str] = None
+        self._heading_buf: List[str] = []
+        self._current_heading: str = "Einleitung"
+        self._current_parts: List[str] = []
+        self.sections: List[Tuple[str, str]] = []
+
+    def _flush(self) -> None:
+        body = _normalize_text(" ".join(self._current_parts))
+        heading = " ".join(" ".join(self._current_heading.split()).splitlines()).strip(" :—-")
+        if body:
+            self.sections.append((heading or "Abschnitt", body))
+        self._current_parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if (tag in _CHROME_TAGS or tag == "head"
+                or dict(attrs).get("role") == "navigation"):
+            self._skip.append(tag)
+            return
+        if self._skip:
+            return
+        if tag in _ARTICLE_HEADINGS:
+            self._flush()
+            self._in_heading = tag
+            self._heading_buf = []
+        elif tag in _TEXT_BLOCKS:
+            self._current_parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if self._skip:
+            if self._skip[-1] == tag:
+                self._skip.pop()
+            return
+        if self._in_heading == tag:
+            self._in_heading = None
+            heading = " ".join("".join(self._heading_buf).split())
+            if heading:
+                self._current_heading = heading[:120]
+            self._heading_buf = []
+        elif tag in _TEXT_BLOCKS:
+            self._current_parts.append("\n")
+
+    def handle_data(self, data):
+        if self._skip or not data.strip():
+            return
+        if self._in_heading is not None:
+            self._heading_buf.append(data)
+        else:
+            self._current_parts.append(data.strip())
+
+    def close(self) -> None:
+        super().close()
+        self._flush()
+
+
+def _extract_page_sections(response: Any, full_text: str) -> List[Tuple[str, str, str]]:
+    """Build deterministic (section_id, heading, body) tuples for smart_digest."""
+    raw_pairs: List[Tuple[str, str]] = []
+    markup = getattr(response, "markup", "")
+    if isinstance(markup, str) and markup.strip():
+        extractor = _SectionOutlineExtractor()
+        try:
+            extractor.feed(markup)
+            extractor.close()
+            named = [(h, b) for h, b in extractor.sections if len(b) >= 40]
+            if len(named) >= 2:
+                raw_pairs = named
+        except Exception:
+            raw_pairs = []
+    if len(raw_pairs) < 2 and full_text:
+        blocks = [b.strip() for b in re.split(r"\n\s*\n+", full_text) if b.strip()]
+        if len(blocks) < 2 and "\n" in full_text:
+            lines = [ln.strip() for ln in full_text.splitlines() if ln.strip()]
+            chunk: List[str] = []
+            size = 0
+            for ln in lines:
+                chunk.append(ln)
+                size += len(ln) + 1
+                if size >= 900:
+                    blocks.append("\n".join(chunk))
+                    chunk = []
+                    size = 0
+            if chunk:
+                blocks.append("\n".join(chunk))
+        merged: List[str] = []
+        buf: List[str] = []
+        buf_len = 0
+        for blk in blocks:
+            if buf and buf_len + len(blk) > 1200:
+                merged.append("\n\n".join(buf))
+                buf = [blk]
+                buf_len = len(blk)
+            else:
+                buf.append(blk)
+                buf_len += len(blk) + 2
+        if buf:
+            merged.append("\n\n".join(buf))
+        if len(merged) >= 2:
+            for idx, chunk_text in enumerate(merged, 1):
+                first_line = chunk_text.splitlines()[0].strip()
+                heading = re.split(r"(?<=[.!?])\s+", first_line, maxsplit=1)[0][:80].strip(" :—-")
+                raw_pairs.append((heading or f"Abschnitt {idx}", chunk_text))
+    sections: List[Tuple[str, str, str]] = []
+    for idx, (heading, body) in enumerate(raw_pairs[:_PAGE_SECTION_MAX_ITEMS], 1):
+        sections.append((f"s{idx}", heading[:96], body))
+    return sections
+
+
+def _format_smart_digest(sections: List[Tuple[str, str, str]]) -> str:
+    lines = ["Gliederung (smart_digest — Abschnitt gezielt mit web_fetch und section lesen):"]
+    for sec_id, heading, body in sections[:_PAGE_SECTION_MAX_ITEMS]:
+        lines.append(f"- [{sec_id}] {heading} ({len(body)} Zeichen)")
+    return "\n".join(lines)
+
+
+def _match_page_section(
+    sections: List[Tuple[str, str, str]], selector: str
+) -> Optional[Tuple[str, str, str]]:
+    needle = selector.strip().strip("[]").strip()
+    if not needle:
+        return None
+    low = needle.casefold()
+    if low.isdigit():
+        low = f"s{int(low)}"
+    for entry in sections:
+        if entry[0].casefold() == low:
+            return entry
+    folded = fold_text(low)
+    for entry in sections:
+        if fold_text(entry[1].casefold()) == folded:
+            return entry
+    for entry in sections:
+        if folded and folded in fold_text(entry[1].casefold()):
+            return entry
+    return None
+
+
 def _source_result(url, excerpt, response, sources):
     if sources is not None:
         number = sources.add(url, excerpt, response,
@@ -979,6 +1127,55 @@ class FluxibriToolbox:
         # The turn's grant decides how deep a local document is read; a
         # caller without one (bin/fluxibri.py, tests) gets the default depth.
         self._document_depth_fn = document_depth_fn
+        # Session-scoped page outline/section cache (never shared globally).
+        self._page_sections: Dict[str, Tuple[float, str, Any, List[Tuple[str, str, str]]]] = {}
+
+    def _store_page_sections(
+        self, requested_url: str, final_url: str, response: Any,
+        sections: List[Tuple[str, str, str]],
+    ) -> None:
+        if not sections:
+            return
+        now = time.monotonic()
+        expired = [
+            key for key, (ts, *_rest) in self._page_sections.items()
+            if now - ts > _PAGE_SECTION_CACHE_TTL_S
+        ]
+        for key in expired:
+            self._page_sections.pop(key, None)
+        entry = (now, final_url, response, sections)
+        for key in dict.fromkeys((requested_url, final_url)):
+            if not key:
+                continue
+            self._page_sections.pop(key, None)
+            while len(self._page_sections) >= _PAGE_SECTION_CACHE_LIMIT:
+                oldest = next(iter(self._page_sections))
+                self._page_sections.pop(oldest, None)
+            self._page_sections[key] = entry
+
+    def _get_page_sections(
+        self, url: str
+    ) -> Optional[Tuple[str, Any, List[Tuple[str, str, str]]]]:
+        item = self._page_sections.get(url)
+        if item is None:
+            return None
+        ts, final_url, response, sections = item
+        if time.monotonic() - ts > _PAGE_SECTION_CACHE_TTL_S:
+            self._page_sections.pop(url, None)
+            return None
+        return final_url, response, sections
+
+    @staticmethod
+    def _fetch_for_sections(fetch: Callable[..., Any], url: str) -> Any:
+        try:
+            params = inspect.signature(fetch).parameters.values()
+            accepts_max = any(
+                p.name == "max_chars" or p.kind == inspect.Parameter.VAR_KEYWORD
+                for p in params
+            )
+        except (TypeError, ValueError):
+            accepts_max = False
+        return fetch(url, max_chars=20000) if accepts_max else fetch(url)
 
     def _ensure_memory(self):
         if self._memory is None:
@@ -1105,12 +1302,38 @@ class FluxibriToolbox:
                                           required_dates=dates, sources=sources)
             if name == "web_fetch":
                 url = str(args.get("url", ""))
+                section_selector = str(args.get("section") or "").strip()
                 dates = dated_opening_request(heard)
                 fetch = self._web_fetch_fn or web_fetch
+                if section_selector:
+                    cached = self._get_page_sections(url)
+                    if cached is None:
+                        response = self._fetch_for_sections(fetch, url)
+                        full_text = _readable_source(response, prefer_article=True)
+                        if not full_text:
+                            return "werkzeug-fehler: Die Seite konnte nicht gelesen werden."
+                        final_url = str(getattr(response, "url", "") or url)
+                        sections = _extract_page_sections(response, full_text)
+                        if not sections:
+                            sections = [("s1", "Haupttext", full_text)]
+                        self._store_page_sections(url, final_url, response, sections)
+                    else:
+                        final_url, response, sections = cached
+                    matched = _match_page_section(sections, section_selector)
+                    if matched is None:
+                        available = ", ".join(f"[{sid}] {h}" for sid, h, _ in sections)
+                        return f"werkzeug-fehler: Abschnitt {section_selector!r} nicht in der Gliederung ({available})."
+                    sec_id, heading, body = matched
+                    excerpt = f"Abschnitt [{sec_id}] {heading}\n{body[:_PAGE_SECTION_READ_CHARS]}"
+                    return _source_result(final_url, excerpt, response, sources)
                 response = fetch(url, max_chars=20000) if dates else fetch(url)
                 text = _readable_source(response, prefer_article=sources is not None and sources.rich)
                 if not text:
                     return "werkzeug-fehler: Die Seite konnte nicht gelesen werden."
+                full_text = _readable_source(response, prefer_article=True)
+                sections = _extract_page_sections(response, full_text)
+                final_url = str(getattr(response, "url", "") or url)
+                self._store_page_sections(url, final_url, response, sections)
                 if dates:
                     passage = calendar_passages(text, dates)
                     if not passage:
@@ -1118,6 +1341,8 @@ class FluxibriToolbox:
                     text = passage
                 elif sources is not None and sources.rich:
                     text = select_passages(text, heard, 1750)
+                if not dates and len(sections) >= 2 and len(full_text) > len(text) + 120:
+                    text = text + "\n\n" + _format_smart_digest(sections)
                 return _source_result(url, text, response, sources)
             if name == "current_time":
                 return format_current_time()
