@@ -186,8 +186,9 @@ class EdgeEverBridgeTest(unittest.TestCase):
         self.assertEqual(outcome["revision"], 8)
         update_args = transport.calls[2][1]["params"]["arguments"]
         self.assertEqual(update_args["expectedRevision"], 7)
-        self.assertIn("[x] @fluxibri: bitte kürzen — gekürzt", update_args["content"])
-        self.assertIn("Kurzfassung.", update_args["content"])
+        self.assertNotIn("content", update_args)
+        self.assertIn("[x] @fluxibri: bitte kürzen — gekürzt", update_args["contentMarkdown"])
+        self.assertIn("Kurzfassung.", update_args["contentMarkdown"])
 
     def test_export_to_edgeever_formats_note_and_is_fail_safe(self):
         result = BurstResult(
@@ -409,6 +410,43 @@ class EdgeEverBridgeTest(unittest.TestCase):
         ts = Path("harness/pi/fluxibri-tools.ts").read_text(encoding="utf-8")
         self.assertGreaterEqual(DEFAULT_TOOL_TIMEOUT_S, 60.0)
         self.assertIn("TOOL_TIMEOUT_MS = 62000", ts)
+
+
+    def test_mcp_create_update_read_use_content_markdown(self):
+        from fluxibri.edgeever_bridge import memo_content
+        from fluxibri.tools import FluxibriToolbox
+
+        transport = FakeMcpTransport([
+            {"jsonrpc": "2.0", "id": 1, "result": {}},
+            {"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"memo": {"id": "m-md", "revision": 0}}}},
+            {"jsonrpc": "2.0", "id": 3, "result": {"structuredContent": {"memo": {"id": "m-md", "title": "MD Test", "revision": 0, "contentMarkdown": "- [ ] @fluxibri: prüfen"}}}},
+            {"jsonrpc": "2.0", "id": 4, "result": {"structuredContent": {"memo": {"id": "m-md", "revision": 1}}}},
+            {"jsonrpc": "2.0", "id": 5, "result": {"structuredContent": {"memo": {"id": "t-1"}}}},
+        ])
+        client = EdgeEverClient(EdgeEverConfig("http://127.0.0.1:8787", "tok"), transport=transport)
+        client.create_memo("MD Test", "# Hallo", notebook_id="nb-1")
+        create_args = transport.calls[1][1]["params"]["arguments"]
+        self.assertEqual(create_args["contentMarkdown"], "# Hallo")
+        self.assertNotIn("content", create_args)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "ee.jsonl"
+            with mock.patch("fluxibri.edgeever_bridge.EdgeEverClient.from_env", return_value=client), \
+                 mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER_LOG": str(log)}):
+                out = FluxibriToolbox().run_tool("workspace_read", {"memo_id": "m-md"})
+        self.assertIn("- [ ] @fluxibri: prüfen", out)
+        self.assertIn("Offene @fluxibri-Kommentare: 1", out)
+        self.assertEqual(memo_content({"contentMarkdown": "neu", "content": "alt"}), "neu")
+        self.assertEqual(memo_content({"content": "legacy"}), "legacy")
+
+        client.update_memo("m-md", "# Neu", expected_revision=0)
+        update_args = transport.calls[3][1]["params"]["arguments"]
+        self.assertEqual(update_args["contentMarkdown"], "# Neu")
+        self.assertNotIn("content", update_args)
+
+        client.create_table_memo("Tabelle", [{"name": "Ort"}], notebook_id="nb-1")
+        table_args = transport.calls[4][1]["params"]["arguments"]
+        self.assertNotIn("trackHistory", table_args)
 
 if __name__ == "__main__":
     unittest.main()

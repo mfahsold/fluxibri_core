@@ -157,6 +157,9 @@ class SharedMemoryTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, True)
+        ee_env = mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER": "0"})
+        ee_env.start()
+        self.addCleanup(ee_env.stop)
         self.seen = {}
         self.answer = "Es scheint Sonne auf den Speicher."
 
@@ -579,6 +582,9 @@ class ContinuedWorkTest(unittest.TestCase):
         from fluxibri.config import default_config
         from fluxibri.service import SessionService
 
+        ee_env = mock.patch.dict(os.environ, {"FLUXIBRI_EDGEEVER": "0"})
+        ee_env.start()
+        self.addCleanup(ee_env.stop)
         temporary = tempfile.TemporaryDirectory(prefix="flx-ask-", dir="/tmp")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)

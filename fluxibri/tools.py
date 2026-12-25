@@ -1551,6 +1551,7 @@ class FluxibriToolbox:
                     _classify_error,
                     emit_edgeever_event,
                     format_workspace_receipt,
+                    memo_content,
                     parse_fluxibri_comments,
                 )
 
@@ -1588,7 +1589,7 @@ class FluxibriToolbox:
                         if not memo_id:
                             return wrap_tool_error("memo_id fehlt.")
                         memo = client.get_memo(memo_id)
-                        content = str(memo.get("content") or "")
+                        content = memo_content(memo)
                         rev = int(memo.get("revision") or 0)
                         title = str(memo.get("title") or "(ohne Titel)")
                         comments = parse_fluxibri_comments(content)
@@ -1617,7 +1618,7 @@ class FluxibriToolbox:
                         current_content = ""
                         if expected_rev is None:
                             current = client.get_memo(memo_id)
-                            current_content = str(current.get("content") or "")
+                            current_content = memo_content(current)
                             expected_rev = int(current.get("revision") or 0)
                         elif type(expected_rev) is bool or not isinstance(expected_rev, int) or expected_rev < 0:
                             return wrap_tool_error("expected_revision muss eine nicht-negative Ganzzahl sein.")

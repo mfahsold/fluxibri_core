@@ -272,6 +272,16 @@ def _copy_to_clipboard(secret: str) -> bool:
     return False
 
 
+def memo_content(memo: Dict[str, Any]) -> str:
+    """Read Markdown body from EdgeEver v2.43+ ``contentMarkdown`` (or legacy ``content``)."""
+    if not isinstance(memo, dict):
+        return ""
+    raw = memo.get("contentMarkdown")
+    if raw is None:
+        raw = memo.get("content")
+    return str(raw or "")
+
+
 def load_edgeever_config(path: Optional[Path] = None) -> Optional[EdgeEverConfig]:
     """Load EdgeEver settings from env vars or ``~/.fluxibri/edgeever.json``."""
     env_url = str(os.environ.get("EDGEEVER_URL") or "").strip()
@@ -538,7 +548,7 @@ class EdgeEverClient:
     ) -> Dict[str, Any]:
         args: Dict[str, Any] = {
             "title": str(title or "").strip()[:200] or "Fluxibri Note",
-            "content": str(content or ""),
+            "contentMarkdown": str(content or ""),
         }
         if notebook_id:
             args["notebookId"] = notebook_id
@@ -593,7 +603,7 @@ class EdgeEverClient:
     ) -> Dict[str, Any]:
         args: Dict[str, Any] = {
             "memoId": str(memo_id),
-            "content": str(content or ""),
+            "contentMarkdown": str(content or ""),
             "expectedRevision": int(expected_revision),
         }
         if title is not None:
@@ -611,10 +621,11 @@ class EdgeEverClient:
         notebook_id: str = "",
         track_history: bool = True,
     ) -> Dict[str, Any]:
+        # EdgeEver v2.43+ MCP schema rejects unknown properties such as trackHistory.
+        _ = track_history
         args: Dict[str, Any] = {
             "title": str(title or "").strip()[:200] or "Fluxibri Table",
             "fields": list(fields),
-            "trackHistory": bool(track_history),
         }
         if notebook_id:
             args["notebookId"] = notebook_id
@@ -644,7 +655,7 @@ def process_note_comments(
     ``(updated_markdown, short_resolution_note)``.
     """
     memo = client.get_memo(memo_id)
-    content = str(memo.get("content") or "")
+    content = memo_content(memo)
     revision = int(memo.get("revision") or 0)
     comments = parse_fluxibri_comments(content)[:max_comments]
     if not comments:
