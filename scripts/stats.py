@@ -39,7 +39,7 @@ from fluxibri.config import default_gate_url, gate_base_url  # noqa: E402
 from fluxibri.feedback import feedback_path, state_dir as default_state_dir  # noqa: E402
 from fluxibri.power import power_source  # noqa: E402
 from fluxibri.routing_evidence import (  # noqa: E402
-    read_labels, read_rows, summary as routing_summary, turn_rows)
+    default_ask_log, read_labels, read_rows, summary as routing_summary, turn_rows)
 
 GATE_LINE = re.compile(r"^(\S+) (gate\.\w+) (.*)$")
 FIELD = re.compile(r'(\w+)=("[^"]*"|\S+)')
@@ -270,7 +270,7 @@ def _duration(value):
 
 
 def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
-              labels_path=None):
+              labels_path=None, ask_paths=()):
     report = {
         "window_cutoff": cutoff,
         "requests": {"total": 0, "allowed": 0, "refused": 0, "unknown": 0, "bypass": 0,
@@ -378,6 +378,14 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
         elif event and ("failed" in event or event.endswith(".error")):
             bump(report["failures"], event)
 
+    ask_existing = []
+    for path in (ask_paths or ()):
+        if path and Path(path).exists():
+            ask_existing.append(str(path))
+            for row in read_rows([Path(path)]):
+                if row.get("event") == "ask.done" and _inside(parse_ts(row.get("ts")), cutoff):
+                    routing_rows.append(row)
+
     report["routing"] = routing_summary(
         turn_rows(routing_rows),
         read_labels(labels_path) if labels_path is not None else {})
@@ -416,6 +424,7 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
     report["sources"].update({
         "gate_log": [str(path) for path in gate_paths if path and path.exists()],
         "voice_log": [str(path) for path in voice_paths if path.exists()],
+        "ask_log": ask_existing,
         "records": len(records),
     })
     return report
@@ -537,6 +546,22 @@ def render(report) -> str:
         if routing.get("served_models"):
             lines.append("    Modell             " + " · ".join(
                 "%s %d" % item for item in sorted(routing["served_models"].items())))
+        if routing.get("served_channels"):
+            lines.append("    Kanal              " + " · ".join(
+                "%s %d" % item for item in sorted(routing["served_channels"].items())))
+        if routing.get("elapsed_ms_p50") is not None:
+            lines.append("    Dauer p50          %s" % _ms(routing["elapsed_ms_p50"]))
+        burst = routing.get("swarm_burst") or {}
+        if burst.get("runs"):
+            lines.append("    Swarm-Burst        %d Läufe · %d verifiziert · %d ohne Verifier · %d Quellen"
+                         % (burst.get("runs", 0), burst.get("verified", 0),
+                            burst.get("verifier_skipped", 0), burst.get("evidence_total", 0)))
+        unverified = routing.get("unverified_urls") or {}
+        if unverified.get("turns"):
+            lines.append("    Unverifizierte URL %d Turns · %d Links markiert"
+                         % (unverified.get("turns", 0), unverified.get("total", 0)))
+        if routing.get("workspace_notes"):
+            lines.append("    Workspace-Notes    %d" % routing["workspace_notes"])
         if routing.get("required"):
             lines.append("    angefordert        " + " · ".join(
                 "%s %d" % item for item in sorted(routing["required"].items())))
@@ -576,9 +601,10 @@ def render(report) -> str:
             lines.append("    Verfügbarkeit     " + " · ".join(
                 "%s %d/%d" % (key, power["allowed"][key], count)
                 for key, count in sorted(power["available"].items())))
-    lines.append("  Quellen              Gate-Log %d · Voice-Log %d · Records %d"
+    lines.append("  Quellen              Gate-Log %d · Voice-Log %d · Ask-Log %d · Records %d"
                  % (len(report["sources"]["gate_log"]),
                     len(report["sources"]["voice_log"]),
+                    len(report["sources"].get("ask_log") or ()),
                     report["sources"]["records"]))
     return "\n".join(lines)
 
@@ -613,7 +639,8 @@ def main(argv=None):
         return 0
     report = summarize(gate_paths, voice_paths, session_records(state_dir),
                        cutoff=cutoff, url=gate_base_url(args.url),
-                       labels_path=feedback_path(state_dir))
+                       labels_path=feedback_path(state_dir),
+                       ask_paths=[default_ask_log(state_dir)])
     report["power"] = power_summary(state_dir, cutoff)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2, default=str))

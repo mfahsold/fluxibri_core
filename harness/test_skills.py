@@ -310,6 +310,37 @@ class SkillContractsTest(unittest.TestCase):
         session.assert_not_called()
         power.assert_not_called()
 
+    def test_skill_eval_flags_unverified_urls_and_summarizes_arms(self):
+        case = self.cases["research-source"]
+        with tempfile.TemporaryDirectory() as root:
+            env = self.eval.Environment(case, root)
+            for step in case["reference"]["actions"]:
+                env.call(step["name"], step["args"])
+            bad = env.check(case["reference"]["answer"] + " https://fake-camp.example/foo")
+            self.assertFalse(bad["passed"])
+            self.assertIn("https://fake-camp.example/foo", bad["unverified_urls"])
+            self.assertTrue(any("unverified URL" in err for err in bad["errors"]))
+
+        est = self.eval._estimate_energy_wh(
+            10.0, "qwen3.5-9b-unimerge", "rocm", {"rocm": 250.0}, {})
+        self.assertAlmostEqual(est, 0.69444, places=4)
+        summary = self.eval.summarize_report([
+            {
+                "id": "c1", "skill": "household-research", "fixture_gate": {"valid": True},
+                "with_skill": {"state": "completed", "passed": True, "seconds": 2.0,
+                               "tool_calls": 2, "unverified_urls": [], "estimated_energy_wh": 0.02,
+                               "served_model": "rocm:9b"},
+                "without_skill": {"state": "completed", "passed": False, "seconds": 4.0,
+                                  "tool_calls": 1, "unverified_urls": ["https://x.test"],
+                                  "estimated_energy_wh": 0.04, "served_model": "rocm:9b"},
+            }
+        ])
+        self.assertEqual(summary["valid_fixtures"], 1)
+        self.assertEqual(summary["skill_pass_delta"], 1.0)
+        self.assertEqual(summary["with_skill"]["pass_rate"], 1.0)
+        self.assertEqual(summary["without_skill"]["unverified_url_trials"], 1)
+        self.assertAlmostEqual(summary["with_skill"]["estimated_energy_wh"], 0.02)
+
 
 if __name__ == "__main__":
     unittest.main()

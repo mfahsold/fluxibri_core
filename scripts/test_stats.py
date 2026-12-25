@@ -405,6 +405,24 @@ class StatsTest(unittest.TestCase):
             "allowed": {}, "available": {},
         })
 
+    def test_ask_log_joins_burst_guard_and_workspace_note_telemetry(self):
+        ask_log = Path(self.tmp.name) / "ask-events.jsonl"
+        ask_log.write_text(json.dumps({
+            "ts": "2026-12-09T10:02:00Z", "event": "ask.done", "turn_id": "a_1",
+            "features": ["travel_planning"], "required_tier": "large",
+            "served_model": "qwen3.5-9b-unimerge", "served_channel": "rocm",
+            "served_tier": "large", "elapsed_ms": 3600,
+            "swarm_burst": {"verified_by": "text:gemma-4-12b", "verifier_skipped": False, "evidence_count": 4},
+            "unverified_urls_count": 1, "workspace_note": True,
+        }) + "\n", encoding="utf-8")
+        report = stats.summarize([self.gate], [self.voice], RECORDS, ask_paths=[ask_log])
+        self.assertEqual(report["sources"]["ask_log"], [str(ask_log)])
+        text = stats.render(report)
+        self.assertIn("Swarm-Burst", text)
+        self.assertIn("Unverifizierte URL", text)
+        self.assertIn("Workspace-Notes", text)
+        self.assertIn("Ask-Log 1", text)
+
 
 if __name__ == "__main__":
     unittest.main()

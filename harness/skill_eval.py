@@ -11,12 +11,20 @@ import hashlib
 import json
 import re
 import shutil
+import statistics
+import sys
 import tempfile
 import threading
 import time
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from fluxibri.answer_sources import find_unverified_urls
 from fluxibri.config import default_gate_url
 from fluxibri.power import PowerClient, power_source
 from fluxibri.skills import parse
@@ -136,6 +144,44 @@ def valid_contract(case):
                and isinstance(action.get("args"), dict) for action in actions)
 
 
+def _fetch_channel_draws(gate_url, timeout=2.0):
+    """Best-effort channel/model draw_w map from local Powergate /channels."""
+    try:
+        base = gate_url.rstrip("/")
+        if base.endswith("/v1"):
+            base = base[:-3]
+        with urllib.request.urlopen(base + "/channels", timeout=timeout) as resp:
+            payload = json.loads(resp.read(65536).decode("utf-8"))
+    except (OSError, ValueError):
+        return {}, {}
+    by_channel, by_model = {}, {}
+    for row in payload.get("channels") or []:
+        if not isinstance(row, dict):
+            continue
+        draw_w = row.get("draw_w")
+        if isinstance(draw_w, bool) or not isinstance(draw_w, (int, float)) or draw_w <= 0:
+            continue
+        name = str(row.get("name") or "")
+        model = str(row.get("model") or "")
+        if name:
+            by_channel[name] = float(draw_w)
+        if model:
+            by_model[model] = float(draw_w)
+    return by_channel, by_model
+
+
+def _estimate_energy_wh(seconds, served_model, served_channel, by_channel, by_model):
+    """Estimate Wh from configured draw_w * wall_seconds (never metered)."""
+    watts = None
+    if served_channel and served_channel in by_channel:
+        watts = by_channel[served_channel]
+    elif served_model and served_model in by_model:
+        watts = by_model[served_model]
+    if watts is None or seconds is None or seconds < 0:
+        return None
+    return round(watts * float(seconds) / 3600.0, 5)
+
+
 class Environment:
     """One fixture; only vetted tools and fixture-owned note names are reachable."""
 
@@ -229,6 +275,13 @@ class Environment:
             if not any(claim["text"].casefold() in line.casefold()
                        and claim["source"].casefold() in line.casefold() for line in answer.splitlines()):
                 errors.append("answer claim lacks a source on the same line")
+        # Catch fabricated or out-of-fixture URLs in model answers.
+        verified_cards = [{"url": url} for url in self.pages]
+        allowed_text = "\n".join([self.case.get("task", ""), *self.notes.values()])
+        unverified_urls = find_unverified_urls(
+            answer, verified_sources=verified_cards, allowed_text=allowed_text)
+        if unverified_urls:
+            errors.append("answer contains unverified URL: " + ", ".join(unverified_urls[:3]))
         # Required calls must occur in order, and must have actually succeeded.
         iterator = iter(self.trace)
         for expected in checks.get("calls", []):
@@ -284,7 +337,8 @@ class Environment:
         return {"passed": not errors, "score": 0 if errors else 1,
                 "errors": errors, "tool_calls": self.attempts,
                 "trace": list(self.trace),
-                "tool_failures": len(self.failures)}
+                "tool_failures": len(self.failures),
+                "unverified_urls": unverified_urls}
 
 
 def reference_gate(case):
@@ -304,7 +358,7 @@ def reference_gate(case):
     return {"valid": oracle["score"] == 1 and noop["score"] == 0, "oracle": oracle, "nop": noop}
 
 
-def run_model(case, model, gate_url, *, with_skill, timeout):
+def run_model(case, model, gate_url, *, with_skill, timeout, channel_draws=None):
     from harness.pi_adapter import PiError, PiRpcSession
     from harness.pi_tool_bridge import PiToolBridge, make_socket_dir
 
@@ -316,10 +370,14 @@ def run_model(case, model, gate_url, *, with_skill, timeout):
     if not gate["valid"]:
         return {"state": "invalid_fixture", "passed": None, "requested_model": model,
                 "model_calls": 0, "prompt_tokens": None, "completion_tokens": None,
-                "energy_wh": None, "fixture_gate": gate}
+                "energy_wh": None, "estimated_energy_wh": None, "fixture_gate": gate}
     reading = PowerClient(gate_url, timeout=2).status()
     gate_mode = reading.get("mode") if reading.get("reachable") and reading.get("mode") in ("on", "off") else "unknown"
     gate_source = power_source(reading) if reading.get("reachable") else "unknown"
+    if channel_draws is None:
+        by_channel, by_model = _fetch_channel_draws(gate_url) if reading.get("reachable") else ({}, {})
+    else:
+        by_channel, by_model = channel_draws
     skill = parse(ROOT / ".agents" / "skills" / case["skill"] / "SKILL.md")
     if not skill:
         raise ValueError("Skill missing or invalid")
@@ -345,6 +403,7 @@ def run_model(case, model, gate_url, *, with_skill, timeout):
             else:
                 assessment = env.check(result.get("text", ""))
                 assessment.update(state="completed", served_model=result.get("served_model", ""),
+                                  served_channel=result.get("served_channel", ""),
                                   request_id=result.get("request_id", ""),
                                   answer=result.get("text", "")[:20000])
         except (PiError, OSError, ValueError) as error:
@@ -356,11 +415,65 @@ def run_model(case, model, gate_url, *, with_skill, timeout):
         finally:
             bridge.close()
             shutil.rmtree(socket_dir, ignore_errors=True)
-    assessment.update(seconds=round(time.monotonic() - started, 3), requested_model=model,
-                      model_calls=None, prompt_tokens=None, completion_tokens=None, energy_wh=None,
+    seconds = round(time.monotonic() - started, 3)
+    estimated_wh = _estimate_energy_wh(
+        seconds, assessment.get("served_model", ""),
+        assessment.get("served_channel", ""), by_channel, by_model)
+    assessment.update(seconds=seconds, requested_model=model,
+                      model_calls=None, prompt_tokens=None, completion_tokens=None,
+                      energy_wh=None, estimated_energy_wh=estimated_wh,
+                      energy_estimated=estimated_wh is not None,
                       power_mode=gate_mode, power_source=gate_source,
                       fixture_sha256=fixture_hash, skill_sha256=skill_hash if with_skill else None)
     return assessment
+
+
+def _summarize_arm(trials):
+    completed = [item for item in trials if item.get("state") == "completed"]
+    passed = [item for item in completed if item.get("passed") is True]
+    failed = [item for item in completed if item.get("passed") is False]
+    incomplete = [item for item in trials if item.get("state") != "completed"]
+    durations = [float(item["seconds"]) for item in trials if isinstance(item.get("seconds"), (int, float))]
+    estimates = [float(item["estimated_energy_wh"]) for item in trials
+                 if isinstance(item.get("estimated_energy_wh"), (int, float))]
+    served = {}
+    for item in completed:
+        model = str(item.get("served_model") or "")
+        if model:
+            served[model] = served.get(model, 0) + 1
+    return {
+        "trials": len(trials),
+        "completed": len(completed),
+        "passed": len(passed),
+        "failed": len(failed),
+        "incomplete": len(incomplete),
+        "pass_rate": round(len(passed) / len(completed), 4) if completed else None,
+        "median_seconds": round(float(statistics.median(durations)), 3) if durations else None,
+        "total_tool_calls": sum(int(item.get("tool_calls") or 0) for item in trials),
+        "unverified_url_trials": sum(1 for item in completed if item.get("unverified_urls")),
+        "estimated_energy_wh": round(sum(estimates), 5) if estimates else None,
+        "served_models": served,
+    }
+
+
+def summarize_report(report):
+    """Compact aggregate across skill-eval fixture cases and arms."""
+    valid_count = sum(1 for row in report if row.get("fixture_gate", {}).get("valid"))
+    out = {"cases": len(report), "valid_fixtures": valid_count}
+    with_trials = [row["with_skill"] for row in report if isinstance(row.get("with_skill"), dict)]
+    without_trials = [row["without_skill"] for row in report if isinstance(row.get("without_skill"), dict)]
+    if with_trials:
+        out["with_skill"] = _summarize_arm(with_trials)
+    if without_trials:
+        out["without_skill"] = _summarize_arm(without_trials)
+    if with_trials and without_trials:
+        r_with = out["with_skill"]["pass_rate"]
+        r_without = out["without_skill"]["pass_rate"]
+        out["skill_pass_delta"] = (
+            round(r_with - r_without, 4)
+            if r_with is not None and r_without is not None else None
+        )
+    return out
 
 
 def main(argv=None):
@@ -369,21 +482,36 @@ def main(argv=None):
     parser.add_argument("--gate", default=default_gate_url())
     parser.add_argument("--case", help="Limit to one task ID")
     parser.add_argument("--timeout", type=float, default=120)
+    parser.add_argument("--out", help="Optional path to write the JSON report")
+    parser.add_argument("--pretty", action="store_true", help="Pretty-print JSON output")
     args = parser.parse_args(argv)
     if not 0 < args.timeout <= 1800:
         parser.error("timeout must be in (0, 1800]")
     cases = [case for case in load_cases() if not args.case or case["id"] == args.case]
     if not cases:
         parser.error("unknown task")
+    channel_draws = _fetch_channel_draws(args.gate) if args.model else ({}, {})
     report = []
     for case in cases:
         gate = reference_gate(case)
         item = {"id": case["id"], "skill": case["skill"], "fixture_gate": gate}
         if args.model and gate["valid"]:
-            item["with_skill"] = run_model(case, args.model, args.gate, with_skill=True, timeout=args.timeout)
-            item["without_skill"] = run_model(case, args.model, args.gate, with_skill=False, timeout=args.timeout)
+            item["with_skill"] = run_model(
+                case, args.model, args.gate, with_skill=True,
+                timeout=args.timeout, channel_draws=channel_draws)
+            item["without_skill"] = run_model(
+                case, args.model, args.gate, with_skill=False,
+                timeout=args.timeout, channel_draws=channel_draws)
         report.append(item)
-    print(json.dumps({"cases": report, "energy_note": "No per-trial energy measurement is available."}, ensure_ascii=False))
+    payload = {
+        "cases": report,
+        "summary": summarize_report(report),
+        "energy_note": "No hardware-metered per-trial energy measurement; estimated_energy_wh uses Powergate draw_w * seconds.",
+    }
+    text = json.dumps(payload, ensure_ascii=False, indent=2 if args.pretty else None)
+    if args.out:
+        Path(args.out).write_text(text + "\n", encoding="utf-8")
+    print(text)
     return int(any(not row["fixture_gate"]["valid"] or
                    any(row.get(arm, {}).get("passed") is not True for arm in ("with_skill", "without_skill"))
                    for row in report) if args.model else any(not row["fixture_gate"]["valid"] for row in report))

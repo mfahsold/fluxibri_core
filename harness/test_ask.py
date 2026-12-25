@@ -19,6 +19,7 @@ from ask import friendly
 # Operator calibration and live burst swarm stay hermetic in unit tests.
 ask.load_calibration = lambda: {}
 ask._maybe_run_burst_swarm = lambda *_a, **_kw: False
+ask.append_ask_event = lambda *_a, **_kw: None
 
 
 class FriendlyTest(unittest.TestCase):

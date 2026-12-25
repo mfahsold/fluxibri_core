@@ -129,6 +129,46 @@ class RoutingEvidenceTest(unittest.TestCase):
         self.assertIn("analysis", text)
         self.assertIn("Routing-Kalibrierung", text)
 
+    def test_ask_done_events_aggregate_swarm_guard_and_channel_telemetry(self):
+        rows = [
+            {"event": "ask.done", "turn_id": "a_1", "features": ["travel_planning", "analysis"],
+             "required_tier": "large", "served_model": "qwen3.5-9b-unimerge",
+             "served_channel": "rocm", "served_tier": "large", "elapsed_ms": 4200,
+             "swarm_burst": {"worker_count": 3, "verified_by": "text:gemma-4-12b",
+                             "verifier_skipped": False, "evidence_count": 6},
+             "unverified_urls_count": 2, "workspace_note": True},
+            {"event": "ask.done", "turn_id": "a_2", "features": ["short"],
+             "required_tier": "small", "served_model": "qwen3.5-2b-unimerge",
+             "served_channel": "jetson", "served_tier": "small", "elapsed_ms": 1800,
+             "unverified_urls_count": 0, "workspace_note": False},
+        ]
+        turns = routing_evidence.turn_rows(rows)
+        summary = routing_evidence.summary(turns, {"a_1": "good"})
+        self.assertEqual(summary["turns"], 2)
+        self.assertEqual(summary["served_channels"], {"rocm": 1, "jetson": 1})
+        self.assertEqual(summary["elapsed_ms_p50"], 3000.0)
+        self.assertEqual(summary["swarm_burst"], {
+            "runs": 1, "verified": 1, "verifier_skipped": 0, "evidence_total": 6})
+        self.assertEqual(summary["unverified_urls"], {"turns": 1, "total": 2})
+        self.assertEqual(summary["workspace_notes"], 1)
+        self.assertEqual(routing_evidence.served_tier(turns["a_1"]), "large")
+
+    def test_append_ask_event_honors_opt_out_and_writes_jsonl(self):
+        import os
+        from unittest import mock
+        log_path = self.root / "ask-events.jsonl"
+        with mock.patch.dict(os.environ, {"FLUXIBRI_ASK_LOG": "0"}):
+            self.assertIsNone(routing_evidence.append_ask_event({"turn_id": "x"}, state_dir=self.root))
+        with mock.patch.dict(os.environ, {"FLUXIBRI_ASK_LOG": str(log_path)}):
+            written = routing_evidence.append_ask_event(
+                {"turn_id": "a_9", "served_channel": "rocm", "elapsed_ms": 512},
+                state_dir=self.root)
+        self.assertEqual(written, log_path)
+        parsed = list(routing_evidence.read_rows([log_path]))
+        self.assertEqual(len(parsed), 1)
+        self.assertEqual(parsed[0]["event"], "ask.done")
+        self.assertEqual(parsed[0]["turn_id"], "a_9")
+
 
 if __name__ == "__main__":
     unittest.main()

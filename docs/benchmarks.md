@@ -164,6 +164,22 @@ Based on this verified zero-leak result, `t14s-npu:qwen3.5-9b` is re-enabled at 
 
 ---
 
-## 7. Related Technical Pages
+## 7. Solar-Burst Swarm Live Observations & Skill-Eval Upgrades (2026-12-25)
+
+Measured live on the heterogeneous fleet (`~/Library/Logs/powergate.log`) during real multi-source planning queries:
+
+| Stage / Route | Measured Latency | Key Observation |
+| :--- | :---: | :--- |
+| **`rocm:qwen3.5-9b-unimerge` draft & synth** | **3.6 s – 10.6 s** | Beat `t14s-npu:qwen3.5-9b` (**145.5 s**) by **14–40×** during solar surplus |
+| **`text:mlx-community/gemma-4-12B-it-4bit` verifier** | Cross-family live check | Capped verifier `max_tokens=1024` (draft `2048`) to prevent `413 context_window` overflow |
+| **`smolswarm:smolswarm-9b` (Mac Metal)** | 55.29 s (17/24) | Excluded from `large` pool to avoid Mac `host_group=local` sibling eviction with `text:gemma-4-12B` |
+
+**Upgraded evaluation & telemetry tooling:**
+- `harness/skill_eval.py` now runs `find_unverified_urls()` against fixture pages + task URLs to reject hallucinated links, adds best-effort `estimated_energy_wh` from live `/channels` `draw_w` (leaving metered `energy_wh: null`), outputs a top-level `summary` (`with_skill` vs `without_skill` pass rates, `skill_pass_delta`, median seconds, `unverified_url_trials`, `served_models`), and supports `--out` / `--pretty`.
+- `fluxibri/routing_evidence.py` + `harness/ask.py` + `scripts/stats.py` track prompt-free `ask.done` telemetry (`served_channel`, `elapsed_ms`, `swarm_burst` verifier status & evidence counts, `unverified_urls_count`, `workspace_note`) with opt-out via `FLUXIBRI_ASK_LOG=0`.
+
+---
+
+## 8. Related Technical Pages
 
 - [Architecture &amp; Routing](architecture.md) · [Models &amp; Hardware](models.md) · [Formal Proofs (Lean 4)](invariants.md) · [Resource Footprint](resource-hotspots.md) · [Operations &amp; Troubleshooting](operations.md)

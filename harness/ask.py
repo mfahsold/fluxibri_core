@@ -47,6 +47,7 @@ from fluxibri.gate_retry import retry_action
 from fluxibri.prompts import ask_system_prompt, turn_instructions
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.calibration import load as load_calibration
+from fluxibri.routing_evidence import append_ask_event
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (MUTATING_TOOLS, answer_map_allowed, browser_requested, browser_target,
                                    intent_text, note_append_requested, plan_turn, prohibits_memory,
@@ -660,7 +661,8 @@ def _run(arguments, parser, report):
             return _answer(arguments, question, tool_names, plan, work, owner, topic is not None, report,
                            previous_document=previous_document, previous_version=previous_version,
                            visual_document=visual_document,
-                           context_turns=context_turns)
+                           context_turns=context_turns,
+                           turn_id=turn)
     except WorkUnavailable:
         print(t("ask.work_state_down"))
         return 1
@@ -732,7 +734,8 @@ def _maybe_run_burst_swarm(arguments, question, prompt, plan, sources, system_pr
 
 
 def _answer(arguments, question, tool_names, plan, work, owner, resuming, report, *,
-            previous_document="", previous_version="", visual_document="", context_turns=()):
+            previous_document="", previous_version="", visual_document="", context_turns=(),
+            turn_id=""):
     turn_started = time.monotonic()
     live_events = bool(arguments.progress and os.environ.get("FLUXIBRI_ASK_LIVE_EVENTS") == "1")
     emit_lock = threading.Lock()
@@ -865,6 +868,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     browser_receipt = ""
     shown_by_terminal = False
     burst_result = None
+    tools_ran = []
     if visual_document:
         try:
             content, vision_version = documents.vision_content(question, visual_document,
@@ -995,6 +999,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     emit_live(kind="stage", stage="tool", tool=name,
                               label=label or t("ask.thinking"))
                 tool_executed = True
+                tools_ran.append(name)
                 if name in WEB_READ_TOOLS and not work:
                     output = toolbox.run_tool(name, args, heard=task, sources=sources)
                 else:
@@ -1367,10 +1372,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         places = (map_places(cards, answer)
                   if answer_map_allowed(question) and answer_map_allowed(task) else [])
         report(sources=cards, **({"map_places": places} if places else {}))
+    workspace_note_exported = False
     if status == 200 and not incomplete and not truncated and burst_result is not None:
         from burst_swarm import export_to_edgeever
         note_meta = export_to_edgeever(question, burst_result, cards)
         if note_meta:
+            workspace_note_exported = True
             report(workspace_note=note_meta)
             print(f"\nWorkspace note: {note_meta['url']}", flush=True)
     if status == 200 and not incomplete and not truncated and (not shown_by_terminal or unverified_note):
@@ -1401,6 +1408,35 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         # duplicate that evidence under a new timestamp.
         memory.append({"kind": "ask", "prompt": question or task,
                        "summary": "" if recalled or document_evidence else answer[:300]})
+    burst_meta = None
+    if burst_result is not None:
+        burst_meta = {
+            "worker_count": len(burst_result.workers_used),
+            "verified_by": burst_result.verified_by,
+            "verifier_skipped": bool(burst_result.verifier_skipped),
+            "evidence_count": int(burst_result.evidence_count),
+            "surplus_w": burst_result.surplus_w,
+            "elapsed_ms": int(burst_result.elapsed_ms),
+        }
+    if turn_id:
+        append_ask_event({
+            "turn_id": turn_id,
+            "features": list(plan.requirement.features),
+            "required_tier": plan.floor or "",
+            "served_model": served_model,
+            "served_channel": served_channel,
+            "served_tier": served_tier,
+            "elapsed_ms": elapsed_ms,
+            "http_status": int(status),
+            "error_type": str((payload.get("error") or {}).get("type") or "") if status != 200 else "",
+            "incomplete": bool(incomplete),
+            "truncated": bool(truncated),
+            "tools_ran": list(tools_ran),
+            "sources_count": len(cards),
+            "unverified_urls_count": len(unverified_urls),
+            "workspace_note": bool(workspace_note_exported),
+            **({"swarm_burst": burst_meta} if burst_meta is not None else {}),
+        })
     return 0 if status == 200 and not incomplete and not truncated else 1
 
 
