@@ -1,0 +1,24 @@
+{
+  "name": "qwen4",
+  "runtime": "llama-cpp",
+  "proxy_bin": "~/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand",
+  "backend_bin": "~/.local/lib/fluxibri/llama.cpp/b13146/llama-server",
+  "model": "~/models/qwen4-ad-iq2-quality-v3/Qwen4-35B-A3B-AD-IQ2-Quality-v3-00001-of-00002.gguf",
+  "alias": "qwen4-35b-a3b",
+  "host": "0.0.0.0",
+  "port": 8089,
+  "backend_host": "127.0.0.1",
+  "backend_port": 18089,
+  "idle_seconds": 900,
+  "start_timeout": 180,
+  "release_urls": [
+    "http://127.0.0.1:8087/_fluxibri/unload",
+    "http://127.0.0.1:8096/_fluxibri/unload",
+    "http://127.0.0.1:8098/_fluxibri/unload"
+  ],
+  "args": [
+    "--jinja", "--load-mode", "mmap", "--lazy-mode", "on",
+    "-ot", "per_layer_token_embd=CPU",
+    "-ngl", "0", "-t", "8", "-tb", "10", "-c", "8192", "-fa", "on", "-fit", "off", "--parallel", "1"
+  ]
+}

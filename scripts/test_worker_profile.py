@@ -102,5 +102,21 @@ class WorkerProfileTests(unittest.TestCase):
         self.assertIn("scripts/worker_profile.py exec", template)
 
 
+    def test_expands_tilde_and_validates_working_dir(self):
+        p = wp.validate_profile(_base_profile(
+            proxy_bin="~/bin/fluxibri-on-demand",
+            working_dir="~/models",
+        ))
+        self.assertTrue(p["proxy_bin"].startswith("/"))
+        self.assertNotIn("~", p["proxy_bin"])
+        self.assertTrue(p["working_dir"].startswith("/"))
+        with self.assertRaises(wp.ProfileError):
+            wp.check_runtime_paths(wp.validate_profile(_base_profile(
+                proxy_bin="/bin/sh",
+                backend_bin="/bin/sh",
+                require_model_file=False,
+                working_dir="/nonexistent-fluxibri-dir-xyz",
+            )))
+
 if __name__ == "__main__":
     unittest.main()

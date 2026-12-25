@@ -6,22 +6,19 @@
   "sudo": false,
   "units": [
     "deploy/hosts/t14s/fluxibri-cdsprpcd.service:fluxibri-cdsprpcd.service",
-    "deploy/hosts/t14s/fluxibri-lfm3.service:fluxibri-lfm3.service",
-    "deploy/hosts/t14s/fluxibri-npu-8b.service:fluxibri-npu-8b.service",
-    "deploy/hosts/t14s/fluxibri-qwen4.service:fluxibri-qwen4.service",
-    "deploy/hosts/t14s/fluxibri-dust.service:fluxibri-dust.service"
+    "deploy/templates/fluxibri-worker@.service:fluxibri-worker@.service"
   ],
   "probe": "curl -fsS -m 3 http://127.0.0.1:8087/healthz",
   "artifact_targets": {
     "qwen3.5-4b": {
       "runtime": "llama.cpp",
       "path": "$HOME/models/qwen3.5-4b-q4_0/Qwen3.5-4B-Q4_0.gguf",
-      "service": "fluxibri-lfm3.service"
+      "service": "fluxibri-worker@lfm3.service"
     },
     "qwen3.5-9b": {
       "runtime": "llama.cpp",
       "path": "$HOME/models/qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf",
-      "service": "fluxibri-npu-8b.service"
+      "service": "fluxibri-worker@npu-8b.service"
     }
   },
   "_comment_npu_env_flags": "Declarative NPU environment flags baked directly into fluxibri-lfm3.service (:8087, Qwen3.5-4B 3-HTP) and fluxibri-npu-8b.service (:8098, Qwen3.5-9B 4-HTP), eliminating untracked abmod/*.sh scripts.",
@@ -50,5 +47,12 @@
       "GGML_HEXAGON_DEVICES": "4",
       "ADSP_LIBRARY_PATH": "$HOME/llama.cpp/lib"
     }
-  }
+  },
+  "worker_profiles_dir": "deploy/hosts/t14s/workers",
+  "worker_instances": [
+    "lfm3",
+    "npu-8b",
+    "qwen4",
+    "dust"
+  ]
 }

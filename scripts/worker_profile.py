@@ -45,6 +45,7 @@ ALLOWED_KEYS = frozenset({
     "args",
     "env",
     "require_model_file",
+    "working_dir",
 })
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,47}$")
 _ENV_KEY_RE = re.compile(r"^[A-Z_][A-Z0-9_]*$")
@@ -66,11 +67,12 @@ def _require_str(data: Mapping[str, Any], key: str, *, allow_empty: bool = False
 
 
 def _require_abs_path(value: str, key: str) -> str:
-    if not value.startswith("/"):
+    expanded = os.path.expanduser(value) if value.startswith("~/") else value
+    if not expanded.startswith("/"):
         raise ProfileError(f"{key} must be an absolute path (got {value!r})")
-    if "\x00" in value:
+    if "\x00" in expanded:
         raise ProfileError(f"{key} must not contain NUL bytes")
-    return value
+    return expanded
 
 
 def _require_port(data: Mapping[str, Any], key: str, default: Optional[int] = None) -> int:
@@ -186,6 +188,10 @@ def validate_profile(raw: Mapping[str, Any]) -> Dict[str, Any]:
     if type(require_model_file) is not bool:
         raise ProfileError("require_model_file must be a boolean")
 
+    working_dir = ""
+    if raw.get("working_dir") is not None:
+        working_dir = _require_abs_path(_require_str(raw, "working_dir"), "working_dir")
+
     return {
         "name": name,
         "runtime": runtime,
@@ -204,6 +210,7 @@ def validate_profile(raw: Mapping[str, Any]) -> Dict[str, Any]:
         "args": list(raw_args),
         "env": env,
         "require_model_file": require_model_file,
+        "working_dir": working_dir,
     }
 
 
@@ -295,6 +302,10 @@ def check_runtime_paths(profile: Mapping[str, Any]) -> None:
         model = Path(profile["model"])
         if not (model.is_file() and model.stat().st_size > 0):
             raise ProfileError(f"model file missing or empty: {model}")
+    if profile["working_dir"]:
+        wd = Path(profile["working_dir"])
+        if not wd.is_dir():
+            raise ProfileError(f"working_dir is not a directory: {wd}")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -325,7 +336,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
         check_runtime_paths(profile)
         env = dict(os.environ)
-        env.update(profile["env"])
+        def _expand_env(val: str) -> str:
+            return ":".join(os.path.expanduser(part) if part.startswith("~/") else part
+                            for part in val.split(":"))
+        env.update({k: _expand_env(v) for k, v in profile["env"].items()})
+        if profile["working_dir"]:
+            os.chdir(profile["working_dir"])
         run_gpu_probe(profile, env)
         cmd = build_proxy_argv(profile)
         os.execvpe(cmd[0], cmd, env)

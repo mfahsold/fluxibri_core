@@ -1,0 +1,40 @@
+{
+  "name": "npu-8b",
+  "runtime": "llama-cpp",
+  "proxy_bin": "~/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand",
+  "backend_bin": "~/llama.cpp/bin/llama-server",
+  "model": "~/models/qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf",
+  "alias": "qwen3.5-9b",
+  "host": "0.0.0.0",
+  "port": 8098,
+  "backend_host": "127.0.0.1",
+  "backend_port": 18098,
+  "idle_seconds": 180,
+  "start_timeout": 180,
+  "release_urls": [
+    "http://127.0.0.1:8087/_fluxibri/unload",
+    "http://127.0.0.1:8089/_fluxibri/unload",
+    "http://127.0.0.1:8096/_fluxibri/unload"
+  ],
+  "args": [
+    "--device", "HTP0,HTP1,HTP2,HTP3",
+    "-ts", "3,3,3,2",
+    "-sm", "layer",
+    "--no-host", "--jinja", "-fit", "off", "-fa", "on", "-ub", "128",
+    "-ctk", "q8_0", "-ctv", "q8_0", "-c", "16384",
+    "-ngl", "99", "-t", "2", "--parallel", "1", "--reasoning-budget", "0"
+  ],
+  "env": {
+    "GGML_HEXAGON_BACKEND": "1",
+    "GGML_HEXAGON_HTP_ARCH": "v73",
+    "GGML_HEXAGON_OPPOLL": "1",
+    "GGML_HEXAGON_OPBATCH": "512",
+    "GGML_HEXAGON_POWER_MODE": "sustained_high_performance",
+    "GGML_HEXAGON_FA_SELECT": "3",
+    "GGML_HEXAGON_MBUF": ",256M",
+    "GGML_HEXAGON_HOSTBUF": "0",
+    "GGML_HEXAGON_DEVICES": "4",
+    "ADSP_LIBRARY_PATH": "~/llama.cpp/lib",
+    "LD_LIBRARY_PATH": "~/llama.cpp/abmod/fastrpc-qm-install/lib:~/llama.cpp/lib:/usr/local/lib"
+  }
+}

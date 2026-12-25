@@ -1,6 +1,7 @@
 [Unit]
 Description=Fluxibri T14s Qualcomm FastRPC CDSP daemon for Hexagon HTP v73
 After=network.target
+Wants=fluxibri-worker@lfm3.service fluxibri-worker@npu-8b.service
 ConditionFileIsExecutable=%h/llama.cpp/abmod/fastrpc-qm-install/sbin/cdsprpcd
 
 [Service]

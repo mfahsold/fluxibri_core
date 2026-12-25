@@ -1,0 +1,29 @@
+{
+  "name": "dust",
+  "runtime": "dust",
+  "proxy_bin": "~/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand",
+  "backend_bin": "~/llama.cpp-vulkan/build/bin/llama-server",
+  "working_dir": "~/.local/share/fluxibri/models/dust-research-v1-9b",
+  "model": "~/.local/share/fluxibri/models/dust-research-v1-9b/dust-research-v1-9b.Q4_K_M.gguf",
+  "alias": "dust-research-v1-9b",
+  "host": "127.0.0.1",
+  "port": 8096,
+  "backend_host": "127.0.0.1",
+  "backend_port": 18096,
+  "idle_seconds": 900,
+  "start_timeout": 120,
+  "release_urls": [
+    "http://127.0.0.1:8087/_fluxibri/unload",
+    "http://127.0.0.1:8089/_fluxibri/unload",
+    "http://127.0.0.1:8098/_fluxibri/unload"
+  ],
+  "args": [
+    "--mmproj", "dust-research-v1-9b.mmproj-Q8_0.gguf",
+    "--n-gpu-layers", "0", "--no-mmproj-offload", "--threads", "8", "--threads-batch", "10",
+    "--ctx-size", "8192", "--parallel", "1", "--flash-attn", "on", "--fit", "off", "--jinja",
+    "--no-webui", "--no-warmup"
+  ],
+  "env": {
+    "HF_HUB_OFFLINE": "1"
+  }
+}

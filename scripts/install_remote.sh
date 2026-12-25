@@ -78,6 +78,8 @@ owner_sudo="$sudo"
 [ -n "$root_owner" ] && [ -n "$sudo" ] && owner_sudo="$sudo -u ${root_owner%%:*}"
 files=$(field files)
 units=$(field units)
+worker_instances=$(field worker_instances)
+worker_profiles_dir=$(field worker_profiles_dir)
 env_src=$(field env_source)
 env_dst=$(field env_target)
 probe=$(field probe)
@@ -233,13 +235,24 @@ elif [ "$systemd_scope" = "user" ]; then
     unit_src=${pair%%:*}; unit_dst=${pair##*:}
     remote "cp $src_dir/$unit_src \$HOME/.config/systemd/user/$unit_dst"
   done
+  if [ -n "$worker_profiles_dir" ] && [ -n "$worker_instances" ]; then
+    remote "mkdir -p \$HOME/.config/fluxibri/workers && cp $src_dir/$worker_profiles_dir/*.json \$HOME/.config/fluxibri/workers/"
+  fi
   remote "systemctl --user daemon-reload"
   for pair in $units; do
     unit_dst=${pair##*:}
+    case "$unit_dst" in *@.service) continue ;; esac
     if [ "$restart" = 1 ]; then
       remote "systemctl --user enable --now $unit_dst && systemctl --user restart $unit_dst"
     else
       remote "systemctl --user enable --now $unit_dst"
+    fi
+  done
+  for inst in $worker_instances; do
+    if [ "$restart" = 1 ]; then
+      remote "systemctl --user enable --now fluxibri-worker@$inst.service && systemctl --user restart fluxibri-worker@$inst.service"
+    else
+      remote "systemctl --user enable --now fluxibri-worker@$inst.service"
     fi
   done
 else
