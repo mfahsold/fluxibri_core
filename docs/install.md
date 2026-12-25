@@ -452,3 +452,74 @@ alias declared in the gate configuration.
   real signals exists; `POLICY_JSON` is the knob.
 - No silent weight download. It asks first; a declined or non-interactive
   install only prints the command.
+
+## Guided node onboarding (`fluxibri nodes`)
+
+Non-technical operators do not need to memorize `install_remote.sh` flags or
+hand-edit `~/.fluxibri/hosts.json`:
+
+```bash
+fluxibri nodes                                   # interactive menu
+fluxibri nodes list --probe                      # inspect all profiles + SSH/service/Docker status
+fluxibri nodes register --device pi --host user@host
+fluxibri nodes check --device fluxibri-server
+fluxibri nodes deploy --device fluxibri-server --dry-run
+fluxibri nodes deploy --device fluxibri-server --restart
+```
+
+## Optional collaborative workspace (EdgeEver)
+
+EdgeEver (`AGPL-3.0`) runs strictly as an optional external Docker container
+outside MIT-licensed `fluxibri_core`, connected only over HTTP/MCP
+(`/mcp`) with a least-privilege notebook-scoped token:
+
+```bash
+fluxibri workspace install                       # guided setup (warns about macOS Docker Desktop VM)
+make install-edgeever DEVICE=fluxibri-server DRY=1
+make install-edgeever DEVICE=fluxibri-server INSTALL_DOCKER=1
+```
+
+On a native Linux node (`fluxibri-server`, `x86_64`), measured idle RAM for
+`ghcr.io/tianma-if/edgeever:v2.43.0` (`self-hosted-bun` + SQLite) is
+**~62 MiB** under `mem_limit: 512m` — with **0 MiB Docker RAM** on the Mac.
+Docker Desktop on macOS spins up a persistent Linux VM that typically consumes
+**2–4+ GiB RAM** even when EdgeEver is idle. See
+[`deploy/optional/edgeever/README.md`](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/optional/edgeever/README.md).
+
+## Clean uninstall and full reinstall
+
+Use `scripts/uninstall_fluxibri.py` to remove every Fluxibri LaunchAgent
+(including custom SSH tunnel, map, and power-sampling agents outside
+`setup.py --uninstall-gate`), `~/Applications/Fluxibri.app`, remote systemd
+units, and deployed source trees — **after creating a `0700` timestamped
+backup** in `~/.fluxibri-backup-<timestamp>/`. Model weights, virtual
+environments, compiled runtime binaries, notes, chats, memories, SSH keys, and
+core configuration (`hosts.json`, `powergate.env`, `config.json`) are always
+preserved.
+
+```bash
+# 1. Preview first
+python3 scripts/uninstall_fluxibri.py --dry-run
+
+# 2. Backup & clean workstation + all configured nodes (+ remove stale .bak*/.before* files)
+python3 scripts/uninstall_fluxibri.py --purge-clutter
+
+# 3. Reinstall workstation FROM THE CANONICAL CHECKOUT (never a temporary git worktree!)
+cd /path/to/fluxibri_core
+python3 scripts/setup.py --install-gate
+
+# 4. Rebuild static ARM64 binaries & deploy every remote node cleanly
+bash scripts/build_linux_arm64.sh
+for dev in fluxibri-server jetson pi pi-worker t14s; do
+  bash scripts/install_remote.sh --device "$dev" --restart
+done
+
+# 5. Restore optional workstation extras if used (scheduler, map server, SSH tunnels)
+python3 scripts/setup.py --start-scheduler
+# Re-check any custom SSH tunnel plists and ensure StandardOutPath/StandardErrorPath are set.
+
+# 6. Verify every node, channel, and speech worker
+make release-audit
+fluxibri fleet
+fluxibri doctor
+```

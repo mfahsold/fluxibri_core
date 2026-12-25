@@ -21,7 +21,7 @@ Docker is the standard self-hosting path — the RAM cost depends entirely on
 |---|---|---|
 | **macOS + Docker Desktop** | **2–4+ GiB idle** (always-on Linux VM) | No — only for quick tests |
 | **macOS + Colima / OrbStack** | Much lower VM footprint (`~512–1024 MiB` cap) | Okay if you have no Linux node |
-| **Linux node (`fluxibri-server` / `pi`)** | **0 MiB VM overhead** — native container capped at `mem_limit: 512m` | **Yes (recommended)** |
+| **Linux node (`fluxibri-server` / `pi`)** | **0 MiB VM overhead** — measured **61.9 MiB** idle (`v2.43.0`), capped at `mem_limit: 512m` | **Yes (recommended)** |
 | **Your Mac when EdgeEver runs on a LAN node** | **0 MiB Docker RAM** (only `WKWebView` while the Workspace window is open) | **Best** |
 
 ## 1. Guided one-command install (recommended)
@@ -77,6 +77,14 @@ cp .env.example .env
 docker compose up -d
 docker compose ps
 ```
+
+> **Verified env var names (`v2.43.0`):** EdgeEver's Bun server reads
+> `EDGE_EVER_AUTH_PASSWORD` and `EDGE_EVER_DATA_DIR` inside the container (not
+> `AUTH_PASSWORD` / `DATA_DIR`). Passing the wrong name triggers a startup
+> crash loop (`Authentication is not configured`). On a fresh Linux install,
+> `usermod -aG docker "$USER"` takes effect on the next SSH login;
+> `install_edgeever.py` falls back to `sudo -n docker compose up -d`
+> automatically.
 
 ## 5. Collaborative `@fluxibri` comment workflow
 

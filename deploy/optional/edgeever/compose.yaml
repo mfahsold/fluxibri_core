@@ -17,8 +17,8 @@ services:
     ports:
       - "${EDGE_EVER_BIND:-127.0.0.1}:${EDGE_EVER_PORT:-8787}:8787"
     environment:
-      AUTH_PASSWORD: "${EDGE_EVER_AUTH_PASSWORD:?Set EDGE_EVER_AUTH_PASSWORD in .env}"
-      DATA_DIR: "/data"
+      EDGE_EVER_AUTH_PASSWORD: "${EDGE_EVER_AUTH_PASSWORD:?Set EDGE_EVER_AUTH_PASSWORD in .env}"
+      EDGE_EVER_DATA_DIR: "/data"
     volumes:
       - edgeever_data:/data
     logging:

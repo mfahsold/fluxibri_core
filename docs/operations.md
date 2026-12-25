@@ -2083,3 +2083,43 @@ context, Q3_K_M at 32k) but does not make 27B+ weights fit or add physical
 compute; Qwen3-4B at 16k context and Qwen3-8B Q4_K_M at 32k still fail
 mapping. The 0.5B Qwen2.5 remains the clean verification path (~103 tok/s
 decode).
+
+## Full reinstall & EdgeEver lessons learned (2026-12-25)
+
+A full clean uninstall, cleanup, and fresh reinstall of the workstation, all
+5 remote nodes (`fluxibri-server`, `jetson`, `pi`, `pi-worker`, `t14s`), and
+live EdgeEver on `fluxibri-server` exposed six concrete operational pitfalls —
+all now fixed or automated:
+
+1. **Always run workstation installs from the canonical checkout.**
+   `scripts/setup.py --install-gate` embeds the checkout path in every
+   LaunchAgent plist. Running it from a temporary git worktree breaks services
+   once the worktree is removed.
+2. **Explicit `--target-dir` for cross-builds (`scripts/build_linux_arm64.sh`).**
+   Because `.cargo/config.toml` sets a relative `target-dir = "build/cargo.noindex"`,
+   running `build_linux_arm64.sh` from another cwd previously built into the
+   caller's directory and shipped a stale ARM64 `fluxibri-on-demand` without
+   `--release-url`, failing all `fluxibri-worker@*.service` units on `t14s`.
+   Fixed in `0f33a78eb` by passing `--target-dir "$repo/build/cargo.noindex"`.
+3. **Root-owned `$HOME/fluxibri_core` on `pi`.**
+   `deploy/hosts/pi5/install.json` sets `sudo: true` with an empty `owner`, so
+   `install_remote.sh` unpacks root-owned files into `$HOME/fluxibri_core`.
+   A plain `rm -rf` fails with `Permission denied`; `scripts/uninstall_fluxibri.py`
+   removes the tree with `sudo -n rm -rf` when `sudo: true`.
+4. **Custom LaunchAgents need explicit log paths.**
+   Household SSH tunnel plists (`rocm-tunnel`, `dust-tunnel`,
+   `pi-worker-tarkh-tunnel`), `tachyon`, and `power-samples` are outside
+   `setup.py --uninstall-gate`. When a tunnel plist omits `StandardErrorPath`,
+   `exit 255` fails silently. Always point tunnel logs at
+   `~/Library/Logs/fluxibri-<name>-tunnel.log`.
+5. **Post-restart Vosk warm-up (`pi-asr.service`).**
+   Immediately after `make install-pi RESTART=1`, `fluxibri fleet` may report
+   `voice-asr :8086 Connection refused` for ~30–45 s while Vosk loads its
+   ~2.9 GiB model into RAM. Re-run `fluxibri fleet` after warm-up before
+   treating it as a failure.
+6. **EdgeEver env var names & measured Docker RAM (`v2.43.0`).**
+   The container reads `EDGE_EVER_AUTH_PASSWORD` and `EDGE_EVER_DATA_DIR` (not
+   `AUTH_PASSWORD` / `DATA_DIR`). Fixed in `deploy/optional/edgeever/compose.yaml`.
+   Measured live on `fluxibri-server` (`self-hosted-bun` + SQLite, native
+   Linux container, `mem_limit: 512m`): **61.94 MiB / 512 MiB (12.10 %)** and
+   **0 MiB Docker VM overhead on macOS**.
