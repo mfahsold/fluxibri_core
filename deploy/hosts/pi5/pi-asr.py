@@ -25,17 +25,39 @@ MAX_WAV_BYTES = 4 * 1024 * 1024
 REQUEST_IDLE_TIMEOUT_S = 5
 log = logging.getLogger(__name__)
 
-def transcribe_wav(raw: bytes, recognizer) -> str:
+def transcribe_wav_meta(raw: bytes, recognizer) -> dict:
     with wave.open(io.BytesIO(raw), "rb") as handle:
         if handle.getnchannels() != 1 or handle.getsampwidth() != 2:
             raise ValueError("expected mono 16-bit WAV")
-        rec = recognizer(handle.getframerate())
+        rate = handle.getframerate()
+        frames = handle.getnframes()
+        rec = recognizer(rate)
+        if hasattr(rec, "SetWords"):
+            try:
+                rec.SetWords(True)
+            except Exception:
+                pass
         while True:
             data = handle.readframes(4000)
             if not data:
                 break
             rec.AcceptWaveform(data)
-        return json.loads(rec.FinalResult())["text"].strip()
+        payload = json.loads(rec.FinalResult())
+    text = str(payload.get("text") or "").strip()
+    out = {"text": text, "lang": "de"}
+    if rate > 0 and frames >= 0:
+        out["duration_s"] = round(frames / float(rate), 3)
+    words = payload.get("result")
+    if isinstance(words, list):
+        confs = [w["conf"] for w in words
+                 if isinstance(w, dict) and type(w.get("conf")) in (int, float)]
+        if confs:
+            out["confidence"] = round(sum(confs) / len(confs), 3)
+    return out
+
+
+def transcribe_wav(raw: bytes, recognizer) -> str:
+    return transcribe_wav_meta(raw, recognizer)["text"]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -72,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(size)
             if len(raw) != size:
                 raise ValueError("incomplete body")
-            text = transcribe_wav(raw, self.server.recognizer)
+            result = transcribe_wav_meta(raw, self.server.recognizer)
         except (SocketTimeout, TimeoutError):
             return self._error(408, "The upload stalled.")
         except (ValueError, EOFError, wave.Error):
@@ -80,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as error:  # Vosk can fail after accepting valid audio.
             log.error("Speech recognition failed (%s).", type(error).__name__)
             return self._error(500, "The speech worker could not recognize the audio.")
-        self._send(200, "application/json", json.dumps({"text": text}).encode())
+        self._send(200, "application/json", json.dumps(result).encode())
 
     def _error(self, status, message):
         self.close_connection = True

@@ -62,6 +62,13 @@ from pathlib import Path
 from .gate import Grant
 from . import observability as obs
 from fluxibri.answer_sources import SourceCollector, clean_sources, map_places
+from fluxibri.asr_context import (
+    apply_hotwords,
+    asr_log_fields,
+    asr_prompt_hint,
+    load_hotwords,
+    parse_asr_payload,
+)
 from fluxibri.prompts import (
     compose_voice_system_prompt,
     resolve_persona as _resolve_persona_prompt,
@@ -403,6 +410,7 @@ class LocalEar:
 
     def transcribe(self, float_bytes: bytes) -> str | None:
         """None means: no words from this ear this turn — caller decides."""
+        self.last_meta = {}
         if not self._ensure():
             return None
         try:
@@ -424,7 +432,9 @@ class LocalEar:
             obs.warning(logger, "asr.local_worker_error",
                         "local ASR worker returned an error",
                         error=obj.get("error"))
-        return (obj.get("text") or "").strip()
+        text, meta = parse_asr_payload(obj)
+        self.last_meta = meta
+        return text
 
 
 class ChainServer(ToolIntent):
@@ -967,7 +977,8 @@ class ChainServer(ToolIntent):
                                 error=repr(error), turn_id=turn_id)
             obs.info(logger, "asr.done", "speech transcribed",
                      duration_ms=asr_ms, chars=len(heard),
-                     transcript=heard)
+                     transcript=heard,
+                     **asr_log_fields(getattr(self, "_last_asr_meta", {})))
 
             brain_started = time.monotonic()
             if self.external_grant and not self.legacy_grant:
@@ -1090,13 +1101,20 @@ class ChainServer(ToolIntent):
 
     # -- workers ----------------------------------------------------------
     def hear(self, raw: bytes) -> str:
+        self._last_asr_meta = {}
+        hotwords = load_hotwords()
         if self.asr_mode == "local":
             started = time.monotonic()
             text = self.ear.transcribe(raw)   # the worker eats 48k float directly
+            raw_meta = getattr(self.ear, "last_meta", None)
+            meta = raw_meta if isinstance(raw_meta, dict) else {}
             duration_ms = round((time.monotonic() - started) * 1000)
             if text is not None:
+                text = apply_hotwords(text, hotwords)
+                self._last_asr_meta = meta
                 obs.info(logger, "asr.local_done", "local ASR finished",
-                         duration_ms=duration_ms, chars=len(text))
+                         duration_ms=duration_ms, chars=len(text),
+                         **asr_log_fields(meta))
                 if text or not raw:
                     return text
                 # The audio client already selected an utterance, so let the
@@ -1127,15 +1145,18 @@ class ChainServer(ToolIntent):
                 stage="asr", detail=repr(error), retryable=True,
                 hint=fail("voice", "asr_offline", "tip"))
         try:
-            text = json.loads(body or b"{}").get("text", "").strip()
+            text, meta = parse_asr_payload(json.loads(body or b"{}"))
         except ValueError as error:
             raise VoiceFailure(
                 "asr_bad_response", fail("voice", "asr_invalid"),
                 stage="asr", detail=repr(error), retryable=True,
                 hint=fail("voice", "asr_invalid", "tip"))
+        text = apply_hotwords(text, hotwords)
+        self._last_asr_meta = meta
         obs.info(logger, "asr.pi_done", "Pi ASR finished",
                  duration_ms=round((time.monotonic() - started) * 1000),
-                 chars=len(text), url=self.asr_url)
+                 chars=len(text), url=self.asr_url,
+                 **asr_log_fields(meta))
         return text
 
     def _strip_assistant_echo(self, heard: str) -> str:
@@ -1644,7 +1665,8 @@ class ChainServer(ToolIntent):
         instructions = turn_instructions(
             writing_note=tracking and not tracked_dossier,
             append_note=not work and note_append_requested(intent_text(heard)),
-            skills=loaded_skills.text)
+            skills=loaded_skills.text,
+            asr_hint=asr_prompt_hint(getattr(self, "_last_asr_meta", {})))
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
         announced = set()
@@ -1936,7 +1958,8 @@ class ChainServer(ToolIntent):
                          infer_work=context == heard, permission_text=heard)
         instructions = turn_instructions(
             writing_note=bool(plan.work_steps),
-            append_note=note_append_requested(intent_text(heard)))
+            append_note=note_append_requested(intent_text(heard)),
+            asr_hint=asr_prompt_hint(getattr(self, "_last_asr_meta", {})))
         if instructions:
             messages[0]["content"] += "\n\n" + instructions
         plan.access.private_context = bool(document or self._inherited_context or self._private_tool_history)

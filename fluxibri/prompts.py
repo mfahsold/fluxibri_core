@@ -169,13 +169,15 @@ def voice_pi_guard_prompt(*, today: Optional[_datetime.date] = None) -> str:
 
 
 def turn_instructions(*, writing_note: bool = False, append_note: bool = False,
-                      skills: str = "") -> str:
+                      skills: str = "", asr_hint: str = "") -> str:
     """Compose fresh context, guidance for the workflow, and selected skills."""
     parts = [load_prompt("turn_context")]
     if writing_note:
         parts.append(load_prompt("note_write"))
     if append_note:
         parts.append(model_text("voice.note_append"))
+    if asr_hint:
+        parts.append(asr_hint.strip())
     parts.append(skills)
     return "\n\n".join(filter(None, parts))
 

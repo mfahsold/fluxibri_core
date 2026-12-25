@@ -95,7 +95,12 @@ def transcriber():
 
         def say(pcm):
             audio = downsample(pcm, TARGET_RATE).astype("float32")
-            return model.generate([audio], language=language)[0].text
+            item = model.generate([audio], language=language)[0]
+            meta = {}
+            detected = getattr(item, "language", None) or language
+            if isinstance(detected, str) and detected.strip():
+                meta["lang"] = detected.strip()
+            return item.text, meta
         return say
 
     from parakeet_mlx import from_pretrained
@@ -143,16 +148,24 @@ def main(argv=None):
             return 0
         # a WebSocket client can send an empty/no-frame utterance; keep the
         # worker alive instead of dying on a numpy shape error.
+        payload = {"text": ""}
         if not raw:
-            text = ""
+            pass
         else:
             try:
                 pcm = np.frombuffer(raw, dtype="<f4")
-                text = (say(pcm) or "").strip()
+                payload["duration_s"] = round(len(pcm) / float(SAMPLE_RATE), 3)
+                spoken = say(pcm)
+                if isinstance(spoken, tuple):
+                    text_part, meta = spoken
+                    payload["text"] = (text_part or "").strip()
+                    if isinstance(meta, dict):
+                        payload.update(meta)
+                else:
+                    payload["text"] = (spoken or "").strip()
             except Exception as error:  # never take the conversation down with us
                 sys.stderr.write("asr_worker: %r\n" % (error,))
-                text = ""
-        stdout.write(json.dumps({"text": text}, ensure_ascii=False) + "\n")
+        stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
         stdout.flush()
 
 
