@@ -11,6 +11,7 @@ import secrets
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -30,6 +31,42 @@ COMMANDS = {"generate": "mflux-generate-flux2", "edit": "mflux-generate-flux2-ed
 MODEL = "flux2-klein-4b"
 DEFAULT_MAX_REQUEST_BYTES = 32 * 1024 * 1024
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _is_flux2_family(model_name: str) -> bool:
+    """Return True for FLUX.2/FLUX.3 checkpoints whose MFLUX CLI has no negative branch."""
+    name = (model_name or "").strip().lower()
+    return name.startswith(("flux2-", "flux3-"))
+
+
+def _is_distilled_flux2(model_name: str) -> bool:
+    """Return True for distilled FLUX.2 checkpoints whose MFLUX CLI locks guidance to 1.0."""
+    name = (model_name or "").strip().lower()
+    return _is_flux2_family(name) and "base" not in name
+
+
+def _sanitize_log_detail(text: str, limit: int = 280) -> str:
+    compact = " ".join((text or "").split())
+    return compact[:limit]
+
+
+def _extract_subprocess_detail(
+    returncode: int,
+    stderr_bytes: bytes | None,
+    stdout_bytes: bytes | None = None,
+) -> str:
+    lines: list[str] = []
+    for raw in (stderr_bytes, stdout_bytes):
+        if not raw:
+            continue
+        for line in raw.decode("utf-8", errors="replace").splitlines():
+            stripped = line.strip()
+            if stripped:
+                lines.append(stripped)
+    if not lines:
+        return "mflux exited with %d" % returncode
+    tail = " | ".join(lines[-3:])
+    return _sanitize_log_detail("mflux exited with %d: %s" % (returncode, tail), 300)
 
 
 def _release_idle_siblings(urls):
@@ -58,6 +95,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         super().log_message(format, *args)
 
+    def _log_event(self, message: str) -> None:
+        if getattr(self.server, "quiet", False):
+            return
+        print(message, file=sys.stderr, flush=True)
+
     def reply(self, status, value, headers=None):
         body = json.dumps(value).encode()
         self.send_response(status)
@@ -81,10 +123,13 @@ class Handler(BaseHTTPRequestHandler):
     def _capabilities(self):
         vision_fn = getattr(self.server, "vision_fn", None)
         has_vision = callable(vision_fn) or vision_matting_available()
+        model_name = getattr(self.server, "model_name", MODEL)
         return {
             "operations": ["generate", "edit"],
-            "supports_negative_prompt": True,
-            "supports_guidance": True,
+            "supports_negative_prompt": not _is_flux2_family(model_name),
+            "accepts_negative_prompt": True,
+            "supports_guidance": not _is_distilled_flux2(model_name),
+            "accepts_guidance": True,
             "supports_steps_override": True,
             "steps_range": [1, 50],
             "guidance_range": [0.0, 30.0],
@@ -123,6 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         if operation is None:
             return self.reply(404, {"error": {"code": "unknown_endpoint",
                                               "message": "Unknown image endpoint."}})
+        started = time.monotonic()
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= self.server.max_request_bytes:
@@ -146,17 +192,32 @@ class Handler(BaseHTTPRequestHandler):
         try:
             rendered, seed, render_settings = self.render(operation, payload, reference)
         except subprocess.TimeoutExpired as error:
-            print(f"Image worker: timeout {type(error).__name__}", file=sys.stderr, flush=True)
+            elapsed_ms = int((time.monotonic() - started) * 1000)
+            self._log_event(
+                f"Image worker: render_error op={operation} code=timeout ms={elapsed_ms} "
+                f"err={type(error).__name__}"
+            )
             return self.error(502, "timeout", "The image render exceeded the worker timeout.")
         except OSError as error:
-            print(f"Image worker: {type(error).__name__}", file=sys.stderr, flush=True)
+            elapsed_ms = int((time.monotonic() - started) * 1000)
+            detail = _sanitize_log_detail(str(error))
+            self._log_event(
+                f"Image worker: render_error op={operation} code=backend_unavailable "
+                f"ms={elapsed_ms} err={type(error).__name__}: {detail}"
+            )
             return self.error(502, "backend_unavailable",
-                              "The image renderer could not start.")
+                              "The image renderer could not start.",
+                              detail=detail)
         except (RuntimeError, subprocess.SubprocessError) as error:
-            print(f"Image worker: {type(error).__name__}", file=sys.stderr, flush=True)
+            elapsed_ms = int((time.monotonic() - started) * 1000)
+            detail = _sanitize_log_detail(str(error), 300)
+            self._log_event(
+                f"Image worker: render_error op={operation} code=render_failed "
+                f"ms={elapsed_ms} err={type(error).__name__}: {detail}"
+            )
             return self.error(502, "render_failed",
                               "The image render could not finish within the worker limits.",
-                              detail=str(error)[:300])
+                              detail=detail)
         self.reply(200, {
             "model": self.server.model_name,
             "seed": seed,
@@ -164,12 +225,16 @@ class Handler(BaseHTTPRequestHandler):
             "data": [{"b64_json": rendered}],
         })
 
-    def _prepare_reference(self, reference: bytes, payload: dict) -> tuple[bytes, bool, str | None]:
+    def _prepare_reference(
+        self,
+        reference: bytes,
+        payload: dict,
+    ) -> tuple[bytes, bool, str | None, str | None]:
         bg_spec = payload.get("background")
         isolate_opt = payload.get("isolate_reference")
         should_isolate = bool(isolate_opt) if isolate_opt is not None else (bg_spec is not None)
         if not should_isolate:
-            return reference, False, None
+            return reference, False, None, None
 
         parsed_bg = parse_background_spec(bg_spec) if bg_spec else None
         if parsed_bg is not None and parsed_bg[0] == "rgb" and parsed_bg[1] is not None:
@@ -188,29 +253,45 @@ class Handler(BaseHTTPRequestHandler):
                 strategy=strategy,
                 vision_fn=vision_fn,
             )
-        except RuntimeError:
-            if isolate_opt is True:
-                raise
-            return reference, False, None
+        except RuntimeError as error:
+            reason = _sanitize_log_detail(str(error), 200) or "no_foreground_subject"
+            self._log_event(
+                f"Image worker: reference_isolation_fallback strategy={strategy} reason={reason}"
+            )
+            return reference, False, None, reason
         buf = BytesIO()
         isolated.convert("RGB").save(buf, format="PNG")
-        return buf.getvalue(), True, source
+        return buf.getvalue(), True, source, None
 
     def render(self, operation, payload, reference):
         steps = payload.get("steps")
         effective_steps = self.server.steps if steps is None else int(steps)
         guidance_val = payload.get("guidance")
-        effective_guidance = self.server.guidance if guidance_val is None else float(guidance_val)
+        requested_guidance = self.server.guidance if guidance_val is None else float(guidance_val)
         negative_prompt = (payload.get("negative_prompt") or "").strip()
         bg_spec = payload.get("background")
         dehalo = bool(payload.get("dehalo", False))
         dehalo_width = int(payload.get("dehalo_width", 2))
         strategy = str(payload.get("cutout_strategy") or "auto").strip().lower()
 
+        supports_neg = not _is_flux2_family(self.server.model_name)
+        supports_guidance = not _is_distilled_flux2(self.server.model_name)
+        guidance_ignored = False
+        effective_guidance = requested_guidance
+        if requested_guidance is not None and not supports_guidance and float(requested_guidance) != 1.0:
+            effective_guidance = 1.0
+            guidance_ignored = True
+
         ref_isolated = False
         ref_isolation_source = None
+        ref_isolation_fallback = None
         if reference is not None:
-            reference, ref_isolated, ref_isolation_source = self._prepare_reference(reference, payload)
+            (
+                reference,
+                ref_isolated,
+                ref_isolation_source,
+                ref_isolation_fallback,
+            ) = self._prepare_reference(reference, payload)
 
         _release_idle_siblings(getattr(self.server, "release_urls", ()))
 
@@ -227,48 +308,85 @@ class Handler(BaseHTTPRequestHandler):
                        "--steps", str(effective_steps), "--no-exif", "--seed", str(seed),
                        "--width", str(payload["width"]), "--height", str(payload["height"]),
                        "--output", str(output), "--prompt-file", str(prompt)]
-            if effective_guidance is not None:
+            if requested_guidance is not None and supports_guidance:
                 command.extend(("--guidance", str(effective_guidance)))
+            elif requested_guidance is not None and not supports_guidance and float(requested_guidance) == 1.0:
+                command.extend(("--guidance", "1.0"))
+            negative_prompt_used = False
+            negative_prompt_ignored = False
             if negative_prompt:
-                command.extend(("--negative-prompt", negative_prompt))
+                if supports_neg:
+                    command.extend(("--negative-prompt", negative_prompt))
+                    negative_prompt_used = True
+                else:
+                    negative_prompt_ignored = True
             if self.server.low_ram:
                 command.append("--low-ram")
             if reference is not None:
                 path = folder / ("reference.png" if reference.startswith(b"\x89PNG\r\n\x1a\n") else "reference.jpg")
                 path.write_bytes(reference)
                 command.extend(("--image-paths", str(path)))
-            subprocess.run(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL, check=True, timeout=max(30, IMAGE_TIMEOUT - 15),
-                           env={**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
+            proc = subprocess.run(
+                command,
+                cwd=folder,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+                timeout=max(30, IMAGE_TIMEOUT - 15),
+                env={**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"},
+            )
+            if proc.returncode != 0:
+                raise RuntimeError(
+                    _extract_subprocess_detail(proc.returncode, proc.stderr, proc.stdout)
+                )
+            if not output.is_file():
+                detail = _extract_subprocess_detail(0, proc.stderr, proc.stdout)
+                raise RuntimeError(f"mflux completed without writing output image ({detail})")
 
             with Image.open(output, formats=("PNG",)) as rendered_img:
                 raw_rgb = rendered_img.convert("RGB")
             raw_corner_rgb, raw_uniformity = measure_perimeter_uniformity(raw_rgb)
             background_keyed = False
             background_source = None
+            background_fallback = None
             final_bytes = output.read_bytes()
             if bg_spec:
                 vision_fn = getattr(self.server, "vision_fn", None)
-                keyed_img, background_source = apply_background_key(
-                    raw_rgb,
-                    bg_spec,
-                    strategy=strategy,
-                    dehalo=dehalo,
-                    dehalo_width=dehalo_width,
-                    binary_alpha=bool(payload.get("binary_alpha", False)),
-                    vision_fn=vision_fn,
-                )
-                out_buf = BytesIO()
-                keyed_img.save(out_buf, format="PNG")
-                final_bytes = out_buf.getvalue()
-                background_keyed = True
+                try:
+                    keyed_img, background_source = apply_background_key(
+                        raw_rgb,
+                        bg_spec,
+                        strategy=strategy,
+                        dehalo=dehalo,
+                        dehalo_width=dehalo_width,
+                        binary_alpha=bool(payload.get("binary_alpha", False)),
+                        vision_fn=vision_fn,
+                    )
+                    out_buf = BytesIO()
+                    keyed_img.save(out_buf, format="PNG")
+                    final_bytes = out_buf.getvalue()
+                    background_keyed = True
+                except RuntimeError as error:
+                    background_fallback = _sanitize_log_detail(str(error), 200) or "no_foreground_subject"
+                    self._log_event(
+                        f"Image worker: background_key_fallback bg={bg_spec} "
+                        f"strategy={strategy} reason={background_fallback}"
+                    )
+                    parsed_bg = parse_background_spec(bg_spec)
+                    if parsed_bg is not None and parsed_bg[0] == "transparent":
+                        out_buf = BytesIO()
+                        raw_rgb.convert("RGBA").save(out_buf, format="PNG")
+                        final_bytes = out_buf.getvalue()
 
             if len(final_bytes) * 4 / 3 >= MAX_IMAGE_REPLY - 1024:
                 raise RuntimeError("The output exceeds the image transport limit")
             render_settings = {
                 "steps": effective_steps,
                 "guidance": effective_guidance,
-                "negative_prompt_used": bool(negative_prompt),
+                "guidance_ignored": guidance_ignored,
+                "negative_prompt_used": negative_prompt_used,
+                "negative_prompt_ignored": negative_prompt_ignored,
                 "reference_isolated": ref_isolated,
                 "reference_isolation_source": ref_isolation_source,
                 "raw_corner_rgb": list(raw_corner_rgb),
@@ -278,6 +396,10 @@ class Handler(BaseHTTPRequestHandler):
                 "background_source": background_source,
                 "dehalo": dehalo,
             }
+            if ref_isolation_fallback is not None:
+                render_settings["reference_isolation_fallback"] = ref_isolation_fallback
+            if background_fallback is not None:
+                render_settings["background_fallback"] = background_fallback
             return base64.b64encode(final_bytes).decode("ascii"), seed, render_settings
 
 

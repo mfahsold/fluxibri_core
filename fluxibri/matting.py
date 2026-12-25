@@ -55,6 +55,10 @@ _HEX_COLOR_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
 _vision_compile_lock = threading.Lock()
 
 
+class ForegroundNotFoundError(RuntimeError):
+    """Raised when an image contains no separable foreground subject (e.g. a full-bleed landscape)."""
+
+
 def parse_background_spec(value: str | None) -> tuple[str, tuple[int, int, int] | None] | None:
     """Parse a studio background specification.
 
@@ -345,6 +349,10 @@ def vision_foreground_mask(image: Image.Image, *, timeout: int = 30) -> Image.Im
         )
         if proc.returncode != 0:
             detail = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
+            if proc.returncode == 5:
+                raise ForegroundNotFoundError(
+                    detail or "No foreground subject was detected by Apple Vision."
+                )
             raise RuntimeError(detail or ("vision matting exited with %d" % proc.returncode))
         with Image.open(dst, formats=("PNG",)) as raw_mask:
             mask = raw_mask.convert("L")
@@ -381,7 +389,11 @@ def auto_foreground_mask(
             return None, None
 
     if mode in ("auto", "segmenter") and callable(segmenter_fn):
-        return segmenter_fn(image).convert("L"), "segmenter"
+        candidate = segmenter_fn(image)
+        if candidate is not None:
+            mask_l = candidate.convert("L")
+            if mask_l.getbbox() is not None:
+                return mask_l, "segmenter"
     if mode == "segmenter":
         return None, None
 
@@ -389,7 +401,14 @@ def auto_foreground_mask(
         vision_foreground_mask if vision_matting_available() else None
     )
     if mode in ("auto", "vision") and callable(runner):
-        return runner(image).convert("L"), "vision"
+        try:
+            candidate = runner(image)
+        except ForegroundNotFoundError:
+            candidate = None
+        if candidate is not None:
+            mask_l = candidate.convert("L")
+            if mask_l.getbbox() is not None:
+                return mask_l, "vision"
 
     return None, None
 
@@ -421,7 +440,7 @@ def apply_background_key(
             vision_fn=vision_fn,
         )
         if mask is None:
-            raise RuntimeError("Could not separate foreground subject from background.")
+            raise ForegroundNotFoundError("Could not separate foreground subject from background.")
         source = detected_source or "auto"
     mask_l = mask.convert("L")
     if mask_l.size != image.size:
