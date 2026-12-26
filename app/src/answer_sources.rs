@@ -321,12 +321,12 @@ impl SourcePanel {
                 NeonStyle::Solar,
             ];
             let style = CARD_STYLES[slot % CARD_STYLES.len()];
-            let row_card = NeonSurface::new(style, 10.0, mtm);
+            let row_card = NeonSurface::new(style, 12.0, mtm);
             row_card.enable_hover();
             view.addSubview(&row_card);
 
             let thumb = preview.as_ref().map(|preview| {
-                let thumb_well = NeonSurface::new(NeonStyle::Chrome, 6.0, mtm);
+                let thumb_well = NeonSurface::new(NeonStyle::Chrome, 8.0, mtm);
                 view.addSubview(&thumb_well);
                 let thumb_view = NSImageView::new(mtm);
                 thumb_view.setImage(Some(preview));
@@ -393,9 +393,10 @@ impl SourcePanel {
     pub(crate) fn relayout(&mut self, width: f64) {
         let width = width.max(120.0);
         self.separator.setFrame(rect(0.0, 0.0, width, 2.0));
-        self.heading.setFrame(rect(0.0, 7.0, width, DETAIL_HEIGHT));
-        let mut y = 26.0;
-        let card_pad = 6.0;
+        self.heading.setFrame(rect(0.0, 9.0, width, DETAIL_HEIGHT));
+        let mut y = 30.0;
+        let card_pad = 9.0;
+        let row_gap = 10.0;
         let inner_width = (width - 2.0 * card_pad).max(0.0);
         for row in &self.rows {
             let media = row.media_buttons.len();
@@ -415,7 +416,7 @@ impl SourcePanel {
             let row_height = if has_preview {
                 PREVIEW_HEIGHT + MEDIA_GAP + MEDIA_HEIGHT
             } else {
-                TITLE_HEIGHT + DETAIL_HEIGHT
+                TITLE_HEIGHT + DETAIL_HEIGHT + 2.0
             };
             let card_height = row_height + 2.0 * card_pad;
             row.row_card.setFrame(rect(0.0, y, width, card_height));
@@ -427,10 +428,10 @@ impl SourcePanel {
                     rect(right_edge - rail, content_y, PREVIEW_WIDTH, PREVIEW_HEIGHT);
                 thumb_well.setFrame(thumb_frame);
                 thumb_view.setFrame(rect(
-                    thumb_frame.origin.x + 1.5,
-                    thumb_frame.origin.y + 1.5,
-                    (PREVIEW_WIDTH - 3.0).max(0.0),
-                    (PREVIEW_HEIGHT - 3.0).max(0.0),
+                    thumb_frame.origin.x + 2.0,
+                    thumb_frame.origin.y + 2.0,
+                    (PREVIEW_WIDTH - 4.0).max(0.0),
+                    (PREVIEW_HEIGHT - 4.0).max(0.0),
                 ));
             }
             row.source_link
@@ -445,19 +446,23 @@ impl SourcePanel {
                 button.setFrame(rect(action_x, action_y, MEDIA_WIDTH, MEDIA_HEIGHT));
                 action_x += MEDIA_WIDTH + MEDIA_GAP;
             }
-            row.detail
-                .setFrame(rect(card_pad, content_y + TITLE_HEIGHT, text_width, DETAIL_HEIGHT));
+            row.detail.setFrame(rect(
+                card_pad,
+                content_y + TITLE_HEIGHT + 1.0,
+                text_width,
+                DETAIL_HEIGHT,
+            ));
             if let Some(context) = &row.context {
                 context.setFrame(rect(
                     card_pad,
-                    content_y + TITLE_HEIGHT + DETAIL_HEIGHT,
+                    content_y + TITLE_HEIGHT + DETAIL_HEIGHT + 2.0,
                     text_width,
                     DETAIL_HEIGHT,
                 ));
             }
-            y += card_height + GAP;
+            y += card_height + row_gap;
         }
-        self.height = (y - GAP).max(0.0);
+        self.height = (y - row_gap).max(0.0);
         self.view
             .setFrameSize(objc2_foundation::NSSize::new(width, self.height));
     }

@@ -9,9 +9,9 @@
   var CARD = ".fx-stat,.fx-kpi-card,.fx-track-card,.fx-audience-card,.fx-principle-card,.fx-solar-card,.grid.cards li";
   var HERO = ".fx-hero,.fx-page-hero";
   var BTN = ".fx-btn";
-  var TILT = 6;
-  var MAGNET = 0.18;
-  var MAGNET_MAX = 5;
+  var TILT = 4.5;
+  var MAGNET = 0.14;
+  var MAGNET_MAX = 4;
   var last = null;
   var queued = false;
 

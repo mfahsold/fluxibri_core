@@ -307,15 +307,26 @@ const DOSSIER_SETTINGS: isize = 24;
 const SYSTEM_OVERVIEW: isize = 40;
 const WORKSPACE_PANEL: isize = 45;
 const MIC_PREFERENCE: &str = "VoiceInput";
-const WORKSPACE_Y: f64 = 40.0;
-const VOICE_TOP: f64 = WORKSPACE_Y + CONTROL_HEIGHT + GAP;
-const VOICE_IDLE_HEIGHT: f64 = 38.0;
-const VOICE_IDLE_DETAIL_HEIGHT: f64 = 48.0;
-const VOICE_ACTIVE_HEIGHT: f64 = 66.0;
-const RECEIPT_COMPOSER_HEIGHT: f64 = 40.0;
-const ATTACHMENT_TRAY_HEIGHT: f64 = 40.0;
-const COMPOSER_PAD_Y: f64 = 4.0;
-const COMPOSER_PAD_X: f64 = 6.0;
+const VOICE_IDLE_HEIGHT: f64 = 44.0;
+const RECEIPT_COMPOSER_HEIGHT: f64 = 44.0;
+const ATTACHMENT_TRAY_HEIGHT: f64 = 44.0;
+const COMPOSER_PAD_X: f64 = 8.0;
+
+#[derive(Clone, Copy)]
+struct LayoutMetrics {
+    titlebar_y: f64,
+    energy_h: f64,
+    workspace_y: f64,
+    nav_h: f64,
+    voice_top: f64,
+    v_gap: f64,
+    voice_idle_h: f64,
+    voice_detail_h: f64,
+    voice_active_h: f64,
+    composer_pad: f64,
+    bottom_inset: f64,
+    activity_h: f64,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -503,14 +514,18 @@ struct App {
     root: Retained<Canvas>,
     width: f64,
     height: f64,
+    window_title: Retained<NSTextField>,
     energy_bar: Retained<views::NeonSurface>,
     energy_logo: Retained<NSImageView>,
     energy_dot: Retained<NSBox>,
     energy: Retained<NSTextField>,
     energy_values: Retained<NSTextField>,
     menu_voice_active: std::cell::Cell<bool>,
-    navigation: Retained<NSSegmentedControl>,
+    navigation: Retained<views::NeonTabBar>,
     new_chat: Retained<NSButton>,
+    more_surface: Retained<views::NeonSurface>,
+    records_surface: Retained<views::NeonSurface>,
+    notes_surface: Retained<views::NeonSurface>,
     voice_card: Retained<views::NeonSurface>,
     voice_title: Retained<NSTextField>,
     voice_status: Retained<NSTextField>,
@@ -644,8 +659,13 @@ impl App {
         let root = Canvas::new_backdrop(rect(0.0, 0.0, WIDTH, height), mtm);
         root.enable_drop();
         let window = views::workspace_window("Fluxibri", WIDTH, height, true, mtm);
+        views::style_neon_window(&window);
         window.setContentView(Some(&root));
         window.setDelegate(Some(ProtocolObject::from_ref(target)));
+        let window_title = label("Fluxibri", 12.0, true, mtm);
+        window_title.setAlignment(NSTextAlignment::Center);
+        window_title.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        root.addSubview(&window_title);
         let status_item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.0);
         if let Some(menu_button) = status_item.button(mtm) {
             let icon = views::menu_bar_icon(false);
@@ -658,7 +678,7 @@ impl App {
                 menu_button.setAction(Some(sel!(toggle:)));
             }
         }
-        let energy_bar = views::NeonSurface::new(views::NeonStyle::Chrome, 11.0, mtm);
+        let energy_bar = views::NeonSurface::new(views::NeonStyle::Chrome, 14.0, mtm);
         energy_bar.enable_hover();
         root.addSubview(&energy_bar);
         let energy_logo = NSImageView::new(mtm);
@@ -684,18 +704,12 @@ impl App {
         views::tabular_digits(&energy_values, 11.0);
         root.addSubview(&energy_values);
 
-        let navigation = NSSegmentedControl::new(mtm);
-        navigation.setSegmentCount(3);
-        navigation.setSegmentDistribution(NSSegmentDistribution::FillProportionally);
-        for (index, title) in ["Ask", "Conversations", "Tasks"].iter().enumerate() {
-            navigation.setLabel_forSegment(&string(title), index as isize);
-        }
-        navigation.setSelectedSegment(0);
-        navigation.setTag(NAVIGATE);
-        unsafe {
-            navigation.setTarget(Some(target.as_ref()));
-            navigation.setAction(Some(sel!(action:)));
-        }
+        let navigation = views::NeonTabBar::new(
+            &["Ask", "Conversations", "Tasks"],
+            NAVIGATE,
+            target.as_ref(),
+            mtm,
+        );
         description(&navigation, "Workspace");
         root.addSubview(&navigation);
         let new_chat = button(
@@ -709,8 +723,8 @@ impl App {
         new_chat.setToolTip(Some(&string("New conversation")));
         root.addSubview(&new_chat);
 
-        let voice_card = views::NeonSurface::new(views::NeonStyle::Chrome, 14.0, mtm);
-        voice_card.setFrame(rect(INSET, VOICE_TOP, WIDTH - 2.0 * INSET, VOICE_IDLE_HEIGHT));
+        let voice_card = views::NeonSurface::new(views::NeonStyle::Chrome, 16.0, mtm);
+        voice_card.setFrame(rect(INSET, 120.0, WIDTH - 2.0 * INSET, VOICE_IDLE_HEIGHT));
         voice_card.enable_hover();
         root.addSubview(&voice_card);
         let voice_title = label("Voice", 13.0, true, mtm);
@@ -775,7 +789,7 @@ impl App {
         empty.setTextColor(Some(&NSColor::secondaryLabelColor()));
         root.addSubview(&empty);
 
-        let composer_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 14.0, mtm);
+        let composer_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 16.0, mtm);
         composer_surface.enable_hover();
         root.addSubview(&composer_surface);
 
@@ -823,11 +837,15 @@ impl App {
         copy.setKeyEquivalentModifierMask(
             NSEventModifierFlags::Command | NSEventModifierFlags::Shift,
         );
+        let more_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 14.0, mtm);
+        more_surface.enable_hover();
+        root.addSubview(&more_surface);
         let more = NSPopUpButton::initWithFrame_pullsDown(
             NSPopUpButton::alloc(mtm),
             rect(0.0, 0.0, 0.0, CONTROL_HEIGHT),
             true,
         );
+        more.setBordered(false);
         more.addItemWithTitle(&string("More"));
         description(&more, "More actions");
         let memory_option = NSMenuItem::new(mtm);
@@ -904,8 +922,16 @@ impl App {
         let notice = Notice::new(mtm);
         root.addSubview(&notice.scroll);
 
+        let records_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 12.0, mtm);
+        records_surface.enable_hover();
+        root.addSubview(&records_surface);
+        let notes_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 12.0, mtm);
+        notes_surface.enable_hover();
+        root.addSubview(&notes_surface);
+
         let picker = |tag| {
             let picker = NSPopUpButton::new(mtm);
+            picker.setBordered(false);
             picker.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
             picker.setTag(tag);
             unsafe {
@@ -934,6 +960,7 @@ impl App {
             root,
             width: WIDTH,
             height,
+            window_title,
             energy_bar,
             energy_logo,
             energy_dot,
@@ -942,6 +969,9 @@ impl App {
             menu_voice_active: std::cell::Cell::new(false),
             navigation,
             new_chat,
+            more_surface,
+            records_surface,
+            notes_surface,
             voice_card,
             voice_title,
             voice_status,
@@ -1167,6 +1197,31 @@ impl App {
         self.column().1
     }
 
+    fn metrics(&self) -> LayoutMetrics {
+        let t = ((self.height - 350.0) / 90.0).clamp(0.0, 1.0);
+        let lerp = |a: f64, b: f64| (a + (b - a) * t).round();
+        let titlebar_y = lerp(28.0, views::TITLEBAR_INSET);
+        let energy_h = lerp(28.0, 34.0);
+        let v_gap = lerp(6.0, 12.0);
+        let workspace_y = titlebar_y + energy_h + v_gap;
+        let nav_h = lerp(28.0, 34.0);
+        let voice_top = workspace_y + nav_h + v_gap;
+        LayoutMetrics {
+            titlebar_y,
+            energy_h,
+            workspace_y,
+            nav_h,
+            voice_top,
+            v_gap,
+            voice_idle_h: lerp(38.0, 44.0),
+            voice_detail_h: lerp(48.0, 54.0),
+            voice_active_h: lerp(66.0, 74.0),
+            composer_pad: lerp(3.0, 6.0),
+            bottom_inset: lerp(16.0, 20.0),
+            activity_h: lerp(50.0, 58.0),
+        }
+    }
+
     fn sync_window_size(&mut self) {
         let size = self
             .window
@@ -1196,6 +1251,7 @@ impl App {
     }
 
     fn layout(&mut self) {
+        let m = self.metrics();
         let ask = self.tab == Tab::Ask;
         let tasks = self.tab == Tab::Tasks;
         let photo = ask && self.photo.is_some();
@@ -1216,40 +1272,50 @@ impl App {
             editor && ask && !clarifying && !memory && (self.model3d.available || design);
         let (left, content) = self.column();
         let right = left + content;
+        let title_str = self.energy.stringValue().to_string();
+        let values_str = self.energy_values.stringValue().to_string();
+        self.relayout_energy(&title_str, &values_str);
+        self.window_title.setFrame(rect(
+            ((self.width - 140.0) / 2.0).floor().max(84.0),
+            ((m.titlebar_y - 16.0) / 2.0).floor().max(6.0),
+            140.0,
+            17.0,
+        ));
+
         let show_notes = !self.note_links.is_empty();
         let show_recovery = self.tab == Tab::Conversations && self.recovery.is_some();
         let show_copy = !ask && !self.copy_text.is_empty();
         let show_footer = show_copy || (ask && show_notes);
-        let footer = self.height - INSET - CONTROL_HEIGHT;
+        let footer = self.height - m.bottom_inset - CONTROL_HEIGHT;
         let notice_bottom = if show_footer {
-            footer - GAP
+            footer - m.v_gap
         } else {
-            self.height - INSET
+            self.height - m.bottom_inset
         };
         let composer_height = if receipts {
             RECEIPT_COMPOSER_HEIGHT
         } else {
             CONTROL_HEIGHT
         };
-        let composer_pad = if editor && !receipts { COMPOSER_PAD_Y } else { 0.0 };
+        let composer_pad = if editor && !receipts { m.composer_pad } else { 0.0 };
         let tray_height = if attachment.is_some() {
-            ATTACHMENT_TRAY_HEIGHT + GAP
+            ATTACHMENT_TRAY_HEIGHT + m.v_gap
         } else {
             0.0
         };
         let activity_height = if ask && self.activity.is_active() {
-            self.activity.height()
+            m.activity_h
         } else {
             0.0
         };
-        let picker_y = VOICE_TOP;
-        let secondary_y = picker_y + CONTROL_HEIGHT + GAP;
+        let picker_y = m.voice_top;
+        let secondary_y = picker_y + CONTROL_HEIGHT + m.v_gap;
         let card_y = if photo {
-            WORKSPACE_Y + CONTROL_HEIGHT + GAP
+            m.voice_top
         } else if ask {
-            VOICE_TOP + voice_height + GAP
+            m.voice_top + voice_height + m.v_gap
         } else if show_notes || show_recovery {
-            secondary_y + CONTROL_HEIGHT + GAP
+            secondary_y + CONTROL_HEIGHT + m.v_gap
         } else {
             secondary_y
         };
@@ -1260,15 +1326,15 @@ impl App {
             let min_timeline = if self.height <= MIN_HEIGHT + 2.0 {
                 64.0
             } else {
-                82.0
+                84.0
             };
             let composer_block = if editor {
-                composer_height + 2.0 * composer_pad + GAP
+                composer_height + 2.0 * composer_pad + m.v_gap
             } else {
                 0.0
             };
             let activity_block = if activity_height > 0.0 {
-                activity_height + GAP
+                activity_height + m.v_gap
             } else {
                 0.0
             };
@@ -1278,25 +1344,25 @@ impl App {
                 - composer_block
                 - tray_height
                 - activity_block
-                - GAP)
+                - m.v_gap)
                 .clamp(self.notice.line_advance() + 3.0, 3.0 * self.notice.line_advance() + 3.0);
             self.notice
                 .set_limited(&self.notice_text, content, available, false);
         }
 
         let notice_top = notice_bottom - self.notice.height();
-        let composer_gap = if self.notice.height() > 0.0 { GAP } else { 0.0 };
+        let composer_gap = if self.notice.height() > 0.0 { m.v_gap } else { 0.0 };
         let composer = notice_top - composer_gap - composer_pad - composer_height;
         let composer_top = composer - composer_pad;
         let activity_top = if editor {
-            composer_top - tray_height - if activity_height > 0.0 { activity_height + GAP } else { 0.0 }
+            composer_top - tray_height - if activity_height > 0.0 { activity_height + m.v_gap } else { 0.0 }
         } else {
             notice_top - activity_height
         };
         let bottom = if activity_height > 0.0 {
-            activity_top - GAP
+            activity_top - m.v_gap
         } else if editor {
-            composer_top - tray_height - GAP
+            composer_top - tray_height - m.v_gap
         } else {
             notice_top
         };
@@ -1306,7 +1372,8 @@ impl App {
             _ => None,
         };
         let stale = job.is_some_and(|job| self.model3d.poll_unavailable.as_ref() == Some(&job.id));
-        let detail_room = bottom - card_y - CONTROL_HEIGHT - GAP - 72.0;
+        let min_chat = if self.height <= 360.0 { 52.0 } else { 72.0 };
+        let detail_room = bottom - card_y - CONTROL_HEIGHT - GAP - min_chat;
         let model3d_h = self
             .model3d
             .card
@@ -1314,7 +1381,8 @@ impl App {
         let top = card_y + model3d_h;
         self.activity.surface.setHidden(activity_height == 0.0);
         if activity_height > 0.0 {
-            self.activity.place(left, activity_top, content);
+            self.activity
+                .place_with_height(left, activity_top, content, activity_height);
         }
         self.notice.place(left, notice_top, content);
         let voice_material_attached = self.voice_card.isDescendantOf(&self.root);
@@ -1341,6 +1409,7 @@ impl App {
             .setFrame(rect(left, (top + bottom) / 2.0 - 12.0, content, 24.0));
 
         self.records.setHidden(ask);
+        self.records_surface.setHidden(ask);
         description(
             &self.records,
             if tasks {
@@ -1352,21 +1421,23 @@ impl App {
         self.refresh.setHidden(ask);
         self.refresh.setEnabled(free);
         let refresh_at = trailing_button(&self.refresh, right, picker_y);
+        let records_frame = rect(left, picker_y, refresh_at - left - GAP, CONTROL_HEIGHT);
+        self.records_surface.setFrame(records_frame);
         self.records.setFrame(rect(
-            left,
-            picker_y,
-            refresh_at - left - GAP,
-            CONTROL_HEIGHT,
+            records_frame.origin.x + 6.0,
+            records_frame.origin.y + 1.0,
+            (records_frame.size.width - 12.0).max(20.0),
+            CONTROL_HEIGHT - 2.0,
         ));
         self.records.setEnabled(free && !self.record_ids.is_empty());
         self.recover.setHidden(!show_recovery);
         self.recover.setEnabled(free);
         let recover_at = trailing_button(&self.recover, right, secondary_y);
         self.notes.setHidden(!show_notes);
+        self.notes_surface.setHidden(!show_notes);
         self.notes.setEnabled(free);
 
         self.navigation.setEnabled(free);
-        let mut navigation = ControlRow::new(left, right, WORKSPACE_Y);
         if let Some(item) = self.more.itemAtIndex(0) {
             let (title, hint) = if memory {
                 ("Memory only", "More actions · Saved memories only")
@@ -1376,12 +1447,26 @@ impl App {
             item.setTitle(&string(title));
             description(&self.more, hint);
         }
-        navigation.trailing_with_min_width(&self.more, 64.0);
+        let more_w = (self.more.fittingSize().width.ceil() + 18.0).max(74.0);
+        let more_x = right - more_w;
+        let more_frame = rect(more_x, m.workspace_y, more_w, m.nav_h);
+        self.more_surface.setFrame(more_frame);
+        self.more.setFrame(more_frame);
+        let mut nav_right = more_x - GAP;
         self.new_chat.setHidden(!ask);
         if ask {
-            navigation.trailing(&self.new_chat);
+            let new_w = button_width(&self.new_chat).max(36.0);
+            let new_x = nav_right - new_w;
+            self.new_chat
+                .setFrame(rect(new_x, m.workspace_y, new_w, m.nav_h));
+            nav_right = new_x - GAP;
         }
-        self.navigation.setFrame(navigation.remaining());
+        self.navigation.setFrame(rect(
+            left,
+            m.workspace_y,
+            (nav_right - left).max(120.0),
+            m.nav_h,
+        ));
         self.new_chat
             .setEnabled(free && ask && !self.live.is_empty());
         self.composer_surface.setHidden(!editor || receipts);
@@ -1434,7 +1519,7 @@ impl App {
         }
         self.send.setHidden(!editor);
         self.update_send_state();
-        let composer_inset = if receipts { GAP } else { COMPOSER_PAD_X };
+        let composer_inset = if receipts { GAP + 2.0 } else { COMPOSER_PAD_X };
         let mut compose = ControlRow::new(
             left + composer_inset,
             right - composer_inset,
@@ -1532,15 +1617,15 @@ impl App {
             let tray_y = composer_top - tray_height;
             self.attachment_surface
                 .setFrame(rect(left, tray_y, content, ATTACHMENT_TRAY_HEIGHT));
-            let remove_at = trailing_button(&self.remove, right - GAP, tray_y + GAP);
-            let text_x = left + 57.0;
+            let remove_at = trailing_button(&self.remove, right - GAP, tray_y + 8.0);
+            let text_x = left + 59.0;
             let text_width = remove_at - GAP - text_x;
             self.preview
-                .setFrame(rect(left + GAP, tray_y + 5.0, 40.0, 30.0));
+                .setFrame(rect(left + GAP + 2.0, tray_y + 7.0, 40.0, 30.0));
             self.preview_title
-                .setFrame(rect(text_x, tray_y + 4.0, text_width, 17.0));
+                .setFrame(rect(text_x, tray_y + 6.0, text_width, 17.0));
             self.preview_kind
-                .setFrame(rect(text_x, tray_y + 21.0, text_width, 15.0));
+                .setFrame(rect(text_x, tray_y + 23.0, text_width, 15.0));
         } else if receipts {
             self.attachment_surface
                 .setFrame(rect(left, composer, content, composer_height));
@@ -1559,7 +1644,7 @@ impl App {
                 label.setToolTip(Some(&name));
                 label.setFrame(rect(
                     available.origin.x,
-                    composer + 4.0 + index as f64 * 16.0,
+                    composer + 6.0 + index as f64 * 16.0,
                     available.size.width,
                     16.0,
                 ));
@@ -1591,26 +1676,28 @@ impl App {
             actions.trailing(&self.copy);
         }
         self.copy.setEnabled(show_copy);
-        if ask {
-            self.notes.setFrame(rect(
+        let notes_frame = if ask {
+            rect(
                 left,
                 footer,
-                actions.remaining().size.width.min(146.0),
+                actions.remaining().size.width.min(156.0),
                 CONTROL_HEIGHT,
-            ));
+            )
         } else {
             let notes_right = if show_recovery {
                 recover_at - GAP
             } else {
                 right
             };
-            self.notes.setFrame(rect(
-                left,
-                secondary_y,
-                notes_right - left,
-                CONTROL_HEIGHT,
-            ));
-        }
+            rect(left, secondary_y, notes_right - left, CONTROL_HEIGHT)
+        };
+        self.notes_surface.setFrame(notes_frame);
+        self.notes.setFrame(rect(
+            notes_frame.origin.x + 6.0,
+            notes_frame.origin.y + 1.0,
+            (notes_frame.size.width - 12.0).max(20.0),
+            CONTROL_HEIGHT - 2.0,
+        ));
         self.show_voice();
     }
 
@@ -1642,12 +1729,13 @@ impl App {
     }
 
     fn voice_card_height(&self) -> f64 {
+        let m = self.metrics();
         if self.voice.is_some() {
-            VOICE_ACTIVE_HEIGHT
+            m.voice_active_h
         } else if self.idle_voice_detail.is_some() {
-            VOICE_IDLE_DETAIL_HEIGHT
+            m.voice_detail_h
         } else {
-            VOICE_IDLE_HEIGHT
+            m.voice_idle_h
         }
     }
 
@@ -1731,18 +1819,21 @@ impl App {
         } else {
             views::NeonStyle::Chrome
         });
+        let m = self.metrics();
+        let voice_top = m.voice_top;
         let (left, content) = self.column();
         let height = self.voice_card_height();
         self.voice_card
-            .setFrame(rect(left, VOICE_TOP, content, height));
-        let voice_left = left + 10.0;
-        let voice_right = left + content - 10.0;
-        let action_width = button_width(&self.microphone).max(112.0);
+            .setFrame(rect(left, voice_top, content, height));
+        let voice_left = left + 12.0;
+        let voice_right = left + content - 12.0;
+        let action_width = button_width(&self.microphone).max(114.0);
         let button_left = voice_right - action_width;
         let stage_width = button_left - GAP - voice_left;
-        let button_y = VOICE_TOP
+        let active_pad = ((height - 60.0) / 2.0).clamp(5.0, 9.0).floor();
+        let button_y = voice_top
             + if active {
-                5.0
+                active_pad
             } else {
                 (height - CONTROL_HEIGHT) / 2.0
             };
@@ -1770,20 +1861,24 @@ impl App {
             stage_width
         };
         self.voice_title
-            .setFrame(rect(voice_left, VOICE_TOP + 4.0, title_width, 20.0));
+            .setFrame(rect(voice_left, voice_top + active_pad - 1.0, title_width, 20.0));
         self.mic_picker.setFrame(rect(
             voice_left - 3.0,
-            VOICE_TOP
+            voice_top
                 + if idle_detail.is_some() {
-                    5.0
+                    6.0
                 } else {
                     (height - 24.0) / 2.0
                 },
             stage_width + 3.0,
             24.0,
         ));
-        self.voice_status
-            .setFrame(rect(voice_left, VOICE_TOP + 25.0, title_width, 17.0));
+        self.voice_status.setFrame(rect(
+            voice_left,
+            voice_top + if active { active_pad + 20.0 } else { 29.0 },
+            title_width,
+            17.0,
+        ));
         let synthesis_width = if self.phase.speech_voice.is_some() {
             self.voice_synthesis.fittingSize().width.ceil() + GAP
         } else {
@@ -1791,11 +1886,11 @@ impl App {
         };
         let meter_width = (stage_width - synthesis_width).clamp(48.0, 145.0);
         self.mic_level
-            .setFrame(rect(voice_left, VOICE_TOP + 48.0, meter_width, 10.0));
+            .setFrame(rect(voice_left, voice_top + active_pad + 43.0, meter_width, 10.0));
         let synthesis_left = voice_left + meter_width + GAP;
         self.voice_synthesis.setFrame(rect(
             synthesis_left,
-            VOICE_TOP + 44.0,
+            voice_top + active_pad + 39.0,
             button_left - GAP - synthesis_left,
             18.0,
         ));
@@ -1817,7 +1912,7 @@ impl App {
         }
         self.capture.setFrame(rect(
             button_left,
-            VOICE_TOP + 34.0,
+            voice_top + active_pad + 29.0,
             action_width,
             CONTROL_HEIGHT,
         ));
@@ -2039,14 +2134,20 @@ impl App {
     }
 
     fn relayout_energy(&self, title: &str, values: &str) {
+        let m = self.metrics();
         let (left, content) = self.column();
         let right = left + content;
-        self.energy_bar.setFrame(rect(left, 6.0, content, 28.0));
+        let bar_y = m.titlebar_y;
+        let bar_h = m.energy_h;
+        let row_y = bar_y + if bar_h >= 32.0 { 4.5 } else { 2.5 };
+        self.energy_bar.setFrame(rect(left, bar_y, content, bar_h));
         self.update_energy_meter(&self.energy_values.stringValue().to_string());
-        self.energy_logo.setFrame(rect(left + 7.0, 9.5, 17.0, 17.0));
-        self.energy_dot.setFrame(rect(left + 28.0, 14.0, 8.0, 8.0));
-        let inner_left = left + 41.0;
-        let inner_right = right - 9.0;
+        self.energy_logo
+            .setFrame(rect(left + 10.0, row_y + 1.0, 17.0, 17.0));
+        self.energy_dot
+            .setFrame(rect(left + 32.0, row_y + 5.5, 8.0, 8.0));
+        let inner_left = left + 46.0;
+        let inner_right = right - 12.0;
         let inner_span = (inner_right - inner_left).max(0.0);
         let detail = !values.is_empty();
         let values_width = if detail {
@@ -2060,10 +2161,11 @@ impl App {
             inner_span
         };
         let _ = title;
-        self.energy.setFrame(rect(inner_left, 8.0, title_width, 18.0));
+        self.energy
+            .setFrame(rect(inner_left, row_y, title_width, 18.0));
         self.energy_values.setFrame(rect(
             inner_right - values_width,
-            8.5,
+            row_y + 0.5,
             values_width,
             17.0,
         ));

@@ -12,20 +12,28 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-- **Desktop app: deep Neon Pop-Melt & responsive overhaul.** `app/src/views.rs`,
-  `app/src/main.rs`, secondary Rust panels, and `app/EdgeEverPanel.swift` now
-  share generated tokens (`app/src/theme.rs` and `app/FluxibriTheme.swift`)
-  with zero legacy hex colours or blur/backdrop effects. Adds the multi-radial
-  `NeonCanvas` backdrop and 3 pt top spectrum bar, glossy even-odd `NSGradient`
-  hairline `NeonSurface` cards across bubbles, composer, voice, activity,
-  energy, Network, Dossiers, System Overview (with real-telemetry dual
-  `SpectrumMeter` bars), Photo Booth, 3D model, 3D Map, Answer Sources, and
-  EdgeEver Workspace. Responsive layout centers an `820 pt` max column on wide
-  displays (72 % user / 92 % assistant bubble caps) and reflows cleanly down to
-  `456 pt` (exact 3-line notice clamp, resize hooks for sources, map, and Photo
-  Booth, backing-scale redraws). Pure-Rust WCAG AA contrast tests, Increase
-  Contrast / Reduce Transparency / Reduce Motion gating, and hidden/occluded
-  window timer and spinner pause are verified across 41 tests and layout checks.
+- **Desktop app: deep Neon Pop-Melt, seamless 3D lacquer & responsive overhaul.**
+  `app/src/views.rs`, `app/src/main.rs`, secondary Rust panels, and
+  `app/EdgeEverPanel.swift` now share generated tokens (`app/src/theme.rs` and
+  `app/FluxibriTheme.swift`) with zero legacy hex colours or blur/backdrop
+  effects. Eliminates grey system titlebars via `style_neon_window`
+  (`FullSizeContentView`, transparent titlebars, hidden title with traffic-light
+  safe-area inset) across the main workspace, Network, Dossiers, System
+  Overview, 3D Map, 3D preview, and `EdgeEverPanel.swift`, paired with the
+  multi-radial `NeonCanvas` backdrop and 3 pt top spectrum bar. Replaces stock
+  segmented/push slabs with a custom glossy 3D `NeonTabBar` (proportional tab
+  widths, smooth active pill glide, keyboard & VoiceOver active state) and
+  upgraded `NeonSurface` / `NeonButton` cards featuring curved upper glass
+  lacquer domes, beveled rims, state-transition 3D elevation shadows (zero
+  shadow allocations in `drawRect:`), even-odd `NSGradient` hairline borders,
+  and 3D cylindrical glass spectrum tubes (`draw_3d_spectrum_bar`) in the
+  Energy bar and System Overview. Airier responsive layout (`580 pt` default
+  width, `820 pt` centered wide column with 72 % / 92 % bubble caps, adaptive
+  `16–20 pt` insets and `6–12 pt` vertical rhythm, timeline top/bottom padding,
+  and full `456 pt` reflow across notices, sources, map, and Photo Booth) with
+  pure-Rust WCAG AA contrast tests, Increase Contrast / Reduce Transparency /
+  Reduce Motion gating, backing-scale redraws, and hidden/occluded window timer
+  and spinner pause verified across 41 tests and layout checks.
 - **Brand, slogan, and model-agnostic landing copy.** Adopted the positive,
   benefit-first tagline *"Local AI at the rhythm of your sun — fast, private,
   and completely yours"* across `README.md`, `docs/index.md`, regenerated
@@ -38,16 +46,20 @@ All notable changes to this project will be documented in this file.
   measured benchmarks). Moved the blog asset generator to
   `scripts/generate_blog_assets.py` with mobile-legible typography across all
   four 1600×900 PNGs.
-- **Site: full-spectrum rainbow theme & unified page heroes.** Added `rainbow`,
-  `rainbow-v`, and `rainbow-soft` tokens to `design/tokens.json` (`make theme`),
-  consistent `.fx-page-hero` headers across all docs pages, seamless tiling
-  rainbow page auras in Light and Dark, rainbow active tab/nav pills, per-card
-  spectrum hues, rainbow code-block borders, spectrum admonitions, glossy
-  buttons, pointer tilt/spotlight/ripple interactions (fine pointers only,
-  guarded under `@media (hover: hover)` and off under `prefers-reduced-motion`),
-  and AA-verified contrast and focus outlines across 320–1920 px. Removed the
-  MkDocs edit-page action and consolidated the `README.md` header onto the
-  full-width banner with 6-hue spectrum badges.
+- **Site: calm glossy 3D Neon Pop-Melt theme & unified page heroes.** Added
+  `rainbow`, `rainbow-v`, and `rainbow-soft` tokens to `design/tokens.json`
+  (`make theme`), consistent `.fx-page-hero` headers across all docs pages,
+  whisper-soft seamless atmospheric rainbow auras (pearl-white Light and deep
+  cosmic-ink Dark), quiet glossy 3D lacquer cards with curved upper sheen and
+  subtle spectrum accent marks that bloom into sweeping rainbow borders on
+  hover/focus, balanced 4-up stat and 3-up solar desktop grids, generous
+  editorial vertical rhythm, sleek 2 px rainbow header/code/table hairlines,
+  calm glass admonitions, glossy 3D dome buttons, and subtle pointer
+  tilt/spotlight/ripple interactions (fine pointers only, guarded under
+  `@media (hover: hover)` and off under `prefers-reduced-motion`). AA-verified
+  contrast and focus outlines across 320–1920 px; removed the MkDocs edit-page
+  action and consolidated the `README.md` header onto the full-width banner
+  with 6-hue spectrum badges.
 - **Neon Pop-Melt design system.** One token file (`design/tokens.json`)
   now drives the GitHub Pages theme and the native macOS app: `make theme`
   generates `fluxibri-tokens.css`, `app/src/theme.rs`, and

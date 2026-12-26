@@ -231,7 +231,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     fit_label(&app.energy_values)?;
     if !app.voice_title.isHidden()
         || !app.voice_status.isHidden()
-        || app.voice_card.frame().size.height != crate::VOICE_IDLE_HEIGHT
+        || (app.voice_card.frame().size.height - app.voice_card_height()).abs() > 0.5
         || (voice_action.mid().y - app.mic_picker.frame().mid().y).abs() > 0.5
     {
         return Err(
@@ -465,6 +465,10 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     scoped.action(crate::ASK_SAVED_MEMORIES, &delegate);
     fit_button(&scoped.send)?;
     fit_button(&scoped.cancel)?;
+    scoped.navigation.check_tabs_fit()?;
+    scoped.set_size(crate::MIN_WIDTH, crate::MIN_HEIGHT);
+    scoped.navigation.check_tabs_fit()?;
+    scoped.set_size(crate::WIDTH, 320.0);
     if !scoped.memory_only
         || scoped.memory_option.state() != crate::NSControlStateValueOn
         || menu_title(&scoped).as_deref() != Some("Memory only")
@@ -763,13 +767,19 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         return Err("Completing an Ask turn must hide the activity card, clear the draft, and stamp provenance.".into());
     }
     telemetry.set_size(680.0, 540.0);
-    if (telemetry.live.scroll.frame().size.width - (680.0 - 2.0 * crate::INSET)).abs() > 0.5 {
+    let (mid_left, mid_w) = crate::views::column_frame(680.0);
+    if (telemetry.live.scroll.frame().size.width - mid_w).abs() > 0.5
+        || (telemetry.live.scroll.frame().origin.x - mid_left).abs() > 0.5
+    {
         return Err("Resizing the workspace window must reflow the conversation timeline width.".into());
     }
     snapshot(&telemetry.root, output, "ask-mid.png", false, mtm)?;
     snapshot(&telemetry.root, output, "ask-wide.png", false, mtm)?;
     telemetry.set_size(456.0, 360.0);
-    if (telemetry.live.scroll.frame().size.width - (456.0 - 2.0 * crate::INSET)).abs() > 0.5 {
+    let (min_left, min_w) = crate::views::column_frame(456.0);
+    if (telemetry.live.scroll.frame().size.width - min_w).abs() > 0.5
+        || (telemetry.live.scroll.frame().origin.x - min_left).abs() > 0.5
+    {
         return Err("Shrinking the workspace window to minimum width must reflow cleanly.".into());
     }
     snapshot(&telemetry.root, output, "ask-min-dark.png", true, mtm)?;

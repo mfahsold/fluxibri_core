@@ -36,14 +36,15 @@ const IMAGE_CONTROL_TIMEOUT: Duration = Duration::from_secs(8);
 const IMAGE_LEGACY_TIMEOUT: Duration = Duration::from_secs(620);
 const IMAGE_POLL_INTERVAL: Duration = Duration::from_secs(1);
 const WIDTH: f64 = INLINE_WIDTH;
-const HEADER_Y: f64 = 9.0;
-const SOURCE_Y: f64 = HEADER_Y + CONTROL_HEIGHT + GAP;
-const CAPTION_Y: f64 = SOURCE_Y + CONTROL_HEIGHT + GAP;
-const PREVIEW_Y: f64 = CAPTION_Y + CONTROL_HEIGHT;
-const PREVIEW_HEIGHT: f64 = 122.0;
-const COMPOSER_Y: f64 = PREVIEW_Y + PREVIEW_HEIGHT + GAP;
+const HEADER_Y: f64 = 15.0;
+const ROW_GAP: f64 = 10.0;
+const SOURCE_Y: f64 = HEADER_Y + CONTROL_HEIGHT + ROW_GAP;
+const CAPTION_Y: f64 = SOURCE_Y + CONTROL_HEIGHT + ROW_GAP;
+const PREVIEW_Y: f64 = CAPTION_Y + CONTROL_HEIGHT + 2.0;
+const PREVIEW_HEIGHT: f64 = 128.0;
+const COMPOSER_Y: f64 = PREVIEW_Y + PREVIEW_HEIGHT + ROW_GAP;
 const PORTRAIT_OPTIONS_Y: f64 = COMPOSER_Y + CONTROL_HEIGHT + GAP;
-const PREVIEW_PADDING: f64 = 5.0;
+const PREVIEW_PADDING: f64 = 7.0;
 const MAX_STATUS_HEIGHT: f64 = 112.0;
 const PRINT_SEGMENT: isize = 0;
 const PORTRAIT_SEGMENT: isize = 1;
@@ -315,10 +316,10 @@ impl Booth {
             mtm,
         );
         root.enable_drop();
-        let card = NeonSurface::new(NeonStyle::Rainbow, 14.0, mtm);
+        let card = NeonSurface::new(NeonStyle::Rainbow, 16.0, mtm);
         card.enable_hover();
         root.addSubview(&card);
-        let rainbow = RainbowBar::new(rect(14.0, 1.0, (width - 28.0).max(0.0), 3.0), mtm);
+        let rainbow = RainbowBar::new(rect(16.0, 1.5, (width - 32.0).max(0.0), 3.0), mtm);
         root.addSubview(&rainbow);
 
         let add_button = |text, icon, tag| {
@@ -395,7 +396,7 @@ impl Booth {
             (&*result, "Cutout or generated design", NeonStyle::UserBubble),
         ]
         .map(|(image, name, style)| {
-            let well = NeonSurface::new(style, 10.0, mtm);
+            let well = NeonSurface::new(style, 12.0, mtm);
             well.enable_hover();
             root.addSubview(&well);
             image.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
@@ -494,7 +495,7 @@ impl Booth {
     fn place_rows(&self) {
         let right = self.width - INSET;
         self.rainbow
-            .setFrame(rect(14.0, 1.0, (self.width - 28.0).max(0.0), 3.0));
+            .setFrame(rect(16.0, 1.5, (self.width - 32.0).max(0.0), 3.0));
         let close_x = trailing_button(&self.close, right, HEADER_Y);
         let format_width = self.format.fittingSize().width.ceil().max(168.0);
         let format_x = close_x - GAP - format_width;

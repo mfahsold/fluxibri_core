@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, button, description,
-    label, rect, show_window, string, workspace_window,
+    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, TITLEBAR_INSET, button,
+    description, label, rect, show_window, string, style_neon_window, workspace_window,
 };
 use crate::{Incoming, post, session};
 
@@ -17,7 +17,8 @@ pub const CHECK: isize = 21;
 pub const SAVE: isize = 22;
 pub const APPLY: isize = 23;
 const WIDTH: f64 = 456.0;
-const HEIGHT: f64 = 376.0;
+const HEIGHT: f64 = 446.0;
+const MARGIN: f64 = 18.0;
 
 pub struct Window {
     pub window: Retained<NSWindow>,
@@ -33,52 +34,61 @@ pub struct Window {
 impl Window {
     pub fn new(workspace: &NSWindow, target: &AnyObject, mtm: MainThreadMarker) -> Self {
         let window = workspace_window("Network Settings", WIDTH, HEIGHT, false, mtm);
+        style_neon_window(&window);
         if let Some(screen) = workspace.screen() {
             let visible = screen.visibleFrame();
             let origin = window_origin(workspace.frame(), window.frame().size, visible);
             window.setFrameOrigin(origin);
         }
         let root = Canvas::new_backdrop(rect(0.0, 0.0, WIDTH, HEIGHT), mtm);
-        let width = WIDTH - 2.0 * INSET;
-        let mode_card = NeonSurface::new(NeonStyle::UserBubble, 12.0, mtm);
-        mode_card.setFrame(rect(INSET, 14.0, width, 38.0));
+        let width = WIDTH - 2.0 * MARGIN;
+        crate::system_overview::add_window_title(&root, "Network Settings", WIDTH, mtm);
+
+        let mode_y = TITLEBAR_INSET + 8.0;
+        let mode_card = NeonSurface::new(NeonStyle::UserBubble, 14.0, mtm);
+        mode_card.setFrame(rect(MARGIN, mode_y, width, 46.0));
         mode_card.enable_hover();
         root.addSubview(&mode_card);
         let mode_label = label("Connection", 13.0, true, mtm);
-        mode_label.setFrame(rect(INSET + 12.0, 24.0, 120.0, 18.0));
+        mode_label.setFrame(rect(MARGIN + 14.0, mode_y + 14.0, 120.0, 18.0));
         root.addSubview(&mode_label);
         let mode = NSPopUpButton::new(mtm);
-        mode.setFrame(rect(WIDTH - INSET - 160.0, 19.0, 150.0, CONTROL_HEIGHT));
+        mode.setFrame(rect(WIDTH - MARGIN - 164.0, mode_y + 9.0, 150.0, CONTROL_HEIGHT));
         mode.addItemWithTitle(&string("LAN"));
         mode.addItemWithTitle(&string("Tailscale"));
         description(&mode, "Connection");
         root.addSubview(&mode);
+
+        let hosts_y = mode_y + 60.0;
         let hosts = label("Tailscale worker addresses", 13.0, true, mtm);
         hosts.setTextColor(Some(&crate::views::link_color()));
-        hosts.setFrame(rect(INSET, 62.0, width, 18.0));
+        hosts.setFrame(rect(MARGIN, hosts_y, width, 18.0));
         root.addSubview(&hosts);
         let format = label("One LAN host = Tailscale IP per line.", 12.0, false, mtm);
         format.setTextColor(Some(&NSColor::secondaryLabelColor()));
-        format.setFrame(rect(INSET, 82.0, width, 17.0));
+        format.setFrame(rect(MARGIN, hosts_y + 20.0, width, 17.0));
         root.addSubview(&format);
 
-        let editor_card = NeonSurface::new(NeonStyle::AssistantBubble, 12.0, mtm);
-        editor_card.setFrame(rect(INSET, 104.0, width, 106.0));
+        let editor_y = hosts_y + 44.0;
+        let editor_card = NeonSurface::new(NeonStyle::AssistantBubble, 14.0, mtm);
+        editor_card.setFrame(rect(MARGIN, editor_y, width, 114.0));
         editor_card.enable_hover();
         root.addSubview(&editor_card);
-        let (input, editor) = text_box(rect(INSET + 6.0, 108.0, width - 12.0, 98.0), true, mtm);
+        let (input, editor) = text_box(rect(MARGIN + 8.0, editor_y + 6.0, width - 16.0, 102.0), true, mtm);
         description(&editor, "Tailscale worker addresses");
         root.addSubview(&input);
 
+        let status_y = editor_y + 128.0;
         let status_label = label("Connection status", 13.0, true, mtm);
         status_label.setTextColor(Some(&crate::views::link_color()));
-        status_label.setFrame(rect(INSET, 220.0, width, 18.0));
+        status_label.setFrame(rect(MARGIN, status_y, width, 18.0));
         root.addSubview(&status_label);
-        let status_card = NeonSurface::new(NeonStyle::Chrome, 12.0, mtm);
-        status_card.setFrame(rect(INSET, 242.0, width, 74.0));
+        let status_card_y = status_y + 24.0;
+        let status_card = NeonSurface::new(NeonStyle::Chrome, 14.0, mtm);
+        status_card.setFrame(rect(MARGIN, status_card_y, width, 86.0));
         status_card.enable_hover();
         root.addSubview(&status_card);
-        let (output, report) = text_box(rect(INSET + 6.0, 246.0, width - 12.0, 66.0), false, mtm);
+        let (output, report) = text_box(rect(MARGIN + 8.0, status_card_y + 6.0, width - 16.0, 74.0), false, mtm);
         description(&report, "Connection status");
         root.addSubview(&output);
 
@@ -91,7 +101,7 @@ impl Window {
             crate::theme::PINK,
             true,
         );
-        let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
+        let mut actions = ControlRow::new(MARGIN, WIDTH - MARGIN, HEIGHT - MARGIN - CONTROL_HEIGHT);
         actions.leading(&check);
         actions.trailing(&apply);
         actions.trailing(&save);

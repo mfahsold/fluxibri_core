@@ -8,15 +8,16 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, button, description,
-    label, rect, show_window, string, workspace_window,
+    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, TITLEBAR_INSET, button,
+    description, label, rect, show_window, string, style_neon_window, workspace_window,
 };
 use crate::{Incoming, post, session};
 
 pub const RESET: isize = 25;
 pub const SAVE: isize = 26;
 const WIDTH: f64 = 456.0;
-const HEIGHT: f64 = 508.0;
+const HEIGHT: f64 = 598.0;
+const MARGIN: f64 = 18.0;
 
 pub struct Window {
     pub window: Retained<NSWindow>,
@@ -38,14 +39,17 @@ pub struct Window {
 impl Window {
     pub fn new(workspace: &NSWindow, target: &AnyObject, mtm: MainThreadMarker) -> Self {
         let window = workspace_window("Dossiers & Swarm", WIDTH, HEIGHT, false, mtm);
+        style_neon_window(&window);
         if let Some(screen) = workspace.screen() {
             let visible = screen.visibleFrame();
             let origin = window_origin(workspace.frame(), window.frame().size, visible);
             window.setFrameOrigin(origin);
         }
         let root = Canvas::new_backdrop(rect(0.0, 0.0, WIDTH, HEIGHT), mtm);
-        let width = WIDTH - 2.0 * INSET;
+        let width = WIDTH - 2.0 * MARGIN;
+        crate::system_overview::add_window_title(&root, "Dossiers & Swarm", WIDTH, mtm);
 
+        let top = TITLEBAR_INSET + 6.0;
         let intro = NSTextField::wrappingLabelWithString(
             &string(
                 "Configure dossier length limits and Fleet swarm parallelism. You can also ask Fluxibri to adjust these in chat.",
@@ -54,19 +58,20 @@ impl Window {
         );
         intro.setFont(Some(&NSFont::systemFontOfSize(12.0)));
         intro.setTextColor(Some(&NSColor::secondaryLabelColor()));
-        intro.setFrame(rect(INSET, 14.0, width, 34.0));
+        intro.setFrame(rect(MARGIN, top, width, 36.0));
         root.addSubview(&intro);
 
-        let swarm_card = NeonSurface::new(NeonStyle::UserBubble, 14.0, mtm);
-        swarm_card.setFrame(rect(INSET, 52.0, width, 78.0));
+        let swarm_y = top + 46.0;
+        let swarm_card = NeonSurface::new(NeonStyle::UserBubble, 16.0, mtm);
+        swarm_card.setFrame(rect(MARGIN, swarm_y, width, 92.0));
         swarm_card.enable_hover();
         root.addSubview(&swarm_card);
 
         let mode_label = label("Execution mode", 12.5, true, mtm);
-        mode_label.setFrame(rect(INSET + 10.0, 64.0, 124.0, 18.0));
+        mode_label.setFrame(rect(MARGIN + 12.0, swarm_y + 16.0, 124.0, 18.0));
         root.addSubview(&mode_label);
         let mode = NSPopUpButton::new(mtm);
-        mode.setFrame(rect(154.0, 58.0, WIDTH - INSET - 10.0 - 154.0, CONTROL_HEIGHT));
+        mode.setFrame(rect(160.0, swarm_y + 11.0, WIDTH - MARGIN - 12.0 - 160.0, CONTROL_HEIGHT));
         mode.addItemWithTitle(&string("Auto (Swarm for large dossiers)"));
         mode.addItemWithTitle(&string("Swarm (always parallel)"));
         mode.addItemWithTitle(&string("Sequential (single worker)"));
@@ -74,10 +79,10 @@ impl Window {
         root.addSubview(&mode);
 
         let workers_label = label("Swarm workers", 12.5, true, mtm);
-        workers_label.setFrame(rect(INSET + 10.0, 100.0, 124.0, 18.0));
+        workers_label.setFrame(rect(MARGIN + 12.0, swarm_y + 56.0, 124.0, 18.0));
         root.addSubview(&workers_label);
         let workers = NSPopUpButton::new(mtm);
-        workers.setFrame(rect(154.0, 94.0, 134.0, CONTROL_HEIGHT));
+        workers.setFrame(rect(160.0, swarm_y + 51.0, 128.0, CONTROL_HEIGHT));
         workers.addItemWithTitle(&string("Auto (live fleet)"));
         for count in 1..=16 {
             workers.addItemWithTitle(&string(&count.to_string()));
@@ -86,69 +91,72 @@ impl Window {
         root.addSubview(&workers);
 
         let route_label = label("Route", 12.5, true, mtm);
-        route_label.setFrame(rect(294.0, 100.0, 42.0, 18.0));
+        route_label.setFrame(rect(294.0, swarm_y + 56.0, 42.0, 18.0));
         root.addSubview(&route_label);
-        let swarm_model = text_input(rect(340.0, 96.0, WIDTH - INSET - 10.0 - 340.0, 24.0), "swarm", mtm);
+        let swarm_model = text_input(rect(340.0, swarm_y + 52.0, WIDTH - MARGIN - 12.0 - 340.0, 24.0), "swarm", mtm);
         description(&swarm_model, "Swarm route");
         root.addSubview(&swarm_model);
 
-        let limits_card = NeonSurface::new(NeonStyle::AssistantBubble, 14.0, mtm);
-        limits_card.setFrame(rect(INSET, 140.0, width, 180.0));
+        let limits_y = swarm_y + 106.0;
+        let limits_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
+        limits_card.setFrame(rect(MARGIN, limits_y, width, 208.0));
         limits_card.enable_hover();
         root.addSubview(&limits_card);
 
         let max_words = add_number_row(
             &root,
-            150.0,
+            limits_y + 14.0,
             "Max words",
             "500 - 200,000",
             mtm,
         );
         let max_chars = add_number_row(
             &root,
-            184.0,
+            limits_y + 52.0,
             "Max characters",
             "2,500 - 1,200,000",
             mtm,
         );
         let max_sections = add_number_row(
             &root,
-            218.0,
+            limits_y + 90.0,
             "Max sections",
             "4 - 256 sections",
             mtm,
         );
         let section_words = add_number_row(
             &root,
-            252.0,
+            limits_y + 128.0,
             "Words per section",
             "0 = auto, or 100 - 1,000",
             mtm,
         );
         let words_per_page = add_number_row(
             &root,
-            286.0,
+            limits_y + 166.0,
             "Words per page",
             "150 - 800 (page prompts)",
             mtm,
         );
 
+        let status_y = limits_y + 222.0;
         let status_label = label("Active profile", 13.0, true, mtm);
         status_label.setTextColor(Some(&crate::views::link_color()));
-        status_label.setFrame(rect(INSET, 330.0, width, 18.0));
+        status_label.setFrame(rect(MARGIN, status_y, width, 18.0));
         root.addSubview(&status_label);
-        let status_card = NeonSurface::new(NeonStyle::Solar, 14.0, mtm);
-        status_card.setFrame(rect(INSET, 352.0, width, 96.0));
+        let status_card_y = status_y + 24.0;
+        let status_card = NeonSurface::new(NeonStyle::Solar, 16.0, mtm);
+        status_card.setFrame(rect(MARGIN, status_card_y, width, 98.0));
         status_card.enable_hover();
         root.addSubview(&status_card);
-        let (output, report) = report_box(rect(INSET + 6.0, 356.0, width - 12.0, 88.0), mtm);
+        let (output, report) = report_box(rect(MARGIN + 8.0, status_card_y + 6.0, width - 16.0, 86.0), mtm);
         description(&report, "Active dossier profile");
         root.addSubview(&output);
 
         let reset = button("Reset defaults", None, RESET, target, mtm);
         let save = button("Save", None, SAVE, target, mtm);
         crate::system_overview::apply_primary_neon_button(&save, "Save", crate::theme::PINK, true);
-        let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
+        let mut actions = ControlRow::new(MARGIN, WIDTH - MARGIN, HEIGHT - MARGIN - CONTROL_HEIGHT);
         actions.leading(&reset);
         actions.trailing(&save);
         for control in [&reset, &save] {
@@ -372,15 +380,15 @@ fn add_number_row(
     mtm: MainThreadMarker,
 ) -> Retained<NSTextField> {
     let title_label = label(title, 12.5, true, mtm);
-    title_label.setFrame(rect(INSET + 10.0, y + 4.0, 128.0, 18.0));
+    title_label.setFrame(rect(MARGIN + 12.0, y + 4.0, 126.0, 18.0));
     root.addSubview(&title_label);
-    let field = text_input(rect(158.0, y, 88.0, 24.0), "", mtm);
+    let field = text_input(rect(160.0, y, 84.0, 24.0), "", mtm);
     description(&field, title);
     root.addSubview(&field);
     let hint_label = label(hint, 11.5, false, mtm);
     hint_label.setTextColor(Some(&NSColor::secondaryLabelColor()));
     hint_label.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
-    hint_label.setFrame(rect(254.0, y + 4.0, WIDTH - INSET - 10.0 - 254.0, 17.0));
+    hint_label.setFrame(rect(252.0, y + 4.0, WIDTH - MARGIN - 12.0 - 252.0, 17.0));
     root.addSubview(&hint_label);
     field
 }

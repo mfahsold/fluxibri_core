@@ -2,8 +2,9 @@
 
 use crate::session::Result;
 use crate::views::{
-    Canvas, NeonStyle, NeonSurface, attach_hover_tracking, button, button_width, description,
-    glide_alpha, label, rect, string, symbol, workspace_window,
+    Canvas, NeonStyle, NeonSurface, TITLEBAR_INSET, adaptive_inset, attach_hover_tracking, button,
+    button_width, description, glide_alpha, label, rect, string, style_neon_window, symbol,
+    workspace_window,
 };
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
@@ -20,13 +21,12 @@ const MAX_PLACES: usize = 3;
 const MAX_NAME: usize = 160;
 const MAX_FEATURES: usize = 3_000;
 const MAX_POINTS: usize = 32_000;
-const WINDOW_WIDTH: f64 = 740.0;
-const WINDOW_HEIGHT: f64 = 570.0;
-const HORIZONTAL_MARGIN: f64 = 16.0;
-const TOP: f64 = 51.0;
-const FOOTER: f64 = 36.0;
-const EXCERPT_MAP_HEIGHT: f64 = 122.0;
-const EXCERPT_HEIGHT: f64 = EXCERPT_MAP_HEIGHT + 31.0;
+const WINDOW_WIDTH: f64 = 760.0;
+const WINDOW_HEIGHT: f64 = 610.0;
+const TOP: f64 = TITLEBAR_INSET + 50.0;
+const FOOTER: f64 = 42.0;
+const EXCERPT_MAP_HEIGHT: f64 = 128.0;
+const EXCERPT_HEIGHT: f64 = EXCERPT_MAP_HEIGHT + 34.0;
 
 pub fn command(text: &str) -> Option<&str> {
     let tail = text.get(4..).filter(|_| {
@@ -491,7 +491,7 @@ struct MapState {
     excerpt: bool,
     camera: Cell<Camera>,
     controls: RefCell<Vec<Retained<NSButton>>>,
-    labels: RefCell<Option<(Retained<NSTextField>, Retained<NSTextField>)>>,
+    labels: RefCell<Option<(Retained<NSTextField>, Retained<NSTextField>, Retained<NSTextField>)>>,
     pins: RefCell<Vec<PinView>>,
 }
 
@@ -627,12 +627,19 @@ impl MapCanvas {
     }
 
     fn add_controls(&self, mtm: MainThreadMarker) {
+        let scene = &self.ivars().scene;
+        let heading = if scene.label.is_empty() {
+            "3D map"
+        } else {
+            &scene.label
+        };
+        let title_label =
+            crate::system_overview::add_window_title(self, heading, WINDOW_WIDTH, mtm);
         let hint = label("Drag to rotate · Scroll to zoom", 12.0, false, mtm);
         hint.setTextColor(Some(&NSColor::secondaryLabelColor()));
         hint.setToolTip(Some(&string(
             "Drag to rotate. Shift-drag to pan. Scroll or pinch to zoom.",
         )));
-        let scene = &self.ivars().scene;
         let attribution = if scene.estimated_heights {
             format!(
                 "{} · Some building heights are estimated",
@@ -646,7 +653,9 @@ impl MapCanvas {
         attribution_label.setToolTip(Some(&string(&attribution)));
         self.addSubview(&hint);
         self.addSubview(&attribution_label);
-        self.ivars().labels.replace(Some((hint, attribution_label)));
+        self.ivars()
+            .labels
+            .replace(Some((title_label, hint, attribution_label)));
 
         for (index, (title, icon)) in [
             ("Rotate left", "rotate.left"),
@@ -680,16 +689,16 @@ impl MapCanvas {
             NeonStyle::Solar,
         ];
         for (index, pin) in self.ivars().scene.pins.iter().enumerate() {
-            let box_view = NeonSurface::new(PIN_STYLES[index % PIN_STYLES.len()], 9.0, mtm);
+            let box_view = NeonSurface::new(PIN_STYLES[index % PIN_STYLES.len()], 11.0, mtm);
             box_view.enable_hover();
             let title = label(
                 &pin.title,
-                if self.ivars().excerpt { 10.0 } else { 12.0 },
+                if self.ivars().excerpt { 10.5 } else { 12.0 },
                 true,
                 mtm,
             );
             title.setTextColor(Some(&NSColor::labelColor()));
-            let width = (title.fittingSize().width + 16.0).clamp(58.0, 260.0);
+            let width = (title.fittingSize().width + 18.0).clamp(60.0, 264.0);
             title.setToolTip(Some(&string(&pin.title)));
             box_view.addSubview(&title);
             self.addSubview(&box_view);
@@ -707,10 +716,11 @@ impl MapCanvas {
             return self.bounds();
         }
         let size = self.bounds().size;
+        let margin = adaptive_inset(size.width);
         rect(
-            HORIZONTAL_MARGIN,
+            margin,
             TOP,
-            (size.width - 2.0 * HORIZONTAL_MARGIN).max(1.0),
+            (size.width - 2.0 * margin).max(1.0),
             (size.height - TOP - FOOTER).max(1.0),
         )
     }
@@ -725,19 +735,27 @@ impl MapCanvas {
 
     fn place_controls(&self) {
         let size = self.bounds().size;
-        let mut right = size.width - HORIZONTAL_MARGIN;
+        let margin = adaptive_inset(size.width);
+        let toolbar_y = TITLEBAR_INSET + 10.0;
+        let mut right = size.width - margin;
         for button in self.ivars().controls.borrow().iter().rev() {
             let width = button_width(button);
             right -= width;
-            button.setFrame(rect(right, 11.0, width, 28.0));
-            right -= 5.0;
+            button.setFrame(rect(right, toolbar_y, width, 28.0));
+            right -= 6.0;
         }
-        if let Some((hint, attribution)) = self.ivars().labels.borrow().as_ref() {
-            hint.setFrame(rect(HORIZONTAL_MARGIN, 15.0, (right - 20.0).max(0.0), 20.0));
+        if let Some((title_label, hint, attribution)) = self.ivars().labels.borrow().as_ref() {
+            title_label.setFrame(rect(80.0, 8.0, (size.width - 160.0).max(0.0), 17.0));
+            hint.setFrame(rect(
+                margin,
+                toolbar_y + 5.0,
+                (right - margin - 10.0).max(0.0),
+                20.0,
+            ));
             attribution.setFrame(rect(
-                HORIZONTAL_MARGIN,
-                size.height - 27.0,
-                (size.width - 2.0 * HORIZONTAL_MARGIN).max(0.0),
+                margin,
+                size.height - 30.0,
+                (size.width - 2.0 * margin).max(0.0),
                 20.0,
             ));
         }
@@ -756,7 +774,7 @@ impl MapCanvas {
                 || start.y < viewport.min().y
                 || start.y > viewport.max().y
                 || viewport.size.width < pin.width + 10.0
-                || viewport.size.height < 30.0
+                || viewport.size.height < 32.0
             {
                 pin.box_view.setHidden(true);
                 continue;
@@ -767,26 +785,26 @@ impl MapCanvas {
             let candidate = |offset: f64| {
                 rect(
                     x,
-                    (start.y + offset).clamp(viewport.min().y + 4.0, viewport.max().y - 28.0),
+                    (start.y + offset).clamp(viewport.min().y + 4.0, viewport.max().y - 30.0),
                     pin.width,
-                    23.0,
+                    25.0,
                 )
             };
-            let frame = [-32.0, 9.0, -57.0, 34.0]
+            let frame = [-34.0, 10.0, -61.0, 36.0]
                 .into_iter()
                 .map(candidate)
                 .find(|frame| {
                     occupied.iter().all(|other| {
                         frame.max().x <= other.min().x
                             || other.max().x <= frame.min().x
-                            || frame.max().y <= other.min().y - 2.0
-                            || other.max().y <= frame.min().y - 2.0
+                            || frame.max().y <= other.min().y - 3.0
+                            || other.max().y <= frame.min().y - 3.0
                     })
                 });
             pin.box_view.setHidden(frame.is_none());
             if let Some(frame) = frame {
                 pin.box_view.setFrame(frame);
-                pin.label.setFrame(rect(7.0, 3.0, pin.width - 14.0, 17.0));
+                pin.label.setFrame(rect(9.0, 4.0, pin.width - 18.0, 17.0));
                 occupied.push(frame);
             }
         }
@@ -991,6 +1009,18 @@ impl MapCanvas {
             NSBezierPath::bezierPathWithOvalInRect(rect(origin.x - 4.25, origin.y - 4.25, 8.5, 8.5))
                 .fill();
         }
+        // Subtle curved upper glass reflection across the top rim of the 3D map viewport.
+        if !reduce_transparency {
+            if let Some(gloss) = crate::views::gradient(&[
+                (Rgb(1.0, 1.0, 1.0), if dark { 0.08 } else { 0.34 }),
+                (Rgb(1.0, 1.0, 1.0), 0.0),
+            ]) {
+                gloss.drawInRect_angle(
+                    rect(frame.origin.x, frame.origin.y, frame.size.width, (frame.size.height * 0.20).min(46.0)),
+                    90.0,
+                );
+            }
+        }
         NSGraphicsContext::restoreGraphicsState_class();
 
         // True multi-stop rainbow gradient hairline border around the map viewport.
@@ -1031,7 +1061,8 @@ pub fn window(scene: Arc<Scene>, mtm: MainThreadMarker) -> Retained<NSWindow> {
     };
     let canvas = MapCanvas::new(scene, None, mtm);
     let window = workspace_window(&title, WINDOW_WIDTH, WINDOW_HEIGHT, true, mtm);
-    window.setMinSize(NSSize::new(456.0, 360.0));
+    style_neon_window(&window);
+    window.setMinSize(NSSize::new(456.0, 380.0));
     window.setContentView(Some(&canvas));
     window.makeFirstResponder(Some(&canvas));
     window

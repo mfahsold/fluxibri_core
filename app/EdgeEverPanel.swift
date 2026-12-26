@@ -104,89 +104,95 @@ private func onboardingHTML(url: String, status: String) -> String {
           color-scheme: light dark;
           --bg: \(FxTheme.paper);
           --fg: \(FxTheme.ink);
-          --card-bg: rgba(\(FxTheme.paperRGB), 0.90);
-          --card-border: rgba(\(FxTheme.violetRGB), 0.42);
-          --card-shadow: inset 0 1px 0 rgba(255,255,255,0.85), 0 18px 46px rgba(\(FxTheme.inkRGB), 0.14), 0 0 36px rgba(\(FxTheme.pinkRGB), 0.12);
-          --gloss: linear-gradient(180deg, rgba(255,255,255,0.42), transparent);
+          --card-bg: rgba(\(FxTheme.paperRGB), 0.92);
+          --card-border: rgba(\(FxTheme.violetRGB), 0.36);
+          --card-shadow: inset 0 1.5px 0 rgba(255,255,255,0.95), inset 0 -1.5px 0 rgba(\(FxTheme.violetRGB), 0.14), 0 22px 54px rgba(\(FxTheme.inkRGB), 0.14), 0 6px 16px rgba(\(FxTheme.violetRGB), 0.10);
+          --gloss: linear-gradient(180deg, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.18) 52%, transparent 100%);
           --badge-bg: rgba(\(FxTheme.yellowRGB), 0.34);
-          --badge-border: rgba(\(FxTheme.orangeRGB), 0.65);
+          --badge-border: rgba(\(FxTheme.orangeRGB), 0.60);
           --badge-fg: \(FxTheme.ink);
+          --badge-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 4px 12px rgba(\(FxTheme.orangeRGB), 0.16);
           --badge-off-bg: rgba(\(FxTheme.pinkRGB), 0.18);
-          --badge-off-border: rgba(\(FxTheme.pinkRGB), 0.65);
+          --badge-off-border: rgba(\(FxTheme.pinkRGB), 0.62);
           --badge-off-fg: \(FxTheme.ink);
           --h1-grad: linear-gradient(95deg, #6b1fd4, #b30660, #a63a00);
           --meta-bg: rgba(\(FxTheme.violetRGB), 0.08);
-          --meta-border: rgba(\(FxTheme.violetRGB), 0.35);
+          --meta-border: rgba(\(FxTheme.violetRGB), 0.32);
+          --meta-shadow: inset 0 1px 2px rgba(\(FxTheme.inkRGB), 0.08), inset 0 -1px 0 rgba(255,255,255,0.75);
           --meta-fg: #6b1fd4;
           --h2-a: #6b1fd4;
           --h2-b: #9c0c7c;
           --h2-c: #005b6b;
-          --pre-bg: rgba(\(FxTheme.inkRGB), 0.94);
+          --pre-bg: linear-gradient(180deg, rgba(22, 10, 44, 0.96) 0%, rgba(\(FxTheme.inkRGB), 0.98) 100%);
           --pre-border: rgba(\(FxTheme.violetRGB), 0.48);
+          --pre-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 10px 24px rgba(\(FxTheme.inkRGB), 0.22);
           --pre-fg: \(FxTheme.paper);
           --code-bg: rgba(\(FxTheme.violetRGB), 0.11);
           --code-fg: \(FxTheme.ink);
           --mesh:
-            radial-gradient(38rem 26rem at 10% 8%, rgba(\(FxTheme.cyanRGB), 0.24), transparent 62%),
-            radial-gradient(36rem 24rem at 90% 12%, rgba(\(FxTheme.pinkRGB), 0.22), transparent 60%),
-            radial-gradient(34rem 24rem at 78% 88%, rgba(\(FxTheme.yellowRGB), 0.26), transparent 62%),
-            radial-gradient(32rem 22rem at 14% 88%, rgba(\(FxTheme.violetRGB), 0.18), transparent 62%),
-            radial-gradient(28rem 20rem at 52% 48%, rgba(\(FxTheme.limeRGB), 0.16), transparent 64%),
-            linear-gradient(145deg, \(FxTheme.paper) 0%, #fff0fb 55%, #f5f3ff 100%);
+            radial-gradient(38rem 26rem at 10% 8%, rgba(\(FxTheme.cyanRGB), 0.20), transparent 62%),
+            radial-gradient(36rem 24rem at 90% 12%, rgba(\(FxTheme.pinkRGB), 0.18), transparent 60%),
+            radial-gradient(34rem 24rem at 78% 88%, rgba(\(FxTheme.yellowRGB), 0.22), transparent 62%),
+            radial-gradient(32rem 22rem at 14% 88%, rgba(\(FxTheme.violetRGB), 0.15), transparent 62%),
+            radial-gradient(28rem 20rem at 52% 48%, rgba(\(FxTheme.limeRGB), 0.14), transparent 64%),
+            linear-gradient(145deg, \(FxTheme.paper) 0%, #fff2fc 55%, #f7f4ff 100%);
         }
         @media (prefers-color-scheme: dark) {
           :root {
             --bg: \(FxTheme.ink);
             --fg: \(FxTheme.paper);
-            --card-bg: rgba(\(FxTheme.inkRGB), 0.78);
-            --card-border: rgba(\(FxTheme.pinkRGB), 0.42);
-            --card-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 22px 58px rgba(0,0,0,0.48), 0 0 42px rgba(\(FxTheme.cyanRGB),0.16);
-            --gloss: linear-gradient(180deg, rgba(255,255,255,0.10), transparent);
+            --card-bg: linear-gradient(180deg, rgba(\(FxTheme.ink2RGB), 0.88) 0%, rgba(\(FxTheme.inkRGB), 0.84) 100%);
+            --card-border: rgba(\(FxTheme.pinkRGB), 0.44);
+            --card-shadow: inset 0 1.5px 0 rgba(255,255,255,0.24), inset 0 -1.5px 0 rgba(0,0,0,0.45), 0 28px 64px rgba(0,0,0,0.56), 0 0 42px rgba(\(FxTheme.cyanRGB), 0.16);
+            --gloss: linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.04) 55%, transparent 100%);
             --badge-bg: rgba(\(FxTheme.yellowRGB), 0.16);
             --badge-border: rgba(\(FxTheme.yellowRGB), 0.6);
             --badge-fg: \(FxTheme.yellow);
+            --badge-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 14px rgba(0,0,0,0.36);
             --badge-off-bg: rgba(\(FxTheme.pinkRGB), 0.20);
             --badge-off-border: rgba(\(FxTheme.pinkRGB), 0.65);
             --badge-off-fg: \(FxTheme.paper);
             --h1-grad: linear-gradient(95deg, \(FxTheme.yellow), \(FxTheme.orange), \(FxTheme.pink), \(FxTheme.cyan), \(FxTheme.lime));
             --meta-bg: rgba(255,255,255,0.06);
             --meta-border: rgba(\(FxTheme.cyanRGB),0.34);
+            --meta-shadow: inset 0 1px 3px rgba(0,0,0,0.42), inset 0 -1px 0 rgba(255,255,255,0.10);
             --meta-fg: \(FxTheme.cyan);
             --h2-a: \(FxTheme.lime);
             --h2-b: \(FxTheme.cyan);
             --h2-c: \(FxTheme.yellow);
-            --pre-bg: rgba(\(FxTheme.inkRGB), 0.90);
-            --pre-border: rgba(\(FxTheme.violetRGB), 0.46);
+            --pre-bg: linear-gradient(180deg, rgba(\(FxTheme.inkRGB), 0.94) 0%, rgba(6, 3, 16, 0.98) 100%);
+            --pre-border: rgba(\(FxTheme.violetRGB), 0.48);
+            --pre-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 12px 28px rgba(0,0,0,0.42);
             --pre-fg: \(FxTheme.paper);
             --code-bg: rgba(\(FxTheme.cyanRGB), 0.14);
             --code-fg: \(FxTheme.paper);
             --mesh:
-              radial-gradient(42rem 28rem at 12% 8%, rgba(\(FxTheme.cyanRGB), 0.28), transparent 62%),
-              radial-gradient(38rem 26rem at 88% 14%, rgba(\(FxTheme.pinkRGB), 0.30), transparent 60%),
-              radial-gradient(36rem 24rem at 76% 86%, rgba(\(FxTheme.yellowRGB), 0.18), transparent 62%),
-              radial-gradient(32rem 24rem at 16% 88%, rgba(\(FxTheme.violetRGB), 0.26), transparent 62%),
-              radial-gradient(28rem 22rem at 52% 45%, rgba(\(FxTheme.limeRGB), 0.12), transparent 64%),
+              radial-gradient(42rem 28rem at 12% 8%, rgba(\(FxTheme.cyanRGB), 0.24), transparent 62%),
+              radial-gradient(38rem 26rem at 88% 14%, rgba(\(FxTheme.pinkRGB), 0.26), transparent 60%),
+              radial-gradient(36rem 24rem at 76% 86%, rgba(\(FxTheme.yellowRGB), 0.16), transparent 62%),
+              radial-gradient(32rem 24rem at 16% 88%, rgba(\(FxTheme.violetRGB), 0.24), transparent 62%),
+              radial-gradient(28rem 22rem at 52% 45%, rgba(\(FxTheme.limeRGB), 0.11), transparent 64%),
               linear-gradient(145deg, \(FxTheme.ink) 0%, \(FxTheme.ink2) 55%, \(FxTheme.ink) 100%);
           }
         }
         * { box-sizing: border-box; }
         body {
           margin: 0;
-          padding: 32px 24px;
+          padding: 40px 28px;
           min-height: 100vh;
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
           color: var(--fg);
           background: var(--mesh);
         }
         @media (max-width: 520px) {
-          body { padding: 18px 14px; }
-          .card { padding: 20px 18px; }
+          body { padding: 22px 16px; }
+          .card { padding: 24px 20px; }
         }
         .card {
           max-width: 680px;
           margin: 0 auto;
-          padding: 28px 30px;
-          border-radius: 22px;
+          padding: 34px 36px;
+          border-radius: 24px;
           background: var(--card-bg);
           border: 1.5px solid var(--card-border);
           box-shadow: var(--card-shadow);
@@ -203,15 +209,16 @@ private func onboardingHTML(url: String, status: String) -> String {
           display: inline-flex;
           align-items: center;
           gap: 7px;
-          padding: 5px 12px;
+          padding: 6px 14px;
           border-radius: 999px;
           font-size: 11px;
           font-weight: 700;
           letter-spacing: 0.06em;
           text-transform: uppercase;
-          margin-bottom: 14px;
+          margin-bottom: 18px;
           background: var(--badge-bg);
           border: 1px solid var(--badge-border);
+          box-shadow: var(--badge-shadow);
           color: var(--badge-fg);
         }
         .badge.offline {
@@ -220,36 +227,37 @@ private func onboardingHTML(url: String, status: String) -> String {
           color: var(--badge-off-fg);
         }
         h1 {
-          margin: 0 0 10px;
-          font-size: clamp(21px, 4vw, 26px);
+          margin: 0 0 12px;
+          font-size: clamp(22px, 4vw, 28px);
           line-height: 1.22;
           background: var(--h1-grad);
           -webkit-background-clip: text;
           color: transparent;
         }
-        p { margin: 0 0 16px; font-size: 14px; line-height: 1.62; color: var(--fg); }
+        p { margin: 0 0 18px; font-size: 14px; line-height: 1.66; color: var(--fg); }
         code {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
           font-size: 12.5px;
-          padding: 1px 5px;
-          border-radius: 5px;
+          padding: 2px 6px;
+          border-radius: 6px;
           background: var(--code-bg);
           color: var(--code-fg);
         }
         .meta {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
           font-size: 12px;
-          padding: 9px 12px;
-          border-radius: 10px;
+          padding: 11px 14px;
+          border-radius: 12px;
           background: var(--meta-bg);
           border: 1px solid var(--meta-border);
+          box-shadow: var(--meta-shadow);
           color: var(--meta-fg);
-          margin-bottom: 20px;
+          margin-bottom: 24px;
         }
         h2 {
           font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--h2-a);
-          margin: 18px 0 8px; padding-left: 10px; overflow-wrap: anywhere;
-          border-left: 4px solid \(FxTheme.violet);
+          margin: 24px 0 10px; padding-left: 12px; overflow-wrap: anywhere;
+          border-left: 3px solid \(FxTheme.violet);
           border-image: linear-gradient(180deg, \(FxTheme.pink), \(FxTheme.orange), \(FxTheme.yellow), \(FxTheme.lime), \(FxTheme.cyan), \(FxTheme.violet)) 1;
         }
         h2:nth-of-type(3n+2) { color: var(--h2-b); }
@@ -257,24 +265,33 @@ private func onboardingHTML(url: String, status: String) -> String {
         .card, .meta, pre { max-width: 100%; overflow-wrap: anywhere; }
         .card::after {
           content: ""; position: absolute; left: 0; right: 0; top: 0; height: 42%; pointer-events: none;
+          border-radius: 24px 24px 50% 50% / 24px 24px 26px 26px;
           background: var(--gloss);
         }
         pre {
-          margin: 0;
-          padding: 13px 15px;
-          border-radius: 12px;
-          font-size: 12px;
-          line-height: 1.55;
+          margin: 0 0 4px;
+          padding: 15px 17px;
+          border-radius: 14px;
+          font-size: 12.5px;
+          line-height: 1.58;
           overflow-x: auto;
           background: var(--pre-bg);
           border: 1px solid var(--pre-border);
+          box-shadow: var(--pre-shadow);
           color: var(--pre-fg);
-          transition: border-color 0.2s ease, box-shadow 0.2s ease;
+          transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
         }
         @media (hover: hover) {
-          pre:hover { border-color: \(FxTheme.pink); box-shadow: 0 0 18px rgba(\(FxTheme.pinkRGB), 0.35); }
+          pre:hover {
+            border-color: \(FxTheme.pink);
+            box-shadow: var(--pre-shadow), 0 0 22px rgba(\(FxTheme.pinkRGB), 0.32);
+            transform: translateY(-1px);
+          }
         }
-        @media (prefers-reduced-motion: reduce) { pre { transition: none; } }
+        @media (prefers-reduced-motion: reduce) {
+          pre { transition: none; }
+          pre:hover { transform: none; }
+        }
       </style>
     </head>
     <body>
@@ -298,6 +315,16 @@ private func onboardingHTML(url: String, status: String) -> String {
 
 @MainActor
 private final class FxToolbarView: NSView {
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
@@ -305,18 +332,40 @@ private final class FxToolbarView: NSView {
         base.setFill()
         bounds.fill()
         if !reduceTransparency {
-            let alpha: CGFloat = dark ? 0.14 : 0.09
+            let alpha: CGFloat = dark ? 0.16 : 0.10
             let colors: [NSColor] = [
                 FxTheme.cyanColor.withAlphaComponent(alpha),
-                FxTheme.violetColor.withAlphaComponent(alpha * 0.75),
+                FxTheme.violetColor.withAlphaComponent(alpha * 0.78),
                 FxTheme.pinkColor.withAlphaComponent(alpha),
             ]
             if let gradient = NSGradient(colors: colors) {
                 gradient.draw(in: bounds, angle: 0)
             }
-            let sheen = NSColor.white.withAlphaComponent(dark ? 0.07 : 0.45)
-            sheen.setFill()
-            NSRect(x: 0, y: bounds.maxY - 1, width: bounds.width, height: 1).fill()
+            // Curved upper candy-lacquer gloss sheen across the top half of the seamless header.
+            let glossRect = NSRect(x: 0, y: bounds.midY, width: bounds.width, height: bounds.height * 0.5)
+            if let gloss = NSGradient(colors: [
+                NSColor.white.withAlphaComponent(0.0),
+                NSColor.white.withAlphaComponent(dark ? 0.09 : 0.42),
+            ]) {
+                gloss.draw(in: glossRect, angle: 90)
+            }
+            // Subtle bottom rim bevel.
+            NSColor.black.withAlphaComponent(dark ? 0.28 : 0.06).setFill()
+            NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill()
+        }
+        // Crisp 3 pt full-spectrum rainbow edge along the very top of the window.
+        let topBar = NSRect(x: 0, y: bounds.maxY - 3, width: bounds.width, height: 3)
+        let rainbow: [NSColor] = [
+            FxTheme.pinkColor,
+            FxTheme.orangeColor,
+            FxTheme.yellowColor,
+            FxTheme.limeColor,
+            FxTheme.cyanColor,
+            FxTheme.violetColor,
+            FxTheme.pinkColor,
+        ]
+        if let gradient = NSGradient(colors: rainbow) {
+            gradient.draw(in: topBar, angle: 0)
         }
     }
 }
@@ -330,6 +379,11 @@ private final class FxRainbowBarView: NSView {
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -351,7 +405,10 @@ private final class FxRainbowBarView: NSView {
 @MainActor
 private final class FxToolbarButton: NSButton {
     var isPrimaryNeon = false {
-        didSet { needsDisplay = true }
+        didSet {
+            updateElevation()
+            needsDisplay = true
+        }
     }
     private var tracking: NSTrackingArea?
     private var hovered = false
@@ -372,6 +429,29 @@ private final class FxToolbarButton: NSButton {
         tracking = area
     }
 
+    private func updateElevation() {
+        let flat = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        guard isEnabled && !flat else {
+            shadow = nil
+            return
+        }
+        let s = NSShadow()
+        if isPrimaryNeon {
+            s.shadowColor = FxTheme.pinkColor.withAlphaComponent(hovered ? 0.44 : 0.28)
+            s.shadowBlurRadius = pressed ? 2.5 : (hovered ? 8.0 : 5.0)
+            s.shadowOffset = NSSize(width: 0, height: pressed ? -0.5 : -2.0)
+        } else {
+            let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            s.shadowColor = (dark ? NSColor.black : FxTheme.inkColor).withAlphaComponent(
+                hovered ? (dark ? 0.46 : 0.16) : (dark ? 0.34 : 0.10)
+            )
+            s.shadowBlurRadius = pressed ? 1.5 : (hovered ? 6.0 : 3.5)
+            s.shadowOffset = NSSize(width: 0, height: pressed ? -0.5 : -1.5)
+        }
+        shadow = s
+    }
+
     private func glideAlpha(_ value: CGFloat) {
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             alphaValue = value
@@ -387,6 +467,7 @@ private final class FxToolbarButton: NSButton {
         hovered = true
         if isEnabled {
             glideAlpha(1.0)
+            updateElevation()
             needsDisplay = true
         }
         super.mouseEntered(with: event)
@@ -394,7 +475,8 @@ private final class FxToolbarButton: NSButton {
 
     override func mouseExited(with event: NSEvent) {
         hovered = false
-        glideAlpha(isEnabled ? 0.94 : 0.65)
+        glideAlpha(isEnabled ? 0.96 : 0.56)
+        updateElevation()
         needsDisplay = true
         super.mouseExited(with: event)
     }
@@ -403,56 +485,123 @@ private final class FxToolbarButton: NSButton {
         if isEnabled {
             pressed = true
             if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                alphaValue = 0.84
+                alphaValue = 0.88
             }
+            updateElevation()
             needsDisplay = true
         }
         super.mouseDown(with: event)
         pressed = false
-        glideAlpha(hovered && isEnabled ? 1.0 : (isEnabled ? 0.94 : 0.65))
+        glideAlpha(hovered && isEnabled ? 1.0 : (isEnabled ? 0.96 : 0.56))
+        updateElevation()
         needsDisplay = true
     }
 
     override var isEnabled: Bool {
         didSet {
-            alphaValue = isEnabled ? (hovered ? 1.0 : 0.94) : 0.65
+            alphaValue = isEnabled ? (hovered ? 1.0 : 0.96) : 0.56
+            updateElevation()
             needsDisplay = true
         }
     }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateElevation()
+        needsDisplay = true
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
-        guard isPrimaryNeon && isEnabled else {
-            super.draw(dirtyRect)
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let flat = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency || highContrast
+        let yShift: CGFloat = (pressed && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) ? -0.75 : 0.0
+        let inset = bounds.insetBy(dx: 1.0, dy: 2.0).offsetBy(dx: 0, dy: yShift)
+        let radius = min(8.0, inset.height / 2.0)
+        let pill = NSBezierPath(roundedRect: inset, xRadius: radius, yRadius: radius)
+
+        if isPrimaryNeon && isEnabled {
+            let stops: [NSColor] = pressed
+                ? [FxTheme.pinkColor.blended(withFraction: 0.14, of: FxTheme.inkColor) ?? FxTheme.pinkColor,
+                   FxTheme.orangeColor.blended(withFraction: 0.14, of: FxTheme.inkColor) ?? FxTheme.orangeColor]
+                : [FxTheme.pinkColor, FxTheme.orangeColor]
+            if let gradient = NSGradient(colors: stops) {
+                gradient.draw(in: pill, angle: 0)
+            }
+            if !flat {
+                NSGraphicsContext.saveGraphicsState()
+                pill.addClip()
+                let dome = NSRect(x: inset.minX, y: inset.midY, width: inset.width, height: inset.height * 0.5)
+                if let sheen = NSGradient(colors: [
+                    NSColor.white.withAlphaComponent(0.08),
+                    NSColor.white.withAlphaComponent(hovered ? 0.46 : 0.36),
+                ]) {
+                    sheen.draw(in: dome, angle: 90)
+                }
+                NSColor.white.withAlphaComponent(0.55).setFill()
+                NSRect(x: inset.minX + 3, y: inset.maxY - 1.25, width: max(0, inset.width - 6), height: 1.25).fill()
+                FxTheme.inkColor.withAlphaComponent(0.24).setFill()
+                NSRect(x: inset.minX + 2, y: inset.minY, width: max(0, inset.width - 4), height: 1.0).fill()
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            FxTheme.inkColor.withAlphaComponent(highContrast ? 0.72 : 0.24).setStroke()
+            pill.lineWidth = highContrast ? 1.4 : 0.85
+            pill.stroke()
+            drawCenteredTitle(in: inset, color: FxTheme.inkColor)
             return
         }
-        let inset = bounds.insetBy(dx: 1.0, dy: 2.0)
-        let radius = min(7.0, inset.height / 2.0)
-        let pill = NSBezierPath(roundedRect: inset, xRadius: radius, yRadius: radius)
-        let stops: [NSColor] = pressed
-            ? [FxTheme.pinkColor.blended(withFraction: 0.12, of: FxTheme.inkColor) ?? FxTheme.pinkColor,
-               FxTheme.orangeColor.blended(withFraction: 0.12, of: FxTheme.inkColor) ?? FxTheme.orangeColor]
-            : [FxTheme.pinkColor, FxTheme.orangeColor]
-        if let gradient = NSGradient(colors: stops) {
-            gradient.draw(in: pill, angle: 0)
+
+        // Tactile 3D glossy glass pill for secondary toolbar buttons (AA labelColor in Light & Dark).
+        let fillTop = dark
+            ? FxTheme.ink2Color.blended(withFraction: hovered ? 0.24 : 0.14, of: FxTheme.violetColor) ?? FxTheme.ink2Color
+            : FxTheme.paperColor.blended(withFraction: hovered ? 0.10 : 0.04, of: FxTheme.violetColor) ?? FxTheme.paperColor
+        let fillBottom = dark
+            ? FxTheme.inkColor.withAlphaComponent(0.92)
+            : FxTheme.paperColor.blended(withFraction: 0.08, of: FxTheme.inkColor)?.withAlphaComponent(0.96) ?? FxTheme.paperColor
+        if let gradient = NSGradient(colors: [fillBottom, fillTop]) {
+            gradient.draw(in: pill, angle: 90)
         }
-        // Subtle top gloss highlight (AA ink contrast >= 6.1:1 in Light, Dark, active & inactive).
-        NSGraphicsContext.saveGraphicsState()
-        pill.addClip()
-        NSColor.white.withAlphaComponent(0.24).setFill()
-        NSRect(x: inset.minX, y: inset.maxY - 2.0, width: inset.width, height: 2.0).fill()
-        NSGraphicsContext.restoreGraphicsState()
-
-        let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        FxTheme.inkColor.withAlphaComponent(highContrast ? 0.65 : 0.25).setStroke()
-        pill.lineWidth = highContrast ? 1.25 : 0.75
+        if !flat && isEnabled {
+            NSGraphicsContext.saveGraphicsState()
+            pill.addClip()
+            let dome = NSRect(x: inset.minX, y: inset.midY, width: inset.width, height: inset.height * 0.5)
+            if let sheen = NSGradient(colors: [
+                NSColor.white.withAlphaComponent(0.0),
+                NSColor.white.withAlphaComponent(dark ? 0.16 : 0.62),
+            ]) {
+                sheen.draw(in: dome, angle: 90)
+            }
+            NSColor.white.withAlphaComponent(dark ? 0.24 : 0.85).setFill()
+            NSRect(x: inset.minX + 3, y: inset.maxY - 1.0, width: max(0, inset.width - 6), height: 1.0).fill()
+            NSColor.black.withAlphaComponent(dark ? 0.32 : 0.10).setFill()
+            NSRect(x: inset.minX + 2, y: inset.minY, width: max(0, inset.width - 4), height: 1.0).fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        let borderAccent = hovered
+            ? (dark ? FxTheme.cyanColor : FxTheme.pinkColor)
+            : (dark ? FxTheme.violetColor : FxTheme.violetColor)
+        let borderAlpha: CGFloat = highContrast ? 0.95 : (hovered ? 0.85 : (dark ? 0.52 : 0.36))
+        borderAccent.withAlphaComponent(isEnabled ? borderAlpha : 0.22).setStroke()
+        pill.lineWidth = highContrast ? 1.4 : 1.0
         pill.stroke()
+        drawCenteredTitle(
+            in: inset,
+            color: isEnabled ? NSColor.labelColor : NSColor.secondaryLabelColor
+        )
+    }
 
-        let font = self.font ?? NSFont.systemFont(ofSize: 11.5, weight: .semibold)
+    private func drawCenteredTitle(in inset: NSRect, color: NSColor) {
+        let font = self.font ?? NSFont.systemFont(ofSize: 11.5, weight: .medium)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byTruncatingTail
         let attrs: [NSAttributedString.Key: Any] = [
-            .foregroundColor: FxTheme.inkColor,
+            .foregroundColor: color,
             .font: font,
             .paragraphStyle: paragraph,
         ]
@@ -474,20 +623,47 @@ private final class FxStatusPill: NSView {
         didSet { needsDisplay = true }
     }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let flat = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency || highContrast
         let inset = bounds.insetBy(dx: 0.75, dy: 0.75)
         let radius = inset.height / 2.0
         let path = NSBezierPath(roundedRect: inset, xRadius: radius, yRadius: radius)
         let fill = dark
-            ? FxTheme.ink2Color.withAlphaComponent(0.92)
+            ? FxTheme.ink2Color.withAlphaComponent(0.94)
             : FxTheme.paperColor.withAlphaComponent(0.96)
         fill.setFill()
         path.fill()
+        if !flat {
+            NSGraphicsContext.saveGraphicsState()
+            path.addClip()
+            let dome = NSRect(x: inset.minX, y: inset.midY, width: inset.width, height: inset.height * 0.5)
+            if let sheen = NSGradient(colors: [
+                NSColor.white.withAlphaComponent(0.0),
+                NSColor.white.withAlphaComponent(dark ? 0.14 : 0.62),
+            ]) {
+                sheen.draw(in: dome, angle: 90)
+            }
+            NSColor.white.withAlphaComponent(dark ? 0.24 : 0.88).setFill()
+            NSRect(x: inset.minX + 6, y: inset.maxY - 1.0, width: max(0, inset.width - 12), height: 1.0).fill()
+            NSColor.black.withAlphaComponent(dark ? 0.32 : 0.08).setFill()
+            NSRect(x: inset.minX + 6, y: inset.minY, width: max(0, inset.width - 12), height: 1.0).fill()
+            NSGraphicsContext.restoreGraphicsState()
+        }
         let borderColor = dark ? accent : FxTheme.violetColor
-        borderColor.withAlphaComponent(highContrast ? 1.0 : 0.72).setStroke()
-        path.lineWidth = highContrast ? 1.5 : 1.0
+        borderColor.withAlphaComponent(highContrast ? 1.0 : 0.78).setStroke()
+        path.lineWidth = highContrast ? 1.6 : 1.1
         path.stroke()
     }
 }
@@ -681,15 +857,18 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
     private func ensureWindow() {
         if window != nil { return }
-        let frame = NSRect(x: 0, y: 0, width: 880, height: 700)
+        let frame = NSRect(x: 0, y: 0, width: 900, height: 720)
         let win = NSWindow(
             contentRect: frame,
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         win.title = "Fluxibri Workspace · EdgeEver"
-        win.minSize = NSSize(width: 520, height: 420)
+        win.titlebarAppearsTransparent = true
+        win.titleVisibility = .hidden
+        win.isMovableByWindowBackground = true
+        win.minSize = NSSize(width: 520, height: 440)
         win.isReleasedWhenClosed = false
         win.delegate = self
 
@@ -699,6 +878,14 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         let toolbar = FxToolbarView(frame: .zero)
         toolbar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(toolbar)
+
+        let windowTitle = NSTextField(labelWithString: "Fluxibri Workspace · EdgeEver")
+        windowTitle.font = .systemFont(ofSize: 12.0, weight: .semibold)
+        windowTitle.textColor = .secondaryLabelColor
+        windowTitle.alignment = .center
+        windowTitle.lineBreakMode = .byTruncatingTail
+        windowTitle.translatesAutoresizingMaskIntoConstraints = false
+        toolbar.addSubview(windowTitle)
 
         let pill = FxStatusPill(frame: .zero)
         pill.translatesAutoresizingMaskIntoConstraints = false
@@ -727,7 +914,8 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             btn.controlSize = .small
             btn.font = .systemFont(ofSize: 11.5, weight: .medium)
             btn.toolTip = tip
-            btn.alphaValue = 0.94
+            btn.alphaValue = 0.96
+            btn.isEnabled = true
             btn.translatesAutoresizingMaskIntoConstraints = false
             return btn
         }
@@ -800,38 +988,45 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             toolbar.topAnchor.constraint(equalTo: content.topAnchor),
             toolbar.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             toolbar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            toolbar.heightAnchor.constraint(equalToConstant: 46),
+            toolbar.heightAnchor.constraint(equalToConstant: 78),
 
-            pill.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 10),
-            pill.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
-            pill.heightAnchor.constraint(equalToConstant: 24),
+            // Seamless titlebar row (safe of traffic-light buttons at x = 0..76).
+            windowTitle.topAnchor.constraint(equalTo: toolbar.topAnchor, constant: 8),
+            windowTitle.leadingAnchor.constraint(greaterThanOrEqualTo: toolbar.leadingAnchor, constant: 80),
+            windowTitle.trailingAnchor.constraint(lessThanOrEqualTo: toolbar.trailingAnchor, constant: -80),
+            windowTitle.centerXAnchor.constraint(equalTo: toolbar.centerXAnchor),
+
+            // Spacious toolbar row below the integrated titlebar band.
+            pill.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 14),
+            pill.bottomAnchor.constraint(equalTo: toolbar.bottomAnchor, constant: -11),
+            pill.heightAnchor.constraint(equalToConstant: 26),
             pill.widthAnchor.constraint(lessThanOrEqualToConstant: 210),
 
-            badge.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 9),
-            badge.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -9),
+            badge.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 10),
+            badge.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -10),
             badge.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
 
-            urlPill.leadingAnchor.constraint(equalTo: pill.trailingAnchor, constant: 8),
-            urlPill.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
-            urlPill.trailingAnchor.constraint(lessThanOrEqualTo: dockBtn.leadingAnchor, constant: -8),
+            urlPill.leadingAnchor.constraint(equalTo: pill.trailingAnchor, constant: 10),
+            urlPill.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+            urlPill.trailingAnchor.constraint(lessThanOrEqualTo: dockBtn.leadingAnchor, constant: -10),
 
-            resolveBtn.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -10),
-            resolveBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+            resolveBtn.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -14),
+            resolveBtn.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
 
-            openBtn.trailingAnchor.constraint(equalTo: resolveBtn.leadingAnchor, constant: -5),
-            openBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+            openBtn.trailingAnchor.constraint(equalTo: resolveBtn.leadingAnchor, constant: -6),
+            openBtn.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
 
-            copyBtn.trailingAnchor.constraint(equalTo: openBtn.leadingAnchor, constant: -5),
-            copyBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+            copyBtn.trailingAnchor.constraint(equalTo: openBtn.leadingAnchor, constant: -6),
+            copyBtn.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
 
-            loginBtn.trailingAnchor.constraint(equalTo: copyBtn.leadingAnchor, constant: -5),
-            loginBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+            loginBtn.trailingAnchor.constraint(equalTo: copyBtn.leadingAnchor, constant: -6),
+            loginBtn.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
 
-            reloadBtn.trailingAnchor.constraint(equalTo: loginBtn.leadingAnchor, constant: -5),
-            reloadBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+            reloadBtn.trailingAnchor.constraint(equalTo: loginBtn.leadingAnchor, constant: -6),
+            reloadBtn.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
 
-            dockBtn.trailingAnchor.constraint(equalTo: reloadBtn.leadingAnchor, constant: -5),
-            dockBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+            dockBtn.trailingAnchor.constraint(equalTo: reloadBtn.leadingAnchor, constant: -6),
+            dockBtn.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
 
             hairline.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
             hairline.leadingAnchor.constraint(equalTo: content.leadingAnchor),

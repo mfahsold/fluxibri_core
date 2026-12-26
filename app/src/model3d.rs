@@ -2,8 +2,8 @@
 
 use crate::session::{self, Result};
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, GAP, INSET, NeonStyle, NeonSurface, Notice, button, description, label,
-    rect, string, symbol, trailing_button, workspace_window,
+    CONTROL_HEIGHT, Canvas, GAP, INSET, NeonStyle, NeonSurface, Notice, TITLEBAR_INSET, button,
+    description, label, rect, string, style_neon_window, symbol, trailing_button, workspace_window,
 };
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -369,7 +369,7 @@ pub struct Card {
 
 impl Card {
     pub fn new(root: &NSView, target: &AnyObject, mtm: MainThreadMarker) -> Self {
-        let surface = NeonSurface::new(NeonStyle::AssistantBubble, 12.0, mtm);
+        let surface = NeonSurface::new(NeonStyle::AssistantBubble, 14.0, mtm);
         surface.enable_hover();
         surface.setHidden(true);
         root.addSubview(&surface);
@@ -450,8 +450,8 @@ impl Card {
             };
             self.surface.set_style(style);
 
-            let pad_x = 8.0;
-            let pad_y = 4.0;
+            let pad_x = 12.0;
+            let pad_y = if detail_room < 68.0 { 4.0 } else { 8.0 };
             let inner_x = x + pad_x;
             let inner_width = (width - 2.0 * pad_x).max(0.0);
             let content_y = y + pad_y;
@@ -708,28 +708,28 @@ pub fn preview_window(bytes: &[u8], mtm: MainThreadMarker) -> Result<Retained<NS
     let data = unsafe { NSData::dataWithBytes_length(bytes.as_ptr().cast(), bytes.len()) };
     let image = NSImage::initWithData(NSImage::alloc(), &data)
         .ok_or("The 3D preview could not be opened.")?;
-    let frame = rect(0.0, 0.0, 480.0, 400.0);
+    let frame = rect(0.0, 0.0, 520.0, 448.0);
     let window = workspace_window("3D model preview", frame.size.width, frame.size.height, true, mtm);
-    window.setMinSize(objc2_foundation::NSSize::new(360.0, 300.0));
+    style_neon_window(&window);
+    window.setMinSize(objc2_foundation::NSSize::new(360.0, 320.0));
     let root = Canvas::new_backdrop(frame, mtm);
-    let well = NeonSurface::new(NeonStyle::Rainbow, 14.0, mtm);
+    crate::system_overview::add_window_title(&root, "3D model preview", frame.size.width, mtm);
+    let margin = 20.0;
+    let well_y = TITLEBAR_INSET + 10.0;
+    let well_h = frame.size.height - well_y - margin;
+    let well = NeonSurface::new(NeonStyle::Rainbow, 16.0, mtm);
     well.enable_hover();
-    well.setFrame(rect(
-        INSET,
-        INSET,
-        frame.size.width - 2.0 * INSET,
-        frame.size.height - 2.0 * INSET,
-    ));
+    well.setFrame(rect(margin, well_y, frame.size.width - 2.0 * margin, well_h));
     well.setAutoresizingMask(
         NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
     );
     root.addSubview(&well);
     let preview = NSImageView::new(mtm);
     preview.setFrame(rect(
-        INSET + 6.0,
-        INSET + 6.0,
-        frame.size.width - 2.0 * (INSET + 6.0),
-        frame.size.height - 2.0 * (INSET + 6.0),
+        margin + 8.0,
+        well_y + 8.0,
+        frame.size.width - 2.0 * (margin + 8.0),
+        well_h - 16.0,
     ));
     preview.setAutoresizingMask(
         NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,

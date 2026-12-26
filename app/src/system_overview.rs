@@ -9,15 +9,34 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, button, description,
-    label, rect, show_window, string, workspace_window,
+    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, TITLEBAR_INSET, button,
+    description, label, rect, show_window, string, style_neon_window, workspace_window,
 };
 use crate::{Incoming, post, session};
 
 pub const REFRESH: isize = 41;
 pub const COPY: isize = 42;
 const WIDTH: f64 = 456.0;
-const HEIGHT: f64 = 520.0;
+const HEIGHT: f64 = 594.0;
+const MARGIN: f64 = 18.0;
+
+/// Centered subtle window title inside the seamless transparent titlebar band (`0..TITLEBAR_INSET`),
+/// kept clear of macOS traffic-light buttons (`x = 0..76`).
+pub(crate) fn add_window_title(
+    root: &NSView,
+    title: &str,
+    width: f64,
+    mtm: MainThreadMarker,
+) -> Retained<NSTextField> {
+    let field = label(title, 12.0, true, mtm);
+    field.setAlignment(NSTextAlignment::Center);
+    field.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+    field.setTextColor(Some(&NSColor::secondaryLabelColor()));
+    field.setFrame(rect(80.0, 8.0, (width - 160.0).max(0.0), 17.0));
+    field.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+    root.addSubview(&field);
+    field
+}
 
 /// Apply high-contrast ink-on-neon primary button styling when `active`, or
 /// revert cleanly to standard system chrome when inactive/disabled.
@@ -90,57 +109,11 @@ define_class!(
 
         #[unsafe(method(drawRect:))]
         fn draw_meter(&self, _: NSRect) {
-            use crate::theme::*;
-            let bounds = self.bounds();
-            let radius = (bounds.size.height / 2.0).max(2.0);
-            let dark = crate::views::is_dark(self);
-            let high_contrast =
-                NSWorkspace::sharedWorkspace().accessibilityDisplayShouldIncreaseContrast();
-
-            let track = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(bounds, radius, radius);
-            let track_fill = if dark {
-                crate::views::themed(INK, 0.80)
-            } else {
-                crate::views::themed(INK_2, 0.10)
-            };
-            track_fill.setFill();
-            track.fill();
-
-            let fraction = self.ivars().get().clamp(0.0, 1.0);
-            if fraction > 0.0 {
-                let fill_width = (bounds.size.width * fraction)
-                    .max(bounds.size.height)
-                    .min(bounds.size.width);
-                let fill_rect = rect(0.0, 0.0, fill_width, bounds.size.height);
-                let pill =
-                    NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(fill_rect, radius, radius);
-                NSGraphicsContext::saveGraphicsState_class();
-                pill.addClip();
-                if let Some(grad) = crate::views::gradient(&[
-                    (CYAN, 1.0),
-                    (LIME, 1.0),
-                    (YELLOW, 1.0),
-                    (ORANGE, 1.0),
-                    (PINK, 1.0),
-                ]) {
-                    grad.drawInRect_angle(bounds, 0.0);
-                }
-                // Crisp top gloss highlight along the filled spectrum pill.
-                NSColor::whiteColor()
-                    .colorWithAlphaComponent(if dark { 0.30 } else { 0.45 })
-                    .setFill();
-                NSBezierPath::bezierPathWithRect(rect(0.0, 0.0, fill_rect.size.width, 1.5)).fill();
-                NSGraphicsContext::restoreGraphicsState_class();
-            }
-
-            let border_color = if dark {
-                crate::views::themed(CYAN, if high_contrast { 0.95 } else { 0.48 })
-            } else {
-                crate::views::themed(VIOLET, if high_contrast { 0.95 } else { 0.45 })
-            };
-            border_color.setStroke();
-            track.setLineWidth(if high_contrast { 1.4 } else { 0.85 });
-            track.stroke();
+            crate::views::draw_3d_spectrum_bar(
+                self.bounds(),
+                self.ivars().get(),
+                crate::views::is_dark(self),
+            );
         }
     }
 );
@@ -228,46 +201,54 @@ pub struct Window {
 impl Window {
     pub fn new(workspace: &NSWindow, target: &AnyObject, mtm: MainThreadMarker) -> Self {
         let window = workspace_window("System Overview", WIDTH, HEIGHT, false, mtm);
+        style_neon_window(&window);
         if let Some(screen) = workspace.screen() {
             let visible = screen.visibleFrame();
             let origin = window_origin(workspace.frame(), window.frame().size, visible);
             window.setFrameOrigin(origin);
         }
         let root = Canvas::new_backdrop(rect(0.0, 0.0, WIDTH, HEIGHT), mtm);
-        let width = WIDTH - 2.0 * INSET;
+        let width = WIDTH - 2.0 * MARGIN;
+        add_window_title(&root, "System Overview", WIDTH, mtm);
 
-        let headline = label("Checking Fluxibri…", 15.0, true, mtm);
-        headline.setFrame(rect(INSET, 12.0, width, 22.0));
+        let top = TITLEBAR_INSET + 6.0;
+        let headline = label("Checking Fluxibri…", 15.5, true, mtm);
+        headline.setFrame(rect(MARGIN, top, width, 24.0));
         root.addSubview(&headline);
 
         let energy_heading = label("Energy & Solar", 12.0, true, mtm);
         energy_heading.setTextColor(Some(&crate::views::link_color()));
-        energy_heading.setFrame(rect(INSET, 40.0, width, 16.0));
+        energy_heading.setFrame(rect(MARGIN, top + 34.0, width, 16.0));
         root.addSubview(&energy_heading);
 
-        let energy_card = NeonSurface::new(NeonStyle::Solar, 14.0, mtm);
-        energy_card.setFrame(rect(INSET, 60.0, width, 134.0));
+        let energy_y = top + 56.0;
+        let energy_card = NeonSurface::new(NeonStyle::Solar, 16.0, mtm);
+        energy_card.setFrame(rect(MARGIN, energy_y, width, 152.0));
         energy_card.enable_hover();
         root.addSubview(&energy_card);
 
         let energy_body = label("Reading current solar and power availability…", 12.0, false, mtm);
-        energy_body.setFrame(rect(INSET + 10.0, 68.0, width - 20.0, 72.0));
+        energy_body.setFrame(rect(MARGIN + 14.0, energy_y + 12.0, width - 28.0, 74.0));
         energy_body.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
         description(&energy_body, "Energy & Solar");
         root.addSubview(&energy_body);
 
-        let meter_col_w = (width - 20.0 - GAP) / 2.0;
+        let meter_gap = 12.0;
+        let meter_col_w = (width - 28.0 - meter_gap) / 2.0;
         let meter_labels = [
             label("", 11.0, true, mtm),
             label("", 11.0, true, mtm),
         ];
         let meter_bars = [
-            SpectrumMeter::new(rect(INSET + 10.0, 168.0, meter_col_w, 8.0), mtm),
-            SpectrumMeter::new(rect(INSET + 10.0 + meter_col_w + GAP, 168.0, meter_col_w, 8.0), mtm),
+            SpectrumMeter::new(rect(MARGIN + 14.0, energy_y + 120.0, meter_col_w, 10.0), mtm),
+            SpectrumMeter::new(
+                rect(MARGIN + 14.0 + meter_col_w + meter_gap, energy_y + 120.0, meter_col_w, 10.0),
+                mtm,
+            ),
         ];
         for (idx, (mlabel, mbar)) in meter_labels.iter().zip(meter_bars.iter()).enumerate() {
-            let x = INSET + 10.0 + idx as f64 * (meter_col_w + GAP);
-            mlabel.setFrame(rect(x, 148.0, meter_col_w, 16.0));
+            let x = MARGIN + 14.0 + idx as f64 * (meter_col_w + meter_gap);
+            mlabel.setFrame(rect(x, energy_y + 98.0, meter_col_w, 16.0));
             mlabel.setTextColor(Some(&NSColor::labelColor()));
             mlabel.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
             mlabel.setHidden(true);
@@ -276,34 +257,38 @@ impl Window {
             root.addSubview(mbar);
         }
 
+        let devices_heading_y = energy_y + 166.0;
         let devices_heading = label("Household Devices", 12.0, true, mtm);
         devices_heading.setTextColor(Some(&crate::views::link_color()));
-        devices_heading.setFrame(rect(INSET, 204.0, width, 16.0));
+        devices_heading.setFrame(rect(MARGIN, devices_heading_y, width, 16.0));
         root.addSubview(&devices_heading);
 
-        let devices_card = NeonSurface::new(NeonStyle::AssistantBubble, 14.0, mtm);
-        devices_card.setFrame(rect(INSET, 224.0, width, 164.0));
+        let devices_y = devices_heading_y + 22.0;
+        let devices_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
+        devices_card.setFrame(rect(MARGIN, devices_y, width, 174.0));
         devices_card.enable_hover();
         root.addSubview(&devices_card);
 
         let (scroll, devices_body) =
-            read_only_box(rect(INSET + 6.0, 228.0, width - 12.0, 156.0), mtm);
+            read_only_box(rect(MARGIN + 8.0, devices_y + 6.0, width - 16.0, 162.0), mtm);
         devices_body.setString(&string("No device snapshot loaded yet."));
         description(&devices_body, "Household Devices");
         root.addSubview(&scroll);
 
+        let activity_heading_y = devices_y + 188.0;
         let activity_heading = label("Activity & Notes", 12.0, true, mtm);
         activity_heading.setTextColor(Some(&crate::views::link_color()));
-        activity_heading.setFrame(rect(INSET, 398.0, width, 16.0));
+        activity_heading.setFrame(rect(MARGIN, activity_heading_y, width, 16.0));
         root.addSubview(&activity_heading);
 
-        let activity_card = NeonSurface::new(NeonStyle::UserBubble, 14.0, mtm);
-        activity_card.setFrame(rect(INSET, 418.0, width, 44.0));
+        let activity_y = activity_heading_y + 22.0;
+        let activity_card = NeonSurface::new(NeonStyle::UserBubble, 16.0, mtm);
+        activity_card.setFrame(rect(MARGIN, activity_y, width, 50.0));
         activity_card.enable_hover();
         root.addSubview(&activity_card);
 
         let activity_body = label("—", 11.5, false, mtm);
-        activity_body.setFrame(rect(INSET + 10.0, 425.0, width - 20.0, 30.0));
+        activity_body.setFrame(rect(MARGIN + 14.0, activity_y + 10.0, width - 28.0, 30.0));
         activity_body.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
         activity_body.setTextColor(Some(&NSColor::secondaryLabelColor()));
         description(&activity_body, "Activity & Notes");
@@ -312,7 +297,8 @@ impl Window {
         let refresh = button("Refresh", Some("arrow.clockwise"), REFRESH, target, mtm);
         apply_primary_neon_button(&refresh, "Refresh", crate::theme::CYAN, true);
         let copy = button("Copy summary", None, COPY, target, mtm);
-        let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
+        let action_y = HEIGHT - MARGIN - CONTROL_HEIGHT;
+        let mut actions = ControlRow::new(MARGIN, WIDTH - MARGIN, action_y);
         actions.leading(&refresh);
         actions.trailing(&copy);
 
@@ -321,7 +307,7 @@ impl Window {
         let feedback_label = label("", 11.0, false, mtm);
         feedback_label.setTextColor(Some(&NSColor::secondaryLabelColor()));
         feedback_label.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
-        feedback_label.setFrame(rect(feedback_left, HEIGHT - INSET - 22.0, feedback_width, 16.0));
+        feedback_label.setFrame(rect(feedback_left, action_y + 6.0, feedback_width, 16.0));
         root.addSubview(&feedback_label);
         root.addSubview(&refresh);
         root.addSubview(&copy);
