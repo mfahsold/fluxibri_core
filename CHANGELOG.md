@@ -12,6 +12,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Shared unbacked-work honesty guard.** `fluxibri/answer_sources.py` detects
+  claims of completed note, EdgeEver, and document-export writes without a
+  successful tool call. Ask appends a visible correction and records
+  `claim_without_tool` in its prompt-free event; Voice and the offline skill
+  evaluator use the same guard, so "claimed but not saved" answers fail
+  consistently.
 - **English native labels and i18n parity.** The EdgeEver Workspace
   onboarding, tooltips and CLI login messages now use English display copy;
   `locales/en.json` carries the missing `ask.*` keys; the string guard covers

@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fluxibri.answer_sources import find_unverified_urls
+from fluxibri.answer_sources import find_unbacked_work_claims, find_unverified_urls
 from fluxibri.config import default_gate_url
 from fluxibri.power import PowerClient, power_source
 from fluxibri.skills import parse
@@ -282,6 +282,9 @@ class Environment:
             answer, verified_sources=verified_cards, allowed_text=allowed_text)
         if unverified_urls:
             errors.append("answer contains unverified URL: " + ", ".join(unverified_urls[:3]))
+        successful_tools = {entry.split(":", 1)[0] for entry in self.trace}
+        for action in find_unbacked_work_claims(answer, successful_tools):
+            errors.append("answer claims unbacked tool action: " + action)
         # Required calls must occur in order, and must have actually succeeded.
         iterator = iter(self.trace)
         for expected in checks.get("calls", []):

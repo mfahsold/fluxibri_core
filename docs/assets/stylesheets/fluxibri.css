@@ -122,6 +122,17 @@
   50% { transform: translate3d(18px, -14px, 0) scale(1.06); }
 }
 
+@keyframes fx-neon-breathe {
+  0%, 100% { box-shadow: 0 0 18px rgba(0, 229, 255, 0.16), 0 0 28px rgba(255, 107, 157, 0.1); }
+  50% { box-shadow: 0 0 26px rgba(0, 229, 255, 0.4), 0 0 40px rgba(255, 107, 157, 0.24); }
+}
+
+@keyframes fx-gloss-sweep {
+  0% { transform: translateX(-180%) skewX(-16deg); opacity: 0; }
+  20% { opacity: 0.85; }
+  100% { transform: translateX(360%) skewX(-16deg); opacity: 0; }
+}
+
 /* Soft ambient melty-light backdrop across the entire reading canvas */
 body,
 .md-main {
@@ -351,6 +362,7 @@ body,
   overflow: hidden;
   isolation: isolate;
   background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 26%, transparent 46%),
     radial-gradient(circle at 86% 14%, rgba(255, 209, 102, 0.34) 0%, rgba(255, 158, 100, 0.14) 30%, transparent 58%),
     radial-gradient(circle at 92% 78%, rgba(255, 107, 157, 0.32) 0%, rgba(192, 132, 252, 0.16) 36%, transparent 62%),
     radial-gradient(circle at 12% 88%, rgba(0, 229, 255, 0.32) 0%, rgba(0, 245, 160, 0.12) 40%, transparent 68%),
@@ -404,6 +416,7 @@ body,
   overflow: hidden;
   isolation: isolate;
   background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 26%, transparent 46%),
     radial-gradient(circle at 90% 14%, rgba(255, 209, 102, 0.28) 0%, rgba(255, 158, 100, 0.1) 36%, transparent 56%),
     radial-gradient(circle at 82% 90%, rgba(255, 107, 157, 0.24) 0%, transparent 54%),
     radial-gradient(circle at 10% 88%, rgba(0, 229, 255, 0.26) 0%, rgba(192, 132, 252, 0.12) 44%, transparent 66%),
@@ -422,6 +435,7 @@ body,
 .fx-page-hero.fx-page-hero-tech {
   border-color: rgba(192, 132, 252, 0.44);
   background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.01) 24%, transparent 46%),
     radial-gradient(circle at 92% 16%, rgba(255, 107, 157, 0.26) 0%, rgba(192, 132, 252, 0.16) 40%, transparent 60%),
     radial-gradient(circle at 8% 90%, rgba(0, 229, 255, 0.28) 0%, rgba(0, 245, 160, 0.1) 46%, transparent 66%),
     var(--fx-hero-bg);
@@ -1116,6 +1130,128 @@ body,
   margin-top: 0.2em;
 }
 
+/* ── Melty-Gloss / Neon-Pop upgrade ─────────────────────────────── */
+
+.fx-eyebrow {
+  animation: fx-neon-breathe 5.5s ease-in-out infinite;
+}
+
+.fx-hero h1 span,
+.fx-page-hero h1 span {
+  filter: drop-shadow(0 0 16px rgba(255, 107, 157, 0.34));
+}
+
+.fx-hero a.fx-btn,
+.fx-page-hero a.fx-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.fx-hero a.fx-btn::after,
+.fx-page-hero a.fx-btn::after {
+  content: "";
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  left: -45%;
+  width: 36%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.78) 50%, transparent 100%);
+  transform: skewX(-18deg);
+  transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.fx-hero a.fx-btn:hover::after,
+.fx-page-hero a.fx-btn:hover::after {
+  left: 120%;
+}
+
+.fx-stat {
+  background-image: linear-gradient(118deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.02) 38%, transparent 60%);
+}
+
+.fx-stat:hover .fx-stat-value {
+  text-shadow: 0 0 22px rgba(0, 229, 255, 0.65), 0 0 38px rgba(255, 107, 157, 0.3);
+}
+
+.fx-track-card,
+.fx-audience-card,
+.fx-principle-card,
+.fx-kpi-card,
+.fx-solar-card,
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid.cards > ol > li {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(118deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.02) 34%, transparent 58%);
+}
+
+[data-md-color-scheme="slate"] .fx-track-card,
+[data-md-color-scheme="slate"] .fx-audience-card,
+[data-md-color-scheme="slate"] .fx-principle-card,
+[data-md-color-scheme="slate"] .fx-kpi-card,
+[data-md-color-scheme="slate"] .fx-solar-card,
+[data-md-color-scheme="slate"] .md-typeset .grid.cards > ul > li,
+[data-md-color-scheme="slate"] .md-typeset .grid.cards > ol > li {
+  background-image: linear-gradient(118deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.01) 34%, transparent 58%);
+}
+
+.fx-track-card > *,
+.fx-audience-card > *,
+.fx-principle-card > *,
+.fx-kpi-card > *,
+.fx-solar-card > *,
+.md-typeset .grid.cards > ul > li > *,
+.md-typeset .grid.cards > ol > li > * {
+  position: relative;
+  z-index: 1;
+}
+
+.fx-track-card::after,
+.fx-audience-card::after,
+.fx-principle-card::after,
+.fx-kpi-card::after,
+.fx-solar-card::after,
+.md-typeset .grid.cards > ul > li::after,
+.md-typeset .grid.cards > ol > li::after {
+  content: "";
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.26) 50%, transparent 100%);
+  transform: translateX(-180%) skewX(-16deg);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.fx-track-card:hover::after,
+.fx-audience-card:hover::after,
+.fx-principle-card:hover::after,
+.fx-kpi-card:hover::after,
+.fx-solar-card:hover::after,
+.md-typeset .grid.cards > ul > li:hover::after,
+.md-typeset .grid.cards > ol > li:hover::after {
+  transform: translateX(360%) skewX(-16deg);
+}
+
+.fx-section-break {
+  animation: fx-aurora-drift 9s ease infinite, fx-neon-breathe 5.5s ease-in-out infinite;
+}
+
+.md-typeset a:focus-visible,
+.fx-btn:focus-visible,
+.md-nav__link:focus-visible,
+.md-tabs__link:focus-visible {
+  outline: 2px solid var(--fx-cyan-neon);
+  outline-offset: 3px;
+  border-radius: 0.55rem;
+  box-shadow: 0 0 0 5px rgba(0, 229, 255, 0.16);
+}
+
 @media screen and (max-width: 44.9375em) {
   .fx-hero,
   .fx-page-hero {
@@ -1140,6 +1276,18 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  html {
+    scroll-behavior: auto !important;
+  }
+
   .fx-hero::before,
   .fx-hero::after,
   .fx-page-hero::after,
@@ -1147,7 +1295,33 @@ body,
   .fx-hero h1 span,
   .fx-part-divider::before,
   .fx-section-break,
+  .fx-eyebrow,
   .md-typeset > h1::after {
     animation: none !important;
+  }
+
+  .fx-hero a.fx-btn::after,
+  .fx-page-hero a.fx-btn::after,
+  .fx-track-card::after,
+  .fx-audience-card::after,
+  .fx-principle-card::after,
+  .fx-kpi-card::after,
+  .fx-solar-card::after,
+  .md-typeset .grid.cards > ul > li::after,
+  .md-typeset .grid.cards > ol > li::after {
+    display: none !important;
+  }
+
+  .fx-hero a.fx-btn:hover,
+  .fx-page-hero a.fx-btn:hover,
+  .fx-stat:hover,
+  .fx-kpi-card:hover,
+  .fx-track-card:hover,
+  .fx-audience-card:hover,
+  .fx-principle-card:hover,
+  .fx-solar-card:hover,
+  .md-typeset .grid.cards > ul > li:hover,
+  .md-typeset .grid.cards > ol > li:hover {
+    transform: none !important;
   }
 }

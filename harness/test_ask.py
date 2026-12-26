@@ -1213,5 +1213,22 @@ class ContinuedWorkTest(unittest.TestCase):
             ["https://example.org/verified"],
         )
 
+    def test_unbacked_work_claims_are_flagged_without_tool_success(self):
+        from fluxibri.answer_sources import find_unbacked_work_claims
+
+        self.assertEqual(find_unbacked_work_claims("Ich habe die Notiz gespeichert.", set()),
+                         ["note_write"])
+        self.assertEqual(find_unbacked_work_claims("I have written the note.", set()),
+                         ["note_write"])
+        self.assertEqual(find_unbacked_work_claims("Die EdgeEver-Notiz wurde erstellt.", set()),
+                         ["workspace_write"])
+        self.assertEqual(find_unbacked_work_claims("Die Datei wurde als PDF exportiert.", set()),
+                         ["document_export"])
+        self.assertEqual(find_unbacked_work_claims("Ich habe die Notiz gespeichert.", {"note_write"}), [])
+        self.assertEqual(find_unbacked_work_claims("Die EdgeEver-Notiz wurde erstellt.", {"workspace_write"}), [])
+        self.assertEqual(find_unbacked_work_claims("Ich kann die Notiz speichern.", set()), [])
+        self.assertEqual(find_unbacked_work_claims("Die Notiz wurde nicht gespeichert.", set()), [])
+        self.assertEqual(find_unbacked_work_claims("I can save the note.", set()), [])
+
 if __name__ == "__main__":
     unittest.main()

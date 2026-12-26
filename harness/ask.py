@@ -34,7 +34,7 @@ if str(_REPO) not in sys.path:
 
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.answer_sources import (find_out_of_range_citations,
-    SourceCollector, clean_sources, find_unverified_urls, map_places,
+    SourceCollector, clean_sources, find_unbacked_work_claims, find_unverified_urls, map_places,
 )
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket, qualify_model
 from fluxibri import documents
@@ -901,6 +901,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     burst_result = None
     workspace_note_meta = None
     tools_ran = []
+    tools_ok = []
+    written = []
     if visual_document:
         try:
             content, vision_version = documents.vision_content(question, visual_document,
@@ -987,7 +989,6 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                                   source_label="ask", source_instructions=True,
                                   browser_enabled=bool(allowed_browser_url),
                                   document_depth_fn=lambda: depth)
-        written = []
         pending = list(plan.tools)
         source_failed = False
         tool_executed = False
@@ -1043,6 +1044,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     if name in WEB_READ_TOOLS:
                         source_failed = True
                     return output
+                tools_ok.append(name)
                 if name == BROWSER_TOOL:
                     sep = "\nVisible page text:\n" if "\nVisible page text:\n" in output else "\nSichtbarer Seitentext:\n"
                     browser_receipt = output.split(sep, 1)[0]
@@ -1404,10 +1406,24 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         if document_sources:
             report(document_sources=document_sources)
             answer = documents.citation_text(answer, document_sources)
+    claim_note = ""
+    if status == 200 and not incomplete and not truncated:
+        backed_tools = set(tools_ok)
+        if written or (work and work.get("note")):
+            backed_tools.add("note_write")
+        if workspace_note_meta:
+            backed_tools.add("workspace_write")
+        unbacked = find_unbacked_work_claims(answer, backed_tools)
+        if unbacked:
+            claim_note = t("ask.claim_without_tool")
+            answer = answer.rstrip() + "\n\n" + claim_note
+            report(claim_without_tool=unbacked)
     if not shown_by_terminal or unconfirmed_date or simulated_power:
         print(answer, flush=truncated)
-    elif unverified_note:
-        print("\n" + unverified_note, flush=truncated)
+    elif unverified_note or claim_note:
+        for note in (unverified_note, claim_note):
+            if note:
+                print("\n" + note, flush=truncated)
     if cards:
         print("\n" + format_answer_sources(cards))
         places = (map_places(cards, answer)
@@ -1424,7 +1440,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             print(f"\nWorkspace note: {note_meta['url']}", flush=True)
     elif status == 200 and not incomplete and not truncated and tracked_dossier and workspace_note_meta:
         print(f"\nWorkspace note: {workspace_note_meta['url']}", flush=True)
-    if status == 200 and not incomplete and not truncated and (not shown_by_terminal or unverified_note):
+    if status == 200 and not incomplete and not truncated and (not shown_by_terminal or unverified_note or claim_note):
         report(answer=answer)
     if incomplete or status != 200:
         report(error=answer, error_type=(payload.get("error") or {}).get("type", ""),

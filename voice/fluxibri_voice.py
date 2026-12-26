@@ -61,7 +61,7 @@ from pathlib import Path
 
 from .gate import Grant
 from . import observability as obs
-from fluxibri.answer_sources import SourceCollector, clean_sources, map_places
+from fluxibri.answer_sources import SourceCollector, clean_sources, find_unbacked_work_claims, map_places
 from fluxibri.asr_context import (
     apply_hotwords,
     asr_log_fields,
@@ -1897,14 +1897,14 @@ class ChainServer(ToolIntent):
             rounds["buf"] += clarify_power(answer)
             self.pump_sentences(conn, rounds, counter, t_start, final=True)
         spoken = rounds["text"].strip()
-        if (re.search(r"\b(dossier|notiz)\b.{0,80}\b(erstellt|geschrieben|gespeichert)\b",
-                      spoken, re.IGNORECASE)
-                and "note_write" not in self._successful_tools):
+        unbacked_claims = find_unbacked_work_claims(spoken, self._successful_tools)
+        if unbacked_claims:
             # The model may describe an artifact it never wrote. Keep the
             # claim visible in the log; a spoken correction belongs to the
             # next turn, not a second voice over the answer.
             obs.warning(logger, "answer.claim_without_tool",
-                        "answer claims a written artifact but no note_write ran",
+                        "answer claims a written artifact but no tool ran",
+                        actions=",".join(unbacked_claims),
                         answer=spoken[:240])
         obs.info(logger, "brain.pi_done", "Pi turn finished",
                  duration_ms=round((time.monotonic() - model_started) * 1000),

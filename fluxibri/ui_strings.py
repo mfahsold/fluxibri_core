@@ -729,6 +729,7 @@ STRINGS: Dict[str, str] = {
     "ask.simulated_power": "The energy reading is simulated.",
     "ask.unverified_urls": "Note: These links were not verified by a live web search in this turn ({urls}).",
     "ask.unverified_urls_no_media": "Note: These links were not verified by a live web search in this turn ({urls}). No website images or map excerpts were fetched.",
+    "ask.claim_without_tool": "Note: Fluxibri did not complete a write action in this turn; any saved item described above was not actually written.",
     "ask.output_limit": "The answer is incomplete. The model reached its output limit.",
     "work.dossier_progress": "{done} of {total} dossier sections are saved. You can continue later.",
     "work.status.dossier": "Dossier progress: {done}/{total} sections saved · {written} {unit} · {stage}",

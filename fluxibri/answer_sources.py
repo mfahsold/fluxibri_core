@@ -585,3 +585,59 @@ def find_out_of_range_citations(answer: str, max_source: int) -> list[int]:
             if num < 1 or num > ceiling:
                 bad.add(num)
     return sorted(bad)
+
+
+_CLAIM_SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
+_CLAIM_NEGATION = re.compile(
+    r"\b(?:nicht|kein\w*|nichts|never|not|no)\b", re.IGNORECASE)
+_CLAIM_MODAL = re.compile(
+    r"\b(?:kann|kannst|können|könnte|könntest|würde|würdest|werden|wird|"
+    r"will|can|could|would|should|soll|sollte|möchte|might|may)\b",
+    re.IGNORECASE)
+_NOTE_CLAIM = re.compile(
+    r"(?:\b(?:notiz|note|notizen|notes)\b[^.!?\n]{0,80}"
+    r"\b(?:erstellt|geschrieben|gespeichert|angelegt|created|saved|written|stored)\b"
+    r"|\b(?:erstellt|geschrieben|gespeichert|angelegt|created|saved|written|stored)\b"
+    r"[^.!?\n]{0,40}\b(?:notiz|note|notizen|notes)\b)",
+    re.IGNORECASE)
+_WORKSPACE_CLAIM = re.compile(
+    r"(?=.*\b(?:edgeever|workspace)\b)"
+    r"(?=.*\b(?:notiz|note|notizen|notes)\b)"
+    r"(?=.*\b(?:erstellt|geschrieben|gespeichert|angelegt|aktualisiert|"
+    r"created|saved|written|stored|updated)\b).+",
+    re.IGNORECASE | re.DOTALL)
+_DOCUMENT_EXPORT_CLAIM = re.compile(
+    r"(?:\b(?:datei|dokument|file|document|export|dateien|dokumente|files|documents|exports)\b"
+    r"[^.!?\n]{0,80}\b(?:exportiert|gespeichert|erstellt|exported|saved|created)\b"
+    r"|\b(?:exportiert|exported)\b[^.!?\n]{0,60}"
+    r"\b(?:docx|odt|rtf|html|pdf|xlsx|csv|svg|drawio|datei|file|dokument|document)\b)",
+    re.IGNORECASE)
+
+
+def find_unbacked_work_claims(answer: str, successful_tools=()) -> list[str]:
+    """Return write actions the answer claims without a successful tool call.
+
+    This is the prompt-free honesty guard shared by Ask, Voice and the offline
+    skill evaluator. Modal sentences ("I can save a note") and negated
+    sentences ("the note was not saved") are intentionally ignored.
+    """
+    tools = {str(name) for name in (successful_tools or ()) if name}
+    missing: list[str] = []
+
+    def add(action: str) -> None:
+        if action not in missing:
+            missing.append(action)
+
+    for sentence in _CLAIM_SENTENCE.split(str(answer or "")):
+        if (not sentence.strip() or _CLAIM_NEGATION.search(sentence)
+                or _CLAIM_MODAL.search(sentence)):
+            continue
+        if _WORKSPACE_CLAIM.search(sentence):
+            if "workspace_write" not in tools:
+                add("workspace_write")
+            continue
+        if _NOTE_CLAIM.search(sentence) and not ({"note_write", "workspace_write"} & tools):
+            add("note_write")
+        if _DOCUMENT_EXPORT_CLAIM.search(sentence) and "document_export" not in tools:
+            add("document_export")
+    return missing

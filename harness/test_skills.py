@@ -310,6 +310,14 @@ class SkillContractsTest(unittest.TestCase):
         session.assert_not_called()
         power.assert_not_called()
 
+    def test_skill_eval_rejects_unbacked_write_claims(self):
+        case = self.cases["research-source"]
+        with tempfile.TemporaryDirectory() as root:
+            env = self.eval.Environment(case, root)
+            result = env.check("Die Notiz wurde gespeichert.")
+            self.assertFalse(result["passed"])
+            self.assertTrue(any("unbacked tool action" in error for error in result["errors"]))
+
     def test_skill_eval_flags_unverified_urls_and_summarizes_arms(self):
         case = self.cases["research-source"]
         with tempfile.TemporaryDirectory() as root:
