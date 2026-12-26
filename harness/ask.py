@@ -903,6 +903,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     tools_ran = []
     tools_ok = []
     written = []
+    unbacked_claims = []
     if visual_document:
         try:
             content, vision_version = documents.vision_content(question, visual_document,
@@ -1415,6 +1416,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             backed_tools.add("workspace_write")
         unbacked = find_unbacked_work_claims(answer, backed_tools)
         if unbacked:
+            unbacked_claims = unbacked
             claim_note = t("ask.claim_without_tool")
             answer = answer.rstrip() + "\n\n" + claim_note
             report(claim_without_tool=unbacked)
@@ -1507,6 +1509,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             "unverified_urls_count": len(unverified_urls),
             "out_of_range_citations": out_of_range,
             "workspace_note": bool(workspace_note_exported),
+            "claim_without_tool": list(unbacked_claims),
             **({"swarm_burst": burst_meta} if burst_meta is not None else {}),
         })
     return 0 if status == 200 and not incomplete and not truncated else 1
