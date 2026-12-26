@@ -803,7 +803,7 @@ impl Booth {
             .setEnabled(!self.busy && (self.camera.is_none() || self.camera_ready));
         self.camera_button.setBezelColor(
             (camera && self.camera_ready)
-                .then(NSColor::controlAccentColor)
+                .then(crate::views::neon_cyan)
                 .as_deref(),
         );
         self.stop_camera.setHidden(!camera);
@@ -834,7 +834,7 @@ impl Booth {
         }));
         self.render.setBezelColor(
             (!self.can_cancel_render)
-                .then(NSColor::controlAccentColor)
+                .then(crate::views::neon_cyan)
                 .as_deref(),
         );
         self.render.setEnabled(ready || self.can_cancel_render);

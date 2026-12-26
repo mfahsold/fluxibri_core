@@ -3,7 +3,14 @@ description: Fluxibri's solar-powered inference architecture, including Powergat
 updated: 2026-12-23
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Architecture</div>
+
 # Architecture
+
+Fluxibri's solar-powered inference architecture, including Powergate, heterogeneous local workers, and durable text and voice workflows.
+
+</div>
 
 Powergate is the admission and routing authority for Fluxibri's local worker
 swarm. It selects a configured worker per model call using energy policy,

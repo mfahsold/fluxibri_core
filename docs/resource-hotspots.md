@@ -4,7 +4,14 @@ description: Measured RAM and compute profile of Fluxibri's local workers and ru
 updated: 2026-12-25
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Performance</div>
+
 # Resource footprint and tuning
+
+Measured RAM and compute profile of Fluxibri's local workers and runtime paths, with stability, security, and performance controls.
+
+</div>
 
 <span class="fx-part-badge">Part 1 · Footprint at a glance</span>
 

@@ -6,7 +6,14 @@ search:
   boost: 1.5
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Integration</div>
+
 # Implementation & integration guide
+
+One place for client implementations, the Powergate refusal contract, on-demand workers, CLI, MCP and GUI surfaces, code ownership, and verification.
+
+</div>
 
 This is the entry point for implementing a client, worker, harness or UI
 against Fluxibri. Detailed contracts stay in their reference pages; this page

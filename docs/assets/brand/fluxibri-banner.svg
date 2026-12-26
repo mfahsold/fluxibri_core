@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" role="img" aria-label="Fluxibri — Solar-Powered Local AI">
+  <defs>
+    <radialGradient id="a" cx="88%" cy="10%" r="45%"><stop offset="0" stop-color="#ffe14d" stop-opacity=".55"/><stop offset="1" stop-color="#ffe14d" stop-opacity="0"/></radialGradient>
+    <radialGradient id="b" cx="96%" cy="95%" r="55%"><stop offset="0" stop-color="#ff3ea5" stop-opacity=".75"/><stop offset="1" stop-color="#ff3ea5" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c" cx="6%" cy="100%" r="55%"><stop offset="0" stop-color="#3df2ff" stop-opacity=".65"/><stop offset="1" stop-color="#3df2ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="d" cx="48%" cy="40%" r="50%"><stop offset="0" stop-color="#9b5cff" stop-opacity=".6"/><stop offset="1" stop-color="#9b5cff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="t" x1="0" x2="1"><stop offset="0" stop-color="#ffe14d"/><stop offset=".5" stop-color="#ff7a59"/><stop offset="1" stop-color="#ff3ea5"/></linearGradient>
+    <linearGradient id="bar" x1="0" x2="1"><stop offset="0" stop-color="#ff3ea5"/><stop offset=".38" stop-color="#9b5cff"/><stop offset=".72" stop-color="#3df2ff"/><stop offset="1" stop-color="#b6ff3b"/></linearGradient>
+  </defs>
+  <rect width="1200" height="220" rx="28" fill="#1a0b34"/>
+  <rect width="1200" height="220" rx="28" fill="url(#a)"/><rect width="1200" height="220" rx="28" fill="url(#b)"/>
+  <rect width="1200" height="220" rx="28" fill="url(#c)"/><rect width="1200" height="220" rx="28" fill="url(#d)"/>
+  <rect x="1" y="1" width="1198" height="218" rx="27" fill="none" stroke="#ff5cb8" stroke-opacity=".6" stroke-width="2"/>
+  <rect x="40" y="0" width="1120" height="5" rx="2.5" fill="url(#bar)"/>
+  <text x="60" y="112" font-family="Plus Jakarta Sans,Inter,Helvetica,Arial,sans-serif" font-weight="800" font-size="84" fill="#fff" letter-spacing="-2">Flux<tspan fill="url(#t)">ibri</tspan></text>
+  <text x="62" y="162" font-family="Plus Jakarta Sans,Inter,Helvetica,Arial,sans-serif" font-weight="600" font-size="26" fill="#f1e6ff">Solar-powered local AI · no cloud fallback</text>
+</svg>

@@ -39,7 +39,7 @@ AUDIO_EXPORTS = ("microphone_allowed", "audio_create", "audio_stop", "audio_rele
 
 
 def check():
-    for source in ("Cargo.toml", "Cargo.lock", "VoiceAudio.swift", "PhotoCapture.swift", "EdgeEverPanel.swift", "Info.plist"):
+    for source in ("Cargo.toml", "Cargo.lock", "VoiceAudio.swift", "PhotoCapture.swift", "EdgeEverPanel.swift", "FluxibriTheme.swift", "Info.plist"):
         assert (APP / source).is_file()
     assert ICON.is_file()
     text = (APP / "src" / "main.rs").read_text(encoding="utf-8")
@@ -177,7 +177,7 @@ def compile_bundle(target, development):
     library = frameworks / "libFluxibriAudio.dylib"
     exports = [argument for name in AUDIO_EXPORTS for argument in
                ("-Xlinker", "-exported_symbol", "-Xlinker", f"_fluxibri_{name}")]
-    subprocess.run(["swiftc", str(APP / "VoiceAudio.swift"), str(APP / "PhotoCapture.swift"), str(APP / "EdgeEverPanel.swift"),
+    subprocess.run(["swiftc", str(APP / "VoiceAudio.swift"), str(APP / "PhotoCapture.swift"), str(APP / "EdgeEverPanel.swift"), str(APP / "FluxibriTheme.swift"),
                     *(str(source) for source in sorted(AUDIO_SOURCES.glob("*.swift"))),
                     "-emit-library", "-module-name", "FluxibriAudio", "-o", str(library),
                     "-target", f"{platform.machine()}-apple-macos{minimum}", "-Osize",

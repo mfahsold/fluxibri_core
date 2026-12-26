@@ -6,7 +6,14 @@ search:
   boost: 1.4
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Integration</div>
+
 # Connect an ACP editor or MCP client
+
+Run an editor's local model through Powergate with ACP, or read Fluxibri's power and queue status with an MCP client.
+
+</div>
 
 ## Read Fluxibri status from an MCP client
 

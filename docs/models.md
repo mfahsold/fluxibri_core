@@ -4,7 +4,14 @@ description: "Local model packs, installation details, and dated Fluxibri measur
 updated: 2026-12-25
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Models</div>
+
 # Models
+
+Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi.
+
+</div>
 
 Each worker holds its weights and uses its native runtime. Powergate selects
 a channel per request. In the reference deployment, the workstation's unified

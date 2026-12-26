@@ -4,7 +4,14 @@ description: Composable local pipelines and HTTP worker contracts for image gene
 updated: 2026-12-25
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Media</div>
+
 # Media pipelines (images, pixel-art and 3D)
+
+Composable local pipelines and HTTP worker contracts for image generation, editing, pixel-art with cutout layers, and isolated Sand3D/Blender 3D export.
+
+</div>
 
 Fluxibri separates **admission** (Powergate), **pipeline composition**
 (`fluxibri/pipeline.py`), and **replaceable workers** (`workers/`). Clients

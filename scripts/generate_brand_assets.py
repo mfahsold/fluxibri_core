@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Deterministically generate all Fluxibri vector & raster brand assets.
 
-Single source of truth for the Fluxibri v2 "Solar Hummingbird" identity:
+Single source of truth for the Fluxibri v2 "Solar Hummingbird" identity in the Neon Pop-Melt palette (design/tokens.json):
   - docs/assets/logo.svg                        (64x64 G2-squircle master emblem)
   - docs/assets/brand/fluxibri-mark.svg         (64x64 standalone free-floating hummingbird mark)
   - docs/assets/favicon.svg                     (64x64 optical small-size vector favicon)
   - docs/assets/favicon.png                     (64x64 Retina PNG favicon)
   - docs/assets/brand/fluxibri-wordmark-light.svg (bespoke vector-path logotype for light UI/README)
   - docs/assets/brand/fluxibri-wordmark-dark.svg  (bespoke vector-path logotype for dark UI/README)
-  - docs/assets/social-card.png                 (1200x630 OpenGraph card, <45 KB)
+  - docs/assets/social-card.png                 (1200x630 OpenGraph card, <60 KB)
   - app/Assets/AppIcon.icns                     (10-slice Retina macOS bundle icon)
 
 Uses native macOS AppKit / CoreGraphics / CoreText + iconutil so zero third-party
@@ -18,6 +18,7 @@ identical across web, GitHub README, MkDocs, and macOS desktop.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,6 +26,48 @@ import sys
 import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
+
+TOKENS = json.loads((REPO / "design" / "tokens.json").read_text(encoding="utf-8"))["colors"]
+
+
+def _rgb(name: str) -> tuple[int, int, int]:
+    h = TOKENS[name].lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def _mix(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))  # type: ignore[return-value]
+
+
+def resolve_color(spec: str) -> tuple[int, int, int]:
+    """Resolve a palette spec built from design/tokens.json colour names.
+
+    ``name`` is a token; ``name:wNN`` / ``name:kNN`` mix NN% toward paper / ink;
+    ``a~b:NN`` mixes NN% from token a toward token b.
+    """
+    base, _, arg = spec.partition(":")
+    if "~" in base:
+        a, b = base.split("~")
+        return _mix(_rgb(a), _rgb(b), int(arg) / 100)
+    if arg[:1] == "w":
+        return _mix(_rgb(base), _rgb("paper"), int(arg[1:]) / 100)
+    if arg[:1] == "k":
+        return _mix(_rgb(base), _rgb("ink"), int(arg[1:]) / 100)
+    return _rgb(base)
+
+
+def paint(text: str) -> str:
+    """Replace @spec@ with #rrggbb and $spec$ with 'r, g, b' placeholders."""
+
+    def hexa(m: re.Match) -> str:
+        return "#%02x%02x%02x" % resolve_color(m[1])
+
+    def comp(m: re.Match) -> str:
+        return "%d, %d, %d" % resolve_color(m[1])
+
+    text = re.sub(r"@([a-z0-9~:-]+)@", hexa, text)
+    return re.sub(r"\$([a-z0-9~:-]+)\$", comp, text)
+
 
 SWIFT_RENDERER = r"""
 import AppKit
@@ -117,10 +160,10 @@ func drawEmblem(
             ctx.setShadow(
                 offset: CGSize(width: 0, height: 1.5),
                 blur: 3.4,
-                color: color(3, 10, 14, 0.50).cgColor
+                color: color($ink$, 0.50).cgColor
             )
             ctx.addPath(bgPath)
-            ctx.setFillColor(color(10, 37, 46).cgColor)
+            ctx.setFillColor(color($ink-2$).cgColor)
             ctx.fillPath()
             ctx.restoreGState()
         }
@@ -132,9 +175,9 @@ func drawEmblem(
         let bgGrad = CGGradient(
             colorsSpace: cs,
             colors: [
-                color(21, 71, 83).cgColor,
-                color(10, 37, 46).cgColor,
-                color(5, 18, 23).cgColor,
+                color($ink-2~violet:30$).cgColor,
+                color($ink-2$).cgColor,
+                color($ink$).cgColor,
             ] as CFArray,
             locations: [0.0, 0.48, 1.0]
         )!
@@ -148,9 +191,9 @@ func drawEmblem(
         let auraGrad = CGGradient(
             colorsSpace: cs,
             colors: [
-                color(251, 191, 36, 0.34).cgColor,
-                color(20, 184, 166, 0.12).cgColor,
-                color(5, 18, 23, 0.0).cgColor,
+                color($yellow$, 0.34).cgColor,
+                color($cyan~violet:35$, 0.12).cgColor,
+                color($ink$, 0.0).cgColor,
             ] as CFArray,
             locations: [0.0, 0.48, 1.0]
         )!
@@ -164,7 +207,7 @@ func drawEmblem(
         )
 
         if !smallOptical {
-            ctx.setStrokeColor(color(94, 234, 212, 0.075).cgColor)
+            ctx.setStrokeColor(color($cyan:w30$, 0.075).cgColor)
             ctx.setLineWidth(0.75)
             ctx.strokeEllipse(in: CGRect(x: 32.5 - 24.2, y: 32.5 - 24.2, width: 48.4, height: 48.4))
         }
@@ -180,9 +223,9 @@ func drawEmblem(
         let rimGrad = CGGradient(
             colorsSpace: cs,
             colors: [
-                color(253, 230, 138, 0.56).cgColor,
-                color(45, 212, 191, 0.34).cgColor,
-                color(20, 184, 166, 0.20).cgColor,
+                color($yellow:w40$, 0.56).cgColor,
+                color($cyan$, 0.34).cgColor,
+                color($cyan~violet:35$, 0.20).cgColor,
             ] as CFArray,
             locations: [0.0, 0.46, 1.0]
         )!
@@ -271,10 +314,10 @@ func drawEmblem(
     let coronaGrad = CGGradient(
         colorsSpace: cs,
         colors: [
-            color(217, 119, 6, smallOptical ? 0.65 : 0.38).cgColor,
-            color(245, 158, 11).cgColor,
-            color(251, 191, 36).cgColor,
-            color(254, 240, 138).cgColor,
+            color($pink$, smallOptical ? 0.65 : 0.38).cgColor,
+            color($orange$).cgColor,
+            color($yellow$).cgColor,
+            color($yellow:w50$).cgColor,
         ] as CFArray,
         locations: [0.0, 0.36, 0.76, 1.0]
     )!
@@ -307,7 +350,7 @@ func drawEmblem(
         zenith.closeSubpath()
         ctx.saveGState()
         ctx.addPath(zenith)
-        ctx.setFillColor(color(253, 230, 138, 0.62).cgColor)
+        ctx.setFillColor(color($yellow:w40$, 0.62).cgColor)
         ctx.fillPath()
         ctx.restoreGState()
     }
@@ -319,7 +362,7 @@ func drawEmblem(
     let sw: CGFloat = smallOptical ? 1.25 : 0.95
     if !smallOptical {
         ctx.saveGState()
-        ctx.setFillColor(color(251, 191, 36, 0.22).cgColor)
+        ctx.setFillColor(color($yellow$, 0.22).cgColor)
         ctx.fillEllipse(in: CGRect(x: sx - 4.4, y: sy - 4.4, width: 8.8, height: 8.8))
         ctx.restoreGState()
     }
@@ -335,7 +378,7 @@ func drawEmblem(
     star.closeSubpath()
     ctx.saveGState()
     ctx.addPath(star)
-    ctx.setFillColor(color(254, 240, 138).cgColor)
+    ctx.setFillColor(color($yellow:w50$).cgColor)
     ctx.fillPath()
     if !smallOptical {
         ctx.setFillColor(NSColor.white.cgColor)
@@ -368,9 +411,9 @@ func drawEmblem(
     let amberWingGrad = CGGradient(
         colorsSpace: cs,
         colors: [
-            color(254, 249, 195).cgColor,
-            color(251, 191, 36).cgColor,
-            color(217, 119, 6).cgColor,
+            color($yellow:w80$).cgColor,
+            color($yellow$).cgColor,
+            color($pink$).cgColor,
         ] as CFArray,
         locations: [0.0, 0.48, 1.0]
     )!
@@ -402,7 +445,7 @@ func drawEmblem(
         ctx.clip()
         let tlGrad = CGGradient(
             colorsSpace: cs,
-            colors: [color(17, 94, 89).cgColor, color(45, 212, 191).cgColor] as CFArray,
+            colors: [color($violet:k25$).cgColor, color($cyan$).cgColor] as CFArray,
             locations: [0.0, 1.0]
         )!
         ctx.drawLinearGradient(tlGrad, start: CGPoint(x: 31, y: 42), end: CGPoint(x: 20, y: 54), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
@@ -427,7 +470,7 @@ func drawEmblem(
     ctx.clip()
     let thGrad = CGGradient(
         colorsSpace: cs,
-        colors: [color(13, 148, 136).cgColor, color(94, 234, 212).cgColor] as CFArray,
+        colors: [color($cyan~violet:60$).cgColor, color($cyan:w30$).cgColor] as CFArray,
         locations: [0.0, 1.0]
     )!
     ctx.drawLinearGradient(thGrad, start: CGPoint(x: 30, y: 40), end: CGPoint(x: 14, y: 50), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
@@ -484,9 +527,9 @@ func drawEmblem(
     let bodyGrad = CGGradient(
         colorsSpace: cs,
         colors: [
-            color(94, 234, 212).cgColor,
-            color(20, 184, 166).cgColor,
-            color(11, 79, 74).cgColor,
+            color($cyan:w30$).cgColor,
+            color($cyan~violet:35$).cgColor,
+            color($violet:k40$).cgColor,
         ] as CFArray,
         locations: [0.0, 0.46, 1.0]
     )!
@@ -528,9 +571,9 @@ func drawEmblem(
     let billGrad = CGGradient(
         colorsSpace: cs,
         colors: [
-            color(254, 249, 195).cgColor,
-            color(251, 191, 36).cgColor,
-            color(20, 184, 166).cgColor,
+            color($yellow:w80$).cgColor,
+            color($yellow$).cgColor,
+            color($cyan~violet:35$).cgColor,
         ] as CFArray,
         locations: [0.0, 0.58, 1.0]
     )!
@@ -567,9 +610,9 @@ func drawEmblem(
     let gorgetGrad = CGGradient(
         colorsSpace: cs,
         colors: [
-            color(254, 249, 195).cgColor,
-            color(251, 191, 36).cgColor,
-            color(234, 88, 12).cgColor,
+            color($yellow:w80$).cgColor,
+            color($yellow$).cgColor,
+            color($orange$).cgColor,
         ] as CFArray,
         locations: [0.0, 0.45, 1.0]
     )!
@@ -602,9 +645,9 @@ func drawEmblem(
         let wsGrad = CGGradient(
             colorsSpace: cs,
             colors: [
-                color(94, 234, 212).cgColor,
-                color(13, 148, 136).cgColor,
-                color(17, 94, 89).cgColor,
+                color($cyan:w30$).cgColor,
+                color($cyan~violet:60$).cgColor,
+                color($violet:k25$).cgColor,
             ] as CFArray,
             locations: [0.0, 0.55, 1.0]
         )!
@@ -636,7 +679,7 @@ func drawEmblem(
         ctx.saveGState()
         ctx.translateBy(x: 0, y: 0.9)
         ctx.addPath(wingPri)
-        ctx.setFillColor(color(4, 16, 20, 0.32).cgColor)
+        ctx.setFillColor(color($ink$, 0.32).cgColor)
         ctx.fillPath()
         ctx.restoreGState()
     }
@@ -647,9 +690,9 @@ func drawEmblem(
     let wpGrad = CGGradient(
         colorsSpace: cs,
         colors: [
-            color(153, 246, 228).cgColor,
-            color(45, 212, 191).cgColor,
-            color(15, 118, 110).cgColor,
+            color($cyan:w50$).cgColor,
+            color($cyan$).cgColor,
+            color($violet$).cgColor,
         ] as CFArray,
         locations: [0.0, 0.45, 1.0]
     )!
@@ -666,7 +709,7 @@ func drawEmblem(
         )
         ctx.saveGState()
         ctx.addPath(rim)
-        ctx.setStrokeColor(color(204, 251, 241, 0.58).cgColor)
+        ctx.setStrokeColor(color($cyan:w80$, 0.58).cgColor)
         ctx.setLineWidth(0.65)
         ctx.setLineCap(.round)
         ctx.strokePath()
@@ -676,10 +719,10 @@ func drawEmblem(
     // 9. Expressive Obsidian Eye + Orbital Ring + Pinpoint Catchlight
     ctx.saveGState()
     let er: CGFloat = smallOptical ? 1.55 : 1.42
-    ctx.setFillColor(color(5, 19, 24).cgColor)
+    ctx.setFillColor(color($ink$).cgColor)
     ctx.fillEllipse(in: CGRect(x: 38.6 - er, y: 22.7 - er, width: er * 2, height: er * 2))
     if !smallOptical {
-        ctx.setStrokeColor(color(204, 251, 241, 0.38).cgColor)
+        ctx.setStrokeColor(color($cyan:w80$, 0.38).cgColor)
         ctx.setLineWidth(0.35)
         ctx.strokeEllipse(in: CGRect(x: 38.6 - 1.64, y: 22.7 - 1.64, width: 3.28, height: 3.28))
         ctx.setFillColor(NSColor.white.cgColor)
@@ -825,29 +868,32 @@ func drawSocialCard(ctx: CGContext) {
     let w: CGFloat = 1200
     let h: CGFloat = 630
 
-    // Crisp deep midnight-fjord base (compresses cleanly under 45 KB for OpenGraph)
-    ctx.setFillColor(color(6, 20, 25).cgColor)
+    // Neon pop-melt base: ink-2 field with soft, overlapping colour glows (no hard edges, no drips)
+    ctx.setFillColor(color($ink-2$).cgColor)
     ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-
-    // Stepped concentric solar zenith discs top-right & teal glow left
-    for (r, a) in [(CGFloat(370), CGFloat(0.035)), (CGFloat(255), CGFloat(0.048)), (CGFloat(155), CGFloat(0.072))] {
-        ctx.setFillColor(color(245, 158, 11, a).cgColor)
-        ctx.fillEllipse(in: CGRect(x: 1050 - r, y: 510 - r, width: r * 2, height: r * 2))
+    let glowSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+    func glow(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat, _ c: NSColor, _ a: CGFloat) {
+        let rgb = c.usingColorSpace(.sRGB)!
+        let hot = NSColor(srgbRed: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent, alpha: a).cgColor
+        let off = NSColor(srgbRed: rgb.redComponent, green: rgb.greenComponent, blue: rgb.blueComponent, alpha: 0).cgColor
+        let g = CGGradient(colorsSpace: glowSpace, colors: [hot, off] as CFArray, locations: [0, 1])!
+        ctx.drawRadialGradient(g, startCenter: CGPoint(x: cx, y: cy), startRadius: 0,
+                               endCenter: CGPoint(x: cx, y: cy), endRadius: r, options: [])
     }
-    for (r, a) in [(CGFloat(310), CGFloat(0.042)), (CGFloat(185), CGFloat(0.058))] {
-        ctx.setFillColor(color(20, 184, 166, a).cgColor)
-        ctx.fillEllipse(in: CGRect(x: 170 - r, y: 455 - r, width: r * 2, height: r * 2))
-    }
+    glow(1120, 600, 560, color($pink$), 0.62)
+    glow(80, 40, 560, color($cyan$), 0.52)
+    glow(560, 330, 520, color($violet$), 0.46)
+    glow(1150, 30, 420, color($lime$), 0.30)
 
     // Inner framed glass card
     let cardRect = CGRect(x: 48, y: 48, width: w - 96, height: h - 96)
     let cardPath = CGPath(roundedRect: cardRect, cornerWidth: 28, cornerHeight: 28, transform: nil)
     ctx.saveGState()
     ctx.addPath(cardPath)
-    ctx.setFillColor(color(10, 32, 39, 0.72).cgColor)
+    ctx.setFillColor(color($ink-2$, 0.80).cgColor)
     ctx.fillPath()
     ctx.addPath(cardPath)
-    ctx.setStrokeColor(color(94, 234, 212, 0.25).cgColor)
+    ctx.setStrokeColor(color($cyan:w30$, 0.25).cgColor)
     ctx.setLineWidth(1.5)
     ctx.strokePath()
     ctx.restoreGState()
@@ -857,7 +903,7 @@ func drawSocialCard(ctx: CGContext) {
     ctx.addPath(cardPath)
     ctx.clip()
     for (r, alpha) in [(CGFloat(210), CGFloat(0.17)), (CGFloat(290), CGFloat(0.11)), (CGFloat(370), CGFloat(0.06))] {
-        ctx.setStrokeColor(color(251, 191, 36, alpha).cgColor)
+        ctx.setStrokeColor(color($yellow$, alpha).cgColor)
         ctx.setLineWidth(1.5)
         ctx.strokeEllipse(in: CGRect(x: 1040 - r, y: 315 - r, width: r * 2, height: r * 2))
     }
@@ -874,17 +920,17 @@ func drawSocialCard(ctx: CGContext) {
     let pillPath = CGPath(roundedRect: pillRect, cornerWidth: 17, cornerHeight: 17, transform: nil)
     ctx.saveGState()
     ctx.addPath(pillPath)
-    ctx.setFillColor(color(245, 158, 11, 0.14).cgColor)
+    ctx.setFillColor(color($orange$, 0.14).cgColor)
     ctx.fillPath()
     ctx.addPath(pillPath)
-    ctx.setStrokeColor(color(251, 191, 36, 0.44).cgColor)
+    ctx.setStrokeColor(color($yellow$, 0.44).cgColor)
     ctx.setLineWidth(1.0)
     ctx.strokePath()
     ctx.restoreGState()
 
     let eyebrowAttrs: [NSAttributedString.Key: Any] = [
         .font: NSFont.systemFont(ofSize: 13.5, weight: .bold),
-        .foregroundColor: color(253, 230, 138),
+        .foregroundColor: color($yellow:w40$),
         .kern: 1.6,
     ]
     NSString(string: "\u{2600}  SOLAR-POWERED LOCAL AI").draw(at: CGPoint(x: 266, y: 500), withAttributes: eyebrowAttrs)
@@ -894,10 +940,10 @@ func drawSocialCard(ctx: CGContext) {
     ctx.saveGState()
     ctx.translateBy(x: 246, y: 416)
     ctx.addPath(fluxCG)
-    ctx.setFillColor(color(244, 250, 252).cgColor)
+    ctx.setFillColor(color($paper$).cgColor)
     ctx.fillPath()
     ctx.addPath(ibriCG)
-    ctx.setFillColor(color(94, 234, 212).cgColor)
+    ctx.setFillColor(color($cyan:w30$).cgColor)
     ctx.fillPath()
     // 4-point Solar Spark tittle centered over dotless 'ı'
     let sx = localSpark.x
@@ -915,7 +961,7 @@ func drawSocialCard(ctx: CGContext) {
     spark.addLine(to: CGPoint(x: sx - sw, y: sy + sw))
     spark.closeSubpath()
     ctx.addPath(spark)
-    ctx.setFillColor(color(251, 191, 36).cgColor)
+    ctx.setFillColor(color($yellow$).cgColor)
     ctx.fillPath()
     ctx.restoreGState()
 
@@ -925,7 +971,7 @@ func drawSocialCard(ctx: CGContext) {
         in: CGRect(x: 96, y: 296, width: 980, height: 84),
         withAttributes: [
             .font: NSFont.systemFont(ofSize: 30, weight: .bold),
-            .foregroundColor: color(236, 246, 249),
+            .foregroundColor: color($paper$),
         ]
     )
 
@@ -937,7 +983,7 @@ func drawSocialCard(ctx: CGContext) {
         in: CGRect(x: 96, y: 212, width: 980, height: 72),
         withAttributes: [
             .font: NSFont.systemFont(ofSize: 20, weight: .medium),
-            .foregroundColor: color(158, 188, 198),
+            .foregroundColor: color($paper:k20$),
             .paragraphStyle: para,
         ]
     )
@@ -957,10 +1003,10 @@ func drawSocialCard(ctx: CGContext) {
         let path = CGPath(roundedRect: rect, cornerWidth: 14, cornerHeight: 14, transform: nil)
         ctx.saveGState()
         ctx.addPath(path)
-        ctx.setFillColor(color(16, 48, 57, 0.84).cgColor)
+        ctx.setFillColor(color($ink-2~violet:25$, 0.84).cgColor)
         ctx.fillPath()
         ctx.addPath(path)
-        ctx.setStrokeColor(color(45, 212, 191, 0.28).cgColor)
+        ctx.setStrokeColor(color($cyan$, 0.28).cgColor)
         ctx.setLineWidth(1.0)
         ctx.strokePath()
         ctx.restoreGState()
@@ -969,14 +1015,14 @@ func drawSocialCard(ctx: CGContext) {
             at: CGPoint(x: chipX + 16, y: 140),
             withAttributes: [
                 .font: NSFont.systemFont(ofSize: 15, weight: .bold),
-                .foregroundColor: color(241, 248, 250),
+                .foregroundColor: color($paper$),
             ]
         )
         NSString(string: bottom).draw(
             at: CGPoint(x: chipX + 16, y: 114),
             withAttributes: [
                 .font: NSFont.systemFont(ofSize: 13, weight: .medium),
-                .foregroundColor: color(94, 234, 212),
+                .foregroundColor: color($cyan:w30$),
             ]
         )
         chipX += cw + 14
@@ -1028,69 +1074,69 @@ def build_emblem_inner_svg(prefix: str, *, include_container: bool, small_optica
     p = prefix
     defs = [
         f'    <linearGradient id="{p}-corona" x1="27" y1="53" x2="54" y2="19" gradientUnits="userSpaceOnUse">',
-        f'      <stop offset="0%" stop-color="#D97706" stop-opacity="{"0.65" if small_optical else "0.38"}"/>',
-        '      <stop offset="36%" stop-color="#F59E0B"/>',
-        '      <stop offset="76%" stop-color="#FBBF24"/>',
-        '      <stop offset="100%" stop-color="#FEF08A"/>',
+        f'      <stop offset="0%" stop-color="@pink@" stop-opacity="{"0.65" if small_optical else "0.38"}"/>',
+        '      <stop offset="36%" stop-color="@orange@"/>',
+        '      <stop offset="76%" stop-color="@yellow@"/>',
+        '      <stop offset="100%" stop-color="@yellow:w50@"/>',
         '    </linearGradient>',
         f'    <linearGradient id="{p}-wing-sun" x1="19" y1="10" x2="34" y2="27" gradientUnits="userSpaceOnUse">',
-        '      <stop offset="0%" stop-color="#FEF9C3"/>',
-        '      <stop offset="48%" stop-color="#FBBF24"/>',
-        '      <stop offset="100%" stop-color="#D97706"/>',
+        '      <stop offset="0%" stop-color="@yellow:w80@"/>',
+        '      <stop offset="48%" stop-color="@yellow@"/>',
+        '      <stop offset="100%" stop-color="@pink@"/>',
         '    </linearGradient>',
         f'    <linearGradient id="{p}-wing-main" x1="8" y1="16" x2="35" y2="33" gradientUnits="userSpaceOnUse">',
-        '      <stop offset="0%" stop-color="#99F6E4"/>',
-        '      <stop offset="45%" stop-color="#2DD4BF"/>',
-        '      <stop offset="100%" stop-color="#0F766E"/>',
+        '      <stop offset="0%" stop-color="@cyan:w50@"/>',
+        '      <stop offset="45%" stop-color="@cyan@"/>',
+        '      <stop offset="100%" stop-color="@violet@"/>',
         '    </linearGradient>',
         f'    <linearGradient id="{p}-body" x1="39" y1="20" x2="26" y2="45" gradientUnits="userSpaceOnUse">',
-        '      <stop offset="0%" stop-color="#5EEAD4"/>',
-        '      <stop offset="46%" stop-color="#14B8A6"/>',
-        '      <stop offset="100%" stop-color="#0B4F4A"/>',
+        '      <stop offset="0%" stop-color="@cyan:w30@"/>',
+        '      <stop offset="46%" stop-color="@cyan~violet:35@"/>',
+        '      <stop offset="100%" stop-color="@violet:k40@"/>',
         '    </linearGradient>',
         f'    <linearGradient id="{p}-gorget" x1="43" y1="24" x2="35" y2="35" gradientUnits="userSpaceOnUse">',
-        '      <stop offset="0%" stop-color="#FEF9C3"/>',
-        '      <stop offset="45%" stop-color="#FBBF24"/>',
-        '      <stop offset="100%" stop-color="#EA580C"/>',
+        '      <stop offset="0%" stop-color="@yellow:w80@"/>',
+        '      <stop offset="45%" stop-color="@yellow@"/>',
+        '      <stop offset="100%" stop-color="@orange@"/>',
         '    </linearGradient>',
         f'    <linearGradient id="{p}-bill" x1="49" y1="18.6" x2="41.2" y2="23.2" gradientUnits="userSpaceOnUse">',
-        '      <stop offset="0%" stop-color="#FEF9C3"/>',
-        '      <stop offset="58%" stop-color="#FBBF24"/>',
-        '      <stop offset="100%" stop-color="#14B8A6"/>',
+        '      <stop offset="0%" stop-color="@yellow:w80@"/>',
+        '      <stop offset="58%" stop-color="@yellow@"/>',
+        '      <stop offset="100%" stop-color="@cyan~violet:35@"/>',
         '    </linearGradient>',
         f'    <linearGradient id="{p}-tail-hi" x1="30" y1="40" x2="14" y2="50" gradientUnits="userSpaceOnUse">',
-        '      <stop offset="0%" stop-color="#0D9488"/>',
-        '      <stop offset="100%" stop-color="#5EEAD4"/>',
+        '      <stop offset="0%" stop-color="@cyan~violet:60@"/>',
+        '      <stop offset="100%" stop-color="@cyan:w30@"/>',
         '    </linearGradient>',
     ]
     if not small_optical:
         defs.extend([
             f'    <linearGradient id="{p}-wing-sec" x1="14" y1="28" x2="33" y2="36" gradientUnits="userSpaceOnUse">',
-            '      <stop offset="0%" stop-color="#5EEAD4"/>',
-            '      <stop offset="55%" stop-color="#0D9488"/>',
-            '      <stop offset="100%" stop-color="#115E59"/>',
+            '      <stop offset="0%" stop-color="@cyan:w30@"/>',
+            '      <stop offset="55%" stop-color="@cyan~violet:60@"/>',
+            '      <stop offset="100%" stop-color="@violet:k25@"/>',
             '    </linearGradient>',
             f'    <linearGradient id="{p}-tail-lo" x1="31" y1="42" x2="20" y2="54" gradientUnits="userSpaceOnUse">',
-            '      <stop offset="0%" stop-color="#115E59"/>',
-            '      <stop offset="100%" stop-color="#2DD4BF"/>',
+            '      <stop offset="0%" stop-color="@violet:k25@"/>',
+            '      <stop offset="100%" stop-color="@cyan@"/>',
             '    </linearGradient>',
         ])
     if include_container:
         defs.extend([
             f'    <linearGradient id="{p}-bg" x1="54" y1="8" x2="10" y2="58" gradientUnits="userSpaceOnUse">',
-            '      <stop offset="0%" stop-color="#154753"/>',
-            '      <stop offset="48%" stop-color="#0A252E"/>',
-            '      <stop offset="100%" stop-color="#051217"/>',
+            '      <stop offset="0%" stop-color="@ink-2~violet:30@"/>',
+            '      <stop offset="48%" stop-color="@ink-2@"/>',
+            '      <stop offset="100%" stop-color="@ink@"/>',
             '    </linearGradient>',
             f'    <linearGradient id="{p}-rim" x1="56" y1="6" x2="8" y2="58" gradientUnits="userSpaceOnUse">',
-            '      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.56"/>',
-            '      <stop offset="46%" stop-color="#2DD4BF" stop-opacity="0.34"/>',
-            '      <stop offset="100%" stop-color="#14B8A6" stop-opacity="0.20"/>',
+            '      <stop offset="0%" stop-color="@yellow:w40@" stop-opacity="0.56"/>',
+            '      <stop offset="46%" stop-color="@cyan@" stop-opacity="0.34"/>',
+            '      <stop offset="100%" stop-color="@cyan~violet:35@" stop-opacity="0.20"/>',
             '    </linearGradient>',
             f'    <radialGradient id="{p}-aura" cx="50" cy="18" r="31" gradientUnits="userSpaceOnUse">',
-            '      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.34"/>',
-            '      <stop offset="48%" stop-color="#14B8A6" stop-opacity="0.12"/>',
-            '      <stop offset="100%" stop-color="#051217" stop-opacity="0"/>',
+            '      <stop offset="0%" stop-color="@yellow@" stop-opacity="0.34"/>',
+            '      <stop offset="48%" stop-color="@cyan~violet:35@" stop-opacity="0.12"/>',
+            '      <stop offset="100%" stop-color="@ink@" stop-opacity="0"/>',
             '    </radialGradient>',
             f'    <clipPath id="{p}-sq">',
             '      <path d="M 32 2 C 49.5 2 56.2 2 59.1 4.9 C 62 7.8 62 14.5 62 32 C 62 49.5 62 56.2 59.1 59.1 C 56.2 62 49.5 62 32 62 C 14.5 62 7.8 62 4.9 59.1 C 2 56.2 2 49.5 2 32 C 2 14.5 2 7.8 4.9 4.9 C 7.8 2 14.5 2 32 2 Z"/>',
@@ -1105,7 +1151,7 @@ def build_emblem_inner_svg(prefix: str, *, include_container: bool, small_optica
             f'    <circle cx="48" cy="19" r="31" fill="url(#{p}-aura)"/>',
         ])
         if not small_optical:
-            body.append('    <circle cx="32.5" cy="32.5" r="24.2" fill="none" stroke="#5EEAD4" stroke-opacity="0.075" stroke-width="0.75"/>')
+            body.append('    <circle cx="32.5" cy="32.5" r="24.2" fill="none" stroke="@cyan:w30@" stroke-opacity="0.075" stroke-width="0.75"/>')
         body.extend([
             '  </g>',
             f'  <path d="M 32 2.55 C 49.18 2.55 55.76 2.55 58.6 5.4 C 61.45 8.24 61.45 14.82 61.45 32 C 61.45 49.18 61.45 55.76 58.6 58.6 C 55.76 61.45 49.18 61.45 32 61.45 C 14.82 61.45 8.24 61.45 5.4 58.6 C 2.55 55.76 2.55 49.18 2.55 32 C 2.55 14.82 2.55 8.24 5.4 5.4 C 8.24 2.55 14.82 2.55 32 2.55 Z" fill="none" stroke="url(#{p}-rim)" stroke-width="1.15"/>',
@@ -1116,14 +1162,14 @@ def build_emblem_inner_svg(prefix: str, *, include_container: bool, small_optica
             f'  <path d="M 26.5 53.2 C 39.8 56.0 52.3 47.6 55.0 34.5 C 56.0 29.6 55.5 24.8 53.8 20.6 C 53.4 19.6 51.8 20.0 51.9 21.1 C 52.9 25.0 53.1 29.4 52.0 34.0 C 49.3 44.8 38.4 51.8 27.0 51.2 Z" fill="url(#{p}-corona)"/>'
         )
         body.append(
-            '  <path d="M 53.4 11.1 L 54.65 14.15 L 57.7 15.4 L 54.65 16.65 L 53.4 19.7 L 52.15 16.65 L 49.1 15.4 L 52.15 14.15 Z" fill="#FEF08A"/>'
+            '  <path d="M 53.4 11.1 L 54.65 14.15 L 57.7 15.4 L 54.65 16.65 L 53.4 19.7 L 52.15 16.65 L 49.1 15.4 L 52.15 14.15 Z" fill="@yellow:w50@"/>'
         )
     else:
         body.extend([
             f'  <path d="M 26.8 52.8 C 39.4 55.4 51.8 47.4 54.5 34.6 C 55.5 29.8 55.1 24.8 53.6 20.6 C 53.3 19.9 52.4 20.1 52.5 20.9 C 53.5 24.9 53.6 29.5 52.5 34.1 C 49.8 45.2 38.6 52.4 27.1 51.6 C 26.4 51.5 26.2 52.6 26.8 52.8 Z" fill="url(#{p}-corona)"/>',
-            '  <path d="M 32.6 11.3 C 38.0 9.9 43.6 10.7 48.4 13.1 C 48.7 13.4 48.4 14.2 47.9 14.1 C 43.3 12.0 37.9 11.2 32.6 11.3 Z" fill="#FDE68A" fill-opacity="0.62"/>',
-            '  <circle cx="53.4" cy="15.4" r="4.4" fill="#FBBF24" fill-opacity="0.22"/>',
-            '  <path d="M 53.4 11.6 L 54.35 14.45 L 57.2 15.4 L 54.35 16.35 L 53.4 19.2 L 52.45 16.35 L 49.6 15.4 L 52.45 14.45 Z" fill="#FEF08A"/>',
+            '  <path d="M 32.6 11.3 C 38.0 9.9 43.6 10.7 48.4 13.1 C 48.7 13.4 48.4 14.2 47.9 14.1 C 43.3 12.0 37.9 11.2 32.6 11.3 Z" fill="@yellow:w40@" fill-opacity="0.62"/>',
+            '  <circle cx="53.4" cy="15.4" r="4.4" fill="@yellow@" fill-opacity="0.22"/>',
+            '  <path d="M 53.4 11.6 L 54.35 14.45 L 57.2 15.4 L 54.35 16.35 L 53.4 19.2 L 52.45 16.35 L 49.6 15.4 L 52.45 14.45 Z" fill="@yellow:w50@"/>',
             '  <circle cx="53.4" cy="15.4" r="1.4" fill="#FFFFFF"/>',
         ])
 
@@ -1143,25 +1189,25 @@ def build_emblem_inner_svg(prefix: str, *, include_container: bool, small_optica
     if not small_optical:
         body.extend([
             f'  <path d="M 33.6 29.2 C 26.4 28.0 19.4 27.8 13.6 28.8 C 17.6 33.2 23.8 36.0 30.8 36.4 C 32.4 34.1 33.4 31.7 33.6 29.2 Z" fill="url(#{p}-wing-sec)"/>',
-            '  <path d="M 34.6 26.8 C 26.2 20.6 17.2 17.3 8.2 17.0 C 11.6 24.0 18.4 29.8 28.2 33.1 C 31.2 31.7 33.4 29.5 34.6 26.8 Z" fill="#041014" fill-opacity="0.32" transform="translate(0, 0.9)"/>',
+            '  <path d="M 34.6 26.8 C 26.2 20.6 17.2 17.3 8.2 17.0 C 11.6 24.0 18.4 29.8 28.2 33.1 C 31.2 31.7 33.4 29.5 34.6 26.8 Z" fill="@ink@" fill-opacity="0.32" transform="translate(0, 0.9)"/>',
         ])
     body.append(
         f'  <path d="M 34.6 26.8 C 26.2 20.6 17.2 17.3 8.2 17.0 C 11.6 24.0 18.4 29.8 28.2 33.1 C 31.2 31.7 33.4 29.5 34.6 26.8 Z" fill="url(#{p}-wing-main)"/>'
     )
     if not small_optical:
         body.extend([
-            '  <path d="M 8.7 17.2 C 17.3 17.6 25.9 20.9 34.2 26.7" fill="none" stroke="#CCFBF1" stroke-opacity="0.58" stroke-width="0.65" stroke-linecap="round"/>',
-            '  <circle cx="38.6" cy="22.7" r="1.42" fill="#051318"/>',
-            '  <circle cx="38.6" cy="22.7" r="1.64" fill="none" stroke="#CCFBF1" stroke-opacity="0.38" stroke-width="0.35"/>',
+            '  <path d="M 8.7 17.2 C 17.3 17.6 25.9 20.9 34.2 26.7" fill="none" stroke="@cyan:w80@" stroke-opacity="0.58" stroke-width="0.65" stroke-linecap="round"/>',
+            '  <circle cx="38.6" cy="22.7" r="1.42" fill="@ink@"/>',
+            '  <circle cx="38.6" cy="22.7" r="1.64" fill="none" stroke="@cyan:w80@" stroke-opacity="0.38" stroke-width="0.35"/>',
             '  <circle cx="39.05" cy="22.3" r="0.52" fill="#FFFFFF"/>',
         ])
     else:
-        body.append('  <circle cx="38.6" cy="22.7" r="1.55" fill="#051318"/>')
+        body.append('  <circle cx="38.6" cy="22.7" r="1.55" fill="@ink@"/>')
 
     return "\n".join(defs), "\n".join(body)
 
 
-def build_emblem_svg(prefix: str, *, include_container: bool, small_optical: bool, label: str) -> str:
+def _build_emblem_svg(prefix: str, *, include_container: bool, small_optical: bool, label: str) -> str:
     defs_xml, body_xml = build_emblem_inner_svg(
         prefix, include_container=include_container, small_optical=small_optical
     )
@@ -1173,34 +1219,34 @@ def build_emblem_svg(prefix: str, *, include_container: bool, small_optical: boo
     )
 
 
-def build_wordmark_svg(metrics: dict, *, dark: bool) -> str:
+def _build_wordmark_svg(metrics: dict, *, dark: bool) -> str:
     p = "fwd" if dark else "fwl"
     defs_xml, body_xml = build_emblem_inner_svg(p, include_container=True, small_optical=False)
     indented_body = "\n".join("  " + line for line in body_xml.splitlines())
 
-    flux_fill = "#F4FAFC" if dark else "#081C22"
+    flux_fill = "@paper@" if dark else "@ink@"
     ibri_grad = (
         f'    <linearGradient id="{p}-ibri" x1="205" y1="18" x2="295" y2="58" gradientUnits="userSpaceOnUse">\n'
-        f'      <stop offset="0%" stop-color="{"#99F6E4" if dark else "#14B8A6"}"/>\n'
-        f'      <stop offset="100%" stop-color="{"#2DD4BF" if dark else "#0F766E"}"/>\n'
+        f'      <stop offset="0%" stop-color="{"@cyan:w50@" if dark else "@cyan~violet:35@"}"/>\n'
+        f'      <stop offset="100%" stop-color="{"@cyan@" if dark else "@violet@"}"/>\n'
         '    </linearGradient>'
     )
     spark_grad = (
         f'    <linearGradient id="{p}-spark" x1="{metrics["sparkX"] - 4:.1f}" y1="{metrics["sparkY"] + 4:.1f}" '
         f'x2="{metrics["sparkX"] + 4:.1f}" y2="{metrics["sparkY"] - 4:.1f}" gradientUnits="userSpaceOnUse">\n'
-        f'      <stop offset="0%" stop-color="{"#F59E0B" if dark else "#D97706"}"/>\n'
-        f'      <stop offset="55%" stop-color="#FBBF24"/>\n'
-        f'      <stop offset="100%" stop-color="{"#FEF9C3" if dark else "#F59E0B"}"/>\n'
+        f'      <stop offset="0%" stop-color="{"@orange@" if dark else "@pink@"}"/>\n'
+        f'      <stop offset="55%" stop-color="@yellow@"/>\n'
+        f'      <stop offset="100%" stop-color="{"@yellow:w80@" if dark else "@orange@"}"/>\n'
         '    </linearGradient>'
     )
     rule_grad = (
         f'    <linearGradient id="{p}-rule" x1="122" y1="0" x2="174" y2="0" gradientUnits="userSpaceOnUse">\n'
-        f'      <stop offset="0%" stop-color="{"#2DD4BF" if dark else "#0F766E"}"/>\n'
-        f'      <stop offset="100%" stop-color="{"#FBBF24" if dark else "#F59E0B"}"/>\n'
+        f'      <stop offset="0%" stop-color="{"@cyan@" if dark else "@violet@"}"/>\n'
+        f'      <stop offset="100%" stop-color="{"@yellow@" if dark else "@orange@"}"/>\n'
         '    </linearGradient>'
     )
-    eyebrow_fill = "#FDE68A" if dark else "#2A4752"
-    sub_fill = "#97B8C4" if dark else "#4F6B75"
+    eyebrow_fill = "@yellow:w40@" if dark else "@violet:k30@"
+    sub_fill = "@paper~violet:30@" if dark else "@ink-2~paper:35@"
 
     sx = float(metrics["sparkX"])
     sy = float(metrics["sparkY"]) - 0.6
@@ -1241,8 +1287,16 @@ def build_wordmark_svg(metrics: dict, *, dark: bool) -> str:
     )
 
 
+def build_emblem_svg(*args, **kwargs) -> str:
+    return paint(_build_emblem_svg(*args, **kwargs))
+
+
+def build_wordmark_svg(*args, **kwargs) -> str:
+    return paint(_build_wordmark_svg(*args, **kwargs))
+
+
 def quantize_png_256(path: Path) -> None:
-    """Pack an opaque brand PNG into 256-color PLTE (<45 KB) using pure stdlib."""
+    """Pack an opaque brand PNG into 256-color PLTE (<60 KB) using pure stdlib."""
     import collections
     import struct
     import zlib
@@ -1385,7 +1439,7 @@ def main() -> int:
         iconset = tmp_dir / "AppIcon.iconset"
         wm_json = tmp_dir / "wordmark.json"
         iconset.mkdir()
-        swift_src.write_text(SWIFT_RENDERER, encoding="utf-8")
+        swift_src.write_text(paint(SWIFT_RENDERER), encoding="utf-8")
         subprocess.run(
             [
                 "swiftc",

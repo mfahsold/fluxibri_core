@@ -778,8 +778,8 @@ impl MapCanvas {
         let scene = &self.ivars().scene;
         for kind in [Kind::Park, Kind::Water, Kind::Road] {
             let tint = match kind {
-                Kind::Park => NSColor::systemGreenColor().colorWithAlphaComponent(0.20),
-                Kind::Water => NSColor::systemBlueColor().colorWithAlphaComponent(0.31),
+                Kind::Park => crate::views::themed(crate::theme::LIME, 0.20),
+                Kind::Water => crate::views::themed(crate::theme::CYAN, 0.31),
                 _ => NSColor::labelColor().colorWithAlphaComponent(0.24),
             };
             for feature in scene.features.iter().filter(|feature| feature.kind == kind) {
@@ -867,7 +867,7 @@ impl MapCanvas {
                 12.0,
             ))
             .fill();
-            NSColor::systemOrangeColor().setFill();
+            crate::views::themed(crate::theme::ORANGE, 1.0).setFill();
             NSBezierPath::bezierPathWithOvalInRect(rect(origin.x - 4.0, origin.y - 4.0, 8.0, 8.0))
                 .fill();
         }

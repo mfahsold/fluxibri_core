@@ -8,7 +8,14 @@ search:
 
 <a id="install"></a>
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Install</div>
+
 # Install Fluxibri on Apple Silicon
+
+Set up Fluxibri's local AI assistant on an Apple Silicon Mac. Add optional NVIDIA Jetson, Raspberry Pi 5, ThinkPad T14s workers, and optional EdgeEver notebooks.
+
+</div>
 
 Start with one Apple Silicon Mac. The installer sets up Fluxibri in your user
 account and starts with simulated solar readings. You can connect a meter and

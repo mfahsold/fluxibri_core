@@ -665,8 +665,8 @@ impl ActivityCard {
         surface.setContentViewMargins(NSSize::new(0.0, 0.0));
         surface.setCornerRadius(12.0);
         surface.setBorderWidth(1.0);
-        surface.setBorderColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.34));
-        surface.setFillColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.06));
+        surface.setBorderColor(&crate::views::neon_pink().colorWithAlphaComponent(0.5));
+        surface.setFillColor(&crate::views::neon_cyan().colorWithAlphaComponent(0.06));
         surface.setHidden(true);
         description(&surface, "Active request progress");
 
@@ -750,6 +750,7 @@ impl ActivityCard {
         self.fallback_line.clear();
         self.sections_done = None;
         self.surface.setHidden(false);
+        fade(&self.surface);
         unsafe { self.spinner.startAnimation(None) };
         self.refresh_labels(now);
     }
@@ -764,6 +765,13 @@ impl ActivityCard {
 
     pub fn tick(&mut self, now: std::time::Instant) {
         if self.active {
+            if let Some(started) = self.started {
+                let glow = pulse(now.saturating_duration_since(started));
+                self.surface
+                    .setBorderColor(&themed(crate::theme::PINK, 0.35 + 0.5 * glow));
+                self.surface
+                    .setFillColor(&themed(crate::theme::CYAN, 0.04 + 0.06 * glow));
+            }
             self.refresh_labels(now);
         }
     }
@@ -1124,6 +1132,23 @@ pub fn inset_surface(mtm: MainThreadMarker) -> Retained<NSBox> {
     surface
 }
 
+const BUBBLE_REST_ALPHA: f64 = 0.62;
+
+/// Hover feedback: glide to `alpha`, or jump when Reduce Motion is on.
+fn glide_alpha(view: &NSView, alpha: f64) {
+    if NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() {
+        view.setAlphaValue(alpha);
+        return;
+    }
+    NSAnimationContext::runAnimationGroup(&RcBlock::new(
+        |context: std::ptr::NonNull<NSAnimationContext>| unsafe {
+            context.as_ref().setDuration(crate::theme::FAST_SECONDS);
+            let animator: Retained<AnyObject> = msg_send![view, animator];
+            let _: () = msg_send![&*animator, setAlphaValue: alpha];
+        },
+    ));
+}
+
 fn fade(view: &NSView) {
     if !view.window().is_some_and(|window| window.isVisible())
         || NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
@@ -1411,7 +1436,7 @@ define_class!(
                             Some(&string("Copied")),
                         );
                         self.setImage(check.as_deref());
-                        self.setContentTintColor(Some(&NSColor::systemGreenColor()));
+                        self.setContentTintColor(Some(&crate::views::themed(crate::theme::LIME, 1.0)));
                         unsafe {
                             let _: () = msg_send![
                                 self,
@@ -1447,6 +1472,16 @@ define_class!(
                     self.ivars().borrow_mut().picker = Some(picker);
                 }
             }
+        }
+
+        #[unsafe(method(mouseEntered:))]
+        fn mouse_entered(&self, _: &AnyObject) {
+            glide_alpha(self, 1.0);
+        }
+
+        #[unsafe(method(mouseExited:))]
+        fn mouse_exited(&self, _: &AnyObject) {
+            glide_alpha(self, BUBBLE_REST_ALPHA);
         }
 
         #[unsafe(method(restoreCopyIcon))]
@@ -1489,6 +1524,19 @@ impl BubbleActionButton {
         button.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
         button.setToolTip(Some(&string(hint)));
         description(&button, label);
+        button.setAlphaValue(BUBBLE_REST_ALPHA);
+        let area = unsafe {
+            NSTrackingArea::initWithRect_options_owner_userInfo(
+                NSTrackingArea::alloc(),
+                NSRect::ZERO,
+                NSTrackingAreaOptions::MouseEnteredAndExited
+                    | NSTrackingAreaOptions::ActiveInKeyWindow
+                    | NSTrackingAreaOptions::InVisibleRect,
+                Some(button.as_ref()),
+                None,
+            )
+        };
+        button.addTrackingArea(&area);
         unsafe {
             button.setTarget(Some(button.as_ref()));
             button.setAction(Some(sel!(performBubbleAction:)));
@@ -1753,12 +1801,12 @@ impl Timeline {
         card.setCornerRadius(14.0);
         if user {
             card.setBorderWidth(0.75);
-            card.setBorderColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.32));
-            card.setFillColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.14));
+            card.setBorderColor(&crate::views::neon_cyan().colorWithAlphaComponent(0.32));
+            card.setFillColor(&crate::views::neon_cyan().colorWithAlphaComponent(0.14));
         } else if is_draft {
             card.setBorderWidth(1.0);
-            card.setBorderColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.45));
-            card.setFillColor(&NSColor::systemTealColor().colorWithAlphaComponent(0.06));
+            card.setBorderColor(&crate::views::neon_cyan().colorWithAlphaComponent(0.45));
+            card.setFillColor(&crate::views::neon_cyan().colorWithAlphaComponent(0.06));
         } else {
             card.setBorderWidth(0.75);
             card.setBorderColor(&NSColor::separatorColor());
@@ -2174,4 +2222,26 @@ mod tests {
         assert!(!staged.exists());
         assert!(path.exists());
     }
+}
+
+/// Theme colour from the shared tokens (`design/tokens.json`) at a given alpha.
+pub fn themed(color: crate::theme::Rgb, alpha: f64) -> Retained<NSColor> {
+    NSColor::colorWithSRGBRed_green_blue_alpha(color.0, color.1, color.2, alpha)
+}
+
+pub fn neon_pink() -> Retained<NSColor> {
+    themed(crate::theme::PINK, 1.0)
+}
+
+pub fn neon_cyan() -> Retained<NSColor> {
+    themed(crate::theme::CYAN, 1.0)
+}
+
+/// 0.0..=1.0 breathing value for neon borders; steady when Reduce Motion is on.
+pub fn pulse(elapsed: std::time::Duration) -> f64 {
+    if NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion() {
+        return 1.0;
+    }
+    let phase = elapsed.as_secs_f64() / crate::theme::PULSE_SECONDS * std::f64::consts::TAU;
+    0.5 + 0.5 * phase.sin()
 }

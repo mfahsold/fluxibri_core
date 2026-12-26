@@ -2,6 +2,9 @@
 
 {% block extrahead %}
   {{ super() }}
+  <meta name="theme-color" content="#0a0518">
+  <meta name="color-scheme" content="light dark">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" type="image/svg+xml" href="{{ 'assets/favicon.svg' | url }}">
   {% if page.canonical_url %}
     {% set title = (page.meta.title or page.title) | striptags %}

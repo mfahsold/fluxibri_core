@@ -134,7 +134,7 @@ impl Window {
 
         let reset = button("Reset defaults", None, RESET, target, mtm);
         let save = button("Save", None, SAVE, target, mtm);
-        save.setBezelColor(Some(&NSColor::controlAccentColor()));
+        save.setBezelColor(Some(&crate::views::neon_pink()));
         let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
         actions.leading(&reset);
         actions.trailing(&save);

@@ -2,7 +2,14 @@
 description: Fluxibri source is MIT licensed. Review separate licenses for archived components, local model weights, voice workers, and search services.
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Legal</div>
+
 # Licenses
+
+Fluxibri source is MIT licensed. Review separate licenses for archived components, local model weights, voice workers, and search services.
+
+</div>
 
 What this house is built from, and what each piece asks of us. Checked
 2026-12-10 against the live upstreams; re-run the audit when a component

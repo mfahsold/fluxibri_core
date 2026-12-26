@@ -4,7 +4,14 @@ description: See which Fluxibri features are released, what is in development, a
 updated: 2026-12-23
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Product</div>
+
 # Product Requirements — Fluxibri
+
+See which Fluxibri features are released, what is in development, and what needs testing before the next release.
+
+</div>
 
 This document defines requirements and acceptance targets. [Vision](vision.md)
 sets the direction. [Architecture](architecture.md) describes the runtime,

@@ -12,6 +12,16 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Neon Pop-Melt design system.** One token file (`design/tokens.json`)
+  now drives the GitHub Pages theme and the native macOS app: `make theme`
+  generates `fluxibri-tokens.css` and `app/src/theme.rs`, `make theme-check`
+  runs in `verify-local`. Electric pink/cyan/lime/violet colour fields blend
+  into one another (no drips); the site dropped all `backdrop-filter`, blur
+  and endless animations. Microinteractions: sheen and press on buttons,
+  cursor spotlight on cards, growing link underlines, scroll progress bar and
+  card reveal (CSS scroll timelines), plus a fading, pulsing activity card in
+  the app that honours Reduce Motion.
+
 - **Shared unbacked-work honesty guard.** `fluxibri/answer_sources.py` detects
   claims of completed note, EdgeEver, and document-export writes without a
   successful tool call. Ask appends a visible correction and records

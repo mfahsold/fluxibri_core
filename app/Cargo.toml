@@ -25,7 +25,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSMenuItem", "NSOpenPanel", "NSPasteboard", "NSPasteboardItem", "NSPopUpButton",
     "NSPanel", "NSProgressIndicator", "NSParagraphStyle", "NSResponder", "NSRunningApplication", "NSSegmentedControl", "NSSavePanel", "NSScreen", "NSScroller", "NSScrollView",
     "NSSharingService", "NSStatusBar", "NSStatusBarButton",
-    "NSStatusItem", "NSText", "NSTextContainer", "NSTextField", "NSTextView", "NSTextFieldCell", "NSView", "NSVisualEffectView",
+    "NSStatusItem", "NSText", "NSTrackingArea", "NSTextContainer", "NSTextField", "NSTextView", "NSTextFieldCell", "NSView", "NSVisualEffectView",
     "NSWindow", "NSWorkspace", "objc2-core-foundation", "objc2-quartz-core",
 ] }
 serde_json = "1"

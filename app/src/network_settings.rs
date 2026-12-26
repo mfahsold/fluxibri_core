@@ -76,7 +76,7 @@ impl Window {
         let check = button("Check connection", None, CHECK, target, mtm);
         let save = button("Save", None, SAVE, target, mtm);
         let apply = button("Save and apply", None, APPLY, target, mtm);
-        apply.setBezelColor(Some(&NSColor::controlAccentColor()));
+        apply.setBezelColor(Some(&crate::views::neon_pink()));
         let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
         actions.leading(&check);
         actions.trailing(&apply);

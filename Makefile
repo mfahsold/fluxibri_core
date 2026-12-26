@@ -1,5 +1,5 @@
 # Verification and operations for a small repository with no build system.
-.PHONY: help demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-rust verify-lean verify-voice verify-native native-client voice-client setup-voice voice talk \
+.PHONY: help theme theme-check demo-window demo-hold ask test test-tools test-session test-acp strings verify verify-local verify-rust verify-lean verify-voice verify-native native-client voice-client setup-voice voice talk \
         powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         app config check-exporter up down \
@@ -154,6 +154,12 @@ voice-client: ## Build the native Fluxibri Voice CLI
 setup-voice: ## Python environment for Fluxibri Voice (no model download)
 	$(PY) scripts/setup_voice.py
 
+theme: ## Regenerate the shared Neon Pop-Melt theme (site CSS tokens + Rust constants)
+	$(PY) scripts/gen_theme.py
+
+theme-check: ## Fail when the generated theme is stale
+	$(PY) scripts/gen_theme.py --check
+
 strings: ## Check English display copy in Python, Swift and Pi chat
 	$(PY) scripts/check_strings.py
 
@@ -211,7 +217,7 @@ verify-rust: ## Run Rust Powergate and on-demand worker proxy tests
 	cargo test --locked --manifest-path rust-gate/Cargo.toml
 	cargo test --locked --manifest-path workers/on-demand-rust/Cargo.toml
 
-verify-local: test test-tools test-session test-acp verify-rust strings links ports ## Everything that must pass before a commit
+verify-local: test test-tools test-session test-acp verify-rust theme-check strings links ports ## Everything that must pass before a commit
 
 verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac
 

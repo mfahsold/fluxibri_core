@@ -4,7 +4,14 @@ description: Connect to Fluxibri's local LLM gateway. Send chat completions, rea
 updated: 2026-12-23
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Integration</div>
+
 # Harness contract
+
+Connect to Fluxibri's local LLM gateway. Send chat completions, read energy decisions and handle power refusals with Retry-After.
+
+</div>
 
 Fluxibri exposes local model workers through Powergate. The gate admits each
 request and selects an eligible worker. A harness handles conversation,

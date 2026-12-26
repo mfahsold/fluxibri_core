@@ -4,7 +4,14 @@ description: "The energy, routing, session, and tool guarantees that Fluxibri en
 updated: 2026-12-11
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Guarantees</div>
+
 # Invariants
+
+The energy, routing, session, and tool guarantees that Fluxibri enforces and how the project tests them.
+
+</div>
 
 A test is an approximation of a proof. This page is the list a formal check
 would start from: for each part, the state it owns, the property that must

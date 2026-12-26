@@ -14,6 +14,7 @@ mod photo;
 mod photo_capture;
 mod photo_terminal;
 mod session;
+mod theme;
 mod views;
 
 use block2::RcBlock;
@@ -724,7 +725,7 @@ impl App {
         mic_level.setLevelIndicatorStyle(NSLevelIndicatorStyle::ContinuousCapacity);
         mic_level.setMinValue(0.0);
         mic_level.setMaxValue(1.0);
-        mic_level.setFillColor(Some(&NSColor::systemTealColor()));
+        mic_level.setFillColor(Some(&crate::views::neon_cyan()));
         mic_level.setHidden(true);
         description(&mic_level, "Microphone input level");
         root.addSubview(&mic_level);
@@ -760,7 +761,7 @@ impl App {
         let remove = button("", Some("xmark"), REMOVE, target.as_ref(), mtm);
         description(&remove, "Remove attachment");
         let send = button("Ask", Some("arrow.up"), SEND, target.as_ref(), mtm);
-        send.setBezelColor(Some(&NSColor::controlAccentColor()));
+        send.setBezelColor(Some(&crate::views::neon_pink()));
         let cancel = button("Cancel", Some("xmark"), CANCEL, target.as_ref(), mtm);
         cancel.setImagePosition(NSCellImagePosition::NoImage);
         let capture = button("Record", Some("mic"), CAPTURE, target.as_ref(), mtm);
@@ -1910,27 +1911,27 @@ impl App {
             || title.starts_with("Solar available")
         {
             (
-                NSColor::systemGreenColor(),
-                NSColor::systemTealColor().colorWithAlphaComponent(0.09),
-                NSColor::systemTealColor().colorWithAlphaComponent(0.28),
+                crate::views::themed(crate::theme::LIME, 1.0),
+                crate::views::neon_cyan().colorWithAlphaComponent(0.09),
+                crate::views::neon_cyan().colorWithAlphaComponent(0.28),
             )
         } else if title.starts_with("Waiting") {
             (
-                NSColor::systemOrangeColor(),
-                NSColor::systemOrangeColor().colorWithAlphaComponent(0.09),
-                NSColor::systemOrangeColor().colorWithAlphaComponent(0.28),
+                crate::views::themed(crate::theme::ORANGE, 1.0),
+                crate::views::themed(crate::theme::ORANGE, 0.09),
+                crate::views::themed(crate::theme::ORANGE, 0.28),
             )
         } else if title == "Development mode" {
             (
-                NSColor::systemTealColor(),
+                crate::views::neon_cyan(),
                 NSColor::controlBackgroundColor(),
                 NSColor::separatorColor(),
             )
         } else if title.contains("unavailable") {
             (
-                NSColor::systemRedColor(),
-                NSColor::systemRedColor().colorWithAlphaComponent(0.07),
-                NSColor::systemRedColor().colorWithAlphaComponent(0.25),
+                crate::views::neon_pink(),
+                crate::views::themed(crate::theme::PINK, 0.07),
+                crate::views::themed(crate::theme::PINK, 0.25),
             )
         } else {
             (

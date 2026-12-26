@@ -3,7 +3,14 @@ description: Operate Fluxibri locally, verify Powergate and model channels, and 
 updated: 2026-12-23
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Operations</div>
+
 # Operations
+
+Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
+
+</div>
 
 An installation has one Powergate and any configured local worker channels.
 The workstation uses LaunchAgents rendered by `scripts/setup.py`. Workers

@@ -6,6 +6,8 @@
   </picture>
 </p>
 
+![Fluxibri](docs/assets/brand/fluxibri-banner.svg)
+
 # Fluxibri — Private Local AI That Follows Your Roof's Sun
 
 Fluxibri turns the computers in your home into one private, solar-aware AI assistant, creative studio, and research swarm. Compute scales automatically with live photovoltaic generation and battery reserve — **zero cloud fallback, zero API subscriptions, and zero private data leaving your hardware**.
@@ -18,12 +20,12 @@ Fluxibri turns the computers in your home into one private, solar-aware AI assis
 [Benchmarks](#5-measured-production-benchmarks) ·
 [Install](docs/install.md#workstation-macos-apple-silicon)
 
-[![Rust Powergate](https://img.shields.io/badge/Powergate-Rust%20%2B%20Python%20parity-00f5be?style=flat-square&labelColor=071b29)](rust-gate/)
-[![Live Swarm](https://img.shields.io/badge/Swarm%20c%3D6-19%2F24%20%C2%B7%209.46%20s%20%C2%B7%200%20err-ff6b9d?style=flat-square&labelColor=071b29)](docs/benchmarks.md)
-[![17 Tools](https://img.shields.io/badge/Tools-17%20harmonized%20%C2%B7%204%20skills-00e5ff?style=flat-square&labelColor=071b29)](fluxibri/tools.json)
-[![Lean 4 Proofs](https://img.shields.io/badge/Lean%204-7%20verified%20suites-ffd166?style=flat-square&labelColor=071b29)](verification/)
-[![Native Silicon](https://img.shields.io/badge/Silicon-ROCm%20%C2%B7%20MLX%20%C2%B7%20CUDA%20%C2%B7%20Hexagon%20%C2%B7%20AX8850-c084fc?style=flat-square&labelColor=071b29)](docs/models.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-00e5ff?style=flat-square&labelColor=071b29)](LICENSE)
+[![Rust Powergate](https://img.shields.io/badge/Powergate-Rust%20%2B%20Python%20parity-00f0ff?style=flat-square&labelColor=0a0518)](rust-gate/)
+[![Live Swarm](https://img.shields.io/badge/Swarm%20c%3D6-19%2F24%20%C2%B7%209.46%20s%20%C2%B7%200%20err-ff2bd6?style=flat-square&labelColor=0a0518)](docs/benchmarks.md)
+[![17 Tools](https://img.shields.io/badge/Tools-17%20harmonized%20%C2%B7%204%20skills-00f0ff?style=flat-square&labelColor=0a0518)](fluxibri/tools.json)
+[![Lean 4 Proofs](https://img.shields.io/badge/Lean%204-7%20verified%20suites-fff200?style=flat-square&labelColor=0a0518)](verification/)
+[![Native Silicon](https://img.shields.io/badge/Silicon-ROCm%20%C2%B7%20MLX%20%C2%B7%20CUDA%20%C2%B7%20Hexagon%20%C2%B7%20AX8850-8a2bff?style=flat-square&labelColor=0a0518)](docs/models.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-00f0ff?style=flat-square&labelColor=0a0518)](LICENSE)
 
 ![Fluxibri — Solar-Aware Local AI Overview](docs/assets/blog/fluxibri-vision-hero.png)
 

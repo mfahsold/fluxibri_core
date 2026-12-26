@@ -107,23 +107,22 @@ private func onboardingHTML(url: String, status: String) -> String {
           padding: 36px 28px;
           min-height: 100vh;
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-          color: #eef9fc;
+          color: \(FxTheme.paper);
           background:
-            radial-gradient(42rem 28rem at 12% 8%, rgba(0, 229, 255, 0.24), transparent 62%),
-            radial-gradient(38rem 26rem at 88% 14%, rgba(255, 107, 157, 0.25), transparent 60%),
-            radial-gradient(36rem 24rem at 76% 86%, rgba(255, 209, 102, 0.16), transparent 62%),
-            radial-gradient(32rem 24rem at 16% 88%, rgba(192, 132, 252, 0.22), transparent 62%),
-            linear-gradient(145deg, #06131f 0%, #0e253e 45%, #241345 100%);
+            radial-gradient(42rem 28rem at 12% 8%, rgba(\(FxTheme.cyanRGB), 0.24), transparent 62%),
+            radial-gradient(38rem 26rem at 88% 14%, rgba(\(FxTheme.pinkRGB), 0.25), transparent 60%),
+            radial-gradient(36rem 24rem at 76% 86%, rgba(\(FxTheme.yellowRGB), 0.16), transparent 62%),
+            radial-gradient(32rem 24rem at 16% 88%, rgba(\(FxTheme.violetRGB), 0.22), transparent 62%),
+            linear-gradient(145deg, \(FxTheme.ink) 0%, \(FxTheme.ink2) 45%, \(FxTheme.ink2) 100%);
         }
         .card {
           max-width: 680px;
           margin: 0 auto;
           padding: 28px 30px;
           border-radius: 22px;
-          background: rgba(12, 26, 40, 0.72);
-          border: 1px solid rgba(255, 158, 196, 0.34);
-          backdrop-filter: blur(18px);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 22px 58px rgba(0,0,0,0.48), 0 0 42px rgba(0,229,255,0.14);
+          background: rgba(\(FxTheme.inkRGB), 0.72);
+          border: 1px solid rgba(\(FxTheme.pinkRGB), 0.34);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 22px 58px rgba(0,0,0,0.48), 0 0 42px rgba(\(FxTheme.cyanRGB),0.14);
           position: relative;
           overflow: hidden;
         }
@@ -131,7 +130,7 @@ private func onboardingHTML(url: String, status: String) -> String {
           content: "";
           position: absolute;
           top: 0; left: 0; right: 0; height: 4px;
-          background: linear-gradient(95deg, #ffd166, #ff9e64, #ff6b9d, #c084fc, #00e5ff, #00f5a0);
+          background: linear-gradient(95deg, \(FxTheme.yellow), \(FxTheme.orange), \(FxTheme.pink), \(FxTheme.violet), \(FxTheme.cyan), \(FxTheme.lime));
         }
         .badge {
           display: inline-flex;
@@ -144,35 +143,35 @@ private func onboardingHTML(url: String, status: String) -> String {
           letter-spacing: 0.06em;
           text-transform: uppercase;
           margin-bottom: 14px;
-          background: rgba(255, 209, 102, 0.16);
-          border: 1px solid rgba(255, 209, 102, 0.55);
-          color: #ffe072;
+          background: rgba(\(FxTheme.yellowRGB), 0.16);
+          border: 1px solid rgba(\(FxTheme.yellowRGB), 0.55);
+          color: \(FxTheme.yellow);
         }
         .badge.offline {
-          background: rgba(255, 107, 157, 0.18);
-          border-color: rgba(255, 107, 157, 0.6);
-          color: #ffb2d1;
+          background: rgba(\(FxTheme.pinkRGB), 0.18);
+          border-color: rgba(\(FxTheme.pinkRGB), 0.6);
+          color: \(FxTheme.pink);
         }
         h1 {
           margin: 0 0 10px;
           font-size: 26px;
           line-height: 1.2;
-          background: linear-gradient(95deg, #ffe072, #ff6b9d, #c084fc, #4ef0ff);
+          background: linear-gradient(95deg, \(FxTheme.yellow), \(FxTheme.pink), \(FxTheme.violet), \(FxTheme.cyan));
           -webkit-background-clip: text;
           color: transparent;
         }
-        p { margin: 0 0 16px; font-size: 14px; line-height: 1.62; color: #cce6ee; }
+        p { margin: 0 0 16px; font-size: 14px; line-height: 1.62; color: \(FxTheme.paper); }
         .meta {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
           font-size: 12px;
           padding: 9px 12px;
           border-radius: 10px;
           background: rgba(255,255,255,0.06);
-          border: 1px solid rgba(0,229,255,0.24);
-          color: #7ef6ff;
+          border: 1px solid rgba(\(FxTheme.cyanRGB),0.24);
+          color: \(FxTheme.cyan);
           margin-bottom: 20px;
         }
-        h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #00f5a0; margin: 18px 0 8px; }
+        h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: \(FxTheme.lime); margin: 18px 0 8px; }
         pre {
           margin: 0;
           padding: 13px 15px;
@@ -180,9 +179,9 @@ private func onboardingHTML(url: String, status: String) -> String {
           font-size: 12px;
           line-height: 1.55;
           overflow-x: auto;
-          background: rgba(5, 16, 26, 0.85);
-          border: 1px solid rgba(192, 132, 252, 0.34);
-          color: #eaf7ff;
+          background: rgba(\(FxTheme.inkRGB), 0.85);
+          border: 1px solid rgba(\(FxTheme.violetRGB), 0.34);
+          color: \(FxTheme.paper);
         }
       </style>
     </head>
@@ -268,16 +267,16 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
                 "  --card-foreground: 215 24% 12% !important;",
                 "  --muted-foreground: 215 16% 36% !important;",
                 "  --border: 214 20% 82% !important;",
-                "  --brand-green: #0d9668 !important;",
-                "  --brand-green-hover: #0a7a55 !important;",
-                "  --brand-green-text: #065f46 !important;",
-                "  --workspace-canvas: #f2f5f8 !important;",
-                "  --workspace-sidebar: #e9eef3 !important;",
-                "  --workspace-memo-list: #f7f9fb !important;",
-                "  --workspace-editor: #ffffff !important;",
-                "  --workspace-divider: #d3dbe4 !important;",
-                "  --workspace-memo-divider: #dde4ec !important;",
-                "  --workspace-selection: #d5e6df !important;",
+                "  --brand-green: \(FxTheme.violet) !important;",
+                "  --brand-green-hover: \(FxTheme.pink) !important;",
+                "  --brand-green-text: \(FxTheme.violet) !important;",
+                "  --workspace-canvas: color-mix(in srgb, \(FxTheme.ink) 4%, \(FxTheme.paper)) !important;",
+                "  --workspace-sidebar: color-mix(in srgb, \(FxTheme.ink) 7%, \(FxTheme.paper)) !important;",
+                "  --workspace-memo-list: color-mix(in srgb, \(FxTheme.ink) 2%, \(FxTheme.paper)) !important;",
+                "  --workspace-editor: \(FxTheme.paper) !important;",
+                "  --workspace-divider: color-mix(in srgb, \(FxTheme.ink) 14%, \(FxTheme.paper)) !important;",
+                "  --workspace-memo-divider: color-mix(in srgb, \(FxTheme.ink) 10%, \(FxTheme.paper)) !important;",
+                "  --workspace-selection: color-mix(in srgb, \(FxTheme.violet) 16%, \(FxTheme.paper)) !important;",
                 "}",
                 "html.dark {",
                 "  --background: 216 20% 8% !important;",
@@ -290,16 +289,16 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
                 "  --accent-foreground: 210 22% 96% !important;",
                 "  --border: 215 16% 26% !important;",
                 "  --input: 215 16% 26% !important;",
-                "  --brand-green: #18b981 !important;",
-                "  --brand-green-hover: #149e6e !important;",
-                "  --brand-green-text: #5eead4 !important;",
-                "  --workspace-canvas: #0f1216 !important;",
-                "  --workspace-sidebar: #141920 !important;",
-                "  --workspace-memo-list: #181e26 !important;",
-                "  --workspace-editor: #12171e !important;",
-                "  --workspace-divider: #27303b !important;",
-                "  --workspace-memo-divider: #222a34 !important;",
-                "  --workspace-selection: #1a3a31 !important;",
+                "  --brand-green: \(FxTheme.cyan) !important;",
+                "  --brand-green-hover: \(FxTheme.lime) !important;",
+                "  --brand-green-text: \(FxTheme.cyan) !important;",
+                "  --workspace-canvas: color-mix(in srgb, \(FxTheme.ink) 100%, \(FxTheme.ink)) !important;",
+                "  --workspace-sidebar: color-mix(in srgb, \(FxTheme.ink2) 70%, \(FxTheme.ink)) !important;",
+                "  --workspace-memo-list: color-mix(in srgb, \(FxTheme.ink2) 55%, \(FxTheme.ink)) !important;",
+                "  --workspace-editor: color-mix(in srgb, \(FxTheme.ink) 92%, \(FxTheme.ink)) !important;",
+                "  --workspace-divider: color-mix(in srgb, \(FxTheme.ink2) 60%, \(FxTheme.ink)) !important;",
+                "  --workspace-memo-divider: color-mix(in srgb, \(FxTheme.ink2) 45%, \(FxTheme.ink)) !important;",
+                "  --workspace-selection: color-mix(in srgb, \(FxTheme.violet) 28%, \(FxTheme.ink)) !important;",
                 "}",
                 "html, body { -webkit-font-smoothing: antialiased; }",
                 "aside[aria-label*=\\"chat\\" i], aside[aria-label*=\\"assistant\\" i], aside[aria-label*=\\"assistent\\" i] { display: none !important; }",
@@ -410,7 +409,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
         let badge = NSTextField(labelWithString: "● Ready")
         badge.font = .systemFont(ofSize: 11.5, weight: .semibold)
-        badge.textColor = NSColor(calibratedRed: 0.0, green: 0.72, blue: 0.56, alpha: 1.0)
+        badge.textColor = FxTheme.limeColor
         badge.lineBreakMode = .byTruncatingTail
         badge.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(badge)
@@ -460,7 +459,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         let resolveBtn = NSButton(title: "Kommentare", target: self, action: #selector(resolveAction))
         resolveBtn.bezelStyle = .rounded
         resolveBtn.toolTip = "Process open @fluxibri comments in the Workspace (⌘⇧R)"
-        resolveBtn.contentTintColor = NSColor(calibratedRed: 0.9, green: 0.24, blue: 0.56, alpha: 1.0)
+        resolveBtn.contentTintColor = FxTheme.pinkColor
         resolveBtn.keyEquivalent = "r"
         resolveBtn.keyEquivalentModifierMask = [.command, .shift]
         resolveBtn.translatesAutoresizingMaskIntoConstraints = false
@@ -590,11 +589,11 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         statusLabel?.stringValue = "● \(status)"
         let lower = status.lowercased()
         if lower.contains("live") || lower.contains("done") || lower.contains("erledigt") || lower.contains("ready") || lower.contains("kopiert") || lower.contains("copied") || lower.contains("docked") {
-            statusLabel?.textColor = NSColor(calibratedRed: 0.0, green: 0.72, blue: 0.54, alpha: 1.0)
+            statusLabel?.textColor = FxTheme.limeColor
         } else if lower.contains("work") || lower.contains("check") || lower.contains("läuf") {
-            statusLabel?.textColor = NSColor(calibratedRed: 0.9, green: 0.55, blue: 0.0, alpha: 1.0)
+            statusLabel?.textColor = FxTheme.orangeColor
         } else {
-            statusLabel?.textColor = NSColor(calibratedRed: 0.9, green: 0.24, blue: 0.52, alpha: 1.0)
+            statusLabel?.textColor = FxTheme.pinkColor
         }
         if reload {
             reloadAction()

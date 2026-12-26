@@ -8,7 +8,14 @@ search:
 
 <a id="power-signals"></a>
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Energy</div>
+
 # Connect a solar meter to Powergate
+
+Send solar production, household load and battery readings to Fluxibri. See how Powergate calculates surplus for local AI inference.
+
+</div>
 
 A solar meter or inverter can tell Fluxibri how much power the panels
 produce, how much the home draws and whether the battery is charging.

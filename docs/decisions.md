@@ -1,10 +1,29 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Decisions</div>
+
 # Decisions
+
+Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice.
+
+</div>
+
+## 2026-12-26 — One design-token source for site and native app
+
+- **Shape.** `design/tokens.json` is the only place for the Neon Pop-Melt
+  palette, gradients, motion timings and radii. `scripts/gen_theme.py`
+  generates `docs/assets/stylesheets/fluxibri-tokens.css` (GitHub Pages) and
+  `app/src/theme.rs` (macOS app); `make theme-check` fails on stale output.
+- **Why.** The site and the app drifted apart with literal colours in both.
+  Generated constants keep them identical without a runtime dependency.
+- **Boundary.** Presentation only: no contract, port or authority changes.
+  Effects stay cheap (no backdrop blur, no endless animation on the site;
+  the app animates only the active card and honours Reduce Motion).
 
 ## 2026-12-25 — EdgeEver workspace hides its own chat sidebar
 

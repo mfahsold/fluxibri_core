@@ -49,7 +49,11 @@ theme:
         name: Switch to light mode
 
 extra_css:
+  - assets/stylesheets/fluxibri-tokens.css
   - assets/stylesheets/fluxibri.css
+
+extra_javascript:
+  - assets/javascripts/fluxibri-fx.js
 
 nav:
   - Overview:

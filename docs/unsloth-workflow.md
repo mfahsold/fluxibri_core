@@ -4,7 +4,14 @@ description: The Fluxibri text-worker fleet path from opt-in household data expo
 updated: 2026-12-24
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Training</div>
+
 # Unsloth Core MLX, GGUF training and artifact promotion
+
+The Fluxibri text-worker fleet path from opt-in household data export through LoRA/QLoRA training, MLX/GGUF artifacts and hash-verified node promotion with rollback.
+
+</div>
 
 This page collects the text-worker fleet workflow in one place: the unified Mac
 worker on Unsloth Core MLX, opt-in household fine-tuning data, MLX/GGUF

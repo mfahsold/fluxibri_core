@@ -4,7 +4,14 @@ description: Print-ready pixel-art pipeline for PxlTshirt: Stage-1 background ke
 updated: 2026-12-25
 ---
 
+<div class="fx-page-hero" markdown>
+<div class="fx-eyebrow">Integration</div>
+
 # PxlTshirt print workflow and integration feedback
+
+Print-ready pixel-art pipeline for PxlTshirt: Stage-1 background keying, built-in server-side matting, decoupled target_native_grid, gradient-scoped dithering, and DTF checks.
+
+</div>
 
 This page is the implementation brief and contract reference for the PxlTshirt
 team. It describes the stable two-stage Fluxibri workflow (`image:flux2-klein-4b`
