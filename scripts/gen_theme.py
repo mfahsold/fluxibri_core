@@ -32,7 +32,11 @@ def render(tokens):
         lines.append(f"  --fx-{name}: {value};")
         lines.append(f"  --fx-{name}-rgb: {r} {g} {b};")
     for name, grad in tokens["gradients"].items():
-        stops = ", ".join(f"var(--fx-{s})" for s in grad["stops"])
+        alpha = grad.get("alpha")
+        if alpha is None:
+            stops = ", ".join(f"var(--fx-{s})" for s in grad["stops"])
+        else:
+            stops = ", ".join(f"rgb(var(--fx-{s}-rgb) / {alpha})" for s in grad["stops"])
         lines.append(f"  --fx-{name}: linear-gradient({grad['angle']}deg, {stops});")
     motion = tokens["motion"]
     lines.append(f"  --fx-fast: {motion['fast_ms']}ms;")

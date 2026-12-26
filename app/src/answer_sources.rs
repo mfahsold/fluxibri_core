@@ -1,6 +1,9 @@
 //! Native, click-to-open evidence and media accompanying a model answer.
 
-use crate::views::{Canvas, GAP, description, label, rect, string, symbol, thumbnail_data};
+use crate::views::{
+    Canvas, GAP, NeonStyle, NeonSurface, attach_hover_tracking, description, glide_alpha, label,
+    rect, string, symbol, thumbnail_data,
+};
 use objc2::rc::Retained;
 use objc2::{
     AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel,
@@ -20,9 +23,21 @@ const MEDIA_WIDTH: f64 = 32.0;
 const MEDIA_HEIGHT: f64 = 23.0;
 const MEDIA_GAP: f64 = 4.0;
 
+struct SourceRowViews {
+    row_card: Retained<NeonSurface>,
+    thumb: Option<(Retained<NeonSurface>, Retained<NSImageView>)>,
+    source_link: Retained<SourceButton>,
+    media_buttons: Vec<Retained<SourceButton>>,
+    detail: Retained<NSTextField>,
+    context: Option<Retained<NSTextField>>,
+}
+
 pub struct SourcePanel {
     pub view: Retained<Canvas>,
     pub height: f64,
+    separator: Retained<crate::system_overview::RainbowBar>,
+    heading: Retained<NSTextField>,
+    rows: Vec<SourceRowViews>,
 }
 
 define_class!(
@@ -35,6 +50,16 @@ define_class!(
         #[unsafe(method(openSource:))]
         fn open_source(&self, _: &NSButton) {
             NSWorkspace::sharedWorkspace().openURL(self.ivars());
+        }
+
+        #[unsafe(method(mouseEntered:))]
+        fn mouse_entered(&self, _: &objc2::runtime::AnyObject) {
+            glide_alpha(self, 1.0);
+        }
+
+        #[unsafe(method(mouseExited:))]
+        fn mouse_exited(&self, _: &objc2::runtime::AnyObject) {
+            glide_alpha(self, 0.90);
         }
     }
 );
@@ -59,14 +84,17 @@ impl SourceButton {
             button.setBezelStyle(NSBezelStyle::Push);
             button.setControlSize(NSControlSize::Small);
             symbol(&button, icon);
+            button.setContentTintColor(Some(&crate::views::link_color()));
         } else {
             button.setBordered(false);
-            button.setContentTintColor(Some(&NSColor::linkColor()));
+            button.setContentTintColor(Some(&crate::views::link_color()));
             button.setAlignment(NSTextAlignment::Left);
             button.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
             let font = NSFont::systemFontOfSize_weight(12.0, unsafe { NSFontWeightSemibold });
             button.setFont(Some(&font));
         }
+        button.setAlphaValue(0.90);
+        attach_hover_tracking(&button);
         let destination = button.ivars().absoluteString().unwrap_or_default();
         button.setToolTip(Some(&string(&format!("{title}\n{destination}"))));
         button
@@ -272,16 +300,14 @@ impl SourcePanel {
         let mut sources = sources(value).peekable();
         sources.peek()?;
         let view = Canvas::new(rect(0.0, 0.0, width, 0.0), mtm);
-        let separator = NSBox::new(mtm);
-        separator.setBoxType(NSBoxType::Separator);
-        separator.setFrame(rect(0.0, 0.0, width, 1.0));
+        let separator =
+            crate::system_overview::RainbowBar::new(rect(0.0, 0.0, width, 2.0), mtm);
         view.addSubview(&separator);
         let heading = label("Sources", 11.0, true, mtm);
-        heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
-        heading.setFrame(rect(0.0, 6.0, width, DETAIL_HEIGHT));
+        heading.setTextColor(Some(&crate::views::link_color()));
         view.addSubview(&heading);
-        let mut y = 24.0;
-        for (number, source, url) in sources {
+        let mut rows = Vec::new();
+        for (slot, (number, source, url)) in sources.enumerate() {
             let host = url.host()?.to_string();
             let title = title(source, &host);
             let image = source["image_url"].as_str().and_then(browser_url);
@@ -289,44 +315,31 @@ impl SourcePanel {
             let preview = image
                 .as_ref()
                 .and_then(|_| preview_data(&source["image_data"]));
-            let media = [image.is_some(), video.is_some()]
-                .into_iter()
-                .filter(|present| *present)
-                .count();
-            let actions_width =
-                media as f64 * MEDIA_WIDTH + media.saturating_sub(1) as f64 * MEDIA_GAP;
-            let rail = if preview.is_some() {
-                PREVIEW_WIDTH
-            } else {
-                actions_width
-            };
-            let text_width = if rail > 0.0 {
-                width - rail - GAP
-            } else {
-                width
-            };
-            let row_height = if preview.is_some() {
-                PREVIEW_HEIGHT + MEDIA_GAP + MEDIA_HEIGHT
-            } else {
-                TITLE_HEIGHT + DETAIL_HEIGHT
-            };
-            if let Some(preview) = &preview {
-                let thumb = NSImageView::new(mtm);
-                thumb.setImage(Some(preview));
-                thumb.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
-                thumb.setFrame(rect(width - rail, y, PREVIEW_WIDTH, PREVIEW_HEIGHT));
-                description(&thumb, &format!("Photo from {title}"));
-                view.addSubview(&thumb);
-            }
+            const CARD_STYLES: [NeonStyle; 3] = [
+                NeonStyle::UserBubble,
+                NeonStyle::AssistantBubble,
+                NeonStyle::Solar,
+            ];
+            let style = CARD_STYLES[slot % CARD_STYLES.len()];
+            let row_card = NeonSurface::new(style, 10.0, mtm);
+            row_card.enable_hover();
+            view.addSubview(&row_card);
+
+            let thumb = preview.as_ref().map(|preview| {
+                let thumb_well = NeonSurface::new(NeonStyle::Chrome, 6.0, mtm);
+                view.addSubview(&thumb_well);
+                let thumb_view = NSImageView::new(mtm);
+                thumb_view.setImage(Some(preview));
+                thumb_view.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+                description(&thumb_view, &format!("Photo from {title}"));
+                view.addSubview(&thumb_view);
+                (thumb_well, thumb_view)
+            });
+
             let source_link = SourceButton::new(url, &format!("[{number}] {title}"), None, mtm);
-            source_link.setFrame(rect(0.0, y, text_width, TITLE_HEIGHT));
             view.addSubview(&source_link);
-            let action_y = if preview.is_some() {
-                y + PREVIEW_HEIGHT + MEDIA_GAP
-            } else {
-                y + (row_height - MEDIA_HEIGHT) / 2.0
-            };
-            let mut action_x = width - actions_width;
+
+            let mut media_buttons = Vec::new();
             for (url, name, icon) in [
                 (image, "Photo", "photo"),
                 (video, "Video", "play.rectangle"),
@@ -334,9 +347,8 @@ impl SourcePanel {
                 if let Some(url) = url {
                     let button =
                         SourceButton::new(url, &format!("{name} · {title}"), Some(icon), mtm);
-                    button.setFrame(rect(action_x, action_y, MEDIA_WIDTH, MEDIA_HEIGHT));
                     view.addSubview(&button);
-                    action_x += MEDIA_WIDTH + MEDIA_GAP;
+                    media_buttons.push(button);
                 }
             }
             let excerpt = display_text(source["excerpt"].as_str().unwrap_or_default(), 180);
@@ -348,25 +360,106 @@ impl SourcePanel {
             let detail = label(&line, 11.0, false, mtm);
             detail.setTextColor(Some(&NSColor::secondaryLabelColor()));
             detail.setToolTip(Some(&string(&line)));
-            detail.setFrame(rect(0.0, y + TITLE_HEIGHT, text_width, DETAIL_HEIGHT));
             view.addSubview(&detail);
-            if preview.is_some() && !excerpt.is_empty() {
-                let context = label(&excerpt, 11.0, false, mtm);
-                context.setTextColor(Some(&NSColor::secondaryLabelColor()));
-                context.setToolTip(Some(&string(&excerpt)));
+            let context = if preview.is_some() && !excerpt.is_empty() {
+                let ctx = label(&excerpt, 11.0, false, mtm);
+                ctx.setTextColor(Some(&NSColor::secondaryLabelColor()));
+                ctx.setToolTip(Some(&string(&excerpt)));
+                view.addSubview(&ctx);
+                Some(ctx)
+            } else {
+                None
+            };
+            rows.push(SourceRowViews {
+                row_card,
+                thumb,
+                source_link,
+                media_buttons,
+                detail,
+                context,
+            });
+        }
+        let mut panel = Self {
+            view,
+            height: 0.0,
+            separator,
+            heading,
+            rows,
+        };
+        panel.relayout(width);
+        Some(panel)
+    }
+
+    pub(crate) fn relayout(&mut self, width: f64) {
+        let width = width.max(120.0);
+        self.separator.setFrame(rect(0.0, 0.0, width, 2.0));
+        self.heading.setFrame(rect(0.0, 7.0, width, DETAIL_HEIGHT));
+        let mut y = 26.0;
+        let card_pad = 6.0;
+        let inner_width = (width - 2.0 * card_pad).max(0.0);
+        for row in &self.rows {
+            let media = row.media_buttons.len();
+            let actions_width =
+                media as f64 * MEDIA_WIDTH + media.saturating_sub(1) as f64 * MEDIA_GAP;
+            let has_preview = row.thumb.is_some();
+            let rail = if has_preview {
+                PREVIEW_WIDTH
+            } else {
+                actions_width
+            };
+            let text_width = if rail > 0.0 {
+                (inner_width - rail - GAP).max(0.0)
+            } else {
+                inner_width
+            };
+            let row_height = if has_preview {
+                PREVIEW_HEIGHT + MEDIA_GAP + MEDIA_HEIGHT
+            } else {
+                TITLE_HEIGHT + DETAIL_HEIGHT
+            };
+            let card_height = row_height + 2.0 * card_pad;
+            row.row_card.setFrame(rect(0.0, y, width, card_height));
+
+            let content_y = y + card_pad;
+            let right_edge = width - card_pad;
+            if let Some((thumb_well, thumb_view)) = &row.thumb {
+                let thumb_frame =
+                    rect(right_edge - rail, content_y, PREVIEW_WIDTH, PREVIEW_HEIGHT);
+                thumb_well.setFrame(thumb_frame);
+                thumb_view.setFrame(rect(
+                    thumb_frame.origin.x + 1.5,
+                    thumb_frame.origin.y + 1.5,
+                    (PREVIEW_WIDTH - 3.0).max(0.0),
+                    (PREVIEW_HEIGHT - 3.0).max(0.0),
+                ));
+            }
+            row.source_link
+                .setFrame(rect(card_pad, content_y, text_width, TITLE_HEIGHT));
+            let action_y = if has_preview {
+                content_y + PREVIEW_HEIGHT + MEDIA_GAP
+            } else {
+                content_y + (row_height - MEDIA_HEIGHT) / 2.0
+            };
+            let mut action_x = right_edge - actions_width;
+            for button in &row.media_buttons {
+                button.setFrame(rect(action_x, action_y, MEDIA_WIDTH, MEDIA_HEIGHT));
+                action_x += MEDIA_WIDTH + MEDIA_GAP;
+            }
+            row.detail
+                .setFrame(rect(card_pad, content_y + TITLE_HEIGHT, text_width, DETAIL_HEIGHT));
+            if let Some(context) = &row.context {
                 context.setFrame(rect(
-                    0.0,
-                    y + TITLE_HEIGHT + DETAIL_HEIGHT,
+                    card_pad,
+                    content_y + TITLE_HEIGHT + DETAIL_HEIGHT,
                     text_width,
                     DETAIL_HEIGHT,
                 ));
-                view.addSubview(&context);
             }
-            y += row_height + GAP;
+            y += card_height + GAP;
         }
-        let height = y - GAP;
-        view.setFrameSize(objc2_foundation::NSSize::new(width, height));
-        Some(Self { view, height })
+        self.height = (y - GAP).max(0.0);
+        self.view
+            .setFrameSize(objc2_foundation::NSSize::new(width, self.height));
     }
 }
 

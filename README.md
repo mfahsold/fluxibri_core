@@ -1,16 +1,15 @@
-<p align="left">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/fluxibri-wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/brand/fluxibri-wordmark-light.svg">
-    <img alt="Fluxibri — Solar-Powered Local AI" src="docs/assets/brand/fluxibri-wordmark-light.svg" width="540">
-  </picture>
-</p>
+[![Fluxibri — Local AI at the rhythm of your sun · fast, private, yours](docs/assets/brand/fluxibri-banner.svg)](https://mfahsold.github.io/fluxibri_core/)
 
-![Fluxibri](docs/assets/brand/fluxibri-banner.svg)
+[![Rust Powergate](https://img.shields.io/badge/Powergate-Rust%20%2B%20Python%20parity-ff2bd6?style=flat-square&labelColor=0a0518)](rust-gate/)
+[![Live Swarm](https://img.shields.io/badge/Swarm%20c%3D6-19%2F24%20%C2%B7%209.46%20s%20%C2%B7%200%20err-ff6a00?style=flat-square&labelColor=0a0518)](docs/benchmarks.md)
+[![17 Tools](https://img.shields.io/badge/Tools-17%20harmonized%20%C2%B7%204%20skills-fff200?style=flat-square&labelColor=0a0518)](fluxibri/tools.json)
+[![Lean 4 Proofs](https://img.shields.io/badge/Lean%204-7%20verified%20suites-c6ff00?style=flat-square&labelColor=0a0518)](verification/)
+[![Native Silicon](https://img.shields.io/badge/Silicon-ROCm%20%C2%B7%20MLX%20%C2%B7%20CUDA%20%C2%B7%20Hexagon%20%C2%B7%20AX8850-00f0ff?style=flat-square&labelColor=0a0518)](docs/models.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8a2bff?style=flat-square&labelColor=0a0518)](LICENSE)
 
 # Fluxibri — Private Local AI That Follows Your Roof's Sun
 
-Fluxibri turns the computers in your home into one private, solar-aware AI assistant, creative studio, and research swarm. Compute scales automatically with live photovoltaic generation and battery reserve — **zero cloud fallback, zero API subscriptions, and zero private data leaving your hardware**.
+**Local AI at the rhythm of your sun — fast, private, and completely yours.** Fluxibri pools the computers you already own into one personal AI assistant, voice companion, creative studio, and research swarm that scales effortlessly with live rooftop solar generation and battery reserve — keeping every file, conversation, and creative tool strictly on your own hardware.
 
 [Website & Docs](https://mfahsold.github.io/fluxibri_core/) ·
 [Story & Essay](docs/blog/solar-aware-local-ai.md) ·
@@ -19,13 +18,6 @@ Fluxibri turns the computers in your home into one private, solar-aware AI assis
 [Architecture](#architecture-and-fleet) ·
 [Benchmarks](#5-measured-production-benchmarks) ·
 [Install](docs/install.md#workstation-macos-apple-silicon)
-
-[![Rust Powergate](https://img.shields.io/badge/Powergate-Rust%20%2B%20Python%20parity-00f0ff?style=flat-square&labelColor=0a0518)](rust-gate/)
-[![Live Swarm](https://img.shields.io/badge/Swarm%20c%3D6-19%2F24%20%C2%B7%209.46%20s%20%C2%B7%200%20err-ff2bd6?style=flat-square&labelColor=0a0518)](docs/benchmarks.md)
-[![17 Tools](https://img.shields.io/badge/Tools-17%20harmonized%20%C2%B7%204%20skills-00f0ff?style=flat-square&labelColor=0a0518)](fluxibri/tools.json)
-[![Lean 4 Proofs](https://img.shields.io/badge/Lean%204-7%20verified%20suites-fff200?style=flat-square&labelColor=0a0518)](verification/)
-[![Native Silicon](https://img.shields.io/badge/Silicon-ROCm%20%C2%B7%20MLX%20%C2%B7%20CUDA%20%C2%B7%20Hexagon%20%C2%B7%20AX8850-8a2bff?style=flat-square&labelColor=0a0518)](docs/models.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-00f0ff?style=flat-square&labelColor=0a0518)](LICENSE)
 
 ![Fluxibri — Solar-Aware Local AI Overview](docs/assets/blog/fluxibri-vision-hero.png)
 
@@ -103,18 +95,20 @@ Fluxibri exposes **17 harmonized tools** ([`fluxibri/tools.json`](fluxibri/tools
 
 ### 2. Heterogeneous Native Silicon Fleet
 
-| Node | Silicon & Runtime | Production Role |
+Fluxibri abstracts model onboarding behind Powergate's routing contract — bring or swap any local MLX, GGUF, CUDA, ROCm, or NPU model via capability aliases (`fleet`, `small`, `large`, `swarm`, `vision:*`, `image:*`) without changing clients. See [docs/models.md](docs/models.md) and [docs/benchmarks.md](docs/benchmarks.md) for measured reference packs.
+
+| Node | Silicon & Pluggable Runtime | Capability Role |
 |---|---|---|
-| **GPU Server (`fluxibri-server`)** | ROCm 7.2.4 `llama.cpp` (`gfx1100`) | Ryzen 7 7800X3D + RX 7900 XT (20 GiB VRAM), `qwen3.5-9b-unimerge` Q8_0 (`:8088`, two 16K `q8_0` KV slots, ~6 W idle; `gemma-4-12B` rollback) |
-| **Apple Silicon Mac** | Unsloth Core MLX, Metal `llama.cpp`, MFLUX, XPixel, Docker Sand3D | Unified `Gemma 4 12B` text + vision (`:8090`), `SmolSwarm-9B` (`:8095`), images (`:8094`), pixel-art (`:8096`), isolated Blender 3D (`:8097`), `fluxibri-sessiond`, Powergate `:8091` |
-| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` | Low-watt text, voice brain & tools (`qwen3.5-2b-unimerge` Q8_0, `:8080`, two 8K `q8_0` KV slots, 20 W budget; `qwen3.5-4b` rollback) |
-| **ThinkPad T14s (Snapdragon X Elite)** | Qualcomm Hexagon HTP v73 NPU + Oryon CPU | 15 W NPU text (`qwen3.5-4b` `:8087`, `qwen3.5-9b` `:8098`), `Qwen4-35B-A3B` MoE (`:8089`) & Dust 9B (`:8096`) with idle handoff |
+| **GPU Server** | ROCm `llama.cpp` (GGUF) | High-throughput burst text & swarm lane (`:8088`, dual 16K KV slots, ~6 W idle, pluggable primary + rollback pack) |
+| **Apple Silicon Mac** | MLX, Metal `llama.cpp`, MFLUX, XPixel, Docker Sand3D | Pluggable multimodal text + vision (`:8090`), secondary swarm text (`:8095`), images (`:8094`), pixel-art (`:8096`), isolated Blender 3D (`:8097`), `fluxibri-sessiond`, Powergate `:8091` |
+| **NVIDIA Jetson Orin Nano** | CUDA `llama.cpp` (GGUF) | Compact 20 W interactive text, voice brain & tool lane (`:8080`, dual 8K KV slots, pluggable primary + rollback pack) |
+| **ThinkPad T14s (Snapdragon X Elite)** | Qualcomm Hexagon HTP NPU + Oryon CPU | Quiet 15 W multi-HTP NPU text (`:8087`, `:8098`) & CPU MoE / auxiliary text (`:8089`, `:8096`) with idle handoff |
 | **Raspberry Pi 5 (Edge I/O)** | Rust `fluxibri-ax-vision` + AX8850 NPU & CPU audio | 5 W single-turn vision (`:8082`), Vosk German ASR (`:8086`), adaptive sanoTTS / Phonon TTS (`:8186` / `:8185`) |
-| **Raspberry Pi 5 (Worker)** | Tarkh v2.4.1 ARM64 | Dedicated 16 GiB speculative MoE node (`Qwen4-35B-A3B` + DFlash2, `:8191`, ~27 W burst) |
+| **Raspberry Pi 5 (Worker)** | Tarkh ARM64 | Dedicated 16 GiB speculative ARM64 MoE burst worker (`:8191`, ~27 W burst, pluggable local pack) |
 
 ### 3. Solar-Burst Swarm, Central Telemetry & Skill Evaluation
 
-- **3-Stage Solar-Burst Swarm (`harness/burst_swarm.py`):** Activates automatically on `surplus_w >= 500 W` with `>= 2` healthy text workers `> 4B`, `floor="large"`, and public `web_search` allowed (never on private context or writes). Uses parallel `SourceCollector` searches and `host_group`-aware ordering (`rocm` draft → cross-family `text:gemma-4-12B` verifier → `rocm` synth), with optional fail-safe EdgeEver export.
+- **3-Stage Solar-Burst Swarm (`harness/burst_swarm.py`):** Activates automatically on `surplus_w >= 500 W` with `>= 2` healthy large-tier text workers, `floor="large"`, and public `web_search` allowed (never on private context or writes). Uses parallel `SourceCollector` searches and `host_group`-aware ordering (fast burst draft → cross-family verifier on a distinct model family/host → synthesis), with optional fail-safe EdgeEver export.
 - **Prompt-Free Central Telemetry (`scripts/stats.py`):** Merges **4 local redacted logs** — Gate log, Voice log, Ask `ask.done` log (`~/.fluxibri/state/ask-events.jsonl`, opt-out `FLUXIBRI_ASK_LOG=0`), and EdgeEver log (`~/.fluxibri/state/edgeever-events.jsonl`, mode `0600`, zero passwords/tokens/note content) — tracking served channels, latencies, swarm-burst stages, unverified-URL flags, EdgeEver `export` / `resolve` / `search` / `read` / `health` counts, and Gate mode (`normal` vs. `test`).
 - **Upgraded Skill Eval (`harness/skill_eval.py`):** Offline reference/NOP contracts and gated model trials with `find_unverified_urls()` hallucination rejection, `find_unbacked_work_claims()` rejection of note/EdgeEver/export claims without successful tool calls, best-effort `estimated_energy_wh` from live `draw_w` (strictly separate from metered `energy_wh: null`), `with_skill` vs. `without_skill` pass-rate deltas, and `--out` / `--pretty` report export.
 - **Pareto Model Hygiene (`fluxibri/model_selector.py`):** Ranks candidates across quality (Empirical Bayes + Wilson 95 % LCB), latency, and `Wh/req` with `--emit-pools`.

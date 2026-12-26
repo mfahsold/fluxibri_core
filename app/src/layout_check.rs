@@ -96,6 +96,7 @@ fn snapshot(
     backdrop.setContentView(None);
     if let Some(owner) = owner {
         owner.setContentView(Some(view));
+        view.setFrame(bounds);
     }
     let png = unsafe {
         bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
@@ -137,6 +138,56 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     let dossier_view = dossier.window.contentView().ok_or("Dossiers & Swarm has no content view.")?;
     snapshot(&dossier_view, output, "dossier.png", false, mtm)?;
     snapshot(&dossier_view, output, "dossier-dark.png", true, mtm)?;
+    let mut system = crate::system_overview::Window::new(&app.window, delegate.as_ref(), mtm);
+    system.finish(Ok(json!({
+        "version": 1,
+        "health": "ok",
+        "energy": {
+            "available": true,
+            "development": false,
+            "simulated": false,
+            "pv_w": 1840.0,
+            "load_w": 420.0,
+            "surplus_w": 1420.0,
+            "battery_soc": 78.0,
+            "allowed": { "text": true, "voice": true, "vision": true },
+            "voice_busy": false,
+            "used_wh": 24.5,
+            "budget_wh": 200.0
+        },
+        "cluster": {
+            "ok": true,
+            "devices": [
+                {
+                    "name": "local-gpu",
+                    "capability": "text",
+                    "state": "ready",
+                    "models": ["default"],
+                    "inflight": 0,
+                    "max_inflight": 2,
+                    "draw_w": 12.0
+                },
+                {
+                    "name": "image",
+                    "capability": "image",
+                    "state": "standby",
+                    "models": ["default"],
+                    "inflight": 0
+                }
+            ],
+            "totals": { "devices": 2, "ready": 1, "standby": 1, "online": 1, "offline": 0 },
+            "swarm": { "nodes": 4, "online_nodes": 3 }
+        },
+        "activity": {
+            "queue": { "pending": 1, "finished": 8 },
+            "active_conversations": 1
+        },
+        "notes": ["on_demand_devices"]
+    })));
+    system.check_layout()?;
+    let system_view = system.window.contentView().ok_or("System Overview has no content view.")?;
+    snapshot(&system_view, output, "system-overview.png", false, mtm)?;
+    snapshot(&system_view, output, "system-overview-dark.png", true, mtm)?;
     app.mic_picker.removeAllItems();
     app.mic_picker
         .addItemWithTitle(&string("Default microphone"));
@@ -374,6 +425,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     clip.scrollToPoint(objc2_foundation::NSPoint::new(0.0, 0.0));
     snapshot(&app.root, output, "compact.png", false, mtm)?;
     let mut app = App::new(&delegate, mtm, 320.0);
+    app.set_size(crate::MIN_WIDTH, crate::MIN_HEIGHT);
     app.clarification = Some("Which place?".into());
     app.live
         .append("Fluxibri", "Which place?", false, None, mtm);
@@ -381,6 +433,12 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     app.layout();
     if app.live.scroll.frame().size.height < 60.0 {
         return Err("The conversation must remain readable at the minimum workspace height.".into());
+    }
+    if !app.notice.scroll.hasVerticalScroller()
+        || app.notice.scroll.frame().max().y > crate::MIN_HEIGHT - crate::INSET + 0.5
+        || app.notice.scroll.frame().origin.y < app.input.frame().max().y
+    {
+        return Err("Long notice at 456x320 must clamp cleanly inside bounds and scroll.".into());
     }
     snapshot(&app.root, output, "minimum.png", false, mtm)?;
 
@@ -549,6 +607,11 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         return Err("Copy must preserve the safe URLs behind the answer's citations.".into());
     }
     snapshot(&app.root, output, "answer-sources.png", false, mtm)?;
+    app.set_size(crate::MIN_WIDTH, 440.0);
+    app.live.check_sources(1, 4)?;
+    app.live.check_map()?;
+    snapshot(&app.root, output, "answer-sources-min.png", false, mtm)?;
+    app.set_size(crate::WIDTH, 320.0);
     app.live
         .append("You", "A different question.", true, None, mtm);
     app.live.check_last_actions("A different question.")?;
@@ -699,15 +762,35 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     {
         return Err("Completing an Ask turn must hide the activity card, clear the draft, and stamp provenance.".into());
     }
-    telemetry.set_size(680.0, 640.0);
+    telemetry.set_size(680.0, 540.0);
     if (telemetry.live.scroll.frame().size.width - (680.0 - 2.0 * crate::INSET)).abs() > 0.5 {
         return Err("Resizing the workspace window must reflow the conversation timeline width.".into());
     }
+    snapshot(&telemetry.root, output, "ask-mid.png", false, mtm)?;
     snapshot(&telemetry.root, output, "ask-wide.png", false, mtm)?;
     telemetry.set_size(456.0, 360.0);
     if (telemetry.live.scroll.frame().size.width - (456.0 - 2.0 * crate::INSET)).abs() > 0.5 {
         return Err("Shrinking the workspace window to minimum width must reflow cleanly.".into());
     }
+    snapshot(&telemetry.root, output, "ask-min-dark.png", true, mtm)?;
+    telemetry.set_size(1440.0, 900.0);
+    let (expected_left, expected_w) = crate::views::column_frame(1440.0);
+    let full_scroll = telemetry.live.scroll.frame();
+    if (expected_w - crate::views::MAX_CONTENT_WIDTH).abs() > 0.5
+        || (full_scroll.size.width - expected_w).abs() > 0.5
+        || (full_scroll.origin.x - expected_left).abs() > 1.0
+    {
+        return Err("Full-screen workspace must cap the content column at MAX_CONTENT_WIDTH and center it.".into());
+    }
+    let last_bubble = telemetry
+        .live
+        .last_card_frame()
+        .ok_or("Full-screen timeline lost its assistant bubble.")?;
+    if last_bubble.size.width > crate::views::inline_width_for(expected_w) * 0.93 + 1.0 {
+        return Err("Assistant bubble must respect its responsive maximum width cap on wide screens.".into());
+    }
+    snapshot(&telemetry.root, output, "ask-full.png", false, mtm)?;
+    snapshot(&telemetry.root, output, "ask-full-dark.png", true, mtm)?;
 
     let map = crate::map::check_layout(mtm)?;
     snapshot(&map, output, "map-native.png", false, mtm)?;
@@ -754,6 +837,20 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }
     app.live.fit_inline(true);
     snapshot(&app.root, output, "photo.png", true, mtm)?;
+    app.set_size(crate::MIN_WIDTH, 480.0);
+    app.live.fit_inline(true);
+    let booth_frame = booth_view.frame();
+    if booth_frame.size.width > app.live.scroll.frame().size.width + 0.5 {
+        return Err("Inline Photo Booth must reflow inside the 456 pt minimum workspace width.".into());
+    }
+    for control in booth_view.subviews().iter().filter(|view| !view.isHidden()) {
+        let frame = control.frame();
+        if frame.min().x < -0.5 || frame.max().x > booth_frame.size.width + 0.5 {
+            return Err("A Photo Booth control overflowed at 456 pt minimum workspace width.".into());
+        }
+    }
+    snapshot(&app.root, output, "photo-min.png", true, mtm)?;
+    app.set_size(crate::WIDTH, 408.0);
     app.close_booth();
     if app.live.is_empty() || app.input.isHidden() || booth_view.isDescendantOf(&app.live.scroll) {
         return Err("Closing Photo Booth must restore the same Ask conversation.".into());

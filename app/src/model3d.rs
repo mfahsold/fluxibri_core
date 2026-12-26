@@ -2,8 +2,8 @@
 
 use crate::session::{self, Result};
 use crate::views::{
-    CONTROL_HEIGHT, GAP, INSET, Notice, button, description, label, rect, string, symbol,
-    trailing_button, workspace_window,
+    CONTROL_HEIGHT, Canvas, GAP, INSET, NeonStyle, NeonSurface, Notice, button, description, label,
+    rect, string, symbol, trailing_button, workspace_window,
 };
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -360,6 +360,7 @@ pub fn validate_reference(path: &Path) -> Result<()> {
 }
 
 pub struct Card {
+    pub(crate) surface: Retained<NeonSurface>,
     pub title: Retained<NSTextField>,
     pub details: Notice,
     pub(crate) actions: [Retained<NSButton>; 5],
@@ -368,6 +369,11 @@ pub struct Card {
 
 impl Card {
     pub fn new(root: &NSView, target: &AnyObject, mtm: MainThreadMarker) -> Self {
+        let surface = NeonSurface::new(NeonStyle::AssistantBubble, 12.0, mtm);
+        surface.enable_hover();
+        surface.setHidden(true);
+        root.addSubview(&surface);
+
         let title = label("", 12.0, true, mtm);
         title.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
         root.addSubview(&title);
@@ -392,11 +398,15 @@ impl Card {
                 _ => "",
             };
             let control = button(title, Some(icon), tag, target, mtm);
+            if matches!(tag, EXPORT_MODEL | EXPORT_SOURCE | SHARE) {
+                control.setContentTintColor(Some(&crate::views::link_color()));
+            }
             describe_button(&control, name);
             root.addSubview(&control);
             control
         });
         Self {
+            surface,
             title,
             details,
             actions,
@@ -413,11 +423,39 @@ impl Card {
         detail_room: f64,
         stale: bool,
     ) -> f64 {
+        self.place_at(job, INSET, y, enabled, width, detail_room, stale)
+    }
+
+    pub fn place_at(
+        &mut self,
+        job: Option<&Job>,
+        x: f64,
+        y: f64,
+        enabled: bool,
+        width: f64,
+        detail_room: f64,
+        stale: bool,
+    ) -> f64 {
+        self.surface.setHidden(job.is_none());
         self.title.setHidden(job.is_none());
         for action in &self.actions {
             action.setHidden(true);
         }
         if let Some(job) = job {
+            let style = match job.stage {
+                Stage::Finished => NeonStyle::Solar,
+                Stage::Generating | Stage::Rendering | Stage::SourceReady => NeonStyle::Rainbow,
+                Stage::Queued | Stage::WaitingPower | Stage::WaitingWorker => NeonStyle::Waiting,
+                Stage::Failed | Stage::Cancelled => NeonStyle::Refusal,
+            };
+            self.surface.set_style(style);
+
+            let pad_x = 8.0;
+            let pad_y = 4.0;
+            let inner_x = x + pad_x;
+            let inner_width = (width - 2.0 * pad_x).max(0.0);
+            let content_y = y + pad_y;
+
             let [preview, model, source, share, stop] = &self.actions;
             let running = job.can_cancel() && !job.can_retry();
             let retry = job.can_retry();
@@ -450,7 +488,13 @@ impl Card {
                     "Share with local MCP clients"
                 },
             );
-            let mut right = width + INSET;
+            crate::system_overview::apply_primary_neon_button(
+                preview,
+                "Preview",
+                crate::theme::CYAN,
+                enabled && job.has(Artifact::Preview),
+            );
+            let mut right = inner_x + inner_width;
             for (control, visible) in [
                 (stop, running || retry),
                 (share, true),
@@ -461,7 +505,7 @@ impl Card {
                 if visible {
                     control.setHidden(false);
                     control.setEnabled(enabled);
-                    right = trailing_button(control, right, y) - GAP;
+                    right = trailing_button(control, right, content_y) - GAP;
                 }
             }
             self.title.setStringValue(&string(job.title()));
@@ -474,11 +518,15 @@ impl Card {
             self.title.setToolTip(Some(&string(&summary)));
             description(&self.title, &summary);
             let title_width = self.title.fittingSize().width;
-            let stacked = title_width > right - INSET;
+            let stacked = title_width > right - inner_x;
             self.title.setFrame(rect(
-                INSET,
-                y + 6.0,
-                if stacked { width } else { right - INSET },
+                inner_x,
+                content_y + 6.0,
+                if stacked {
+                    inner_width
+                } else {
+                    (right - inner_x).max(0.0)
+                },
                 18.0,
             ));
             let reset = !self
@@ -489,23 +537,30 @@ impl Card {
                 self.shown = Some((job.id.clone(), job.stage));
             }
             let extra = if stacked { CONTROL_HEIGHT } else { 0.0 };
+            self.details.set_limited(
+                &detail,
+                inner_width,
+                (detail_room - extra - 2.0 * pad_y).max(20.0).min(48.0),
+                reset,
+            );
             self.details
-                .set_limited(&detail, width, (detail_room - extra).min(48.0), reset);
-            self.details.place(INSET, y + CONTROL_HEIGHT, width);
+                .place(inner_x, content_y + CONTROL_HEIGHT, inner_width);
             if stacked {
                 for action in &self.actions {
                     if !action.isHidden() {
                         let frame = action.frame();
                         action.setFrame(rect(
                             frame.origin.x,
-                            y + CONTROL_HEIGHT + self.details.height(),
+                            content_y + CONTROL_HEIGHT + self.details.height(),
                             frame.size.width,
                             frame.size.height,
                         ));
                     }
                 }
             }
-            CONTROL_HEIGHT + self.details.height() + extra + GAP
+            let card_height = CONTROL_HEIGHT + self.details.height() + extra + 2.0 * pad_y;
+            self.surface.setFrame(rect(x, y, width, card_height));
+            card_height + GAP
         } else {
             if self.shown.take().is_some() {
                 self.details.set("", width);
@@ -538,6 +593,7 @@ impl Workspace {
     pub fn new(root: &NSView, target: &AnyObject, mtm: MainThreadMarker) -> Self {
         let button = button("3D", Some("cube"), MODE, target, mtm);
         button.setButtonType(NSButtonType::PushOnPushOff);
+        button.setContentTintColor(Some(&crate::views::link_color()));
         describe_button(&button, "Describe a 3D design");
         root.addSubview(&button);
         Self {
@@ -654,12 +710,35 @@ pub fn preview_window(bytes: &[u8], mtm: MainThreadMarker) -> Result<Retained<NS
         .ok_or("The 3D preview could not be opened.")?;
     let frame = rect(0.0, 0.0, 480.0, 400.0);
     let window = workspace_window("3D model preview", frame.size.width, frame.size.height, true, mtm);
+    window.setMinSize(objc2_foundation::NSSize::new(360.0, 300.0));
+    let root = Canvas::new_backdrop(frame, mtm);
+    let well = NeonSurface::new(NeonStyle::Rainbow, 14.0, mtm);
+    well.enable_hover();
+    well.setFrame(rect(
+        INSET,
+        INSET,
+        frame.size.width - 2.0 * INSET,
+        frame.size.height - 2.0 * INSET,
+    ));
+    well.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
+    root.addSubview(&well);
     let preview = NSImageView::new(mtm);
-    preview.setFrame(frame);
+    preview.setFrame(rect(
+        INSET + 6.0,
+        INSET + 6.0,
+        frame.size.width - 2.0 * (INSET + 6.0),
+        frame.size.height - 2.0 * (INSET + 6.0),
+    ));
+    preview.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
     preview.setImage(Some(&image));
     preview.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
     description(&preview, "Rendered 3D model preview");
-    window.setContentView(Some(&preview));
+    root.addSubview(&preview);
+    window.setContentView(Some(&root));
     Ok(window)
 }
 

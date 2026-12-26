@@ -22,6 +22,9 @@
   --fx-melt-warm: linear-gradient(120deg, var(--fx-yellow), var(--fx-orange), var(--fx-pink));
   --fx-melt-cool: linear-gradient(120deg, var(--fx-cyan), var(--fx-violet), var(--fx-pink));
   --fx-melt-mint: linear-gradient(120deg, var(--fx-lime), var(--fx-cyan));
+  --fx-rainbow: linear-gradient(90deg, var(--fx-pink), var(--fx-orange), var(--fx-yellow), var(--fx-lime), var(--fx-cyan), var(--fx-violet), var(--fx-pink));
+  --fx-rainbow-v: linear-gradient(180deg, var(--fx-pink), var(--fx-orange), var(--fx-yellow), var(--fx-lime), var(--fx-cyan), var(--fx-violet));
+  --fx-rainbow-soft: linear-gradient(90deg, rgb(var(--fx-pink-rgb) / 0.35), rgb(var(--fx-orange-rgb) / 0.35), rgb(var(--fx-yellow-rgb) / 0.35), rgb(var(--fx-lime-rgb) / 0.35), rgb(var(--fx-cyan-rgb) / 0.35), rgb(var(--fx-violet-rgb) / 0.35), rgb(var(--fx-pink-rgb) / 0.35));
   --fx-fast: 140ms;
   --fx-base: 220ms;
   --fx-pulse: 1600ms;

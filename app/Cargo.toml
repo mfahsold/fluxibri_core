@@ -20,11 +20,11 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
 ] }
 objc2-app-kit = { version = "0.3", default-features = false, features = [
     "std", "block2", "NSAccessibility", "NSAccessibilityProtocols", "NSAnimationContext", "NSAttributedString", "NSBezierPath", "NSGraphicsContext",
-    "NSAlert", "NSAppearance", "NSApplication", "NSBitmapImageRep", "NSBox", "NSButton", "NSButtonCell", "NSCell", "NSClipView", "NSColor", "NSControl", "NSGraphics",
+    "NSAlert", "NSAppearance", "NSApplication", "NSBitmapImageRep", "NSBox", "NSButton", "NSButtonCell", "NSCell", "NSClipView", "NSColor", "NSColorList", "NSControl", "NSGradient", "NSGraphics",
     "NSDragging", "NSEvent", "NSFont", "NSFontDescriptor", "NSImage", "NSImageRep", "NSImageView", "NSLayoutConstraint", "NSLevelIndicator", "NSLevelIndicatorCell", "NSMenu",
     "NSMenuItem", "NSOpenPanel", "NSPasteboard", "NSPasteboardItem", "NSPopUpButton",
     "NSPanel", "NSProgressIndicator", "NSParagraphStyle", "NSResponder", "NSRunningApplication", "NSSegmentedControl", "NSSavePanel", "NSScreen", "NSScroller", "NSScrollView",
-    "NSSharingService", "NSStatusBar", "NSStatusBarButton",
+    "NSShadow", "NSSharingService", "NSStatusBar", "NSStatusBarButton",
     "NSStatusItem", "NSText", "NSTrackingArea", "NSTextContainer", "NSTextField", "NSTextView", "NSTextFieldCell", "NSView", "NSVisualEffectView",
     "NSWindow", "NSWorkspace", "objc2-core-foundation", "objc2-quartz-core",
 ] }

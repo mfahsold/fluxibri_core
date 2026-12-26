@@ -8,21 +8,22 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, ControlRow, GAP, INSET, button, description, inset_surface, label, rect,
-    show_window, string, workspace_window,
+    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, button, description,
+    label, rect, show_window, string, workspace_window,
 };
 use crate::{Incoming, post, session};
 
 pub const CHECK: isize = 21;
 pub const SAVE: isize = 22;
 pub const APPLY: isize = 23;
-const WIDTH: f64 = 472.0;
-const HEIGHT: f64 = 368.0;
+const WIDTH: f64 = 456.0;
+const HEIGHT: f64 = 376.0;
 
 pub struct Window {
     pub window: Retained<NSWindow>,
     mode: Retained<NSPopUpButton>,
     editor: Retained<NSTextView>,
+    status_card: Retained<NeonSurface>,
     report: Retained<NSTextView>,
     controls: [Retained<NSButton>; 3],
     loaded: bool,
@@ -37,46 +38,59 @@ impl Window {
             let origin = window_origin(workspace.frame(), window.frame().size, visible);
             window.setFrameOrigin(origin);
         }
-        let root = crate::views::Canvas::new(rect(0.0, 0.0, WIDTH, HEIGHT), mtm);
+        let root = Canvas::new_backdrop(rect(0.0, 0.0, WIDTH, HEIGHT), mtm);
         let width = WIDTH - 2.0 * INSET;
-        let mode_card = inset_surface(mtm);
-        mode_card.setFrame(rect(INSET, 10.0, width, 36.0));
+        let mode_card = NeonSurface::new(NeonStyle::UserBubble, 12.0, mtm);
+        mode_card.setFrame(rect(INSET, 14.0, width, 38.0));
+        mode_card.enable_hover();
         root.addSubview(&mode_card);
         let mode_label = label("Connection", 13.0, true, mtm);
-        mode_label.setFrame(rect(INSET + 10.0, 19.0, 120.0, 18.0));
+        mode_label.setFrame(rect(INSET + 12.0, 24.0, 120.0, 18.0));
         root.addSubview(&mode_label);
         let mode = NSPopUpButton::new(mtm);
-        mode.setFrame(rect(WIDTH - INSET - 160.0, 14.0, 152.0, CONTROL_HEIGHT));
+        mode.setFrame(rect(WIDTH - INSET - 160.0, 19.0, 150.0, CONTROL_HEIGHT));
         mode.addItemWithTitle(&string("LAN"));
         mode.addItemWithTitle(&string("Tailscale"));
         description(&mode, "Connection");
         root.addSubview(&mode);
         let hosts = label("Tailscale worker addresses", 13.0, true, mtm);
-        hosts.setFrame(rect(INSET, 56.0, width, 18.0));
+        hosts.setTextColor(Some(&crate::views::link_color()));
+        hosts.setFrame(rect(INSET, 62.0, width, 18.0));
         root.addSubview(&hosts);
         let format = label("One LAN host = Tailscale IP per line.", 12.0, false, mtm);
         format.setTextColor(Some(&NSColor::secondaryLabelColor()));
-        format.setFrame(rect(INSET, 76.0, width, 17.0));
+        format.setFrame(rect(INSET, 82.0, width, 17.0));
         root.addSubview(&format);
 
-        let (input, editor) = text_box(rect(INSET, 100.0, width, 105.0), true, mtm);
+        let editor_card = NeonSurface::new(NeonStyle::AssistantBubble, 12.0, mtm);
+        editor_card.setFrame(rect(INSET, 104.0, width, 106.0));
+        editor_card.enable_hover();
+        root.addSubview(&editor_card);
+        let (input, editor) = text_box(rect(INSET + 6.0, 108.0, width - 12.0, 98.0), true, mtm);
         description(&editor, "Tailscale worker addresses");
         root.addSubview(&input);
 
         let status_label = label("Connection status", 13.0, true, mtm);
-        status_label.setFrame(rect(INSET, 217.0, width, 18.0));
+        status_label.setTextColor(Some(&crate::views::link_color()));
+        status_label.setFrame(rect(INSET, 220.0, width, 18.0));
         root.addSubview(&status_label);
-        let status_card = inset_surface(mtm);
-        status_card.setFrame(rect(INSET, 240.0, width, 74.0));
+        let status_card = NeonSurface::new(NeonStyle::Chrome, 12.0, mtm);
+        status_card.setFrame(rect(INSET, 242.0, width, 74.0));
+        status_card.enable_hover();
         root.addSubview(&status_card);
-        let (output, report) = text_box(rect(INSET + 6.0, 244.0, width - 12.0, 66.0), false, mtm);
+        let (output, report) = text_box(rect(INSET + 6.0, 246.0, width - 12.0, 66.0), false, mtm);
         description(&report, "Connection status");
         root.addSubview(&output);
 
         let check = button("Check connection", None, CHECK, target, mtm);
         let save = button("Save", None, SAVE, target, mtm);
         let apply = button("Save and apply", None, APPLY, target, mtm);
-        apply.setBezelColor(Some(&crate::views::neon_pink()));
+        crate::system_overview::apply_primary_neon_button(
+            &apply,
+            "Save and apply",
+            crate::theme::PINK,
+            true,
+        );
         let mut actions = ControlRow::new(INSET, WIDTH - INSET, HEIGHT - INSET - CONTROL_HEIGHT);
         actions.leading(&check);
         actions.trailing(&apply);
@@ -90,6 +104,7 @@ impl Window {
             window,
             mode,
             editor,
+            status_card,
             report,
             controls: [check, save, apply],
             loaded: false,
@@ -191,12 +206,18 @@ impl Window {
 
     fn begin(&mut self, message: &str) {
         self.busy = true;
+        self.status_card.set_style(NeonStyle::Waiting);
         self.report.setString(&string(message));
         self.update_controls();
     }
 
     pub fn finish(&mut self, result: session::Result<String>) {
         self.busy = false;
+        self.status_card.set_style(if result.is_ok() {
+            NeonStyle::Solar
+        } else {
+            NeonStyle::Refusal
+        });
         self.report
             .setString(&string(&result.unwrap_or_else(|error| error)));
         self.update_controls();
@@ -209,6 +230,12 @@ impl Window {
         for control in &self.controls {
             control.setEnabled(enabled);
         }
+        crate::system_overview::apply_primary_neon_button(
+            &self.controls[2],
+            "Save and apply",
+            crate::theme::PINK,
+            enabled,
+        );
     }
 
     #[cfg(debug_assertions)]
@@ -277,11 +304,8 @@ fn text_box(
     scroll.setFrame(frame);
     scroll.setHasVerticalScroller(true);
     scroll.setAutohidesScrollers(true);
-    scroll.setBorderType(if editable {
-        NSBorderType::BezelBorder
-    } else {
-        NSBorderType::NoBorder
-    });
+    scroll.setBorderType(NSBorderType::NoBorder);
+    scroll.setDrawsBackground(false);
     let editor = NSTextView::new(mtm);
     let size = scroll.contentSize();
     editor.setFrame(rect(0.0, 0.0, size.width, size.height));
@@ -296,6 +320,9 @@ fn text_box(
         NSFont::systemFontOfSize(12.0)
     };
     editor.setFont(Some(&font));
+    editor.setTextColor(Some(&NSColor::labelColor()));
+    editor.setInsertionPointColor(Some(&crate::views::link_color()));
+    editor.setDrawsBackground(false);
     editor.setTextContainerInset(NSSize::new(6.0, 4.0));
     editor.setRichText(false);
     editor.setEditable(editable);

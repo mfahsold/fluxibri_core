@@ -1,6 +1,6 @@
 ---
 title: Fluxibri — Solar-Powered Local AI
-description: Private AI on your own computers, governed by live household solar power and battery reserve.
+description: Local AI at the rhythm of your sun — fast, private, and completely yours, pooling your own computers and scaling with live household solar power.
 updated: 2026-12-26
 ---
 
@@ -10,12 +10,12 @@ updated: 2026-12-26
   <div class="fx-hero-top">
     <img class="fx-hero-emblem" src="assets/logo.svg" alt="Fluxibri Solar Hummingbird emblem" width="76" height="76">
     <div class="fx-hero-heading">
-      <div class="fx-eyebrow">☀ Solar-Aware Local AI · 100% On Your Hardware</div>
+      <div class="fx-eyebrow">☀ Local AI at the Rhythm of Your Sun · Fast, Private, Yours</div>
       <h1>Private AI that knows <span>when the sun is out</span>.</h1>
     </div>
   </div>
   <p class="fx-hero-lead">
-    <strong>Fluxibri</strong> runs your models on the machines you already own — Mac, ROCm GPU, Jetson, Snapdragon NPU, Raspberry Pi — and lets live household solar power decide what wakes up. <strong>No cloud fallback. No subscription. No pretending the electricity is free.</strong>
+    <strong>Local AI at the rhythm of your sun — fast, private, and completely yours.</strong> Fluxibri pools the computers you already own — Mac, ROCm GPU, Jetson, Snapdragon NPU, Raspberry Pi — scaling effortlessly with live rooftop solar power while keeping every file, voice session, and creative tool on your own hardware.
   </p>
   <div class="fx-actions">
     <a class="fx-btn fx-btn-primary" href="#why-we-built-fluxibri">The Pitch</a>
@@ -25,8 +25,8 @@ updated: 2026-12-26
   </div>
   <div class="fx-stats">
     <div class="fx-stat">
-      <span class="fx-stat-value fx-amber">0 Cloud Calls</span>
-      <span class="fx-stat-label">Fail-closed privacy + URL guard</span>
+      <span class="fx-stat-value fx-amber">100% On Your Hardware</span>
+      <span class="fx-stat-label">Private &amp; local · URL guard</span>
     </div>
     <div class="fx-stat">
       <span class="fx-stat-value fx-mint">17 Tools · 4 Skills</span>
@@ -126,18 +126,19 @@ One loopback authority, many native workers.
 - **Rust Powergate (`:8091`)** decides admission, capacity, and routing: **6.1 MB peak RSS**, **3,768 rps** on `/power`, fail-closed `503`/`429`, and a Python rollback gate with 100 % parity.
 - **Bare-metal standby proxies** (`workers/on-demand-rust/`) wake cold models lazily: **0.44–1.7 MiB RSS**, SSE streaming, idle reaping.
 - **17 harmonized tools &amp; 4 skills** cover web research, notes, EdgeEver, document export in nine formats, voice, images, 3D, and system status.
-- **3-stage solar-burst swarm:** `rocm` draft → cross-family verifier → `rocm` synth; four-log telemetry in `scripts/stats.py` stays prompt-free.
+- **Pluggable model abstraction:** clients request capability aliases (`fleet`, `small`, `large`, `swarm`, `vision:*`, `image:*`) — swap any local MLX, GGUF, CUDA, ROCm, or NPU pack behind Powergate's contract with zero client changes.
+- **3-stage solar-burst swarm:** fast burst draft → cross-family verifier → synthesis across healthy large-tier workers; four-log telemetry in `scripts/stats.py` stays prompt-free.
 - **Seven Lean 4 proof suites** pin down admission, fleet dispatch, memory, swarm, receipts, tool access, and artifact promotion.
 
-| Platform | Native lane | What it does |
+| Platform | Pluggable native runtime | Capability role |
 |---|---|---|
-| **GPU server** | ROCm 7.2.4 `llama.cpp` | `qwen3.5-9b-unimerge` Q8_0 on RX 7900 XT, two 16K slots |
-| **Apple Silicon Mac** | Unsloth MLX, Metal, MFLUX, Sand3D | Text/vision, media, 3D, `fluxibri-sessiond`, Powergate |
-| **Jetson Orin Nano** | CUDA `llama.cpp` | `qwen3.5-2b-unimerge`, 20 W budget |
-| **ThinkPad T14s** | Hexagon NPU + Oryon CPU | `4B`/`9B` NPU lanes and `Qwen4-35B-A3B` MoE |
-| **Raspberry Pi 5** | AX8850 vision, Vosk, sanoTTS/Phonon, Tarkh | 5 W vision, German ASR, TTS, and a 35B MoE worker |
+| **GPU server** | ROCm `llama.cpp` (GGUF) | High-throughput burst text &amp; swarm lane (concurrent 16K slots) |
+| **Apple Silicon Mac** | MLX, Metal `llama.cpp`, MFLUX, XPixel, Sand3D | Multimodal text + vision, media, 3D, `fluxibri-sessiond`, Powergate |
+| **Jetson Orin Nano** | CUDA `llama.cpp` (GGUF) | Compact 20 W interactive text, voice brain &amp; tool lane |
+| **ThinkPad T14s** | Hexagon HTP NPU + Oryon CPU | Quiet 15 W multi-HTP NPU text &amp; CPU MoE lanes with idle handoff |
+| **Raspberry Pi 5** | AX8850 NPU, Vosk, sanoTTS/Phonon, Tarkh | 5 W edge vision, ASR/TTS audio &amp; dedicated ARM64 MoE burst worker |
 
-[Benchmarks &amp; model selection](benchmarks.md) · [Models &amp; hardware](models.md) · [Unsloth workflow](unsloth-workflow.md) · [System invariants](invariants.md)
+Measured reference packs &amp; hardware figures: [Benchmarks &amp; model selection](benchmarks.md) · [Models &amp; hardware](models.md) · [Unsloth workflow](unsloth-workflow.md) · [System invariants](invariants.md)
 
 ## Try the energy policy without models
 

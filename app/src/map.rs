@@ -1,7 +1,10 @@
 //! Native display of bounded, already geocoded map geometry from sessiond.
 
 use crate::session::Result;
-use crate::views::{Canvas, button_width, description, label, rect, string, symbol, workspace_window};
+use crate::views::{
+    Canvas, NeonStyle, NeonSurface, attach_hover_tracking, button, button_width, description,
+    glide_alpha, label, rect, string, symbol, workspace_window,
+};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -98,6 +101,16 @@ define_class!(
                 MapAction::ResolvePlaces(places) => crate::open_map(places.clone()),
             }
         }
+
+        #[unsafe(method(mouseEntered:))]
+        fn mouse_entered(&self, _: &objc2::runtime::AnyObject) {
+            glide_alpha(self, 1.0);
+        }
+
+        #[unsafe(method(mouseExited:))]
+        fn mouse_exited(&self, _: &objc2::runtime::AnyObject) {
+            glide_alpha(self, 0.90);
+        }
     }
 );
 
@@ -114,6 +127,9 @@ impl MapButton {
         action.setTitle(&string("3D map"));
         action.setBezelStyle(NSBezelStyle::Push);
         symbol(&action, "map");
+        action.setContentTintColor(Some(&crate::views::link_color()));
+        action.setAlphaValue(0.90);
+        attach_hover_tracking(&action);
         description(&action, hint);
         action.setToolTip(Some(&string(hint)));
         unsafe {
@@ -136,7 +152,9 @@ pub fn places_button(value: &Value, mtm: MainThreadMarker) -> Option<Retained<NS
 
 pub struct MapExcerpt {
     pub view: Retained<Canvas>,
-    #[cfg(debug_assertions)]
+    canvas: Retained<MapCanvas>,
+    credits: Retained<NSTextField>,
+    estimate: Option<Retained<NSTextField>>,
     action: Retained<MapButton>,
 }
 
@@ -147,30 +165,46 @@ impl MapExcerpt {
         let credits = label(&scene.attribution, 10.0, false, mtm);
         credits.setTextColor(Some(&NSColor::secondaryLabelColor()));
         credits.setToolTip(Some(&string(&scene.attribution)));
+        let estimate = scene.estimated_heights.then(|| {
+            let label = label("Some building heights are estimated", 10.0, false, mtm);
+            label.setTextColor(Some(&NSColor::secondaryLabelColor()));
+            view.addSubview(&label);
+            label
+        });
         let action = MapButton::new(scene.clone(), mtm);
-        let action_width = button_width(&action);
+        let canvas = MapCanvas::new(scene, Some(area), mtm);
+        view.addSubview(&canvas);
+        view.addSubview(&credits);
+        view.addSubview(&action);
+        let excerpt = Self {
+            view,
+            canvas,
+            credits,
+            estimate,
+            action,
+        };
+        excerpt.set_width(width);
+        excerpt
+    }
+
+    pub(crate) fn set_width(&self, width: f64) {
+        let width = width.max(120.0);
+        self.view.setFrameSize(NSSize::new(width, EXCERPT_HEIGHT));
+        self.canvas
+            .setFrame(rect(0.0, 0.0, width, EXCERPT_MAP_HEIGHT));
+        let action_width = button_width(&self.action);
         let caption_width = (width - action_width - 8.0).max(0.0);
-        credits.setFrame(rect(1.0, EXCERPT_MAP_HEIGHT + 5.0, caption_width, 13.0));
-        if scene.estimated_heights {
-            let estimate = label("Some building heights are estimated", 10.0, false, mtm);
-            estimate.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        self.credits
+            .setFrame(rect(1.0, EXCERPT_MAP_HEIGHT + 5.0, caption_width, 13.0));
+        if let Some(estimate) = &self.estimate {
             estimate.setFrame(rect(1.0, EXCERPT_MAP_HEIGHT + 17.0, caption_width, 13.0));
-            view.addSubview(&estimate);
         }
-        action.setFrame(rect(
+        self.action.setFrame(rect(
             width - action_width,
             EXCERPT_MAP_HEIGHT + 3.0,
             action_width,
             28.0,
         ));
-        view.addSubview(&MapCanvas::new(scene, Some(area), mtm));
-        view.addSubview(&credits);
-        view.addSubview(&action);
-        Self {
-            view,
-            #[cfg(debug_assertions)]
-            action,
-        }
     }
 
     #[cfg(debug_assertions)]
@@ -446,7 +480,7 @@ impl Projector {
 }
 
 struct PinView {
-    box_view: Retained<NSBox>,
+    box_view: Retained<NeonSurface>,
     label: Retained<NSTextField>,
     point: [f64; 2],
     width: f64,
@@ -487,6 +521,18 @@ define_class!(
         fn resize(&self, size: NSSize) {
             unsafe { msg_send![super(self), setFrameSize: size] }
             self.place_controls();
+        }
+
+        #[unsafe(method(viewDidChangeEffectiveAppearance))]
+        fn appearance_changed(&self) {
+            self.setNeedsDisplay(true);
+        }
+
+        #[unsafe(method(viewDidChangeBackingProperties))]
+        fn backing_properties_changed(&self) {
+            let _: () = unsafe { msg_send![super(self), viewDidChangeBackingProperties] };
+            self.place_pins();
+            self.setNeedsDisplay(true);
         }
 
         #[unsafe(method(drawRect:))]
@@ -612,18 +658,14 @@ impl MapCanvas {
         .into_iter()
         .enumerate()
         {
-            let control = NSButton::new(mtm);
-            control.setTitle(&string(""));
-            control.setBezelStyle(NSBezelStyle::Push);
-            control.setTag(index as isize);
-            symbol(&control, icon);
+            let control = button("", Some(icon), index as isize, self.as_ref(), mtm);
+            control.setContentTintColor(Some(&crate::views::link_color()));
             if control.image().is_none() {
                 control.setTitle(&string(title));
             }
             description(&control, title);
             control.setToolTip(Some(&string(title)));
             unsafe {
-                control.setTarget(Some(self));
                 control.setAction(Some(sel!(mapControl:)));
             }
             self.addSubview(&control);
@@ -632,24 +674,24 @@ impl MapCanvas {
     }
 
     fn add_pins(&self, mtm: MainThreadMarker) {
-        for pin in &self.ivars().scene.pins {
-            let box_view = NSBox::new(mtm);
-            box_view.setBoxType(NSBoxType::Custom);
-            box_view.setBorderWidth(0.0);
-            box_view.setCornerRadius(7.0);
-            box_view.setContentViewMargins(NSSize::ZERO);
-            box_view.setFillColor(&NSColor::controlBackgroundColor());
+        const PIN_STYLES: [NeonStyle; 3] = [
+            NeonStyle::UserBubble,
+            NeonStyle::AssistantBubble,
+            NeonStyle::Solar,
+        ];
+        for (index, pin) in self.ivars().scene.pins.iter().enumerate() {
+            let box_view = NeonSurface::new(PIN_STYLES[index % PIN_STYLES.len()], 9.0, mtm);
+            box_view.enable_hover();
             let title = label(
                 &pin.title,
                 if self.ivars().excerpt { 10.0 } else { 12.0 },
                 true,
                 mtm,
             );
+            title.setTextColor(Some(&NSColor::labelColor()));
             let width = (title.fittingSize().width + 16.0).clamp(58.0, 260.0);
             title.setToolTip(Some(&string(&pin.title)));
-            let tag = crate::views::Canvas::new(rect(0.0, 0.0, width, 23.0), mtm);
-            tag.addSubview(&title);
-            box_view.setContentView(Some(&tag));
+            box_view.addSubview(&title);
             self.addSubview(&box_view);
             self.ivars().pins.borrow_mut().push(PinView {
                 box_view,
@@ -763,24 +805,82 @@ impl MapCanvas {
     }
 
     fn draw_map(&self) {
+        use crate::theme::*;
+        let dark = crate::views::is_dark(self);
+        let high_contrast =
+            NSWorkspace::sharedWorkspace().accessibilityDisplayShouldIncreaseContrast();
+        let reduce_transparency =
+            NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency();
         let frame = self.viewport();
         let camera = self.projector();
-        let bounds = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(frame, 12.0, 12.0);
+        let bounds = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(frame, 14.0, 14.0);
         if !self.ivars().excerpt {
-            NSColor::windowBackgroundColor().setFill();
-            NSBezierPath::bezierPathWithRect(self.bounds()).fill();
+            let full = self.bounds();
+            let (w, h) = (full.size.width, full.size.height);
+            let span = w.max(h);
+            let base = if dark {
+                crate::views::themed(INK, 1.0)
+            } else {
+                crate::views::themed(PAPER, 1.0)
+            };
+            base.setFill();
+            NSBezierPath::bezierPathWithRect(full).fill();
+            if !reduce_transparency {
+                let fields: [(Rgb, f64, f64, f64, f64); 5] = if dark {
+                    [
+                        (CYAN, 0.22, 0.10, 0.08, 0.56),
+                        (PINK, 0.26, 0.90, 0.12, 0.58),
+                        (VIOLET, 0.24, 0.14, 0.88, 0.58),
+                        (LIME, 0.16, 0.84, 0.90, 0.50),
+                        (ORANGE, 0.16, 0.92, 0.50, 0.48),
+                    ]
+                } else {
+                    [
+                        (CYAN, 0.13, 0.10, 0.08, 0.54),
+                        (PINK, 0.14, 0.90, 0.10, 0.56),
+                        (VIOLET, 0.12, 0.14, 0.88, 0.54),
+                        (LIME, 0.12, 0.82, 0.90, 0.48),
+                        (YELLOW, 0.14, 0.88, 0.50, 0.50),
+                    ]
+                };
+                for (color, alpha, cx, cy, rad) in fields {
+                    if let Some(grad) = crate::views::gradient(&[
+                        (color, alpha),
+                        (color, alpha * 0.42),
+                        (color, 0.0),
+                    ]) {
+                        let center = NSPoint::new(w * cx, h * cy);
+                        grad.drawFromCenter_radius_toCenter_radius_options(
+                            center,
+                            0.0,
+                            center,
+                            span * rad,
+                            NSGradientDrawingOptions::empty(),
+                        );
+                    }
+                }
+            }
+            if let Some(bar) = crate::views::spectrum_gradient(0.0, 1.0) {
+                bar.drawInRect_angle(rect(0.0, 0.0, w, 3.0), 0.0);
+            }
         }
         NSGraphicsContext::saveGraphicsState_class();
         bounds.addClip();
-        NSColor::controlBackgroundColor().setFill();
+        let ground = if dark {
+            crate::views::themed(INK_2, 0.92)
+        } else {
+            crate::views::themed(PAPER, 0.96)
+        };
+        ground.setFill();
         bounds.fill();
 
         let scene = &self.ivars().scene;
         for kind in [Kind::Park, Kind::Water, Kind::Road] {
             let tint = match kind {
-                Kind::Park => crate::views::themed(crate::theme::LIME, 0.20),
-                Kind::Water => crate::views::themed(crate::theme::CYAN, 0.31),
-                _ => NSColor::labelColor().colorWithAlphaComponent(0.24),
+                Kind::Park => crate::views::themed(LIME, if dark { 0.24 } else { 0.26 }),
+                Kind::Water => crate::views::themed(CYAN, if dark { 0.30 } else { 0.34 }),
+                _ if dark => crate::views::themed(PAPER, 0.28),
+                _ => crate::views::themed(INK_2, 0.26),
             };
             for feature in scene.features.iter().filter(|feature| feature.kind == kind) {
                 let path = camera.surface(feature, 0.0);
@@ -805,10 +905,21 @@ impl MapCanvas {
                 .depth(right.center)
                 .total_cmp(&camera.depth(left.center))
         });
-        let roof = NSColor::secondaryLabelColor().colorWithAlphaComponent(0.31);
-        let edge = NSColor::secondaryLabelColor().colorWithAlphaComponent(0.33);
-        let lit_wall = NSColor::secondaryLabelColor().colorWithAlphaComponent(0.38);
-        let dark_wall = NSColor::secondaryLabelColor().colorWithAlphaComponent(0.57);
+        let (roof, edge, lit_wall, dark_wall) = if dark {
+            (
+                crate::views::themed(VIOLET, 0.36),
+                crate::views::themed(CYAN, 0.52),
+                crate::views::themed(VIOLET, 0.48),
+                crate::views::themed(INK, 0.72),
+            )
+        } else {
+            (
+                crate::views::themed(VIOLET, 0.22),
+                crate::views::themed(VIOLET, 0.48),
+                crate::views::themed(VIOLET, 0.34),
+                crate::views::themed(INK_2, 0.46),
+            )
+        };
         for building in buildings {
             if building.height > 0.0 {
                 for (index, ring) in std::iter::once(&building.points)
@@ -843,38 +954,72 @@ impl MapCanvas {
             roof.setFill();
             path.fill();
             edge.setStroke();
-            path.setLineWidth(0.65);
+            path.setLineWidth(0.75);
             path.stroke();
         }
-        for pin in self.ivars().pins.borrow().iter() {
+        let halo_color = if dark {
+            crate::views::themed(INK, 0.96)
+        } else {
+            crate::views::themed(PAPER, 0.98)
+        };
+        let pin_colors = if dark {
+            [PINK, CYAN, LIME]
+        } else {
+            [PINK, VIOLET, ORANGE]
+        };
+        for (index, pin) in self.ivars().pins.borrow().iter().enumerate() {
+            let pin_hue = pin_colors[index % pin_colors.len()];
             let origin = camera.project(pin.point, 0.0);
             if !pin.box_view.isHidden() {
                 let tag = pin.box_view.frame();
                 let leader = NSBezierPath::bezierPath();
                 leader.moveToPoint(origin);
                 leader.lineToPoint(NSPoint::new(tag.min().x + 4.0, tag.mid().y));
-                leader.setLineWidth(1.0);
-                NSColor::secondaryLabelColor()
-                    .colorWithAlphaComponent(0.52)
-                    .setStroke();
+                leader.setLineWidth(1.25);
+                crate::views::themed(pin_hue, if high_contrast { 0.95 } else { 0.72 }).setStroke();
                 leader.stroke();
             }
-            NSColor::controlBackgroundColor().setFill();
+            halo_color.setFill();
             NSBezierPath::bezierPathWithOvalInRect(rect(
-                origin.x - 6.0,
-                origin.y - 6.0,
-                12.0,
-                12.0,
+                origin.x - 6.5,
+                origin.y - 6.5,
+                13.0,
+                13.0,
             ))
             .fill();
-            crate::views::themed(crate::theme::ORANGE, 1.0).setFill();
-            NSBezierPath::bezierPathWithOvalInRect(rect(origin.x - 4.0, origin.y - 4.0, 8.0, 8.0))
+            crate::views::themed(pin_hue, 1.0).setFill();
+            NSBezierPath::bezierPathWithOvalInRect(rect(origin.x - 4.25, origin.y - 4.25, 8.5, 8.5))
                 .fill();
         }
         NSGraphicsContext::restoreGraphicsState_class();
-        NSColor::separatorColor().setStroke();
-        bounds.setLineWidth(0.75);
-        bounds.stroke();
+
+        // True multi-stop rainbow gradient hairline border around the map viewport.
+        let bw = if high_contrast { 2.2 } else { 1.6 };
+        let inner = rect(
+            frame.origin.x + bw,
+            frame.origin.y + bw,
+            (frame.size.width - 2.0 * bw).max(0.0),
+            (frame.size.height - 2.0 * bw).max(0.0),
+        );
+        let ring = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(frame, 14.0, 14.0);
+        ring.appendBezierPath(&NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(
+            inner,
+            (14.0 - bw).max(0.0),
+            (14.0 - bw).max(0.0),
+        ));
+        ring.setWindingRule(NSWindingRule::EvenOdd);
+        if let Some(grad) = crate::views::spectrum_gradient(
+            0.0,
+            if high_contrast {
+                1.0
+            } else if dark {
+                0.88
+            } else {
+                0.78
+            },
+        ) {
+            grad.drawInBezierPath_angle(&ring, 24.0);
+        }
     }
 }
 
@@ -886,7 +1031,7 @@ pub fn window(scene: Arc<Scene>, mtm: MainThreadMarker) -> Retained<NSWindow> {
     };
     let canvas = MapCanvas::new(scene, None, mtm);
     let window = workspace_window(&title, WINDOW_WIDTH, WINDOW_HEIGHT, true, mtm);
-    window.setMinSize(NSSize::new(520.0, 380.0));
+    window.setMinSize(NSSize::new(456.0, 360.0));
     window.setContentView(Some(&canvas));
     window.makeFirstResponder(Some(&canvas));
     window

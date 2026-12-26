@@ -100,29 +100,96 @@ private func onboardingHTML(url: String, status: String) -> String {
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       <style>
-        :root { color-scheme: light dark; }
+        :root {
+          color-scheme: light dark;
+          --bg: \(FxTheme.paper);
+          --fg: \(FxTheme.ink);
+          --card-bg: rgba(\(FxTheme.paperRGB), 0.90);
+          --card-border: rgba(\(FxTheme.violetRGB), 0.42);
+          --card-shadow: inset 0 1px 0 rgba(255,255,255,0.85), 0 18px 46px rgba(\(FxTheme.inkRGB), 0.14), 0 0 36px rgba(\(FxTheme.pinkRGB), 0.12);
+          --gloss: linear-gradient(180deg, rgba(255,255,255,0.42), transparent);
+          --badge-bg: rgba(\(FxTheme.yellowRGB), 0.34);
+          --badge-border: rgba(\(FxTheme.orangeRGB), 0.65);
+          --badge-fg: \(FxTheme.ink);
+          --badge-off-bg: rgba(\(FxTheme.pinkRGB), 0.18);
+          --badge-off-border: rgba(\(FxTheme.pinkRGB), 0.65);
+          --badge-off-fg: \(FxTheme.ink);
+          --h1-grad: linear-gradient(95deg, #6b1fd4, #b30660, #a63a00);
+          --meta-bg: rgba(\(FxTheme.violetRGB), 0.08);
+          --meta-border: rgba(\(FxTheme.violetRGB), 0.35);
+          --meta-fg: #6b1fd4;
+          --h2-a: #6b1fd4;
+          --h2-b: #9c0c7c;
+          --h2-c: #005b6b;
+          --pre-bg: rgba(\(FxTheme.inkRGB), 0.94);
+          --pre-border: rgba(\(FxTheme.violetRGB), 0.48);
+          --pre-fg: \(FxTheme.paper);
+          --code-bg: rgba(\(FxTheme.violetRGB), 0.11);
+          --code-fg: \(FxTheme.ink);
+          --mesh:
+            radial-gradient(38rem 26rem at 10% 8%, rgba(\(FxTheme.cyanRGB), 0.24), transparent 62%),
+            radial-gradient(36rem 24rem at 90% 12%, rgba(\(FxTheme.pinkRGB), 0.22), transparent 60%),
+            radial-gradient(34rem 24rem at 78% 88%, rgba(\(FxTheme.yellowRGB), 0.26), transparent 62%),
+            radial-gradient(32rem 22rem at 14% 88%, rgba(\(FxTheme.violetRGB), 0.18), transparent 62%),
+            radial-gradient(28rem 20rem at 52% 48%, rgba(\(FxTheme.limeRGB), 0.16), transparent 64%),
+            linear-gradient(145deg, \(FxTheme.paper) 0%, #fff0fb 55%, #f5f3ff 100%);
+        }
+        @media (prefers-color-scheme: dark) {
+          :root {
+            --bg: \(FxTheme.ink);
+            --fg: \(FxTheme.paper);
+            --card-bg: rgba(\(FxTheme.inkRGB), 0.78);
+            --card-border: rgba(\(FxTheme.pinkRGB), 0.42);
+            --card-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 22px 58px rgba(0,0,0,0.48), 0 0 42px rgba(\(FxTheme.cyanRGB),0.16);
+            --gloss: linear-gradient(180deg, rgba(255,255,255,0.10), transparent);
+            --badge-bg: rgba(\(FxTheme.yellowRGB), 0.16);
+            --badge-border: rgba(\(FxTheme.yellowRGB), 0.6);
+            --badge-fg: \(FxTheme.yellow);
+            --badge-off-bg: rgba(\(FxTheme.pinkRGB), 0.20);
+            --badge-off-border: rgba(\(FxTheme.pinkRGB), 0.65);
+            --badge-off-fg: \(FxTheme.paper);
+            --h1-grad: linear-gradient(95deg, \(FxTheme.yellow), \(FxTheme.orange), \(FxTheme.pink), \(FxTheme.cyan), \(FxTheme.lime));
+            --meta-bg: rgba(255,255,255,0.06);
+            --meta-border: rgba(\(FxTheme.cyanRGB),0.34);
+            --meta-fg: \(FxTheme.cyan);
+            --h2-a: \(FxTheme.lime);
+            --h2-b: \(FxTheme.cyan);
+            --h2-c: \(FxTheme.yellow);
+            --pre-bg: rgba(\(FxTheme.inkRGB), 0.90);
+            --pre-border: rgba(\(FxTheme.violetRGB), 0.46);
+            --pre-fg: \(FxTheme.paper);
+            --code-bg: rgba(\(FxTheme.cyanRGB), 0.14);
+            --code-fg: \(FxTheme.paper);
+            --mesh:
+              radial-gradient(42rem 28rem at 12% 8%, rgba(\(FxTheme.cyanRGB), 0.28), transparent 62%),
+              radial-gradient(38rem 26rem at 88% 14%, rgba(\(FxTheme.pinkRGB), 0.30), transparent 60%),
+              radial-gradient(36rem 24rem at 76% 86%, rgba(\(FxTheme.yellowRGB), 0.18), transparent 62%),
+              radial-gradient(32rem 24rem at 16% 88%, rgba(\(FxTheme.violetRGB), 0.26), transparent 62%),
+              radial-gradient(28rem 22rem at 52% 45%, rgba(\(FxTheme.limeRGB), 0.12), transparent 64%),
+              linear-gradient(145deg, \(FxTheme.ink) 0%, \(FxTheme.ink2) 55%, \(FxTheme.ink) 100%);
+          }
+        }
         * { box-sizing: border-box; }
         body {
           margin: 0;
-          padding: 36px 28px;
+          padding: 32px 24px;
           min-height: 100vh;
           font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-          color: \(FxTheme.paper);
-          background:
-            radial-gradient(42rem 28rem at 12% 8%, rgba(\(FxTheme.cyanRGB), 0.24), transparent 62%),
-            radial-gradient(38rem 26rem at 88% 14%, rgba(\(FxTheme.pinkRGB), 0.25), transparent 60%),
-            radial-gradient(36rem 24rem at 76% 86%, rgba(\(FxTheme.yellowRGB), 0.16), transparent 62%),
-            radial-gradient(32rem 24rem at 16% 88%, rgba(\(FxTheme.violetRGB), 0.22), transparent 62%),
-            linear-gradient(145deg, \(FxTheme.ink) 0%, \(FxTheme.ink2) 45%, \(FxTheme.ink2) 100%);
+          color: var(--fg);
+          background: var(--mesh);
+        }
+        @media (max-width: 520px) {
+          body { padding: 18px 14px; }
+          .card { padding: 20px 18px; }
         }
         .card {
           max-width: 680px;
           margin: 0 auto;
           padding: 28px 30px;
           border-radius: 22px;
-          background: rgba(\(FxTheme.inkRGB), 0.72);
-          border: 1px solid rgba(\(FxTheme.pinkRGB), 0.34);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 22px 58px rgba(0,0,0,0.48), 0 0 42px rgba(\(FxTheme.cyanRGB),0.14);
+          background: var(--card-bg);
+          border: 1.5px solid var(--card-border);
+          box-shadow: var(--card-shadow);
           position: relative;
           overflow: hidden;
         }
@@ -130,7 +197,7 @@ private func onboardingHTML(url: String, status: String) -> String {
           content: "";
           position: absolute;
           top: 0; left: 0; right: 0; height: 4px;
-          background: linear-gradient(95deg, \(FxTheme.yellow), \(FxTheme.orange), \(FxTheme.pink), \(FxTheme.violet), \(FxTheme.cyan), \(FxTheme.lime));
+          background: linear-gradient(95deg, \(FxTheme.pink), \(FxTheme.orange), \(FxTheme.yellow), \(FxTheme.lime), \(FxTheme.cyan), \(FxTheme.violet), \(FxTheme.pink));
         }
         .badge {
           display: inline-flex;
@@ -143,35 +210,55 @@ private func onboardingHTML(url: String, status: String) -> String {
           letter-spacing: 0.06em;
           text-transform: uppercase;
           margin-bottom: 14px;
-          background: rgba(\(FxTheme.yellowRGB), 0.16);
-          border: 1px solid rgba(\(FxTheme.yellowRGB), 0.55);
-          color: \(FxTheme.yellow);
+          background: var(--badge-bg);
+          border: 1px solid var(--badge-border);
+          color: var(--badge-fg);
         }
         .badge.offline {
-          background: rgba(\(FxTheme.pinkRGB), 0.18);
-          border-color: rgba(\(FxTheme.pinkRGB), 0.6);
-          color: \(FxTheme.pink);
+          background: var(--badge-off-bg);
+          border-color: var(--badge-off-border);
+          color: var(--badge-off-fg);
         }
         h1 {
           margin: 0 0 10px;
-          font-size: 26px;
-          line-height: 1.2;
-          background: linear-gradient(95deg, \(FxTheme.yellow), \(FxTheme.pink), \(FxTheme.violet), \(FxTheme.cyan));
+          font-size: clamp(21px, 4vw, 26px);
+          line-height: 1.22;
+          background: var(--h1-grad);
           -webkit-background-clip: text;
           color: transparent;
         }
-        p { margin: 0 0 16px; font-size: 14px; line-height: 1.62; color: \(FxTheme.paper); }
+        p { margin: 0 0 16px; font-size: 14px; line-height: 1.62; color: var(--fg); }
+        code {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 12.5px;
+          padding: 1px 5px;
+          border-radius: 5px;
+          background: var(--code-bg);
+          color: var(--code-fg);
+        }
         .meta {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
           font-size: 12px;
           padding: 9px 12px;
           border-radius: 10px;
-          background: rgba(255,255,255,0.06);
-          border: 1px solid rgba(\(FxTheme.cyanRGB),0.24);
-          color: \(FxTheme.cyan);
+          background: var(--meta-bg);
+          border: 1px solid var(--meta-border);
+          color: var(--meta-fg);
           margin-bottom: 20px;
         }
-        h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: \(FxTheme.lime); margin: 18px 0 8px; }
+        h2 {
+          font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--h2-a);
+          margin: 18px 0 8px; padding-left: 10px; overflow-wrap: anywhere;
+          border-left: 4px solid \(FxTheme.violet);
+          border-image: linear-gradient(180deg, \(FxTheme.pink), \(FxTheme.orange), \(FxTheme.yellow), \(FxTheme.lime), \(FxTheme.cyan), \(FxTheme.violet)) 1;
+        }
+        h2:nth-of-type(3n+2) { color: var(--h2-b); }
+        h2:nth-of-type(3n) { color: var(--h2-c); }
+        .card, .meta, pre { max-width: 100%; overflow-wrap: anywhere; }
+        .card::after {
+          content: ""; position: absolute; left: 0; right: 0; top: 0; height: 42%; pointer-events: none;
+          background: var(--gloss);
+        }
         pre {
           margin: 0;
           padding: 13px 15px;
@@ -179,10 +266,15 @@ private func onboardingHTML(url: String, status: String) -> String {
           font-size: 12px;
           line-height: 1.55;
           overflow-x: auto;
-          background: rgba(\(FxTheme.inkRGB), 0.85);
-          border: 1px solid rgba(\(FxTheme.violetRGB), 0.34);
-          color: \(FxTheme.paper);
+          background: var(--pre-bg);
+          border: 1px solid var(--pre-border);
+          color: var(--pre-fg);
+          transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
+        @media (hover: hover) {
+          pre:hover { border-color: \(FxTheme.pink); box-shadow: 0 0 18px rgba(\(FxTheme.pinkRGB), 0.35); }
+        }
+        @media (prefers-reduced-motion: reduce) { pre { transition: none; } }
       </style>
     </head>
     <body>
@@ -205,11 +297,208 @@ private func onboardingHTML(url: String, status: String) -> String {
 }
 
 @MainActor
+private final class FxToolbarView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let reduceTransparency = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        let base = dark ? FxTheme.inkColor : FxTheme.paperColor
+        base.setFill()
+        bounds.fill()
+        if !reduceTransparency {
+            let alpha: CGFloat = dark ? 0.14 : 0.09
+            let colors: [NSColor] = [
+                FxTheme.cyanColor.withAlphaComponent(alpha),
+                FxTheme.violetColor.withAlphaComponent(alpha * 0.75),
+                FxTheme.pinkColor.withAlphaComponent(alpha),
+            ]
+            if let gradient = NSGradient(colors: colors) {
+                gradient.draw(in: bounds, angle: 0)
+            }
+            let sheen = NSColor.white.withAlphaComponent(dark ? 0.07 : 0.45)
+            sheen.setFill()
+            NSRect(x: 0, y: bounds.maxY - 1, width: bounds.width, height: 1).fill()
+        }
+    }
+}
+
+@MainActor
+private final class FxRainbowBarView: NSView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let stops: [NSColor] = [
+            FxTheme.pinkColor,
+            FxTheme.orangeColor,
+            FxTheme.yellowColor,
+            FxTheme.limeColor,
+            FxTheme.cyanColor,
+            FxTheme.violetColor,
+            FxTheme.pinkColor,
+        ]
+        if let gradient = NSGradient(colors: stops) {
+            gradient.draw(in: bounds, angle: 0)
+        }
+    }
+}
+
+@MainActor
+private final class FxToolbarButton: NSButton {
+    var isPrimaryNeon = false {
+        didSet { needsDisplay = true }
+    }
+    private var tracking: NSTrackingArea?
+    private var hovered = false
+    private var pressed = false
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let tracking {
+            removeTrackingArea(tracking)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        tracking = area
+    }
+
+    private func glideAlpha(_ value: CGFloat) {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            alphaValue = value
+            return
+        }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.14
+            animator().alphaValue = value
+        }
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        hovered = true
+        if isEnabled {
+            glideAlpha(1.0)
+            needsDisplay = true
+        }
+        super.mouseEntered(with: event)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hovered = false
+        glideAlpha(isEnabled ? 0.94 : 0.65)
+        needsDisplay = true
+        super.mouseExited(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if isEnabled {
+            pressed = true
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                alphaValue = 0.84
+            }
+            needsDisplay = true
+        }
+        super.mouseDown(with: event)
+        pressed = false
+        glideAlpha(hovered && isEnabled ? 1.0 : (isEnabled ? 0.94 : 0.65))
+        needsDisplay = true
+    }
+
+    override var isEnabled: Bool {
+        didSet {
+            alphaValue = isEnabled ? (hovered ? 1.0 : 0.94) : 0.65
+            needsDisplay = true
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard isPrimaryNeon && isEnabled else {
+            super.draw(dirtyRect)
+            return
+        }
+        let inset = bounds.insetBy(dx: 1.0, dy: 2.0)
+        let radius = min(7.0, inset.height / 2.0)
+        let pill = NSBezierPath(roundedRect: inset, xRadius: radius, yRadius: radius)
+        let stops: [NSColor] = pressed
+            ? [FxTheme.pinkColor.blended(withFraction: 0.12, of: FxTheme.inkColor) ?? FxTheme.pinkColor,
+               FxTheme.orangeColor.blended(withFraction: 0.12, of: FxTheme.inkColor) ?? FxTheme.orangeColor]
+            : [FxTheme.pinkColor, FxTheme.orangeColor]
+        if let gradient = NSGradient(colors: stops) {
+            gradient.draw(in: pill, angle: 0)
+        }
+        // Subtle top gloss highlight (AA ink contrast >= 6.1:1 in Light, Dark, active & inactive).
+        NSGraphicsContext.saveGraphicsState()
+        pill.addClip()
+        NSColor.white.withAlphaComponent(0.24).setFill()
+        NSRect(x: inset.minX, y: inset.maxY - 2.0, width: inset.width, height: 2.0).fill()
+        NSGraphicsContext.restoreGraphicsState()
+
+        let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        FxTheme.inkColor.withAlphaComponent(highContrast ? 0.65 : 0.25).setStroke()
+        pill.lineWidth = highContrast ? 1.25 : 0.75
+        pill.stroke()
+
+        let font = self.font ?? NSFont.systemFont(ofSize: 11.5, weight: .semibold)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        paragraph.lineBreakMode = .byTruncatingTail
+        let attrs: [NSAttributedString.Key: Any] = [
+            .foregroundColor: FxTheme.inkColor,
+            .font: font,
+            .paragraphStyle: paragraph,
+        ]
+        let text = title as NSString
+        let size = text.size(withAttributes: attrs)
+        let textRect = NSRect(
+            x: inset.minX + 4.0,
+            y: inset.midY - size.height / 2.0,
+            width: max(0.0, inset.width - 8.0),
+            height: size.height
+        )
+        text.draw(in: textRect, withAttributes: attrs)
+    }
+}
+
+@MainActor
+private final class FxStatusPill: NSView {
+    var accent: NSColor = FxTheme.limeColor {
+        didSet { needsDisplay = true }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let highContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let inset = bounds.insetBy(dx: 0.75, dy: 0.75)
+        let radius = inset.height / 2.0
+        let path = NSBezierPath(roundedRect: inset, xRadius: radius, yRadius: radius)
+        let fill = dark
+            ? FxTheme.ink2Color.withAlphaComponent(0.92)
+            : FxTheme.paperColor.withAlphaComponent(0.96)
+        fill.setFill()
+        path.fill()
+        let borderColor = dark ? accent : FxTheme.violetColor
+        borderColor.withAlphaComponent(highContrast ? 1.0 : 0.72).setStroke()
+        path.lineWidth = highContrast ? 1.5 : 1.0
+        path.stroke()
+    }
+}
+
+@MainActor
 private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSWindowDelegate {
     static let shared = EdgeEverPanelController()
 
     private var window: NSWindow?
     private var webView: WKWebView?
+    private var statusPill: FxStatusPill?
     private var statusLabel: NSTextField?
     private var urlLabel: NSTextField?
     private var loginButton: NSButton?
@@ -261,46 +550,52 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
               }
               style.textContent = [
                 ":root {",
-                "  --background: 210 20% 97% !important;",
-                "  --foreground: 215 24% 12% !important;",
-                "  --card: 0 0% 100% !important;",
-                "  --card-foreground: 215 24% 12% !important;",
-                "  --muted-foreground: 215 16% 36% !important;",
-                "  --border: 214 20% 82% !important;",
+                "  --background: 307 100% 98% !important;",
+                "  --foreground: 256 66% 6% !important;",
+                "  --card: 307 100% 99% !important;",
+                "  --card-foreground: 256 66% 6% !important;",
+                "  --muted: 274 44% 94% !important;",
+                "  --muted-foreground: 264 26% 36% !important;",
+                "  --border: 274 36% 84% !important;",
                 "  --brand-green: \(FxTheme.violet) !important;",
                 "  --brand-green-hover: \(FxTheme.pink) !important;",
-                "  --brand-green-text: \(FxTheme.violet) !important;",
-                "  --workspace-canvas: color-mix(in srgb, \(FxTheme.ink) 4%, \(FxTheme.paper)) !important;",
-                "  --workspace-sidebar: color-mix(in srgb, \(FxTheme.ink) 7%, \(FxTheme.paper)) !important;",
-                "  --workspace-memo-list: color-mix(in srgb, \(FxTheme.ink) 2%, \(FxTheme.paper)) !important;",
+                "  --brand-green-text: #6b1fd4 !important;",
+                "  --workspace-canvas: color-mix(in srgb, \(FxTheme.violet) 4%, \(FxTheme.paper)) !important;",
+                "  --workspace-sidebar: color-mix(in srgb, \(FxTheme.pink) 5%, \(FxTheme.paper)) !important;",
+                "  --workspace-memo-list: color-mix(in srgb, \(FxTheme.cyan) 4%, \(FxTheme.paper)) !important;",
                 "  --workspace-editor: \(FxTheme.paper) !important;",
-                "  --workspace-divider: color-mix(in srgb, \(FxTheme.ink) 14%, \(FxTheme.paper)) !important;",
-                "  --workspace-memo-divider: color-mix(in srgb, \(FxTheme.ink) 10%, \(FxTheme.paper)) !important;",
-                "  --workspace-selection: color-mix(in srgb, \(FxTheme.violet) 16%, \(FxTheme.paper)) !important;",
+                "  --workspace-divider: color-mix(in srgb, \(FxTheme.violet) 22%, \(FxTheme.paper)) !important;",
+                "  --workspace-memo-divider: color-mix(in srgb, \(FxTheme.pink) 16%, \(FxTheme.paper)) !important;",
+                "  --workspace-selection: color-mix(in srgb, \(FxTheme.violet) 18%, \(FxTheme.paper)) !important;",
                 "}",
                 "html.dark {",
-                "  --background: 216 20% 8% !important;",
-                "  --foreground: 210 22% 94% !important;",
-                "  --card: 216 18% 12% !important;",
-                "  --card-foreground: 210 22% 94% !important;",
-                "  --muted: 216 16% 17% !important;",
-                "  --muted-foreground: 212 16% 74% !important;",
-                "  --accent: 216 16% 19% !important;",
-                "  --accent-foreground: 210 22% 96% !important;",
-                "  --border: 215 16% 26% !important;",
-                "  --input: 215 16% 26% !important;",
+                "  --background: 256 66% 6% !important;",
+                "  --foreground: 307 100% 98% !important;",
+                "  --card: 262 65% 12% !important;",
+                "  --card-foreground: 307 100% 98% !important;",
+                "  --muted: 264 48% 16% !important;",
+                "  --muted-foreground: 274 34% 76% !important;",
+                "  --accent: 266 52% 20% !important;",
+                "  --accent-foreground: 307 100% 98% !important;",
+                "  --border: 268 42% 28% !important;",
+                "  --input: 268 42% 28% !important;",
                 "  --brand-green: \(FxTheme.cyan) !important;",
                 "  --brand-green-hover: \(FxTheme.lime) !important;",
                 "  --brand-green-text: \(FxTheme.cyan) !important;",
-                "  --workspace-canvas: color-mix(in srgb, \(FxTheme.ink) 100%, \(FxTheme.ink)) !important;",
-                "  --workspace-sidebar: color-mix(in srgb, \(FxTheme.ink2) 70%, \(FxTheme.ink)) !important;",
-                "  --workspace-memo-list: color-mix(in srgb, \(FxTheme.ink2) 55%, \(FxTheme.ink)) !important;",
-                "  --workspace-editor: color-mix(in srgb, \(FxTheme.ink) 92%, \(FxTheme.ink)) !important;",
-                "  --workspace-divider: color-mix(in srgb, \(FxTheme.ink2) 60%, \(FxTheme.ink)) !important;",
-                "  --workspace-memo-divider: color-mix(in srgb, \(FxTheme.ink2) 45%, \(FxTheme.ink)) !important;",
-                "  --workspace-selection: color-mix(in srgb, \(FxTheme.violet) 28%, \(FxTheme.ink)) !important;",
+                "  --workspace-canvas: \(FxTheme.ink) !important;",
+                "  --workspace-sidebar: color-mix(in srgb, \(FxTheme.ink2) 78%, \(FxTheme.ink)) !important;",
+                "  --workspace-memo-list: color-mix(in srgb, \(FxTheme.ink2) 60%, \(FxTheme.ink)) !important;",
+                "  --workspace-editor: color-mix(in srgb, \(FxTheme.ink) 94%, \(FxTheme.ink2)) !important;",
+                "  --workspace-divider: color-mix(in srgb, \(FxTheme.violet) 34%, \(FxTheme.ink)) !important;",
+                "  --workspace-memo-divider: color-mix(in srgb, \(FxTheme.pink) 24%, \(FxTheme.ink)) !important;",
+                "  --workspace-selection: color-mix(in srgb, \(FxTheme.violet) 32%, \(FxTheme.ink)) !important;",
                 "}",
                 "html, body { -webkit-font-smoothing: antialiased; }",
+                "*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }",
+                "::selection { background: rgba(\(FxTheme.violetRGB), 0.28); }",
+                "html.dark ::selection { background: rgba(\(FxTheme.pinkRGB), 0.34); color: \(FxTheme.paper); }",
+                ":focus-visible { outline: 2px solid \(FxTheme.violet) !important; outline-offset: 2px; }",
+                "html.dark :focus-visible { outline-color: \(FxTheme.cyan) !important; }",
                 "aside[aria-label*=\\"chat\\" i], aside[aria-label*=\\"assistant\\" i], aside[aria-label*=\\"assistent\\" i] { display: none !important; }",
                 "@media (max-width: 960px) { body { font-size: 13.5px; } }"
               ].join("\n");
@@ -394,25 +689,28 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             defer: false
         )
         win.title = "Fluxibri Workspace · EdgeEver"
-        win.minSize = NSSize(width: 720, height: 460)
+        win.minSize = NSSize(width: 520, height: 420)
         win.isReleasedWhenClosed = false
         win.delegate = self
 
         let content = NSView(frame: frame)
         content.wantsLayer = true
 
-        let toolbar = NSVisualEffectView(frame: .zero)
-        toolbar.material = .headerView
-        toolbar.blendingMode = .withinWindow
+        let toolbar = FxToolbarView(frame: .zero)
         toolbar.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(toolbar)
 
+        let pill = FxStatusPill(frame: .zero)
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        toolbar.addSubview(pill)
+        self.statusPill = pill
+
         let badge = NSTextField(labelWithString: "● Ready")
         badge.font = .systemFont(ofSize: 11.5, weight: .semibold)
-        badge.textColor = FxTheme.limeColor
+        badge.textColor = .labelColor
         badge.lineBreakMode = .byTruncatingTail
         badge.translatesAutoresizingMaskIntoConstraints = false
-        toolbar.addSubview(badge)
+        pill.addSubview(badge)
         self.statusLabel = badge
 
         let urlPill = NSTextField(labelWithString: "")
@@ -423,51 +721,44 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         toolbar.addSubview(urlPill)
         self.urlLabel = urlPill
 
-        let dockBtn = NSButton(title: "⇄ Fluxibri", target: self, action: #selector(dockAction))
-        dockBtn.bezelStyle = .rounded
-        dockBtn.toolTip = "Fluxibri und EdgeEver nebeneinander anordnen"
-        dockBtn.translatesAutoresizingMaskIntoConstraints = false
+        func makeToolbarButton(_ title: String, action: Selector, tip: String) -> FxToolbarButton {
+            let btn = FxToolbarButton(title: title, target: self, action: action)
+            btn.bezelStyle = .rounded
+            btn.controlSize = .small
+            btn.font = .systemFont(ofSize: 11.5, weight: .medium)
+            btn.toolTip = tip
+            btn.alphaValue = 0.94
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            return btn
+        }
+
+        let dockBtn = makeToolbarButton("⇄ Fluxibri", action: #selector(dockAction), tip: "Arrange Fluxibri and EdgeEver side by side")
         toolbar.addSubview(dockBtn)
 
-        let reloadBtn = NSButton(title: "↻", target: self, action: #selector(reloadAction))
-        reloadBtn.bezelStyle = .rounded
-        reloadBtn.toolTip = "Reload"
-        reloadBtn.translatesAutoresizingMaskIntoConstraints = false
+        let reloadBtn = makeToolbarButton("↻", action: #selector(reloadAction), tip: "Reload")
         toolbar.addSubview(reloadBtn)
 
-        let loginBtn = NSButton(title: "Login", target: self, action: #selector(copyLoginAction))
-        loginBtn.bezelStyle = .rounded
-        loginBtn.toolTip = "Copy the EdgeEver password from the macOS Keychain"
-        loginBtn.translatesAutoresizingMaskIntoConstraints = false
+        let loginBtn = makeToolbarButton("Login", action: #selector(copyLoginAction), tip: "Copy the EdgeEver password from the macOS Keychain")
         toolbar.addSubview(loginBtn)
         self.loginButton = loginBtn
 
-        let copyBtn = NSButton(title: "URL", target: self, action: #selector(copyAction))
-        copyBtn.bezelStyle = .rounded
-        copyBtn.toolTip = "Copy a link to the current note"
-        copyBtn.translatesAutoresizingMaskIntoConstraints = false
+        let copyBtn = makeToolbarButton("URL", action: #selector(copyAction), tip: "Copy a link to the current note")
         toolbar.addSubview(copyBtn)
         self.copyButton = copyBtn
 
-        let openBtn = NSButton(title: "↗", target: self, action: #selector(openExternalAction))
-        openBtn.bezelStyle = .rounded
-        openBtn.toolTip = "Open in browser"
-        openBtn.translatesAutoresizingMaskIntoConstraints = false
+        let openBtn = makeToolbarButton("↗", action: #selector(openExternalAction), tip: "Open in browser")
         toolbar.addSubview(openBtn)
         self.openButton = openBtn
 
-        let resolveBtn = NSButton(title: "Kommentare", target: self, action: #selector(resolveAction))
-        resolveBtn.bezelStyle = .rounded
-        resolveBtn.toolTip = "Process open @fluxibri comments in the Workspace (⌘⇧R)"
-        resolveBtn.contentTintColor = FxTheme.pinkColor
+        let resolveBtn = makeToolbarButton("Kommentare", action: #selector(resolveAction), tip: "Process open @fluxibri comments in the Workspace (⌘⇧R)")
+        resolveBtn.font = .systemFont(ofSize: 11.5, weight: .semibold)
+        resolveBtn.isPrimaryNeon = true
         resolveBtn.keyEquivalent = "r"
         resolveBtn.keyEquivalentModifierMask = [.command, .shift]
-        resolveBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(resolveBtn)
         self.resolveButton = resolveBtn
 
-        let hairline = NSBox()
-        hairline.boxType = .separator
+        let hairline = FxRainbowBarView(frame: .zero)
         hairline.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(hairline)
 
@@ -511,35 +802,41 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             toolbar.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             toolbar.heightAnchor.constraint(equalToConstant: 46),
 
-            badge.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 12),
-            badge.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
-            badge.widthAnchor.constraint(lessThanOrEqualToConstant: 205),
+            pill.leadingAnchor.constraint(equalTo: toolbar.leadingAnchor, constant: 10),
+            pill.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
+            pill.heightAnchor.constraint(equalToConstant: 24),
+            pill.widthAnchor.constraint(lessThanOrEqualToConstant: 210),
 
-            urlPill.leadingAnchor.constraint(equalTo: badge.trailingAnchor, constant: 8),
+            badge.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 9),
+            badge.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -9),
+            badge.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+
+            urlPill.leadingAnchor.constraint(equalTo: pill.trailingAnchor, constant: 8),
             urlPill.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
             urlPill.trailingAnchor.constraint(lessThanOrEqualTo: dockBtn.leadingAnchor, constant: -8),
 
-            resolveBtn.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -12),
+            resolveBtn.trailingAnchor.constraint(equalTo: toolbar.trailingAnchor, constant: -10),
             resolveBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            openBtn.trailingAnchor.constraint(equalTo: resolveBtn.leadingAnchor, constant: -6),
+            openBtn.trailingAnchor.constraint(equalTo: resolveBtn.leadingAnchor, constant: -5),
             openBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            copyBtn.trailingAnchor.constraint(equalTo: openBtn.leadingAnchor, constant: -6),
+            copyBtn.trailingAnchor.constraint(equalTo: openBtn.leadingAnchor, constant: -5),
             copyBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            loginBtn.trailingAnchor.constraint(equalTo: copyBtn.leadingAnchor, constant: -6),
+            loginBtn.trailingAnchor.constraint(equalTo: copyBtn.leadingAnchor, constant: -5),
             loginBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            reloadBtn.trailingAnchor.constraint(equalTo: loginBtn.leadingAnchor, constant: -6),
+            reloadBtn.trailingAnchor.constraint(equalTo: loginBtn.leadingAnchor, constant: -5),
             reloadBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
-            dockBtn.trailingAnchor.constraint(equalTo: reloadBtn.leadingAnchor, constant: -6),
+            dockBtn.trailingAnchor.constraint(equalTo: reloadBtn.leadingAnchor, constant: -5),
             dockBtn.centerYAnchor.constraint(equalTo: toolbar.centerYAnchor),
 
             hairline.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
             hairline.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             hairline.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            hairline.heightAnchor.constraint(equalToConstant: 3),
 
             web.topAnchor.constraint(equalTo: hairline.bottomAnchor),
             web.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -547,8 +844,9 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             web.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
 
-        badge.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-        urlPill.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        badge.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        pill.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        urlPill.setContentCompressionResistancePriority(.fittingSizeCompression, for: .horizontal)
 
         win.contentView = content
         self.window = win
@@ -586,15 +884,26 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
     }
 
     func setStatus(_ status: String, reload: Bool) {
-        statusLabel?.stringValue = "● \(status)"
         let lower = status.lowercased()
+        let dotColor: NSColor
         if lower.contains("live") || lower.contains("done") || lower.contains("erledigt") || lower.contains("ready") || lower.contains("kopiert") || lower.contains("copied") || lower.contains("docked") {
-            statusLabel?.textColor = FxTheme.limeColor
+            dotColor = FxTheme.limeColor
         } else if lower.contains("work") || lower.contains("check") || lower.contains("läuf") {
-            statusLabel?.textColor = FxTheme.orangeColor
+            dotColor = FxTheme.orangeColor
         } else {
-            statusLabel?.textColor = FxTheme.pinkColor
+            dotColor = FxTheme.pinkColor
         }
+        statusPill?.accent = dotColor
+        let font = NSFont.systemFont(ofSize: 11.5, weight: .semibold)
+        let attributed = NSMutableAttributedString(
+            string: "● ",
+            attributes: [.foregroundColor: dotColor, .font: font]
+        )
+        attributed.append(NSAttributedString(
+            string: status,
+            attributes: [.foregroundColor: NSColor.labelColor, .font: font]
+        ))
+        statusLabel?.attributedStringValue = attributed
         if reload {
             reloadAction()
         }

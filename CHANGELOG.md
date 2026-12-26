@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Changelog
@@ -12,15 +12,49 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Desktop app: deep Neon Pop-Melt & responsive overhaul.** `app/src/views.rs`,
+  `app/src/main.rs`, secondary Rust panels, and `app/EdgeEverPanel.swift` now
+  share generated tokens (`app/src/theme.rs` and `app/FluxibriTheme.swift`)
+  with zero legacy hex colours or blur/backdrop effects. Adds the multi-radial
+  `NeonCanvas` backdrop and 3 pt top spectrum bar, glossy even-odd `NSGradient`
+  hairline `NeonSurface` cards across bubbles, composer, voice, activity,
+  energy, Network, Dossiers, System Overview (with real-telemetry dual
+  `SpectrumMeter` bars), Photo Booth, 3D model, 3D Map, Answer Sources, and
+  EdgeEver Workspace. Responsive layout centers an `820 pt` max column on wide
+  displays (72 % user / 92 % assistant bubble caps) and reflows cleanly down to
+  `456 pt` (exact 3-line notice clamp, resize hooks for sources, map, and Photo
+  Booth, backing-scale redraws). Pure-Rust WCAG AA contrast tests, Increase
+  Contrast / Reduce Transparency / Reduce Motion gating, and hidden/occluded
+  window timer and spinner pause are verified across 41 tests and layout checks.
+- **Brand, slogan, and model-agnostic landing copy.** Adopted the positive,
+  benefit-first tagline *"Local AI at the rhythm of your sun — fast, private,
+  and completely yours"* across `README.md`, `docs/index.md`, regenerated
+  CoreText vector-outlined `docs/assets/brand/fluxibri-banner.svg` and
+  `fluxibri-wordmark-{light,dark}.svg` (`scripts/generate_brand_assets.py`),
+  and `docs/assets/social-card.png`. Removed hardcoded model names from
+  landing overviews, fleet tables, `social-card.png`, and
+  `docs/assets/blog/fluxibri-vision-hero.png` in favour of pluggable native
+  runtimes and Powergate routing aliases (keeping specific pack names on
+  measured benchmarks). Moved the blog asset generator to
+  `scripts/generate_blog_assets.py` with mobile-legible typography across all
+  four 1600×900 PNGs.
+- **Site: full-spectrum rainbow theme & unified page heroes.** Added `rainbow`,
+  `rainbow-v`, and `rainbow-soft` tokens to `design/tokens.json` (`make theme`),
+  consistent `.fx-page-hero` headers across all docs pages, seamless tiling
+  rainbow page auras in Light and Dark, rainbow active tab/nav pills, per-card
+  spectrum hues, rainbow code-block borders, spectrum admonitions, glossy
+  buttons, pointer tilt/spotlight/ripple interactions (fine pointers only,
+  guarded under `@media (hover: hover)` and off under `prefers-reduced-motion`),
+  and AA-verified contrast and focus outlines across 320–1920 px. Removed the
+  MkDocs edit-page action and consolidated the `README.md` header onto the
+  full-width banner with 6-hue spectrum badges.
 - **Neon Pop-Melt design system.** One token file (`design/tokens.json`)
   now drives the GitHub Pages theme and the native macOS app: `make theme`
-  generates `fluxibri-tokens.css` and `app/src/theme.rs`, `make theme-check`
-  runs in `verify-local`. Electric pink/cyan/lime/violet colour fields blend
-  into one another (no drips); the site dropped all `backdrop-filter`, blur
-  and endless animations. Microinteractions: sheen and press on buttons,
-  cursor spotlight on cards, growing link underlines, scroll progress bar and
-  card reveal (CSS scroll timelines), plus a fading, pulsing activity card in
-  the app that honours Reduce Motion.
+  generates `fluxibri-tokens.css`, `app/src/theme.rs`, and
+  `app/FluxibriTheme.swift`; `make theme-check` runs in `verify-local`.
+  Electric pink/cyan/lime/violet colour fields blend into one another (no
+  drips); the site and app dropped all `backdrop-filter`, blur, and endless
+  animations.
 
 - **Shared unbacked-work honesty guard.** `fluxibri/answer_sources.py` detects
   claims of completed note, EdgeEver, and document-export writes without a

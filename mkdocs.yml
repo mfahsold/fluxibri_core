@@ -6,7 +6,6 @@ site_description: >-
 site_url: https://mfahsold.github.io/fluxibri_core/
 repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
-edit_uri: edit/main/docs/
 docs_dir: docs
 copyright: MIT License · Fluxibri — Solar-Powered Local AI
 
@@ -27,7 +26,6 @@ theme:
     - navigation.tracking
     - navigation.footer
     - content.code.copy
-    - content.action.edit
     - content.tooltips
     - search.suggest
     - search.highlight

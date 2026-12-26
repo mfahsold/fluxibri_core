@@ -1,8 +1,9 @@
 use crate::session::{self, Result};
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INLINE_WIDTH, INSET, Notice, button, description,
-    label, rect, string, thumbnail, trailing_button,
+    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INLINE_WIDTH, INSET, NeonStyle, NeonSurface, Notice,
+    button, description, label, rect, string, thumbnail, trailing_button,
 };
+use crate::system_overview::RainbowBar;
 use crate::{Delegate, Incoming, post};
 use block2::RcBlock;
 use objc2::rc::{Retained, autoreleasepool};
@@ -266,8 +267,12 @@ struct BoothRender {
 pub struct Booth {
     id: u64,
     mtm: MainThreadMarker,
+    width: f64,
     root: Retained<Canvas>,
-    card: Retained<NSBox>,
+    card: Retained<NeonSurface>,
+    rainbow: Retained<RainbowBar>,
+    title: Retained<NSTextField>,
+    close: Retained<NSButton>,
     socket: PathBuf,
     workspace: Arc<Workspace>,
     camera: Option<Camera>,
@@ -277,12 +282,14 @@ pub struct Booth {
     can_cancel_render: bool,
     source: Retained<SourcePreview>,
     result: Retained<NSImageView>,
-    source_well: Retained<NSBox>,
-    result_well: Retained<NSBox>,
+    source_well: Retained<NeonSurface>,
+    result_well: Retained<NeonSurface>,
     source_label: Retained<NSTextField>,
     result_label: Retained<NSTextField>,
     style: Retained<NSTextField>,
     notice: Notice,
+    last_feedback: String,
+    camera_width: f64,
     camera_button: Retained<NSButton>,
     stop_camera: Retained<NSButton>,
     open: Retained<NSButton>,
@@ -302,19 +309,17 @@ pub struct Booth {
 
 impl Booth {
     pub fn new(target: &Delegate, mtm: MainThreadMarker, socket: PathBuf) -> Result<Self> {
-        let right = WIDTH - INSET;
+        let width = WIDTH;
         let root = Canvas::new(
-            rect(0.0, 0.0, WIDTH, SOURCE_Y + CONTROL_HEIGHT + INSET),
+            rect(0.0, 0.0, width, SOURCE_Y + CONTROL_HEIGHT + INSET),
             mtm,
         );
         root.enable_drop();
-        let card = NSBox::new(mtm);
-        card.setBoxType(NSBoxType::Custom);
-        card.setTitlePosition(NSTitlePosition::NoTitle);
-        card.setCornerRadius(13.0);
-        card.setBorderWidth(0.0);
-        card.setFillColor(&NSColor::labelColor().colorWithAlphaComponent(0.045));
+        let card = NeonSurface::new(NeonStyle::Rainbow, 14.0, mtm);
+        card.enable_hover();
         root.addSubview(&card);
+        let rainbow = RainbowBar::new(rect(14.0, 1.0, (width - 28.0).max(0.0), 3.0), mtm);
+        root.addSubview(&rainbow);
 
         let add_button = |text, icon, tag| {
             let item = button(text, icon, tag, target.as_ref(), mtm);
@@ -326,7 +331,6 @@ impl Booth {
         close.setToolTip(Some(&string("Close Photo Booth")));
         close.setKeyEquivalent(&string("\u{1b}"));
         close.setKeyEquivalentModifierMask(NSEventModifierFlags::empty());
-        let close_x = trailing_button(&close, right, HEADER_Y);
 
         let format = NSSegmentedControl::new(mtm);
         format.setSegmentCount(2);
@@ -340,35 +344,24 @@ impl Booth {
             format.setAction(Some(sel!(action:)));
         }
         description(&format, "Output format");
-        let format_width = format.fittingSize().width.ceil().max(168.0);
-        let format_x = close_x - GAP - format_width;
-        format.setFrame(rect(format_x, HEADER_Y, format_width, CONTROL_HEIGHT));
         root.addSubview(&format);
         let title = label("Photo Booth", 16.0, true, mtm);
-        title.setFrame(rect(
-            INSET,
-            HEADER_Y + 2.0,
-            format_x - GAP - INSET,
-            CONTROL_HEIGHT - 2.0,
-        ));
+        title.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
         root.addSubview(&title);
 
         // Reserve room for the capture label before updating the camera state.
         let camera_button = add_button("Take photo", Some("camera"), CAMERA);
+        let camera_width = crate::views::button_width(&camera_button);
         let stop_camera = add_button("Stop camera", None, STOP_CAMERA);
         let open = add_button("Open photo…", Some("folder"), OPEN);
         let subject_button = add_button("", Some("chevron.right"), SUBJECT);
         subject_button.setControlSize(NSControlSize::Small);
         subject_button.setImagePosition(NSCellImagePosition::ImageTrailing);
         subject_button.setToolTip(Some(&string("Select the next detected subject")));
-        let mut source_row = ControlRow::new(INSET, right, SOURCE_Y);
-        source_row.leading(&open);
-        source_row.leading(&camera_button);
-        source_row.trailing(&stop_camera);
 
         let save_menu = NSPopUpButton::initWithFrame_pullsDown(
             NSPopUpButton::alloc(mtm),
-            rect(right - 86.0, SOURCE_Y, 86.0, CONTROL_HEIGHT),
+            rect(width - INSET - 86.0, SOURCE_Y, 86.0, CONTROL_HEIGHT),
             true,
         );
         save_menu.addItemWithTitle(&string("Save"));
@@ -394,17 +387,16 @@ impl Booth {
         let source: Retained<SourcePreview> = unsafe { msg_send![SourcePreview::alloc(mtm), init] };
         let result = NSImageView::new(mtm);
         let [source_well, result_well] = [
-            (&**source, "Original photo. Click a subject to select it."),
-            (&*result, "Cutout or generated design"),
+            (
+                &**source,
+                "Original photo. Click a subject to select it.",
+                NeonStyle::AssistantBubble,
+            ),
+            (&*result, "Cutout or generated design", NeonStyle::UserBubble),
         ]
-        .map(|(image, name)| {
-            let well = NSBox::new(mtm);
-            well.setBoxType(NSBoxType::Custom);
-            well.setTitlePosition(NSTitlePosition::NoTitle);
-            well.setCornerRadius(10.0);
-            well.setBorderWidth(0.5);
-            well.setBorderColor(&NSColor::separatorColor());
-            well.setFillColor(&NSColor::labelColor().colorWithAlphaComponent(0.035));
+        .map(|(image, name, style)| {
+            let well = NeonSurface::new(style, 10.0, mtm);
+            well.enable_hover();
             root.addSubview(&well);
             image.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
             description(image, name);
@@ -412,8 +404,10 @@ impl Booth {
             well
         });
         let source_label = label("Original", 12.0, true, mtm);
+        source_label.setTextColor(Some(&crate::views::link_color()));
         root.addSubview(&source_label);
         let result_label = label("Cutout", 12.0, true, mtm);
+        result_label.setTextColor(Some(&crate::views::link_color()));
         root.addSubview(&result_label);
         let style = NSTextField::new(mtm);
         style.setBezeled(true);
@@ -431,21 +425,19 @@ impl Booth {
         description(&style, "Design idea");
         root.addSubview(&style);
         let render = add_button("Generating…", None, RENDER);
-        // Keep the editable area stable while the render action changes title.
-        let mut composer = ControlRow::new(INSET, right, COMPOSER_Y);
-        composer.trailing_with_min_width(&render, 100.0);
-        composer.field(&style);
         let style_subject = add_button("Style subject too", None, 0);
         style_subject.setButtonType(NSButtonType::Switch);
-        let mut portrait_options = ControlRow::new(INSET, right, PORTRAIT_OPTIONS_Y);
-        portrait_options.leading(&style_subject);
         let notice = Notice::new(mtm);
         root.addSubview(&notice.scroll);
         let mut booth = Self {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             mtm,
+            width,
             root,
             card,
+            rainbow,
+            title,
+            close,
             socket,
             workspace: Arc::new(Workspace::new()?),
             camera: None,
@@ -461,6 +453,8 @@ impl Booth {
             result_label,
             style,
             notice,
+            last_feedback: String::new(),
+            camera_width,
             camera_button,
             stop_camera,
             open,
@@ -477,9 +471,58 @@ impl Booth {
             has_result: false,
             print_result: false,
         };
+        booth.place_rows();
         booth.feedback("You can also drop a photo here.");
         booth.controls();
         Ok(booth)
+    }
+
+    pub(crate) fn set_width(&mut self, width: f64) {
+        let width = width.max(360.0);
+        if (self.width - width).abs() < 0.5 {
+            return;
+        }
+        self.width = width;
+        self.place_rows();
+        self.place_previews();
+        let message = self.last_feedback.clone();
+        self.notice
+            .set_limited(&message, self.width - 2.0 * INSET, MAX_STATUS_HEIGHT, false);
+        self.layout();
+    }
+
+    fn place_rows(&self) {
+        let right = self.width - INSET;
+        self.rainbow
+            .setFrame(rect(14.0, 1.0, (self.width - 28.0).max(0.0), 3.0));
+        let close_x = trailing_button(&self.close, right, HEADER_Y);
+        let format_width = self.format.fittingSize().width.ceil().max(168.0);
+        let format_x = close_x - GAP - format_width;
+        self.format
+            .setFrame(rect(format_x, HEADER_Y, format_width, CONTROL_HEIGHT));
+        self.title.setFrame(rect(
+            INSET,
+            HEADER_Y + 2.0,
+            (format_x - GAP - INSET).max(0.0),
+            CONTROL_HEIGHT - 2.0,
+        ));
+
+        let mut source_row = ControlRow::new(INSET, right, SOURCE_Y);
+        source_row.leading(&self.open);
+        let camera_x = self.open.frame().max().x + GAP;
+        self.camera_button
+            .setFrame(rect(camera_x, SOURCE_Y, self.camera_width, CONTROL_HEIGHT));
+        source_row.trailing(&self.stop_camera);
+        let save_width = self.save_menu.fittingSize().width.ceil().clamp(72.0, 86.0);
+        self.save_menu
+            .setFrame(rect(right - save_width, SOURCE_Y, save_width, CONTROL_HEIGHT));
+
+        let mut composer = ControlRow::new(INSET, right, COMPOSER_Y);
+        composer.trailing_with_min_width(&self.render, 100.0);
+        composer.field(&self.style);
+
+        let mut portrait_options = ControlRow::new(INSET, right, PORTRAIT_OPTIONS_Y);
+        portrait_options.leading(&self.style_subject);
     }
 
     #[cfg(debug_assertions)]
@@ -535,7 +578,7 @@ impl Booth {
         self.source.setImage(Some(&image));
         self.feedback("");
         self.controls();
-        if self.source_well.frame().size.width != WIDTH - 2.0 * INSET
+        if self.source_well.frame().size.width != self.width - 2.0 * INSET
             || !self.result_well.isHidden()
             || self.save_menu.isHidden()
             || self.original.isHidden()
@@ -616,7 +659,7 @@ impl Booth {
         for control in self.root.subviews().iter().filter(|view| !view.isHidden()) {
             let frame = control.frame();
             if frame.min().x < 0.0
-                || frame.max().x > WIDTH
+                || frame.max().x > self.width
                 || frame.min().y < 0.0
                 || frame.max().y > self.root.bounds().size.height
             {
@@ -684,8 +727,9 @@ impl Booth {
     fn feedback(&mut self, message: &str) {
         // The entire card already scrolls in the conversation. Show ordinary
         // progress detail together and reserve nested scrolling for long errors.
+        self.last_feedback = message.to_owned();
         self.notice
-            .set_limited(message, WIDTH - 2.0 * INSET, MAX_STATUS_HEIGHT, true);
+            .set_limited(message, self.width - 2.0 * INSET, MAX_STATUS_HEIGHT, true);
         self.layout();
     }
 
@@ -700,20 +744,20 @@ impl Booth {
             SOURCE_Y + CONTROL_HEIGHT
         };
         let notice_y = visible_bottom + if self.notice.height() > 0.0 { GAP } else { 0.0 };
-        self.notice.place(INSET, notice_y, WIDTH - 2.0 * INSET);
+        self.notice.place(INSET, notice_y, self.width - 2.0 * INSET);
         let height = notice_y + self.notice.height() + INSET;
-        self.root.setFrameSize(NSSize::new(WIDTH, height));
-        self.card.setFrame(rect(0.0, 0.0, WIDTH, height));
+        self.root.setFrameSize(NSSize::new(self.width, height));
+        self.card.setFrame(rect(0.0, 0.0, self.width, height));
     }
 
     fn place_previews(&self) {
-        let full_width = WIDTH - 2.0 * INSET;
+        let full_width = self.width - 2.0 * INSET;
         let width = if self.result_well.isHidden() {
             full_width
         } else {
             (full_width - INSET) / 2.0
         };
-        let place = |well: &NSBox, image: &NSImageView, x| {
+        let place = |well: &NeonSurface, image: &NSImageView, x| {
             well.setFrame(rect(x, PREVIEW_Y, width, PREVIEW_HEIGHT));
             image.setFrame(rect(
                 x + PREVIEW_PADDING,
@@ -730,9 +774,9 @@ impl Booth {
             trailing_button(&self.subject_button, source_right, CAPTION_Y) - GAP
         };
         self.source_label
-            .setFrame(rect(INSET, CAPTION_Y + 5.0, label_right - INSET, 18.0));
+            .setFrame(rect(INSET, CAPTION_Y + 5.0, (label_right - INSET).max(0.0), 18.0));
         if !self.result_well.isHidden() {
-            let x = WIDTH - INSET - width;
+            let x = self.width - INSET - width;
             place(&self.result_well, &self.result, x);
             self.result_label
                 .setFrame(rect(x, CAPTION_Y + 5.0, width, 18.0));
@@ -797,14 +841,15 @@ impl Booth {
         };
         self.result_label.setStringValue(&string(result_title));
         description(&self.result, result_title);
-        self.camera_button
-            .setTitle(&string(if camera { "Take photo" } else { "Camera" }));
+        let camera_title = if camera { "Take photo" } else { "Camera" };
+        let camera_active = camera && self.camera_ready && !self.busy;
         self.camera_button
             .setEnabled(!self.busy && (self.camera.is_none() || self.camera_ready));
-        self.camera_button.setBezelColor(
-            (camera && self.camera_ready)
-                .then(crate::views::neon_cyan)
-                .as_deref(),
+        crate::system_overview::apply_primary_neon_button(
+            &self.camera_button,
+            camera_title,
+            crate::theme::CYAN,
+            camera_active,
         );
         self.stop_camera.setHidden(!camera);
         self.stop_camera.setEnabled(!self.busy);
@@ -823,7 +868,7 @@ impl Booth {
                 ),
             );
         }
-        self.render.setTitle(&string(if self.can_cancel_render {
+        let render_title = if self.can_cancel_render {
             "Cancel"
         } else if self.active_render.is_some() {
             "Generating…"
@@ -831,13 +876,15 @@ impl Booth {
             "Try again"
         } else {
             "Generate"
-        }));
-        self.render.setBezelColor(
-            (!self.can_cancel_render)
-                .then(crate::views::neon_cyan)
-                .as_deref(),
-        );
+        };
+        let render_active = !self.can_cancel_render && ready;
         self.render.setEnabled(ready || self.can_cancel_render);
+        crate::system_overview::apply_primary_neon_button(
+            &self.render,
+            render_title,
+            crate::theme::PINK,
+            render_active,
+        );
         self.render.setHidden(!design);
         self.save_menu.setHidden(camera || !original);
         self.save_menu.setEnabled(!self.busy && !camera && original);

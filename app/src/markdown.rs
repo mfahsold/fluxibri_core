@@ -16,6 +16,7 @@ pub struct InlineStyle {
     pub link: bool,
     pub math: bool,
     pub secondary: bool,
+    pub accent: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,7 +144,7 @@ pub fn parse(input: &str) -> Vec<Block> {
 
         if is_rule(trimmed) {
             let style = InlineStyle {
-                secondary: true,
+                accent: true,
                 ..InlineStyle::default()
             };
             let mut spans = Vec::new();
@@ -160,12 +161,16 @@ pub fn parse(input: &str) -> Vec<Block> {
 
         if let Some(content) = leading_content.strip_prefix('>') {
             let content = content.strip_prefix(' ').unwrap_or(content);
+            let bar_style = InlineStyle {
+                accent: true,
+                ..InlineStyle::default()
+            };
             let style = InlineStyle {
                 secondary: true,
                 ..InlineStyle::default()
             };
             let mut spans = Vec::new();
-            push_span(&mut spans, "▍  ", &style);
+            push_span(&mut spans, "▍  ", &bar_style);
             parse_inline_into(content.trim_end(), style, &mut spans);
             blocks.push(Block {
                 kind: BlockKind::Quote,
@@ -186,8 +191,12 @@ pub fn parse(input: &str) -> Vec<Block> {
             };
             let marker_chars = marker_text.chars().count();
             let mut spans = Vec::new();
+            let marker_style = InlineStyle {
+                accent: true,
+                ..InlineStyle::default()
+            };
             let base = InlineStyle::default();
-            push_span(&mut spans, &marker_text, &base);
+            push_span(&mut spans, &marker_text, &marker_style);
             parse_inline_into(
                 &leading_content[marker.content_start..],
                 base,
@@ -768,8 +777,22 @@ mod tests {
         let blocks = parse("## Title\n\n> Quote\n\n---\n\n[Source](https://example.com/a?b=1)");
         assert_eq!(blocks[0].kind, BlockKind::Heading(2));
         assert_eq!(blocks[1].kind, BlockKind::Quote);
+        assert!(blocks[1].spans[0].style.accent);
+        assert!(!blocks[1].spans[1].style.accent);
         assert_eq!(blocks[2].kind, BlockKind::Rule);
+        assert!(blocks[2].spans[0].style.accent);
         assert!(blocks[3].spans.iter().any(|span| span.style.link && span.text == "Source"));
+    }
+
+    #[test]
+    fn list_markers_are_accented_without_tinting_item_body() {
+        let blocks = parse("- First item\n2. Second item");
+        assert_eq!(blocks.len(), 2);
+        for block in &blocks {
+            assert!(matches!(block.kind, BlockKind::List { .. }));
+            assert!(block.spans[0].style.accent);
+            assert!(!block.spans[1].style.accent);
+        }
     }
 
     #[test]

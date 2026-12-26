@@ -4,6 +4,7 @@
 Single source of truth for the Fluxibri v2 "Solar Hummingbird" identity in the Neon Pop-Melt palette (design/tokens.json):
   - docs/assets/logo.svg                        (64x64 G2-squircle master emblem)
   - docs/assets/brand/fluxibri-mark.svg         (64x64 standalone free-floating hummingbird mark)
+  - docs/assets/brand/fluxibri-banner.svg       (1200x300 glossy Neon Pop-Melt hero banner, vector-outlined)
   - docs/assets/favicon.svg                     (64x64 optical small-size vector favicon)
   - docs/assets/favicon.png                     (64x64 Retina PNG favicon)
   - docs/assets/brand/fluxibri-wordmark-light.svg (bespoke vector-path logotype for light UI/README)
@@ -27,7 +28,21 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
 
-TOKENS = json.loads((REPO / "design" / "tokens.json").read_text(encoding="utf-8"))["colors"]
+TOKENS_DATA = json.loads((REPO / "design" / "tokens.json").read_text(encoding="utf-8"))
+TOKENS = TOKENS_DATA["colors"]
+GRADIENTS = TOKENS_DATA["gradients"]
+
+
+def gradient_stops_xml(grad_name: str, *, opacity: float | None = None) -> str:
+    """Emit SVG <stop> tags for a named gradient from design/tokens.json."""
+    stops = GRADIENTS[grad_name]["stops"]
+    denom = max(len(stops) - 1, 1)
+    op = f' stop-opacity="{opacity:g}"' if opacity is not None else ""
+    lines = []
+    for idx, name in enumerate(stops):
+        pct = round(idx * 100.0 / denom, 1)
+        lines.append(f'      <stop offset="{pct:g}%" stop-color="@{name}@"{op}/>')
+    return "\n".join(lines)
 
 
 def _rgb(name: str) -> tuple[int, int, int]:
@@ -85,10 +100,10 @@ func squirclePath(inset: CGFloat) -> CGPath {
     let maxV = 64.0 - inset
     let mid: CGFloat = 32.0
     let half = mid - inset
-    // Control offsets matching Apple's continuous-curvature icon superellipse
+    // Control offsets matching Apple's continuous-curvature icon superellipse (1:1 with logo.svg)
     let c1 = half * 0.5833
-    let c2 = half * 0.9033
-    let edge = half * 0.8067
+    let c2 = half * 0.8067
+    let edge = half * 0.9033
 
     let p = CGMutablePath()
     p.move(to: CGPoint(x: mid, y: minV))
@@ -735,10 +750,14 @@ func drawEmblem(
 
 /// Convert a CGPath (in CoreText bottom-left glyph coordinates) into a compact SVG path `d`
 /// placed at `(originX, baselineY)` in SVG top-left coordinates.
-func cgPathToSVG(_ path: CGPath, originX: CGFloat, baselineY: CGFloat) -> String {
+func cgPathToSVG(_ path: CGPath, originX: CGFloat, baselineY: CGFloat, decimals: Int = 2) -> String {
     var parts: [String] = []
+    let formatSpec = decimals == 1 ? "%.1f" : "%.2f"
     func fmt(_ v: CGFloat) -> String {
-        let s = String(format: "%.2f", Double(v))
+        let s = String(format: formatSpec, Double(v))
+        if decimals == 1 {
+            return s.hasSuffix(".0") ? String(s.dropLast(2)) : s
+        }
         if s.hasSuffix(".00") { return String(s.dropLast(3)) }
         if s.hasSuffix("0") { return String(s.dropLast(1)) }
         return s
@@ -770,6 +789,62 @@ struct WordmarkMetrics: Codable {
     let sparkX: Double
     let sparkY: Double
     let totalWidth: Double
+}
+
+struct TextOutline: Codable {
+    let path: String
+    let width: Double
+}
+
+struct BrandVectorMetrics: Codable {
+    let wordmark: WordmarkMetrics
+    let wordmarkSubtitle: TextOutline
+    let bannerWordmark: WordmarkMetrics
+    let bannerTagline: TextOutline
+}
+
+/// Extract deterministic SVG vector outlines for any CoreText string so GitHub's SVG
+/// sandbox renders identical typography with zero font fallback.
+func extractTextOutline(
+    _ text: String,
+    originX: CGFloat,
+    baselineY: CGFloat,
+    fontSize: CGFloat,
+    weight: NSFont.Weight,
+    kern: CGFloat = 0.0,
+    decimals: Int = 1
+) -> TextOutline {
+    let font = NSFont.systemFont(ofSize: fontSize, weight: weight)
+    let ctFont = font as CTFont
+    let attr = NSAttributedString(
+        string: text,
+        attributes: [.font: font, .kern: kern as NSNumber]
+    )
+    let line = CTLineCreateWithAttributedString(attr)
+    let runs = CTLineGetGlyphRuns(line) as! [CTRun]
+    let combined = CGMutablePath()
+    var maxRight: CGFloat = 0
+    for run in runs {
+        let count = CTRunGetGlyphCount(run)
+        let runAttrs = CTRunGetAttributes(run) as NSDictionary
+        let runFont = (runAttrs[kCTFontAttributeName as String] as! CTFont?) ?? ctFont
+        var glyphs = [CGGlyph](repeating: 0, count: count)
+        var positions = [CGPoint](repeating: .zero, count: count)
+        CTRunGetGlyphs(run, CFRangeMake(0, count), &glyphs)
+        CTRunGetPositions(run, CFRangeMake(0, count), &positions)
+        for i in 0..<count {
+            if let gp = CTFontCreatePathForGlyph(runFont, glyphs[i], nil) {
+                let pos = positions[i]
+                let b = gp.boundingBoxOfPath
+                combined.addPath(gp, transform: CGAffineTransform(translationX: pos.x, y: pos.y))
+                maxRight = max(maxRight, pos.x + b.origin.x + b.size.width)
+            }
+        }
+    }
+    return TextOutline(
+        path: cgPathToSVG(combined, originX: originX, baselineY: baselineY, decimals: decimals),
+        width: Double(maxRight)
+    )
 }
 
 /// Extract deterministic SVG vector outlines for `Flux` + `ıbri` (dotless first i)
@@ -976,7 +1051,7 @@ func drawSocialCard(ctx: CGContext) {
     )
 
     // Subtitle
-    let subtitle = "Zero cloud fallback \u{00B7} Native Apple MLX, NVIDIA CUDA, Snapdragon Hexagon NPU & Raspberry Pi AX8850 \u{00B7} Rust Powergate & 7 Lean 4 proof suites"
+    let subtitle = "Fast, private, yours \u{00B7} Native Apple MLX, NVIDIA CUDA, Snapdragon Hexagon NPU & Raspberry Pi AX8850 \u{00B7} Rust Powergate & 7 Lean 4 proof suites"
     let para = NSMutableParagraphStyle()
     para.lineSpacing = 5
     subtitle.draw(
@@ -991,7 +1066,7 @@ func drawSocialCard(ctx: CGContext) {
     // Bottom capability chips
     let chips = [
         ("Rust Powergate :8091", "6.1 MB RSS \u{00B7} Fail-Closed"),
-        ("Heterogeneous Fleet", "Gemma 4 \u{00B7} Qwen 3.5 \u{00B7} Qwen 4"),
+        ("Heterogeneous Fleet", "Pluggable MLX \u{00B7} GGUF \u{00B7} NPU"),
         ("Voice, Vision & 3D", "Split Audio \u{00B7} Cutouts \u{00B7} GLB"),
         ("Formally Verified", "7 Lean 4 Suites \u{00B7} MIT"),
     ]
@@ -1063,8 +1138,33 @@ try writePNG(width: 1200, height: 630, to: socialPath) { ctx in
     drawSocialCard(ctx: ctx)
 }
 
-let (wmMetrics, _, _, _) = extractWordmark(originX: 122.0, baselineY: 56.0, fontSize: 46.0, kern: -1.15)
-let jsonData = try JSONEncoder().encode(wmMetrics)
+let (wmMetrics, _, _, _) = extractWordmark(originX: 120.0, baselineY: 60.0, fontSize: 52.0, kern: -1.30)
+let wmSub = extractTextOutline(
+    "Local AI at the rhythm of your sun \u{00B7} fast, private, yours",
+    originX: 122.0,
+    baselineY: 98.0,
+    fontSize: 18.5,
+    weight: .semibold,
+    kern: -0.15,
+    decimals: 1
+)
+let (bannerWm, _, _, _) = extractWordmark(originX: 282.0, baselineY: 148.0, fontSize: 112.0, kern: -2.40)
+let bannerTag = extractTextOutline(
+    "Local AI at the rhythm of your sun \u{00B7} fast, private, yours",
+    originX: 286.0,
+    baselineY: 224.0,
+    fontSize: 35.0,
+    weight: .semibold,
+    kern: -0.35,
+    decimals: 1
+)
+let allVectors = BrandVectorMetrics(
+    wordmark: wmMetrics,
+    wordmarkSubtitle: wmSub,
+    bannerWordmark: bannerWm,
+    bannerTagline: bannerTag
+)
+let jsonData = try JSONEncoder().encode(allVectors)
 try jsonData.write(to: wordmarkJsonPath)
 """
 
@@ -1219,40 +1319,8 @@ def _build_emblem_svg(prefix: str, *, include_container: bool, small_optical: bo
     )
 
 
-def _build_wordmark_svg(metrics: dict, *, dark: bool) -> str:
-    p = "fwd" if dark else "fwl"
-    defs_xml, body_xml = build_emblem_inner_svg(p, include_container=True, small_optical=False)
-    indented_body = "\n".join("  " + line for line in body_xml.splitlines())
-
-    flux_fill = "@paper@" if dark else "@ink@"
-    ibri_grad = (
-        f'    <linearGradient id="{p}-ibri" x1="205" y1="18" x2="295" y2="58" gradientUnits="userSpaceOnUse">\n'
-        f'      <stop offset="0%" stop-color="{"@cyan:w50@" if dark else "@cyan~violet:35@"}"/>\n'
-        f'      <stop offset="100%" stop-color="{"@cyan@" if dark else "@violet@"}"/>\n'
-        '    </linearGradient>'
-    )
-    spark_grad = (
-        f'    <linearGradient id="{p}-spark" x1="{metrics["sparkX"] - 4:.1f}" y1="{metrics["sparkY"] + 4:.1f}" '
-        f'x2="{metrics["sparkX"] + 4:.1f}" y2="{metrics["sparkY"] - 4:.1f}" gradientUnits="userSpaceOnUse">\n'
-        f'      <stop offset="0%" stop-color="{"@orange@" if dark else "@pink@"}"/>\n'
-        f'      <stop offset="55%" stop-color="@yellow@"/>\n'
-        f'      <stop offset="100%" stop-color="{"@yellow:w80@" if dark else "@orange@"}"/>\n'
-        '    </linearGradient>'
-    )
-    rule_grad = (
-        f'    <linearGradient id="{p}-rule" x1="122" y1="0" x2="174" y2="0" gradientUnits="userSpaceOnUse">\n'
-        f'      <stop offset="0%" stop-color="{"@cyan@" if dark else "@violet@"}"/>\n'
-        f'      <stop offset="100%" stop-color="{"@yellow@" if dark else "@orange@"}"/>\n'
-        '    </linearGradient>'
-    )
-    eyebrow_fill = "@yellow:w40@" if dark else "@violet:k30@"
-    sub_fill = "@paper~violet:30@" if dark else "@ink-2~paper:35@"
-
-    sx = float(metrics["sparkX"])
-    sy = float(metrics["sparkY"]) - 0.6
-    sr = 5.1
-    sw = 1.45
-    spark_path = (
+def _spark_diamond_path(sx: float, sy: float, sr: float, sw: float) -> str:
+    return (
         f"M {sx:.2f} {sy - sr:.2f} "
         f"L {sx + sw:.2f} {sy - sw:.2f} "
         f"L {sx + sr:.2f} {sy:.2f} "
@@ -1263,26 +1331,185 @@ def _build_wordmark_svg(metrics: dict, *, dark: bool) -> str:
         f"L {sx - sw:.2f} {sy - sw:.2f} Z"
     )
 
+
+def _build_wordmark_svg(all_metrics: dict, *, dark: bool) -> str:
+    metrics = all_metrics["wordmark"]
+    sub = all_metrics["wordmarkSubtitle"]
+    p = "fwd" if dark else "fwl"
+    defs_xml, body_xml = build_emblem_inner_svg(p, include_container=True, small_optical=False)
+    indented_body = "\n".join("  " + line for line in body_xml.splitlines())
+
+    flux_fill = "@paper@" if dark else "@ink@"
+    ibri_grad = (
+        f'    <linearGradient id="{p}-ibri" x1="221" y1="22" x2="294" y2="60" gradientUnits="userSpaceOnUse">\n'
+        f'      <stop offset="0%" stop-color="{"@cyan@" if dark else "@violet@"}"/>\n'
+        f'      <stop offset="100%" stop-color="{"@lime@" if dark else "@pink:k25@"}"/>\n'
+        '    </linearGradient>'
+    )
+    spark_grad = (
+        f'    <linearGradient id="{p}-spark" x1="{metrics["sparkX"] - 5:.1f}" y1="{metrics["sparkY"] + 5:.1f}" '
+        f'x2="{metrics["sparkX"] + 5:.1f}" y2="{metrics["sparkY"] - 5:.1f}" gradientUnits="userSpaceOnUse">\n'
+        f'      <stop offset="0%" stop-color="{"@orange@" if dark else "@pink@"}"/>\n'
+        f'      <stop offset="55%" stop-color="{"@yellow@" if dark else "@orange@"}"/>\n'
+        f'      <stop offset="100%" stop-color="{"@yellow:w80@" if dark else "@pink:k15@"}"/>\n'
+        '    </linearGradient>'
+    )
+    rule_grad = (
+        f'    <linearGradient id="{p}-rule" x1="122" y1="0" x2="352" y2="0" gradientUnits="userSpaceOnUse">\n'
+        f'{gradient_stops_xml("rainbow")}\n'
+        '    </linearGradient>'
+    )
+    sub_fill = "@paper~cyan:18@" if dark else "@ink-2~violet:25@"
+    spark_path = _spark_diamond_path(float(metrics["sparkX"]), float(metrics["sparkY"]) - 0.7, 5.8, 1.65)
+    rule_w = max(210.0, float(metrics["totalWidth"]))
+    vb_w = max(512, int(122 + float(sub["width"]) + 24))
+
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 572 108" width="572" height="108" role="img" aria-label="Fluxibri — Solar-Powered Local AI">\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {vb_w} 116" width="{vb_w}" height="116" role="img" aria-label="Fluxibri — Local AI at the rhythm of your sun · fast, private, yours">\n'
         '  <defs>\n'
         f'{defs_xml}\n'
         f'{ibri_grad}\n'
         f'{spark_grad}\n'
         f'{rule_grad}\n'
         '  </defs>\n\n'
-        '  <!-- Master v2 Solar Hummingbird Emblem (92x92 at x=8, y=8) -->\n'
-        '  <g transform="translate(8, 8) scale(1.4375)">\n'
+        '  <!-- Master v2 Solar Hummingbird Emblem (96x96 at x=8, y=10) -->\n'
+        '  <g transform="translate(8, 10) scale(1.5)">\n'
         f'{indented_body}\n'
         '  </g>\n\n'
-        '  <!-- Bespoke Vector Logotype ("Flux" + "ıbri" + 4-point Solar Spark tittle) -->\n'
+        '  <!-- CoreText Vector-Outlined Logotype ("Flux" + "ıbri" + 4-point Solar Spark tittle) -->\n'
         f'  <path d="{metrics["fluxPath"]}" fill="{flux_fill}"/>\n'
         f'  <path d="{metrics["ibriPath"]}" fill="url(#{p}-ibri)"/>\n'
         f'  <path d="{spark_path}" fill="url(#{p}-spark)"/>\n\n'
-        '  <!-- Precision Tagline & Hardware Provenance -->\n'
-        f'  <rect x="124" y="68.5" width="46" height="3" rx="1.5" fill="url(#{p}-rule)"/>\n'
-        f'  <text x="180" y="73.5" font-family="-apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'Inter\', \'Segoe UI\', Helvetica, Arial, sans-serif" font-size="12.2" font-weight="700" letter-spacing="1.85" fill="{eyebrow_fill}">SOLAR-POWERED LOCAL AI</text>\n'
-        f'  <text x="124" y="92.5" font-family="-apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'Inter\', \'Segoe UI\', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="500" fill="{sub_fill}">Private household fleet · Native MLX, CUDA &amp; NPU · Verified in Lean 4</text>\n'
+        '  <!-- Full-Spectrum Rainbow Rule & Mobile-Legible Vector-Outlined Subtitle (18.5px) -->\n'
+        f'  <rect x="122" y="70" width="{rule_w:.1f}" height="3.5" rx="1.75" fill="url(#{p}-rule)"/>\n'
+        f'  <path d="{sub["path"]}" fill="{sub_fill}"/>\n'
+        '</svg>\n'
+    )
+
+
+def _build_banner_svg(all_metrics: dict) -> str:
+    wm = all_metrics["bannerWordmark"]
+    tag = all_metrics["bannerTagline"]
+    p = "fxb"
+    defs_xml, body_xml = build_emblem_inner_svg(p, include_container=True, small_optical=False)
+    indented_body = "\n".join("  " + line for line in body_xml.splitlines())
+
+    sx = float(wm["sparkX"])
+    sy = float(wm["sparkY"]) - 1.4
+    spark_path = _spark_diamond_path(sx, sy, 12.2, 3.4)
+    rule_w = max(410.0, float(wm["totalWidth"]))
+
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="Fluxibri — Local AI at the rhythm of your sun · fast, private, yours">\n'
+        '  <defs>\n'
+        f'{defs_xml}\n'
+        '    <clipPath id="fxb-frame">\n'
+        '      <rect width="1200" height="300" rx="28"/>\n'
+        '    </clipPath>\n'
+        '    <!-- Full-spectrum Neon Pop-Melt blended colour fields (no drips) -->\n'
+        '    <radialGradient id="fxb-melt-pink" cx="82%" cy="32%" r="52%">\n'
+        '      <stop offset="0%" stop-color="@pink@" stop-opacity="0.86"/>\n'
+        '      <stop offset="55%" stop-color="@pink@" stop-opacity="0.34"/>\n'
+        '      <stop offset="100%" stop-color="@pink@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '    <radialGradient id="fxb-melt-orange" cx="63%" cy="8%" r="44%">\n'
+        '      <stop offset="0%" stop-color="@orange@" stop-opacity="0.64"/>\n'
+        '      <stop offset="60%" stop-color="@orange@" stop-opacity="0.20"/>\n'
+        '      <stop offset="100%" stop-color="@orange@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '    <radialGradient id="fxb-melt-yellow" cx="95%" cy="10%" r="38%">\n'
+        '      <stop offset="0%" stop-color="@yellow@" stop-opacity="0.62"/>\n'
+        '      <stop offset="100%" stop-color="@yellow@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '    <radialGradient id="fxb-melt-cyan-r" cx="76%" cy="98%" r="44%">\n'
+        '      <stop offset="0%" stop-color="@cyan@" stop-opacity="0.72"/>\n'
+        '      <stop offset="60%" stop-color="@cyan@" stop-opacity="0.24"/>\n'
+        '      <stop offset="100%" stop-color="@cyan@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '    <radialGradient id="fxb-melt-lime" cx="96%" cy="92%" r="36%">\n'
+        '      <stop offset="0%" stop-color="@lime@" stop-opacity="0.68"/>\n'
+        '      <stop offset="60%" stop-color="@lime@" stop-opacity="0.20"/>\n'
+        '      <stop offset="100%" stop-color="@lime@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '    <radialGradient id="fxb-melt-cyan" cx="10%" cy="96%" r="56%">\n'
+        '      <stop offset="0%" stop-color="@cyan@" stop-opacity="0.74"/>\n'
+        '      <stop offset="58%" stop-color="@cyan@" stop-opacity="0.26"/>\n'
+        '      <stop offset="100%" stop-color="@cyan@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '    <radialGradient id="fxb-melt-violet" cx="44%" cy="50%" r="54%">\n'
+        '      <stop offset="0%" stop-color="@violet@" stop-opacity="0.68"/>\n'
+        '      <stop offset="100%" stop-color="@violet@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '    <!-- Readability scrim keeps AA/AAA contrast behind text while edges glow -->\n'
+        '    <linearGradient id="fxb-scrim" x1="0%" y1="0%" x2="100%" y2="0%">\n'
+        '      <stop offset="0%" stop-color="@ink@" stop-opacity="0.52"/>\n'
+        '      <stop offset="48%" stop-color="@ink@" stop-opacity="0.46"/>\n'
+        '      <stop offset="78%" stop-color="@ink@" stop-opacity="0.26"/>\n'
+        '      <stop offset="100%" stop-color="@ink@" stop-opacity="0.04"/>\n'
+        '    </linearGradient>\n'
+        '    <!-- Glossy specular highlight (smooth glass arc, no drips) -->\n'
+        '    <linearGradient id="fxb-gloss" x1="0%" y1="0%" x2="0%" y2="100%">\n'
+        '      <stop offset="0%" stop-color="@paper@" stop-opacity="0.22"/>\n'
+        '      <stop offset="45%" stop-color="@paper@" stop-opacity="0.05"/>\n'
+        '      <stop offset="100%" stop-color="@paper@" stop-opacity="0"/>\n'
+        '    </linearGradient>\n'
+        '    <radialGradient id="fxb-emblem-halo" cx="146" cy="150" r="126" gradientUnits="userSpaceOnUse">\n'
+        '      <stop offset="0%" stop-color="@cyan@" stop-opacity="0.40"/>\n'
+        '      <stop offset="55%" stop-color="@pink@" stop-opacity="0.18"/>\n'
+        '      <stop offset="100%" stop-color="@ink@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '    <linearGradient id="fxb-rainbow" x1="0%" y1="0%" x2="100%" y2="0%">\n'
+        f'{gradient_stops_xml("rainbow")}\n'
+        '    </linearGradient>\n'
+        '    <linearGradient id="fxb-ibri" x1="499" y1="68" x2="655" y2="148" gradientUnits="userSpaceOnUse">\n'
+        '      <stop offset="0%" stop-color="@cyan@"/>\n'
+        '      <stop offset="52%" stop-color="@lime@"/>\n'
+        '      <stop offset="100%" stop-color="@yellow@"/>\n'
+        '    </linearGradient>\n'
+        f'    <linearGradient id="fxb-spark" x1="{sx - 12:.1f}" y1="{sy + 12:.1f}" x2="{sx + 12:.1f}" y2="{sy - 12:.1f}" gradientUnits="userSpaceOnUse">\n'
+        '      <stop offset="0%" stop-color="@pink@"/>\n'
+        '      <stop offset="45%" stop-color="@orange@"/>\n'
+        '      <stop offset="82%" stop-color="@yellow@"/>\n'
+        '      <stop offset="100%" stop-color="@paper@"/>\n'
+        '    </linearGradient>\n'
+        f'    <radialGradient id="fxb-spark-glow" cx="{sx:.1f}" cy="{sy:.1f}" r="22" gradientUnits="userSpaceOnUse">\n'
+        '      <stop offset="0%" stop-color="@yellow@" stop-opacity="0.52"/>\n'
+        '      <stop offset="100%" stop-color="@yellow@" stop-opacity="0"/>\n'
+        '    </radialGradient>\n'
+        '  </defs>\n\n'
+        '  <g clip-path="url(#fxb-frame)">\n'
+        '    <rect width="1200" height="300" fill="@ink-2@"/>\n'
+        '    <rect width="1200" height="300" fill="url(#fxb-melt-violet)"/>\n'
+        '    <rect width="1200" height="300" fill="url(#fxb-melt-cyan)"/>\n'
+        '    <rect width="1200" height="300" fill="url(#fxb-melt-orange)"/>\n'
+        '    <rect width="1200" height="300" fill="url(#fxb-melt-pink)"/>\n'
+        '    <rect width="1200" height="300" fill="url(#fxb-melt-yellow)"/>\n'
+        '    <rect width="1200" height="300" fill="url(#fxb-melt-cyan-r)"/>\n'
+        '    <rect width="1200" height="300" fill="url(#fxb-melt-lime)"/>\n'
+        '    <rect width="1200" height="300" fill="url(#fxb-scrim)"/>\n'
+        '    <ellipse cx="600" cy="14" rx="760" ry="138" fill="url(#fxb-gloss)"/>\n'
+        '    <circle cx="1085" cy="150" r="102" fill="none" stroke="@paper@" stroke-opacity="0.18" stroke-width="1.5"/>\n'
+        '    <circle cx="1085" cy="150" r="168" fill="none" stroke="@yellow@" stroke-opacity="0.15" stroke-width="1.5"/>\n'
+        '    <circle cx="1085" cy="150" r="236" fill="none" stroke="@cyan@" stroke-opacity="0.11" stroke-width="1.5"/>\n'
+        '    <rect x="0" y="0" width="1200" height="6" fill="url(#fxb-rainbow)"/>\n'
+        '  </g>\n'
+        '  <rect x="1.25" y="1.25" width="1197.5" height="297.5" rx="26.75" fill="none" stroke="url(#fxb-rainbow)" stroke-opacity="0.88" stroke-width="2.5"/>\n\n'
+        '  <!-- Master v2 Solar Hummingbird Emblem (200x200 at x=46, y=50) -->\n'
+        '  <circle cx="146" cy="150" r="126" fill="url(#fxb-emblem-halo)"/>\n'
+        '  <g transform="translate(46, 50) scale(3.125)">\n'
+        f'{indented_body}\n'
+        '  </g>\n\n'
+        '  <!-- CoreText Vector-Outlined Wordmark ("Flux" + "ıbri" + Solar Spark tittle) -->\n'
+        f'  <path d="{wm["fluxPath"]}" fill="@ink@" fill-opacity="0.38" transform="translate(0, 3)"/>\n'
+        f'  <path d="{wm["ibriPath"]}" fill="@ink@" fill-opacity="0.38" transform="translate(0, 3)"/>\n'
+        f'  <path d="{wm["fluxPath"]}" fill="@paper@"/>\n'
+        f'  <path d="{wm["ibriPath"]}" fill="url(#fxb-ibri)"/>\n'
+        f'  <circle cx="{sx:.1f}" cy="{sy:.1f}" r="22" fill="url(#fxb-spark-glow)"/>\n'
+        f'  <path d="{spark_path}" fill="url(#fxb-spark)"/>\n\n'
+        '  <!-- Full-Spectrum Rainbow Accent Bar & CoreText Vector-Outlined 35px Tagline -->\n'
+        f'  <rect x="286" y="168" width="{rule_w:.1f}" height="5.5" rx="2.75" fill="url(#fxb-rainbow)"/>\n'
+        f'  <path d="{tag["path"]}" fill="@ink@" fill-opacity="0.45" transform="translate(0, 2)"/>\n'
+        f'  <path d="{tag["path"]}" fill="@paper@"/>\n'
         '</svg>\n'
     )
 
@@ -1293,6 +1520,10 @@ def build_emblem_svg(*args, **kwargs) -> str:
 
 def build_wordmark_svg(*args, **kwargs) -> str:
     return paint(_build_wordmark_svg(*args, **kwargs))
+
+
+def build_banner_svg(*args, **kwargs) -> str:
+    return paint(_build_banner_svg(*args, **kwargs))
 
 
 def quantize_png_256(path: Path) -> None:
@@ -1426,6 +1657,7 @@ def main() -> int:
     icns_path = assets_dir / "AppIcon.icns"
     logo_svg_path = REPO / "docs" / "assets" / "logo.svg"
     mark_svg_path = brand_dir / "fluxibri-mark.svg"
+    banner_svg_path = brand_dir / "fluxibri-banner.svg"
     favicon_svg_path = REPO / "docs" / "assets" / "favicon.svg"
     favicon_png_path = REPO / "docs" / "assets" / "favicon.png"
     wordmark_light_path = brand_dir / "fluxibri-wordmark-light.svg"
@@ -1492,11 +1724,13 @@ def main() -> int:
     )
     wordmark_light_path.write_text(build_wordmark_svg(wm_metrics, dark=False), encoding="utf-8")
     wordmark_dark_path.write_text(build_wordmark_svg(wm_metrics, dark=True), encoding="utf-8")
+    banner_svg_path.write_text(build_banner_svg(wm_metrics), encoding="utf-8")
 
     quantize_png_256(social_path)
     for out_file in (
         logo_svg_path,
         mark_svg_path,
+        banner_svg_path,
         favicon_svg_path,
         favicon_png_path,
         wordmark_light_path,

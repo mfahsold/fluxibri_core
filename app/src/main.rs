@@ -201,17 +201,38 @@ define_class!(
     unsafe impl NSWindowDelegate for Delegate {
         #[unsafe(method(windowWillClose:))]
         fn window_closing(&self, _: &NSNotification) {
-            with_app(|app| app.pause_camera());
+            with_app(|app| {
+                app.pause_camera();
+                app.activity.set_animating(false);
+            });
         }
 
         #[unsafe(method(windowDidMiniaturize:))]
         fn window_minimized(&self, _: &NSNotification) {
-            with_app(|app| app.pause_camera());
+            with_app(|app| {
+                app.pause_camera();
+                app.activity.set_animating(false);
+            });
+        }
+
+        #[unsafe(method(windowDidDeminiaturize:))]
+        fn window_deminiaturized(&self, _: &NSNotification) {
+            with_app(|app| app.sync_activity_timer());
+        }
+
+        #[unsafe(method(windowDidChangeOcclusionState:))]
+        fn window_occlusion_changed(&self, _: &NSNotification) {
+            with_app(|app| app.sync_activity_timer());
         }
 
         #[unsafe(method(windowDidResize:))]
         fn window_resized(&self, _: &NSNotification) {
             with_app(|app| app.sync_window_size());
+        }
+
+        #[unsafe(method(windowDidChangeBackingProperties:))]
+        fn window_backing_changed(&self, _: &NSNotification) {
+            with_app(|app| app.redraw_for_backing_change());
         }
     }
 
@@ -223,6 +244,16 @@ define_class!(
     }
 
     unsafe impl NSControlTextEditingDelegate for Delegate {
+        #[unsafe(method(controlTextDidBeginEditing:))]
+        fn composer_began(&self, _: &NSNotification) {
+            with_app(|app| app.set_composer_focused(true));
+        }
+
+        #[unsafe(method(controlTextDidEndEditing:))]
+        fn composer_ended(&self, _: &NSNotification) {
+            with_app(|app| app.set_composer_focused(false));
+        }
+
         #[unsafe(method(controlTextDidChange:))]
         fn composer_changed(&self, _: &NSNotification) {
             with_app(|app| app.update_send_state());
@@ -276,13 +307,15 @@ const DOSSIER_SETTINGS: isize = 24;
 const SYSTEM_OVERVIEW: isize = 40;
 const WORKSPACE_PANEL: isize = 45;
 const MIC_PREFERENCE: &str = "VoiceInput";
-const WORKSPACE_Y: f64 = 34.0;
+const WORKSPACE_Y: f64 = 40.0;
 const VOICE_TOP: f64 = WORKSPACE_Y + CONTROL_HEIGHT + GAP;
 const VOICE_IDLE_HEIGHT: f64 = 38.0;
 const VOICE_IDLE_DETAIL_HEIGHT: f64 = 48.0;
 const VOICE_ACTIVE_HEIGHT: f64 = 66.0;
 const RECEIPT_COMPOSER_HEIGHT: f64 = 40.0;
 const ATTACHMENT_TRAY_HEIGHT: f64 = 40.0;
+const COMPOSER_PAD_Y: f64 = 4.0;
+const COMPOSER_PAD_X: f64 = 6.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -470,7 +503,7 @@ struct App {
     root: Retained<Canvas>,
     width: f64,
     height: f64,
-    energy_bar: Retained<NSBox>,
+    energy_bar: Retained<views::NeonSurface>,
     energy_logo: Retained<NSImageView>,
     energy_dot: Retained<NSBox>,
     energy: Retained<NSTextField>,
@@ -478,7 +511,7 @@ struct App {
     menu_voice_active: std::cell::Cell<bool>,
     navigation: Retained<NSSegmentedControl>,
     new_chat: Retained<NSButton>,
-    voice_card: Retained<NSView>,
+    voice_card: Retained<views::NeonSurface>,
     voice_title: Retained<NSTextField>,
     voice_status: Retained<NSTextField>,
     voice_synthesis: Retained<NSTextField>,
@@ -489,13 +522,15 @@ struct App {
     capture: Retained<NSButton>,
     chosen_mic: Option<String>,
     empty: Retained<NSTextField>,
+    composer_surface: Retained<views::NeonSurface>,
     input: Retained<NSTextField>,
     send: Retained<NSButton>,
+    send_label: String,
     attach: Retained<NSButton>,
     remove: Retained<NSButton>,
     cancel: Retained<NSButton>,
     preview: Retained<NSImageView>,
-    attachment_surface: Retained<NSBox>,
+    attachment_surface: Retained<views::NeonSurface>,
     preview_title: Retained<NSTextField>,
     preview_kind: Retained<NSTextField>,
     activity: ActivityCard,
@@ -503,6 +538,7 @@ struct App {
     notice_text: String,
     feedback_epoch: u64,
     ask_epoch: u64,
+    activity_tick_scheduled: bool,
     copy: Retained<NSButton>,
     more: Retained<NSPopUpButton>,
     memory_option: Retained<NSMenuItem>,
@@ -605,7 +641,7 @@ impl App {
         }
         native.setMainMenu(Some(&menu));
 
-        let root = Canvas::new(rect(0.0, 0.0, WIDTH, height), mtm);
+        let root = Canvas::new_backdrop(rect(0.0, 0.0, WIDTH, height), mtm);
         root.enable_drop();
         let window = views::workspace_window("Fluxibri", WIDTH, height, true, mtm);
         window.setContentView(Some(&root));
@@ -622,9 +658,8 @@ impl App {
                 menu_button.setAction(Some(sel!(toggle:)));
             }
         }
-        let energy_bar = views::inset_surface(mtm);
-        energy_bar.setContentViewMargins(objc2_foundation::NSSize::new(0.0, 0.0));
-        energy_bar.setCornerRadius(8.0);
+        let energy_bar = views::NeonSurface::new(views::NeonStyle::Chrome, 11.0, mtm);
+        energy_bar.enable_hover();
         root.addSubview(&energy_bar);
         let energy_logo = NSImageView::new(mtm);
         energy_logo.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
@@ -638,7 +673,7 @@ impl App {
         energy_dot.setContentViewMargins(objc2_foundation::NSSize::new(0.0, 0.0));
         energy_dot.setBorderWidth(0.0);
         energy_dot.setCornerRadius(4.0);
-        energy_dot.setFillColor(&NSColor::tertiaryLabelColor());
+        energy_dot.setFillColor(&views::themed(crate::theme::VIOLET, 1.0));
         root.addSubview(&energy_dot);
         let energy = label("Checking Fluxibri…", 12.0, true, mtm);
         energy.setAlignment(NSTextAlignment::Left);
@@ -674,8 +709,9 @@ impl App {
         new_chat.setToolTip(Some(&string("New conversation")));
         root.addSubview(&new_chat);
 
-        let voice_card =
-            views::voice_material(rect(INSET, VOICE_TOP, WIDTH - 2.0 * INSET, VOICE_IDLE_HEIGHT), mtm);
+        let voice_card = views::NeonSurface::new(views::NeonStyle::Chrome, 14.0, mtm);
+        voice_card.setFrame(rect(INSET, VOICE_TOP, WIDTH - 2.0 * INSET, VOICE_IDLE_HEIGHT));
+        voice_card.enable_hover();
         root.addSubview(&voice_card);
         let voice_title = label("Voice", 13.0, true, mtm);
         root.addSubview(&voice_title);
@@ -739,9 +775,17 @@ impl App {
         empty.setTextColor(Some(&NSColor::secondaryLabelColor()));
         root.addSubview(&empty);
 
+        let composer_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 14.0, mtm);
+        composer_surface.enable_hover();
+        root.addSubview(&composer_surface);
+
         let input = NSTextField::new(mtm);
-        input.setBezeled(true);
-        input.setBezelStyle(NSTextFieldBezelStyle::RoundedBezel);
+        input.setEditable(true);
+        input.setSelectable(true);
+        input.setBezeled(false);
+        input.setBordered(false);
+        input.setDrawsBackground(false);
+        input.setFocusRingType(NSFocusRingType::None);
         input.setFont(Some(&NSFont::systemFontOfSize(14.0)));
         input.setUsesSingleLineMode(false);
         input.setTag(SEND);
@@ -761,7 +805,6 @@ impl App {
         let remove = button("", Some("xmark"), REMOVE, target.as_ref(), mtm);
         description(&remove, "Remove attachment");
         let send = button("Ask", Some("arrow.up"), SEND, target.as_ref(), mtm);
-        send.setBezelColor(Some(&crate::views::neon_pink()));
         let cancel = button("Cancel", Some("xmark"), CANCEL, target.as_ref(), mtm);
         cancel.setImagePosition(NSCellImagePosition::NoImage);
         let capture = button("Record", Some("mic"), CAPTURE, target.as_ref(), mtm);
@@ -839,7 +882,8 @@ impl App {
         description(&refresh, "Refresh");
         refresh.setToolTip(Some(&string("Refresh this list")));
         let recover = button("Resume work", None, RECOVER, target.as_ref(), mtm);
-        let attachment_surface = views::inset_surface(mtm);
+        let attachment_surface = views::NeonSurface::new(views::NeonStyle::Rainbow, 12.0, mtm);
+        attachment_surface.enable_hover();
         root.addSubview(&attachment_surface);
         for view in [&attach, &remove, &send, &cancel, &copy, &refresh, &recover] {
             root.addSubview(view);
@@ -909,8 +953,10 @@ impl App {
             capture,
             chosen_mic,
             empty,
+            composer_surface,
             input,
             send,
+            send_label: "Ask".into(),
             attach,
             remove,
             cancel,
@@ -923,6 +969,7 @@ impl App {
             notice_text: String::new(),
             feedback_epoch: 0,
             ask_epoch: 0,
+            activity_tick_scheduled: false,
             copy,
             more,
             memory_option,
@@ -987,6 +1034,7 @@ impl App {
         }
         if native.isActive() && self.window.isKeyWindow() && self.window.attachedSheet().is_none() {
             self.pause_camera();
+            self.activity.set_animating(false);
             self.window.orderOut(None);
             return;
         }
@@ -1005,10 +1053,11 @@ impl App {
         }
         if self.photo.is_none() {
             match photo::Booth::new(target, self.mtm, self.socket.clone()) {
-                Ok(booth) => {
+                Ok(mut booth) => {
                     if let Some(window) = self.root.window() {
                         window.makeFirstResponder(None);
                     }
+                    booth.set_width(views::inline_width_for(self.content_width()));
                     self.live.set_inline(Some(booth.view()));
                     self.photo = Some(booth);
                 }
@@ -1047,10 +1096,35 @@ impl App {
     fn reveal(&mut self) {
         show_window(&self.window, self.mtm);
         self.focus();
+        self.sync_activity_timer();
     }
 
     fn workspace_visible(&self) -> bool {
         self.window.isVisible() && !self.window.isMiniaturized()
+    }
+
+    fn window_is_exposed(&self) -> bool {
+        self.workspace_visible()
+            && self
+                .window
+                .occlusionState()
+                .contains(NSWindowOcclusionState::Visible)
+    }
+
+    fn sync_activity_timer(&mut self) {
+        if self.busy && self.activity.is_active() && self.window_is_exposed() {
+            self.activity.set_animating(true);
+            if !self.activity_tick_scheduled {
+                self.activity_tick_scheduled = true;
+                self.activity.tick(Instant::now());
+                post_after(
+                    Duration::from_millis(200),
+                    Incoming::ActivityTick(self.ask_epoch),
+                );
+            }
+        } else {
+            self.activity.set_animating(false);
+        }
     }
 
     fn editor(&self) -> Option<&NSTextField> {
@@ -1062,11 +1136,35 @@ impl App {
             && let Some(window) = self.root.window()
         {
             window.makeFirstResponder(Some(editor));
+            self.set_composer_focused(true);
         }
     }
 
+    fn set_composer_focused(&self, focused: bool) {
+        let active = focused && !self.input.isHidden() && self.input.isEnabled();
+        self.composer_surface.set_focused(active);
+        if active
+            && let Some(editor) = self.input.currentEditor()
+            && let Ok(text_view) = editor.downcast::<NSTextView>()
+        {
+            text_view.setInsertionPointColor(Some(&views::link_color()));
+        }
+    }
+
+    fn redraw_for_backing_change(&mut self) {
+        self.root.setNeedsDisplay(true);
+        for child in self.root.subviews().iter() {
+            child.setNeedsDisplay(true);
+        }
+        self.layout();
+    }
+
+    fn column(&self) -> (f64, f64) {
+        views::column_frame(self.width)
+    }
+
     fn content_width(&self) -> f64 {
-        (self.width - 2.0 * INSET).max(180.0)
+        self.column().1
     }
 
     fn sync_window_size(&mut self) {
@@ -1086,6 +1184,7 @@ impl App {
         self.width = width;
         self.height = height;
         self.root.setFrame(rect(0.0, 0.0, width, height));
+        self.root.setNeedsDisplay(true);
         let title = self.energy.stringValue().to_string();
         let values = self.energy_values.stringValue().to_string();
         self.relayout_energy(&title, &values);
@@ -1115,26 +1214,24 @@ impl App {
         let design = ask && self.model3d.mode && !clarifying;
         let model3d_button =
             editor && ask && !clarifying && !memory && (self.model3d.available || design);
-        let content = self.content_width();
+        let (left, content) = self.column();
+        let right = left + content;
         let show_notes = !self.note_links.is_empty();
         let show_recovery = self.tab == Tab::Conversations && self.recovery.is_some();
         let show_copy = !ask && !self.copy_text.is_empty();
         let show_footer = show_copy || (ask && show_notes);
-        let right = self.width - INSET;
         let footer = self.height - INSET - CONTROL_HEIGHT;
         let notice_bottom = if show_footer {
             footer - GAP
         } else {
             self.height - INSET
         };
-        let notice_top = notice_bottom - self.notice.height();
         let composer_height = if receipts {
             RECEIPT_COMPOSER_HEIGHT
         } else {
             CONTROL_HEIGHT
         };
-        let composer =
-            notice_top - composer_height - if self.notice.height() > 0.0 { GAP } else { 0.0 };
+        let composer_pad = if editor && !receipts { COMPOSER_PAD_Y } else { 0.0 };
         let tray_height = if attachment.is_some() {
             ATTACHMENT_TRAY_HEIGHT + GAP
         } else {
@@ -1144,18 +1241,6 @@ impl App {
             self.activity.height()
         } else {
             0.0
-        };
-        let activity_top = if editor {
-            composer - tray_height - if activity_height > 0.0 { activity_height + GAP } else { 0.0 }
-        } else {
-            notice_top - activity_height
-        };
-        let bottom = if activity_height > 0.0 {
-            activity_top - GAP
-        } else if editor {
-            composer - tray_height - GAP
-        } else {
-            notice_top
         };
         let picker_y = VOICE_TOP;
         let secondary_y = picker_y + CONTROL_HEIGHT + GAP;
@@ -1168,6 +1253,53 @@ impl App {
         } else {
             secondary_y
         };
+
+        // Clamp long notices cleanly at compact/minimum window heights so the timeline stays readable
+        // and the notice scrolls cleanly without clipping a line mid-glyph.
+        if !self.notice_text.is_empty() {
+            let min_timeline = if self.height <= MIN_HEIGHT + 2.0 {
+                64.0
+            } else {
+                82.0
+            };
+            let composer_block = if editor {
+                composer_height + 2.0 * composer_pad + GAP
+            } else {
+                0.0
+            };
+            let activity_block = if activity_height > 0.0 {
+                activity_height + GAP
+            } else {
+                0.0
+            };
+            let available = (notice_bottom
+                - card_y
+                - min_timeline
+                - composer_block
+                - tray_height
+                - activity_block
+                - GAP)
+                .clamp(self.notice.line_advance() + 3.0, 3.0 * self.notice.line_advance() + 3.0);
+            self.notice
+                .set_limited(&self.notice_text, content, available, false);
+        }
+
+        let notice_top = notice_bottom - self.notice.height();
+        let composer_gap = if self.notice.height() > 0.0 { GAP } else { 0.0 };
+        let composer = notice_top - composer_gap - composer_pad - composer_height;
+        let composer_top = composer - composer_pad;
+        let activity_top = if editor {
+            composer_top - tray_height - if activity_height > 0.0 { activity_height + GAP } else { 0.0 }
+        } else {
+            notice_top - activity_height
+        };
+        let bottom = if activity_height > 0.0 {
+            activity_top - GAP
+        } else if editor {
+            composer_top - tray_height - GAP
+        } else {
+            notice_top
+        };
         let job = match self.model3d_tab().filter(|_| !photo) {
             Some(Tab::Ask) => self.model3d.ask.as_ref(),
             Some(Tab::Tasks) => self.model3d.task.as_ref(),
@@ -1175,18 +1307,16 @@ impl App {
         };
         let stale = job.is_some_and(|job| self.model3d.poll_unavailable.as_ref() == Some(&job.id));
         let detail_room = bottom - card_y - CONTROL_HEIGHT - GAP - 72.0;
-        let top = card_y
-            + self
-                .model3d
-                .card
-                .place(job, card_y, free, content, detail_room, stale);
+        let model3d_h = self
+            .model3d
+            .card
+            .place_at(job, left, card_y, free, content, detail_room, stale);
+        let top = card_y + model3d_h;
         self.activity.surface.setHidden(activity_height == 0.0);
         if activity_height > 0.0 {
-            self.activity.place(INSET, activity_top, content);
+            self.activity.place(left, activity_top, content);
         }
-        self.notice.place(INSET, notice_top, content);
-        // AppKit's glass backdrop has its own compositing view. Detach it when
-        // switching workspaces so that it never paints behind the record picker.
+        self.notice.place(left, notice_top, content);
         let voice_material_attached = self.voice_card.isDescendantOf(&self.root);
         if show_voice && !voice_material_attached {
             self.root.addSubview_positioned_relativeTo(
@@ -1198,14 +1328,17 @@ impl App {
             self.voice_card.removeFromSuperview();
         }
         self.microphone.setHidden(!show_voice);
-        let viewport = rect(INSET, top, content, (bottom - top).max(0.0));
+        if let Some(booth) = &mut self.photo {
+            booth.set_width(views::inline_width_for(content));
+        }
+        let viewport = rect(left, top, content, (bottom - top).max(0.0));
         self.live.scroll.setHidden(!ask);
         self.archive.scroll.setHidden(ask);
         self.live.resize(viewport);
         self.archive.resize(viewport);
         self.empty.setHidden(!ask || !self.live.is_empty());
         self.empty
-            .setFrame(rect(INSET, (top + bottom) / 2.0 - 12.0, content, 24.0));
+            .setFrame(rect(left, (top + bottom) / 2.0 - 12.0, content, 24.0));
 
         self.records.setHidden(ask);
         description(
@@ -1220,9 +1353,9 @@ impl App {
         self.refresh.setEnabled(free);
         let refresh_at = trailing_button(&self.refresh, right, picker_y);
         self.records.setFrame(rect(
-            INSET,
+            left,
             picker_y,
-            refresh_at - INSET - GAP,
+            refresh_at - left - GAP,
             CONTROL_HEIGHT,
         ));
         self.records.setEnabled(free && !self.record_ids.is_empty());
@@ -1233,7 +1366,7 @@ impl App {
         self.notes.setEnabled(free);
 
         self.navigation.setEnabled(free);
-        let mut navigation = ControlRow::new(INSET, right, WORKSPACE_Y);
+        let mut navigation = ControlRow::new(left, right, WORKSPACE_Y);
         if let Some(item) = self.more.itemAtIndex(0) {
             let (title, hint) = if memory {
                 ("Memory only", "More actions · Saved memories only")
@@ -1251,6 +1384,17 @@ impl App {
         self.navigation.setFrame(navigation.remaining());
         self.new_chat
             .setEnabled(free && ask && !self.live.is_empty());
+        self.composer_surface.setHidden(!editor || receipts);
+        if editor && !receipts {
+            self.composer_surface.setFrame(rect(
+                left,
+                composer_top,
+                content,
+                composer_height + 2.0 * composer_pad,
+            ));
+        } else {
+            self.composer_surface.set_focused(false);
+        }
         self.input.setHidden(!editor || receipts);
         self.input.setEnabled(free && !receipts);
         description(
@@ -1277,20 +1421,22 @@ impl App {
         } else {
             "Message Fluxibri"
         })));
-        self.send.setTitle(&string(if tasks {
+        let next_send = if tasks || design {
             "Queue"
         } else if clarifying {
             "Continue"
-        } else if design {
-            "Queue"
         } else {
             "Ask"
-        }));
+        };
+        if self.send_label != next_send {
+            self.send_label.clear();
+            self.send_label.push_str(next_send);
+        }
         self.send.setHidden(!editor);
         self.update_send_state();
-        let composer_inset = if receipts { GAP } else { 0.0 };
+        let composer_inset = if receipts { GAP } else { COMPOSER_PAD_X };
         let mut compose = ControlRow::new(
-            INSET + composer_inset,
+            left + composer_inset,
             right - composer_inset,
             composer + (composer_height - CONTROL_HEIGHT) / 2.0,
         );
@@ -1383,21 +1529,21 @@ impl App {
             self.preview_kind
                 .setTextColor(Some(&NSColor::secondaryLabelColor()));
             self.preview_kind.setToolTip(None);
-            let tray_y = composer - tray_height;
+            let tray_y = composer_top - tray_height;
             self.attachment_surface
-                .setFrame(rect(INSET, tray_y, content, ATTACHMENT_TRAY_HEIGHT));
+                .setFrame(rect(left, tray_y, content, ATTACHMENT_TRAY_HEIGHT));
             let remove_at = trailing_button(&self.remove, right - GAP, tray_y + GAP);
-            let text_x = INSET + 57.0;
+            let text_x = left + 57.0;
             let text_width = remove_at - GAP - text_x;
             self.preview
-                .setFrame(rect(INSET + GAP, tray_y + 5.0, 40.0, 30.0));
+                .setFrame(rect(left + GAP, tray_y + 5.0, 40.0, 30.0));
             self.preview_title
                 .setFrame(rect(text_x, tray_y + 4.0, text_width, 17.0));
             self.preview_kind
                 .setFrame(rect(text_x, tray_y + 21.0, text_width, 15.0));
         } else if receipts {
             self.attachment_surface
-                .setFrame(rect(INSET, composer, content, composer_height));
+                .setFrame(rect(left, composer, content, composer_height));
             self.preview_kind
                 .setFont(self.preview_title.font().as_deref());
             self.preview_kind.setTextColor(Some(&NSColor::labelColor()));
@@ -1439,7 +1585,7 @@ impl App {
             NSControlStateValueOff
         });
         self.memory_option.setEnabled(free);
-        let mut actions = ControlRow::new(INSET, right, footer);
+        let mut actions = ControlRow::new(left, right, footer);
         self.copy.setHidden(!show_copy);
         if show_copy {
             actions.trailing(&self.copy);
@@ -1447,7 +1593,7 @@ impl App {
         self.copy.setEnabled(show_copy);
         if ask {
             self.notes.setFrame(rect(
-                INSET,
+                left,
                 footer,
                 actions.remaining().size.width.min(146.0),
                 CONTROL_HEIGHT,
@@ -1459,9 +1605,9 @@ impl App {
                 right
             };
             self.notes.setFrame(rect(
-                INSET,
+                left,
                 secondary_y,
-                notes_right - INSET,
+                notes_right - left,
                 CONTROL_HEIGHT,
             ));
         }
@@ -1482,12 +1628,17 @@ impl App {
                 .map_or_else(|| self.input.stringValue(), |editor| editor.string());
             !text.to_string().trim().is_empty()
         };
-        self.send.setEnabled(
-            !self.send.isHidden()
-                && !self.busy
-                && self.voice.is_none()
-                && (has_receipts || accepts_attachment || has_text()),
-        );
+        let enabled = !self.send.isHidden()
+            && !self.busy
+            && self.voice.is_none()
+            && (has_receipts || accepts_attachment || has_text());
+        self.send.setEnabled(enabled);
+        if enabled {
+            self.send.setBezelColor(Some(&views::neon_pink()));
+            views::set_ink_title(&self.send, &self.send_label);
+        } else {
+            views::clear_neon_bezel(&self.send, &self.send_label);
+        }
     }
 
     fn voice_card_height(&self) -> f64 {
@@ -1564,18 +1715,28 @@ impl App {
             });
         let button_title = if active { "Stop voice" } else { "Start voice" };
         if self.microphone.title().to_string() != button_title {
-            self.microphone.setTitle(&string(button_title));
             views::symbol(
                 &self.microphone,
                 if active { "stop.fill" } else { "mic.fill" },
             );
         }
-        let content = self.content_width();
+        if active && !stopping {
+            self.microphone.setBezelColor(Some(&views::neon_pink()));
+            views::set_ink_title(&self.microphone, button_title);
+        } else {
+            views::clear_neon_bezel(&self.microphone, button_title);
+        }
+        self.voice_card.set_style(if active {
+            views::NeonStyle::Rainbow
+        } else {
+            views::NeonStyle::Chrome
+        });
+        let (left, content) = self.column();
         let height = self.voice_card_height();
         self.voice_card
-            .setFrame(rect(INSET, VOICE_TOP, content, height));
-        let voice_left = INSET + 10.0;
-        let voice_right = self.width - INSET - 10.0;
+            .setFrame(rect(left, VOICE_TOP, content, height));
+        let voice_left = left + 10.0;
+        let voice_right = left + content - 10.0;
         let action_width = button_width(&self.microphone).max(112.0);
         let button_left = voice_right - action_width;
         let stage_width = button_left - GAP - voice_left;
@@ -1878,12 +2039,14 @@ impl App {
     }
 
     fn relayout_energy(&self, title: &str, values: &str) {
-        let content = self.content_width();
-        self.energy_bar.setFrame(rect(INSET, 5.0, content, 24.0));
-        self.energy_logo.setFrame(rect(INSET + 6.0, 8.0, 18.0, 18.0));
-        self.energy_dot.setFrame(rect(INSET + 27.0, 13.5, 7.0, 7.0));
-        let inner_left = INSET + 39.0;
-        let inner_right = self.width - INSET - 9.0;
+        let (left, content) = self.column();
+        let right = left + content;
+        self.energy_bar.setFrame(rect(left, 6.0, content, 28.0));
+        self.update_energy_meter(&self.energy_values.stringValue().to_string());
+        self.energy_logo.setFrame(rect(left + 7.0, 9.5, 17.0, 17.0));
+        self.energy_dot.setFrame(rect(left + 28.0, 14.0, 8.0, 8.0));
+        let inner_left = left + 41.0;
+        let inner_right = right - 9.0;
         let inner_span = (inner_right - inner_left).max(0.0);
         let detail = !values.is_empty();
         let values_width = if detail {
@@ -1906,43 +2069,50 @@ impl App {
         ));
     }
 
+    /// Surplus share of the solar output, read from the values the bar already shows.
+    fn update_energy_meter(&self, values: &str) {
+        let watts = |marker: &str| -> Option<f64> {
+            let head = values.split(marker).next()?;
+            if head.len() == values.len() {
+                return None;
+            }
+            let token = head
+                .trim_end()
+                .trim_end_matches('W')
+                .trim_end()
+                .rsplit(' ')
+                .next()?;
+            token.trim_start_matches('+').replace(',', "").parse().ok()
+        };
+        let share = match (watts(" solar"), watts(" W surplus")) {
+            (Some(solar), Some(surplus)) if solar > 0.0 => Some((surplus / solar).clamp(0.0, 1.0)),
+            _ => None,
+        };
+        self.energy_bar.set_meter(share);
+    }
+
     fn apply_energy_theme(&self, title: &str) {
-        let (dot, fill, border) = if title.starts_with("Power available")
+        let (dot, style) = if title.starts_with("Power available")
             || title.starts_with("Solar available")
         {
-            (
-                crate::views::themed(crate::theme::LIME, 1.0),
-                crate::views::neon_cyan().colorWithAlphaComponent(0.09),
-                crate::views::neon_cyan().colorWithAlphaComponent(0.28),
-            )
+            (views::themed(crate::theme::LIME, 1.0), views::NeonStyle::Solar)
         } else if title.starts_with("Waiting") {
             (
-                crate::views::themed(crate::theme::ORANGE, 1.0),
-                crate::views::themed(crate::theme::ORANGE, 0.09),
-                crate::views::themed(crate::theme::ORANGE, 0.28),
+                views::themed(crate::theme::ORANGE, 1.0),
+                views::NeonStyle::Waiting,
             )
         } else if title == "Development mode" {
-            (
-                crate::views::neon_cyan(),
-                NSColor::controlBackgroundColor(),
-                NSColor::separatorColor(),
-            )
+            (views::neon_cyan(), views::NeonStyle::Chrome)
         } else if title.contains("unavailable") {
-            (
-                crate::views::neon_pink(),
-                crate::views::themed(crate::theme::PINK, 0.07),
-                crate::views::themed(crate::theme::PINK, 0.25),
-            )
+            (views::neon_pink(), views::NeonStyle::Refusal)
         } else {
             (
-                NSColor::tertiaryLabelColor(),
-                NSColor::controlBackgroundColor(),
-                NSColor::separatorColor(),
+                views::themed(crate::theme::VIOLET, 1.0),
+                views::NeonStyle::Chrome,
             )
         };
         self.energy_dot.setFillColor(&dot);
-        self.energy_bar.setFillColor(&fill);
-        self.energy_bar.setBorderColor(&border);
+        self.energy_bar.set_style(style);
     }
 
     fn set_energy(&self, title: &str, values: &str, reason: Option<&str>) {
@@ -1950,6 +2120,7 @@ impl App {
         self.energy.setStringValue(&string(title));
         self.energy_values.setStringValue(&string(values));
         self.apply_energy_theme(title);
+        self.update_energy_meter(values);
         self.relayout_energy(title, values);
         self.energy_values.setHidden(!detail);
         let tooltip = [Some(title), detail.then_some(values), reason]
@@ -2326,12 +2497,11 @@ impl App {
             self.feedback("");
             self.activity.start(opening, Instant::now());
             self.ask_epoch = self.ask_epoch.wrapping_add(1);
-            post_after(
-                Duration::from_millis(200),
-                Incoming::ActivityTick(self.ask_epoch),
-            );
+            self.activity_tick_scheduled = false;
+            self.sync_activity_timer();
         } else {
             self.activity.stop();
+            self.activity_tick_scheduled = false;
             self.feedback(opening);
         }
         self.layout();
@@ -2761,9 +2931,11 @@ impl App {
                 }
             }
             Incoming::ActivityTick(epoch) => {
-                if self.busy && self.activity.is_active() && self.ask_epoch == epoch {
-                    self.activity.tick(Instant::now());
-                    post_after(Duration::from_millis(200), Incoming::ActivityTick(epoch));
+                if self.ask_epoch == epoch {
+                    self.activity_tick_scheduled = false;
+                    if self.busy && self.activity.is_active() {
+                        self.sync_activity_timer();
+                    }
                 }
             }
             Incoming::ClearTransientFeedback(epoch) => {
@@ -2774,6 +2946,7 @@ impl App {
             Incoming::Reply(request, result) => {
                 self.busy = false;
                 self.ask_epoch = self.ask_epoch.wrapping_add(1);
+                self.activity_tick_scheduled = false;
                 self.activity.stop();
                 self.live.clear_draft();
                 self.progress.reset();
@@ -3469,6 +3642,21 @@ impl App {
             VoiceEvent::Level(level) => {
                 self.phase.mic = if self.phase.muted { 0.0 } else { level };
                 self.mic_level.setDoubleValue(self.phase.mic);
+                let clamped = self.phase.mic.clamp(0.0, 1.0);
+                self.mic_level.setFillColor(Some(&crate::views::themed(
+                    crate::views::spectrum(0.55 - 0.55 * clamped),
+                    1.0,
+                )));
+                if !views::reduce_motion()
+                    && self.window.isVisible()
+                    && self
+                        .window
+                        .occlusionState()
+                        .contains(NSWindowOcclusionState::Visible)
+                {
+                    self.voice_card.set_glow(0.45 + 0.55 * clamped);
+                    self.voice_card.set_phase(0.55 - 0.45 * clamped);
+                }
                 return false;
             }
             VoiceEvent::Conversation(id) => self.conversation = Some(id),
