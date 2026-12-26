@@ -43,7 +43,7 @@ Cloud AI hides both its electricity draw and your private files in remote data c
 |---|---|
 | **100% Local & Private** | Chats, photos, PDFs, Office files, voice audio, notes, and exports stay on your hardware. Web access runs only when you explicitly ask. |
 | **Solar- & Battery-Aware** | Reads live PV/load/battery meters — or runs a built-in simulated solar day with zero hardware setup. |
-| **Honest Grounding** | Flags unverified links (`find_unverified_urls`), refuses to claim unexecuted writes, and exposes live cold-start state (`GET /channels -> active`). |
+| **Honest Grounding** | Flags unverified links (`find_unverified_urls`), rejects unbacked write claims via shared `find_unbacked_work_claims()` (Ask, Voice, and skill eval), and exposes live cold-start state (`GET /channels -> active`). |
 | **One Mac to a Fleet** | Works standalone on Apple Silicon or pools Pi 5, Jetson, Snapdragon NPU, and ROCm GPU nodes behind one local interface. |
 | **Near-Zero Standby** | Models wake `on_demand` behind sub-megabyte Rust standby proxies (`0.44–1.7 MiB RSS`) and unload automatically when idle. |
 | **MIT Open Source** | No accounts, no monthly fees, no API keys, and zero external telemetry. Optional EdgeEver (`AGPL-3.0`) runs strictly externally over HTTP/MCP. |
@@ -85,7 +85,7 @@ Fluxibri exposes **17 harmonized tools** ([`fluxibri/tools.json`](fluxibri/tools
 ### Side-by-Side EdgeEver Workspace (`Fluxibri.app`)
 
 - **Auto-docking & toolbar:** Opening **More → Workspace (EdgeEver)…** places EdgeEver directly beside `Fluxibri` (10 px gap, fits from 1280 px wide) with **`⇄ Fluxibri`**, **`↻`**, **`Login`** (macOS Keychain one-click password copy), **`URL`**, **`↗`**, and **`Kommentare`** (`⌘⇧R`).
-- **Clean & readable out of the box:** Follows macOS Light/Dark appearance with high-contrast styling; `EDGE_EVER_LOCAL_DEMO_SEED=false` prevents cluttered sample notes on fresh installs.
+- **Clean & readable out of the box:** Follows macOS Light/Dark appearance with high-contrast styling; `EDGE_EVER_LOCAL_DEMO_SEED=false` prevents cluttered sample notes on fresh installs. EdgeEver's own AI chat sidebar stays collapsed and hidden in the macOS Workspace, keeping Fluxibri's Ask/Voice chat as the single visible chat surface.
 - **`@fluxibri` comment loop (SPA-safe & loop-free):** Write `- [ ] @fluxibri: shorten day 5` in any note and click **Kommentare**. Because EdgeEver's SPA keeps `window.location` at `/`, the bridge automatically scans the notebook (`process_notebook_comments()`), resolves via Powergate with `expectedRevision`, strips self-mentions to prevent reply loops, and enforces an honesty guard so unexecuted writes are never claimed.
 - **Cross-capability mirroring:** Dossiers, MFLUX images (`workspace.export_image`), and validated Sand3D models (preview + `.glb` + `source.py`) can mirror cleanly into EdgeEver; Ask and Voice share live workspace awareness (`workspace_system_note()`).
 
@@ -114,7 +114,7 @@ Fluxibri exposes **17 harmonized tools** ([`fluxibri/tools.json`](fluxibri/tools
 
 - **3-Stage Solar-Burst Swarm (`harness/burst_swarm.py`):** Activates automatically on `surplus_w >= 500 W` with `>= 2` healthy text workers `> 4B`, `floor="large"`, and public `web_search` allowed (never on private context or writes). Uses parallel `SourceCollector` searches and `host_group`-aware ordering (`rocm` draft → cross-family `text:gemma-4-12B` verifier → `rocm` synth), with optional fail-safe EdgeEver export.
 - **Prompt-Free Central Telemetry (`scripts/stats.py`):** Merges **4 local redacted logs** — Gate log, Voice log, Ask `ask.done` log (`~/.fluxibri/state/ask-events.jsonl`, opt-out `FLUXIBRI_ASK_LOG=0`), and EdgeEver log (`~/.fluxibri/state/edgeever-events.jsonl`, mode `0600`, zero passwords/tokens/note content) — tracking served channels, latencies, swarm-burst stages, unverified-URL flags, EdgeEver `export` / `resolve` / `search` / `read` / `health` counts, and Gate mode (`normal` vs. `test`).
-- **Upgraded Skill Eval (`harness/skill_eval.py`):** Offline reference/NOP contracts and gated model trials with `find_unverified_urls()` hallucination rejection, best-effort `estimated_energy_wh` from live `draw_w` (strictly separate from metered `energy_wh: null`), `with_skill` vs. `without_skill` pass-rate deltas, and `--out` / `--pretty` report export.
+- **Upgraded Skill Eval (`harness/skill_eval.py`):** Offline reference/NOP contracts and gated model trials with `find_unverified_urls()` hallucination rejection, `find_unbacked_work_claims()` rejection of note/EdgeEver/export claims without successful tool calls, best-effort `estimated_energy_wh` from live `draw_w` (strictly separate from metered `energy_wh: null`), `with_skill` vs. `without_skill` pass-rate deltas, and `--out` / `--pretty` report export.
 - **Pareto Model Hygiene (`fluxibri/model_selector.py`):** Ranks candidates across quality (Empirical Bayes + Wilson 95 % LCB), latency, and `Wh/req` with `--emit-pools`.
 
 ### 4. Formal Verification (7 Lean 4 Suites in `verification/`)
