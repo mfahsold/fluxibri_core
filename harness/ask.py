@@ -580,7 +580,7 @@ def _run(arguments, parser, report):
                     permission_text = f"{question} edgeever notiz erstellen"
                 elif offered == "note_write" and "note_write" in tool_names:
                     required_tool = "note_write"
-                    permission_text = f"{question} erstelle eine notiz"
+                    permission_text = f"{question} {model_text('ask.permission_note_write')}"
     plan = plan_turn(question, calibration=load_calibration(),
                      operator_model=operator_model,
                      tools=tool_names if arguments.runner == "pi" else (),

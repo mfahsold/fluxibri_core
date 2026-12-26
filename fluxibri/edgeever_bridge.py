@@ -1088,7 +1088,7 @@ def _resolve_comment_via_powergate(
             allowed_text="\n".join([current_markdown, comment.instruction]),
         )
         if flagged:
-            warn = f" (Hinweis: {len(flagged)} ungeprüfte URL(s) prüfen)"
+            warn = f" (note: check {len(flagged)} unverified URL(s))"
             note = (note[: max(0, 140 - len(warn))] + warn).strip()
         return updated, note
     return current_markdown, note
@@ -1151,7 +1151,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.json:
                 print(json.dumps({"ok": False, "has_login": False, "username": "", "store": "", "copied": False}))
             else:
-                print("Kein EdgeEver-Login gespeichert. Führe `fluxibri workspace install` aus.")
+                print("No EdgeEver login saved. Run `fluxibri workspace install`.")
             return 1
         if args.copy:
             creds = load_edgeever_login()
@@ -1160,7 +1160,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 if args.json:
                     print(json.dumps({"ok": False, "has_login": False, "username": "", "store": "", "copied": False}))
                 else:
-                    print("EdgeEver-Passwort konnte nicht aus dem Speicher gelesen werden.")
+                    print("The EdgeEver password could not be read from secure storage.")
                 return 1
             copied = _copy_to_clipboard(creds[1])
             emit_edgeever_event(
@@ -1170,7 +1170,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 source="cli",
             )
             if not copied and not args.json:
-                print("Zwischenablage nicht verfügbar. Nutze den Button „Login kopieren“ in Fluxibri.app.")
+                print("Clipboard unavailable. Use the Login button in Fluxibri.app.")
                 return 1
         if args.json:
             print(json.dumps({

@@ -84,18 +84,18 @@ private func readStoredEdgeEverLogin() -> (username: String, password: String)? 
 }
 
 private func onboardingHTML(url: String, status: String) -> String {
-    let safeStatus = escapeHTML(status.isEmpty ? "EdgeEver noch nicht eingerichtet" : status)
-    let safeURL = escapeHTML(url.isEmpty ? "Automatische Einrichtung" : url)
+    let safeStatus = escapeHTML(status.isEmpty ? "EdgeEver not configured" : status)
+    let safeURL = escapeHTML(url.isEmpty ? "Automatic setup" : url)
     let stateClass = url.isEmpty ? "setup" : "offline"
     let headline = url.isEmpty
-        ? "Notizen bereit zum Verbinden"
-        : "EdgeEver gerade nicht erreichbar"
+        ? "Notes ready to connect"
+        : "EdgeEver is unreachable"
     let lead = url.isEmpty
-        ? "Fluxibri legt deine Recherche-Ergebnisse automatisch in editierbaren EdgeEver-Notizbüchern ab — Server, Token und Login werden in einem Schritt eingerichtet."
-        : "Fluxibri konnte deinen EdgeEver-Server nicht erreichen. Prüfe kurz, ob der Dienst läuft, und lade neu."
+        ? "Fluxibri can store your research results in editable EdgeEver notebooks — server, token and login are set up in one step."
+        : "Fluxibri could not reach your EdgeEver server. Check that the service is running and reload."
     return """
     <!doctype html>
-    <html lang="de">
+    <html lang="en">
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -192,13 +192,13 @@ private func onboardingHTML(url: String, status: String) -> String {
         <h1>\(headline)</h1>
         <p>\(lead)</p>
         <div class="meta">\(safeURL)</div>
-        <h2>1. Ein-Schritt-Einrichtung (bevorzugt Linux-Nodes · 0 MB Mac-VM-RAM)</h2>
+        <h2>1. One-step setup (prefers Linux nodes · 0 MB Mac VM RAM)</h2>
         <pre>fluxibri workspace install</pre>
-        <p style="margin-top:8px;">Der Assistent richtet Container, Notizbuch, MCP-Verbindung und deinen Login automatisch ein — kein manuelles Token-Kopieren oder JSON-Bearbeiten nötig.</p>
-        <h2>2. Login ohne Suchen</h2>
-        <p>Deine Zugangsdaten liegen sicher im <strong>macOS-Schlüsselbund</strong> (Linux: <code>~/.fluxibri/edgeever.login.json</code>). Klicke oben auf <strong>Login</strong> und füge das Passwort mit <code>⌘V</code> ein.</p>
-        <h2>3. Gemeinsam in Notizen arbeiten</h2>
-        <p>Schreibe <code>- [ ] @fluxibri: bitte Preise vergleichen</code> direkt in eine Notiz und klicke oben auf <strong>Kommentare</strong>. Mit <strong>⇄ Fluxibri</strong> stellst du beide Fenster nebeneinander.</p>
+        <p style="margin-top:8px;">The assistant sets up the container, notebook, MCP connection and your login automatically — no manual token copying or JSON editing is needed.</p>
+        <h2>2. Login without searching</h2>
+        <p>Your credentials are stored securely in the <strong>macOS Keychain</strong> (Linux: <code>~/.fluxibri/edgeever.login.json</code>). Click <strong>Login</strong> above and paste the password with <code>⌘V</code>.</p>
+        <h2>3. Work together in notes</h2>
+        <p>Write <code>- [ ] @fluxibri: compare prices</code> directly into a note and click <strong>Kommentare</strong> above. With <strong>⇄ Fluxibri</strong> you place both windows side by side.</p>
       </div>
     </body>
     </html>
@@ -432,34 +432,34 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
         let reloadBtn = NSButton(title: "↻", target: self, action: #selector(reloadAction))
         reloadBtn.bezelStyle = .rounded
-        reloadBtn.toolTip = "Neu laden"
+        reloadBtn.toolTip = "Reload"
         reloadBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(reloadBtn)
 
         let loginBtn = NSButton(title: "Login", target: self, action: #selector(copyLoginAction))
         loginBtn.bezelStyle = .rounded
-        loginBtn.toolTip = "EdgeEver-Passwort aus dem macOS-Schlüsselbund kopieren"
+        loginBtn.toolTip = "Copy the EdgeEver password from the macOS Keychain"
         loginBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(loginBtn)
         self.loginButton = loginBtn
 
         let copyBtn = NSButton(title: "URL", target: self, action: #selector(copyAction))
         copyBtn.bezelStyle = .rounded
-        copyBtn.toolTip = "Link zur aktuellen Notiz kopieren"
+        copyBtn.toolTip = "Copy a link to the current note"
         copyBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(copyBtn)
         self.copyButton = copyBtn
 
         let openBtn = NSButton(title: "↗", target: self, action: #selector(openExternalAction))
         openBtn.bezelStyle = .rounded
-        openBtn.toolTip = "Im Browser öffnen"
+        openBtn.toolTip = "Open in browser"
         openBtn.translatesAutoresizingMaskIntoConstraints = false
         toolbar.addSubview(openBtn)
         self.openButton = openBtn
 
         let resolveBtn = NSButton(title: "Kommentare", target: self, action: #selector(resolveAction))
         resolveBtn.bezelStyle = .rounded
-        resolveBtn.toolTip = "Offene @fluxibri-Kommentare im Workspace abarbeiten (⌘⇧R)"
+        resolveBtn.toolTip = "Process open @fluxibri comments in the Workspace (⌘⇧R)"
         resolveBtn.contentTintColor = NSColor(calibratedRed: 0.9, green: 0.24, blue: 0.56, alpha: 1.0)
         resolveBtn.keyEquivalent = "r"
         resolveBtn.keyEquivalentModifierMask = [.command, .shift]
@@ -589,7 +589,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
     func setStatus(_ status: String, reload: Bool) {
         statusLabel?.stringValue = "● \(status)"
         let lower = status.lowercased()
-        if lower.contains("live") || lower.contains("done") || lower.contains("erledigt") || lower.contains("ready") || lower.contains("kopiert") {
+        if lower.contains("live") || lower.contains("done") || lower.contains("erledigt") || lower.contains("ready") || lower.contains("kopiert") || lower.contains("copied") || lower.contains("docked") {
             statusLabel?.textColor = NSColor(calibratedRed: 0.0, green: 0.72, blue: 0.54, alpha: 1.0)
         } else if lower.contains("work") || lower.contains("check") || lower.contains("läuf") {
             statusLabel?.textColor = NSColor(calibratedRed: 0.9, green: 0.55, blue: 0.0, alpha: 1.0)
@@ -607,7 +607,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
     @objc private func dockAction() {
         dockSideBySide(focusFluxibri: true)
-        setStatus("Nebeneinander angeordnet", reload: false)
+        setStatus("Docked side by side", reload: false)
     }
 
     @objc private func reloadAction() {
@@ -625,13 +625,13 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
             DispatchQueue.main.async {
                 self.loginButton?.isEnabled = true
                 guard let creds else {
-                    self.setStatus("Kein Login gespeichert", reload: false)
+                    self.setStatus("No login saved", reload: false)
                     return
                 }
                 let board = NSPasteboard.general
                 board.clearContents()
                 board.setString(creds.password, forType: .string)
-                self.setStatus("Login kopiert · \(creds.username) + ⌘V", reload: false)
+                self.setStatus("Login copied · \(creds.username) + ⌘V", reload: false)
             }
         }
     }
@@ -641,7 +641,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
         let board = NSPasteboard.general
         board.clearContents()
         board.setString(currentURL, forType: .string)
-        setStatus("Link kopiert", reload: false)
+        setStatus("Link copied", reload: false)
     }
 
     @objc private func openExternalAction() {
@@ -651,7 +651,7 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
 
     @objc private func resolveAction() {
         guard let cb = callback else { return }
-        setStatus("Kommentare werden geprüft…", reload: false)
+        setStatus("Checking comments…", reload: false)
         let urlBytes = Array(currentURL.utf8)
         let memoBytes = Array(currentMemo.utf8)
         urlBytes.withUnsafeBufferPointer { uBuf in

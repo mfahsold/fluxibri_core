@@ -12,6 +12,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **English native labels and i18n parity.** The EdgeEver Workspace
+  onboarding, tooltips and CLI login messages now use English display copy;
+  `locales/en.json` carries the missing `ask.*` keys; the string guard covers
+  the household-language prompt layers (`burst_swarm.py`, `edgeever_bridge.py`)
+  and the note-write permission hint moved into the model catalog.
 - **Workspace chat focus, refusal guidance, and research follow-ups.**
   The macOS Workspace window now keeps EdgeEver's own AI chat sidebar
   collapsed and hidden (`edgeever.aiSidebar.open=false` plus injected CSS),
