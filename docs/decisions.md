@@ -13,49 +13,45 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
-## 2026-12-27 — Structured weather_forecast tool and optional installation location
+## 2026-12-27 — Keep Fluxibri Core domain-agnostic (no weather feature); generic search/extraction & optional installation location
 
-- **Shape.** `fluxibri/weather.py` adds a stdlib-only, key-free structured
-  forecast engine registered as the 18th harmonized tool (`weather_forecast`,
-  `effect: "web_read"`, `preparation: true`) in `fluxibri/tools.json`,
-  `fluxibri/tool_catalog.py`, `fluxibri/tool_intent.py`, and
-  `fluxibri/task_profile.py`. Weather, precipitation, and outdoor temperature
-  queries route to `weather_forecast` instead of `web_search` (explicit web
-  search commands remain on `web_search`). For Germany/DACH coordinates
-  (`lat 47..55.2`, `lon 5.8..15.2`), `weather_forecast` queries BrightSky
-  (DWD open data) first and falls back to Open-Meteo; outside DACH it queries
-  Open-Meteo directly, geocoding city names via Open-Meteo Geocoding (or
-  configured local Tachyon) and failing closed on missing location, unknown
-  place, out-of-range dates (`> 7` days or past), transport failure, or
-  malformed JSON. `fluxibri/config.py` adds an optional top-level `location`
-  section (`city`, `lat`, `lon`, `timezone`, all unset by default) exposed via
-  `configured_location()`. `prompts/turn_context.txt` drops the misleading
-  `"am Standort der Installation"` wording when no location is configured and
-  injects `Konfigurierter Installationsstandort: <city>` only when explicitly
-  configured. `weather_needs_location()` in `fluxibri/task_profile.py` is
-  broadened beyond the narrow closed regex to catch natural German/English
-  filler and deictic phrasings (`eigentlich`, `bitte`, `bei uns`, `hier`,
-  `Wetterbericht`, `wie warm/kalt`) unless an explicit city,
-  `configured_location`, or recent user conversation turn names a place.
-- **Why.** Field logs (2026-12-15 to 2026-12-26) showed 6 of 8 live weather
-  turns failing or degrading under ad-hoc web scraping: trailing filler words
-  such as `"eigentlich"` bypassed `_WEATHER_WITHOUT_LOCATION`, forcing a
-  city-less `web_search` with an explicit date (`27.12.2026`) that returned
-  SEO monthly-outlook magazine pages while article extractors stripped
-  weather tables into bare dates without temperatures. Structured open-data
-  JSON removes HTML/JS scraping fragility while preserving the fail-closed,
-  zero-API-key, anti-exfiltration boundary (`PUBLIC_TOOLS`, never reading
-  private household memory into outbound lookups).
-- **Boundary.** `weather_forecast` stays strictly opt-in via explicit place
-  name or operator-configured `location` in `~/.fluxibri/config.json`; a
-  search result or assistant reply can still never guess the household's
-  location. No cloud LLM fallback or third-party Python dependency is added;
-  Powergate admission and loopback-only control remain unchanged.
-- **Tests.** `tests/session/test_weather.py` (BrightSky DACH success,
-  Open-Meteo fallback, global city, missing location fail-closed, unknown
-  place, timeout, malformed JSON, out-of-range date, broadened
-  `weather_needs_location`, `config.py` `location` validation, prompt
-  rendering, and 18-tool catalog/intent contracts).
+- **Shape.** Fluxibri Core removes all hardcoded weather-specific logic
+  (previously experimental pre-inference weather location prompts, weather
+  intent regexes, and `with_weather_location`) and stays at **17 harmonized
+  tools** (`fluxibri/tools.json`). `session.ask` keeps `clarification_reply`
+  as a strictly generic, domain-agnostic follow-up mechanism. `fluxibri/config.py`
+  adds an optional, domain-agnostic top-level `location` block (`city`, `lat`,
+  `lon`, `timezone`, unset by default) exposed via `configured_location()`;
+  `prompts/turn_context.txt` omits the misleading `"am Standort der Installation"`
+  wording when unset and injects `Konfigurierter Installationsstandort: <city>`
+  only when explicitly configured by the operator. Generic web retrieval,
+  grounding, and runtime quality improve across all topics: structured
+  block/table/CMP-aware HTML extraction with a Trafilatura regression guard,
+  SearXNG `answers`/`infoboxes` harvesting and backup candidate fetching
+  (`urls[3:6]`), date/numeric/unit-preserving BM25 passage selection without
+  short-title truncation, multi-round `SourceCollector` candidate tracking
+  (`MAX_CANDIDATES = 6`) with uncited refusal-card suppression, consistent
+  thinking suppression (`reasoning_budget_tokens = 0` + `enable_thinking: false`)
+  on non-thinking turns, bounded prompt-free Ask tool diagnostics, and
+  date/instruction forwarding with an 8,000-character verifier slice in
+  `burst_swarm.py`.
+- **Why.** Hardcoding domain-specific features (such as a bespoke weather tool
+  or weather-only regex gates) violates Fluxibri Core's domain-agnostic
+  architecture. Improving the underlying generic search, HTML extraction,
+  passage scoring, source-card grounding, optional installation context, and
+  thinking-suppression plumbing solves the root failures observed in live logs
+  without embedding single-domain logic in core routing.
+- **Boundary.** Installation `location` in `~/.fluxibri/config.json` is
+  strictly opt-in and never guessed from search results or assistant text;
+  private household memory stays isolated from `PUBLIC_TOOLS`; Powergate
+  admission, loopback-only boundaries, and the 17-tool catalog remain unchanged.
+- **Tests.** `tests/session/test_search_extract.py`,
+  `tests/session/test_answer_sources.py`, `tests/session/test_session.py`
+  (`ConfigTests` + generic `clarification_reply`),
+  `tests/session/test_shared_core.py` (`PromptsTest`),
+  `tests/session/test_user_journeys.py`, `harness/test_ask.py`,
+  `harness/test_burst_swarm.py`, `harness/test_pi_adapter.py`,
+  `harness/test_task_profile.py`, and `voice/tests/test_voice.py`.
 
 ## 2026-12-26 — One design-token source for site and native app
 

@@ -12,23 +12,25 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-- **Structured `weather_forecast` tool (18th harmonized tool) & optional installation location.**
-  Added stdlib-only `fluxibri/weather.py` using BrightSky (DWD open data) for
-  Germany/DACH with automatic Open-Meteo fallback and global Open-Meteo
-  coverage (zero API keys, strict JSON validation, fail-closed on missing
-  location, unknown city, or out-of-range dates). Registered
-  `weather_forecast` (`effect: "web_read"`, `preparation: true`) in
-  `fluxibri/tools.json`, `fluxibri/tool_catalog.py`, `fluxibri/tool_intent.py`,
-  and `fluxibri/task_profile.py`, routing weather, precipitation, and outdoor
-  temperature intents directly to structured forecasts instead of brittle HTML
-  scraping. Added optional top-level `location` (`city`, `lat`, `lon`,
-  `timezone`) validation and `configured_location()` in `fluxibri/config.py`,
-  updated `prompts/turn_context.txt` / `fluxibri/prompts.py` to inject the
-  configured location only when explicitly set (removing misleading
-  `"am Standort der Installation"` wording when unset), and broadened
-  `weather_needs_location()` to catch natural German/English deictic and
-  filler phrasings (`eigentlich`, `bei uns`, `hier`, `Wetterbericht`) while
-  honoring explicit cities, configured locations, and recent user context turns.
+- **Domain-agnostic Core cleanup, generic search/extraction hardening & optional installation location.**
+  Removed experimental hardcoded weather-specific routing and clarification
+  logic from `fluxibri/task_profile.py`, `fluxibri/tool_intent.py`,
+  `fluxibri/api.py`, `fluxibri/tui.py`, `harness/ask.py`, and
+  `voice/fluxibri_voice.py` (making `session.ask` `clarification_reply`
+  domain-agnostic and keeping the catalog at 17 harmonized tools). Added an
+  optional, generic top-level `location` section (`city`, `lat`, `lon`,
+  `timezone`) in `fluxibri/config.py` (`configured_location()`) and updated
+  `prompts/turn_context.txt` / `fluxibri/prompts.py` to inject the configured
+  location only when explicitly set (dropping misleading
+  `"am Standort der Installation"` wording when unset). Hardened generic web
+  search, extraction, and synthesis across all domains: Trafilatura regression
+  guard + block/table/CMP-aware `_MainTextExtractor`, SearXNG `answers` and
+  `infoboxes` harvesting + backup hit fetching (`urls[3:6]`), date/numeric/unit
+  BM25 tokens + `select_passages()` short-title expansion, multi-round
+  `SourceCollector` (`MAX_CANDIDATES = 6`) + uncited refusal-card suppression,
+  consistent non-thinking suppression in `fluxibri-tools.ts`, prompt-free Ask
+  tool diagnostics, and `turn_instructions` + date preservation + 8,000-char
+  verifier context in `burst_swarm.py`.
 - **Desktop app: deep Neon Pop-Melt, seamless 3D lacquer & responsive overhaul.**
   `app/src/views.rs`, `app/src/main.rs`, secondary Rust panels, and
   `app/EdgeEverPanel.swift` now share generated tokens (`app/src/theme.rs` and

@@ -172,14 +172,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if memory_only and (resume or "clarification_reply" in params):
             raise ApiError("bad_request", "session.ask_memory requires a new question")
         if "clarification_reply" in params:
-            from .task_profile import with_weather_location
-            location = params["clarification_reply"]
-            if resume or not isinstance(location, str) or len(location) > 4000:
-                raise ApiError("bad_request", "supply a location for an open weather question")
-            try:
-                question = with_weather_location(question, location)
-            except ValueError as error:
-                raise ApiError("bad_request", str(error)) from error
+            reply = params["clarification_reply"]
+            if resume or not isinstance(reply, str) or not reply.strip() or len(reply) > 4000:
+                raise ApiError("bad_request", "supply a non-empty clarification reply")
+            question = f"{question.strip()}\n{reply.strip()}"
             if len(question) > 4000:
                 raise ApiError("bad_request", "the clarified question exceeds 4000 characters")
         service = self.server.service  # type: ignore[attr-defined]

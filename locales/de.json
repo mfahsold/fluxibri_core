@@ -100,7 +100,6 @@
     "voice.work_running_elsewhere": "Dieser Auftrag läuft gerade in einer anderen Unterhaltung.",
     "voice.work_no_state": "Ich finde dazu keinen Arbeitsstand in diesem Gespräch.",
     "voice.work_name_topic": "Ich finde dazu keinen gespeicherten Arbeitsstand. Nenne das Thema beim Fortsetzen.",
-    "voice.weather_where": "Für welchen Ort soll ich das Wetter nachschauen?",
     "work.no_confirmed": "Ich finde hier keinen bestätigten Arbeitsstand.",
     "work.source_saved": "Der Quellentext ist gespeichert. Die Notiz steht noch aus.",
     "work.task_saved": "Der Auftrag ist gespeichert. Ein Ergebnis liegt noch nicht vor.",

@@ -29,7 +29,7 @@ updated: 2026-12-27
       <span class="fx-stat-label">Private &amp; local · URL guard</span>
     </div>
     <div class="fx-stat">
-      <span class="fx-stat-value fx-mint">18 Tools · 4 Skills</span>
+      <span class="fx-stat-value fx-mint">17 Tools · 4 Skills</span>
       <span class="fx-stat-label">9 export formats + EdgeEver MCP</span>
     </div>
     <div class="fx-stat">
@@ -125,7 +125,7 @@ One loopback authority, many native workers.
 
 - **Rust Powergate (`:8091`)** decides admission, capacity, and routing: **6.1 MB peak RSS**, **3,768 rps** on `/power`, fail-closed `503`/`429`, and a Python rollback gate with 100 % parity.
 - **Bare-metal standby proxies** (`workers/on-demand-rust/`) wake cold models lazily: **0.44–1.7 MiB RSS**, SSE streaming, idle reaping.
-- **18 harmonized tools &amp; 4 skills** cover structured weather (`weather_forecast`), web research, notes, EdgeEver, document export in nine formats, voice, images, 3D, and system status.
+- **17 harmonized tools &amp; 4 skills** cover web research, notes, EdgeEver, document export in nine formats, voice, images, 3D, and system status.
 - **Pluggable model abstraction:** clients request capability aliases (`fleet`, `small`, `large`, `swarm`, `vision:*`, `image:*`) — swap any local MLX, GGUF, CUDA, ROCm, or NPU pack behind Powergate's contract with zero client changes.
 - **3-stage solar-burst swarm:** fast burst draft → cross-family verifier → synthesis across healthy large-tier workers; four-log telemetry in `scripts/stats.py` stays prompt-free.
 - **Seven Lean 4 proof suites** pin down admission, fleet dispatch, memory, swarm, receipts, tool access, and artifact promotion.

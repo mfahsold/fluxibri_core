@@ -46,7 +46,6 @@ TOOL_SPECS = _household_catalog()
 FLUXIBRI_TOOL_NAMES = tuple(spec["name"] for spec in TOOL_SPECS)
 ALLOWED_TOOLS = frozenset(FLUXIBRI_TOOL_NAMES)
 BROWSER_TOOL = "browser_open"
-WEATHER_TOOL = "weather_forecast"
 
 WEB_READ_TOOLS = frozenset(spec["name"] for spec in TOOL_SPECS if spec["effect"] == "web_read")
 PUBLIC_TOOLS = WEB_READ_TOOLS | frozenset(spec["name"] for spec in TOOL_SPECS if spec["effect"] == "handoff")

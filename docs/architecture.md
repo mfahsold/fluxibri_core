@@ -400,7 +400,7 @@ lives under `.pi/swarms/<run>/` in the target repository.
 | `image.submit`, `image.status` | queue a render with an `operation` of `generate` or `edit` and a `request` payload. Submission returns a job ID. Status reports position or next check time while waiting. |
 | `image.result`, `image.cancel` | fetch the finished render by ID or remove a waiting image job |
 | `session.create`, `session.start` | open a conversation and start its voice runtime when applicable |
-| `session.ask` | submit a nonempty `question` up to 4,000 characters or `resume` an exact work ID. With the original weather question, `clarification_reply` supplies the missing location. `progress: true` streams `ask.output`. Returns exit code, output and receipt. |
+| `session.ask` | submit a nonempty `question` up to 4,000 characters or `resume` an exact work ID. Optional `clarification_reply` appends a follow-up clarification to the original question. `progress: true` streams `ask.output`. Returns exit code, output and receipt. |
 | `session.ask_memory` | answer a `question` from saved local memories. Accepts `session_id` and `progress` and returns the regular Ask receipt. Uses a tool-free model request only when evidence exists. |
 | `session.renew`, `session.activity` | turn-boundary lease renewal; user-visible state |
 | `session.tts_voice` | runtime reports the speech tier that returned audio. Voice session status exposes `tts_tier` for the grant and `tts_voice` for the latest rendered speech |

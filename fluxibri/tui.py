@@ -677,8 +677,9 @@ def _text(client: ControlClient, question: Optional[str] = None, *, work_id: str
         reply = read_text(t("tui.clarification", prompt=clarification["prompt"])).strip()
         if reply.lower() in ("", "q", "back", "zurück", "zurueck"):
             return 0
-        from .task_profile import with_weather_location
-        return _text(client, with_weather_location(question, reply), on_answer=on_answer,
+        field = str(clarification.get("field") or "").strip()
+        clarified = f"{question.strip()}\n{field}: {reply}" if field else f"{question.strip()}\n{reply}"
+        return _text(client, clarified, on_answer=on_answer,
                      context_session=context_session, on_context=on_context)
     partial = receipt.get("partial_answer")
     answer = receipt.get("answer") or partial

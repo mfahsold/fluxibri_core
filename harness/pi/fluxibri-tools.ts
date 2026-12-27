@@ -9,7 +9,6 @@ const PUBLIC_EVIDENCE_ROUNDS = 2;
 const PRIVATE_CONTEXT_ENTRY = "fluxibri-private-context";
 const PRIVATE_CONTEXT_MARKER = `[${PRIVATE_CONTEXT_ENTRY}]\n`;
 const PROVIDER_STATUS = "fluxibri-provider-response";
-const STRUCTURED_WEB_TOOLS = new Set(["weather_forecast"]);
 type ToolSpec = {
   name: string;
   description: string;
@@ -42,7 +41,7 @@ function readPage(text: string) {
   return /^(?:Quelle|Source): https?:\/\/\S+\n\s*\S/.test(text);
 }
 
-function synthesisMessages(messages: any[], publicEvidence: boolean, structuredWeather: boolean = false) {
+function synthesisMessages(messages: any[], publicEvidence: boolean) {
   const user = messages.findLastIndex((message) => message.role === "user");
   if (user < 0) return messages;
   const results = messages.slice(user + 1)
@@ -59,13 +58,7 @@ function synthesisMessages(messages: any[], publicEvidence: boolean, structuredW
     "Nenne bei Aussagen aus dem Web die gelesene Quelle. Steht dort „Beleg [n]“, " +
     "setze die Nummer [n] direkt hinter die belegte Aussage. Sage, was offen bleibt, " +
     "wenn die Belege nicht reichen. Antworte in normalem Text.";
-  if (structuredWeather) {
-    instructions += " Die strukturierte Wettervorhersage (weather_forecast) liefert direkt " +
-      "zugeordnete Tageswerte für Temperatur, Niederschlag, Wind und Wetterlage. Gib die " +
-      "belegten Werte für den gefragten Tag und Ort klar, direkt und kompakt wieder und " +
-      "setze bei „Beleg [n]“ die passende Nummer [n] dahinter. Lasse ungefragte weitere Tage " +
-      "weg. Die Oberfläche zeigt Quellen separat; wiederhole sie nicht als Liste.";
-  } else if (publicEvidence) {
+  if (publicEvidence) {
     instructions += " Übernimm bei einer Frage nach einem bestimmten Tag nur Angaben aus " +
       "dem Abschnitt für diesen Tag. Nenne Detailwerte nur auf Nachfrage und nur mit eindeutigem " +
       "Beleg für ihre Bedeutung. Verbinde keine benachbarten Zahlen aus einer Tabelle zu einer neuen Angabe. " +
@@ -140,7 +133,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     : (process.env.FLUXIBRI_PI_WEB_READ_TOOLS ?? "").split(",").filter(Boolean));
   const PREPARATION_TOOLS = new Set(catalog.filter((s) => s.preparation === true &&
     (s.effect === "local_read" || s.effect === "web_read")).map((s) => s.name));
-  const publicTools = new Set([...WEB_READ_TOOLS, ...STRUCTURED_WEB_TOOLS, ...catalog
+  const publicTools = new Set([...WEB_READ_TOOLS, ...catalog
     .filter((spec) => spec.effect === "handoff").map((spec) => spec.name)]);
   const privateResults = new Set(catalog.filter((spec) => spec.private_result).map((spec) => spec.name));
   const isPrivateResult = (message: any) => message?.role === "toolResult" &&
@@ -161,11 +154,6 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       // Also recognize marked previews in a standalone copy started by an
       // older adapter. Keep the saved transcript intact.
       const text = message.content.map((part) => part.type === "text" ? part.text : "").join("");
-      if (STRUCTURED_WEB_TOOLS.has(message.toolName)) {
-        if (!text.includes(previewSeparator)) return message;
-        const [source] = text.split(previewSeparator, 1);
-        return { ...message, content: [{ type: "text" as const, text: source }] };
-      }
       if (!WEB_READ_TOOLS.has(message.toolName) &&
           (WEB_READ_TOOLS.size || !text.includes(previewSeparator))) return message;
       const [source] = text.split(previewSeparator, 1);
@@ -227,7 +215,6 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   let deniedTools = new Set<string>();
   let toolRoundComplete = false;
   let publicLookup = false;
-  let weatherForecastSucceeded = false;
   let publicReadsStarted = 0;
   let repairedArguments = false;
   let prepareTool = "";
@@ -259,7 +246,6 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     let budget = 0;
     let noTools = false;
     publicLookup = false;
-    weatherForecastSucceeded = false;
     deniedTools = new Set<string>();
     prepareTool = "";
     followupTool = "";
@@ -380,22 +366,15 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       return;
     }
     toolRounds += 1;
-    const resultParts = event.result?.content ?? [];
-    const resultText = resultParts.map((part: any) => part.type === "text" ? part.text : "").join("");
-    if (event.toolName === "weather_forecast" && !event.isError && resultText.trim()) {
-      weatherForecastSucceeded = true;
-    }
     if (publicLookup) {
       if (toolRounds >= maxToolRounds) {
         toolRoundComplete = true;
         return;
       }
       if (event.toolName !== forcedTool || event.isError) return;
-      if (STRUCTURED_WEB_TOOLS.has(forcedTool)) {
-        if (resultText.trim()) toolRoundComplete = true;
-        return;
-      }
-      if (!readPage(resultText)) return;
+      const parts = event.result?.content ?? [];
+      const source = parts.map((part: any) => part.type === "text" ? part.text : "").join("");
+      if (!readPage(source)) return;
       // An explicitly requested page has been read. A search result may
       // cover the topic without supplying the requested detail.
       if (forcedTool === "web_fetch") toolRoundComplete = true;
@@ -492,7 +471,7 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     }
     if ((text || toolRoundComplete) && Array.isArray(payload.messages)) {
       const messages = toolRoundComplete
-        ? synthesisMessages([...payload.messages], publicLookup, weatherForecastSucceeded)
+        ? synthesisMessages([...payload.messages], publicLookup)
         : [...payload.messages];
       const first = messages[0];
       if (text) {

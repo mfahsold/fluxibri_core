@@ -275,18 +275,17 @@ class UserJourneysTest(unittest.TestCase):
             self.assertNotIn(str(approved.resolve()), roots)
         self.assertEqual(self.requests, [])
 
-    def test_household_member_replies_to_weather_clarification_in_the_same_question(self):
+    def test_household_member_replies_with_clarification_in_the_same_question(self):
         self.pv_w = 1600
-        question = "Wie wird das Wetter morgen?"
-        first = self.client.call("session.ask", question=question)
-        self.assertEqual(first["exit_code"], 0, first)
-        self.assertEqual(first["receipt"]["clarification"]["field"], "Ort")
+        question = "Wann hat die Stadtbibliothek morgen geöffnet?"
+        with self.assertRaises(ApiError):
+            self.client.call("session.ask", question=question, clarification_reply="   ")
         self.assertEqual(self.requests, [])
 
-        self.answer = "Für Bonn ist Regen vorhergesagt."
-        second = self.client.call("session.ask", question=question, clarification_reply="Bonn")
-        self.assertEqual(second["exit_code"], 0, second)
-        receipt = second["receipt"]
+        self.answer = "Die Stadtbibliothek Bonn öffnet um 10 Uhr."
+        reply = self.client.call("session.ask", question=question, clarification_reply="Ort: Bonn")
+        self.assertEqual(reply["exit_code"], 0, reply)
+        receipt = reply["receipt"]
         self.assertEqual(receipt["answer"], self.answer)
         self.assertEqual(receipt["served_model"], "fixture")
         self.assertEqual(len(self.requests), 1)

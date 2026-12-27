@@ -45,14 +45,14 @@ _REFUSAL_RE = re.compile(
     r"nicht\s+(?:belastbar\s+|sicher\s+|eindeutig\s+|so\s+|leider\s+){0,3}"
     r"(?:beleg\w*|bestaetig\w*|bestätig\w*|ermittel\w*|ueberpruef\w*|überprüf\w*|nachweis\w*)"
     r"|keine\s+(?:konkret\w*|verlaesslich\w*|verlässlich\w*|belastbar\w*|aktuell\w*|passend\w*|brauchbar\w*)"
-    r"\s+(?:wetter\w*|vorhersag\w*|angab\w*|wert\w*|dat\w*|treffer\w*|beleg\w*|quelle\w*|info\w*)"
+    r"\s+(?:angab\w*|wert\w*|dat\w*|treffer\w*|beleg\w*|quelle\w*|info\w*|details?)"
     r"|liefert\s+nur\s+(?:uebersichtsseit\w*|übersichtsseit\w*|allgemein\w*|magazin\w*)"
-    r"|ohne\s+konkrete\s+(?:vorhersag\w*|wetter\w*|angab\w*|wert\w*)"
+    r"|ohne\s+konkrete\s+(?:angab\w*|wert\w*|dat\w*|details?)"
     r"|(?:sag|nenne)\s+mir\s+(?:gern(?:e)?\s+|bitte\s+)?(?:deinen|einen|den)\s+(?:ort|standort|stadt)"
     r"|f(?:ue|ü)r\s+welchen\s+(?:ort|standort)"
     r"|(?:ort|standort)\s+(?:fehlt|unbekannt|nicht\s+bekannt)"
     r"|(?:could|can)\s+not\s+(?:verify|confirm|find\s+concrete)"
-    r"|no\s+(?:concrete|reliable)\s+(?:weather|forecast|data|evidence)"
+    r"|no\s+(?:concrete|reliable)\s+(?:data|evidence|details|values|results)"
     r"|(?:tell|give)\s+me\s+(?:your|the)\s+(?:city|location|place)"
     r")\b",
     re.IGNORECASE,

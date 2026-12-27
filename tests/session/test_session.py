@@ -167,6 +167,42 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(config.ConfigError):
             config.resolve(config.default_config(), "missing")
 
+    def test_optional_installation_location_is_validated_and_resolved(self):
+        base = config.default_config()
+        self.assertIsNone(config.configured_location(base))
+        empty_loc = {**base, "location": {"city": "", "lat": None, "lon": None, "timezone": ""}}
+        config.validate(empty_loc)
+        self.assertIsNone(config.configured_location(empty_loc))
+
+        city_only = {**base, "location": {"city": "Freiburg"}}
+        config.validate(city_only)
+        self.assertEqual(
+            config.configured_location(city_only),
+            {"city": "Freiburg", "lat": None, "lon": None, "timezone": ""},
+        )
+        full = {
+            **base,
+            "location": {"city": "Freiburg", "lat": 47.9990, "lon": 7.8421, "timezone": "Europe/Berlin"},
+        }
+        resolved = config.resolve(full)
+        self.assertEqual(resolved["location"]["city"], "Freiburg")
+        self.assertEqual(config.configured_location(resolved)["timezone"], "Europe/Berlin")
+
+        for bad in (
+            {"city": "Freiburg", "extra": 1},
+            {"lat": 48.0},
+            {"lon": 7.8},
+            {"lat": 91.0, "lon": 7.8},
+            {"lat": 48.0, "lon": -181.0},
+            {"lat": True, "lon": 7.8},
+            {"lat": float("nan"), "lon": 7.8},
+            {"city": "Freiburg", "timezone": "Europe/Berlin; rm -rf"},
+            {"city": 123},
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(config.ConfigError):
+                    config.validate({**base, "location": bad})
+
 
 class PowerClientTests(unittest.TestCase):
     def test_release_requires_the_gate_to_confirm_this_grant(self):
@@ -1007,12 +1043,12 @@ class ApiTests(unittest.TestCase):
                 self.assertEqual(hello["protocol"], 1)
                 self.assertIn("sessions", hello["capabilities"])
                 with mock.patch.object(service.text_runtime, "ask", return_value={"exit_code": 0}) as ask:
-                    client.call("session.ask", question="Wie wird denn das Wetter morgen?",
+                    client.call("session.ask", question="Welcher Plan gilt morgen?",
                                 clarification_reply="Berlin")
-                    self.assertEqual(ask.call_args.args[0], "Wie wird denn das Wetter morgen?\nOrt: Berlin")
-                    with self.assertRaisesRegex(ApiError, "pending location"):
+                    self.assertEqual(ask.call_args.args[0], "Welcher Plan gilt morgen?\nBerlin")
+                    with self.assertRaisesRegex(ApiError, "clarification"):
                         client.call("session.ask", question="Was ist der Plan?",
-                                    clarification_reply="Berlin")
+                                    clarification_reply="   ")
                     self.assertEqual(ask.call_count, 1)
                 effective = client.call("config.effective")
                 self.assertEqual(effective["voice"]["name"], "DE-F")

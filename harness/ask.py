@@ -36,9 +36,7 @@ from fluxibri.api import ApiError, ControlClient
 from fluxibri.answer_sources import (find_out_of_range_citations,
     SourceCollector, clean_sources, find_unbacked_work_claims, find_unverified_urls, map_places,
 )
-from fluxibri.config import (
-    AUTO_TEXT_MODEL, configured_location, default_gate_url, default_socket, qualify_model,
-)
+from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket, qualify_model
 from fluxibri import documents
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import (
@@ -52,11 +50,8 @@ from fluxibri.calibration import load as load_calibration
 from fluxibri.routing_evidence import append_ask_event
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (MUTATING_TOOLS, answer_map_allowed, browser_requested, browser_target,
-                                   extract_weather_location, intent_text, is_weather_query,
-                                   note_append_requested, plan_turn, prohibits_memory,
-                                   prohibits_writes, rich_answer_requested, tool_prohibitions,
-                                   weather_location_from_context, weather_needs_location,
-                                   with_weather_location)
+                                   intent_text, note_append_requested, plan_turn, prohibits_memory,
+                                   prohibits_writes, rich_answer_requested, tool_prohibitions)
 from fluxibri.tool_catalog import PUBLIC_TOOLS, WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
@@ -493,43 +488,6 @@ def _record_answer(owner, report, answer, **fields):
     return True
 
 
-_WEATHER_FOLLOWUP_RE = re.compile(
-    r"^(?:(?:und|wie|was)\s+)?(?:(?:wird|ist|sieht)\s+(?:es\s+)?)?"
-    r"(?:(?:fuer|am|an|im)\s+)?"
-    r"(?:heute|morgen|uebermorgen|wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|"
-    r"today|tomorrow|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
-    r"(?:\s+(?:frueh|morgens|mittags|nachmittags|abends|abend|nachts|aus|denn|eigentlich|bitte|mal|"
-    r"morning|afternoon|evening))*"
-    r"[?.!]*$"
-)
-
-
-def _weather_context_for_ask(question: str, context_turns, cfg_location):
-    """Resolve inherited weather context or report that a location clarification is needed."""
-    if (not is_weather_query(question)
-            and _WEATHER_FOLLOWUP_RE.fullmatch(intent_text(question))
-            and context_turns):
-        latest = context_turns[-1] if isinstance(context_turns[-1], dict) else {}
-        prev_user = str(latest.get("user") or "").strip()
-        if prev_user and is_weather_query(prev_user):
-            place = extract_weather_location(question) or weather_location_from_context(context_turns)
-            if place:
-                return f"{question.strip()}\nKontext: Wettervorhersage\nOrt: {place}", False
-            if cfg_location:
-                return f"{question.strip()}\nKontext: Wettervorhersage", False
-            return question, True
-    if not is_weather_query(question):
-        return question, False
-    if extract_weather_location(question):
-        return question, False
-    place = weather_location_from_context(context_turns)
-    if place:
-        return with_weather_location(question, place), False
-    if weather_needs_location(question, configured_location=cfg_location, context_turns=context_turns):
-        return question, True
-    return question, False
-
-
 def _run(arguments, parser, report):
     if arguments.question_stdin and arguments.question:
         parser.error("--question-stdin cannot be combined with a positional question")
@@ -558,14 +516,6 @@ def _run(arguments, parser, report):
             print(t("ask.context_missing"))
             return 1
         context_turns = history.get("turns", ())
-    if not arguments.memory_only and arguments.resume is None:
-        cfg_location = configured_location()
-        question, needs_location = _weather_context_for_ask(question, context_turns, cfg_location)
-        if needs_location:
-            prompt = t("ask.weather_where")
-            if not report(clarification={"prompt": prompt, "field": "Ort"}):
-                print(prompt + t("ask.weather_where_hint"))
-            return 0
     requested_browser_url = "" if arguments.memory_only else browser_target(question)
     if not arguments.memory_only and browser_requested(question) and not requested_browser_url:
         print(t("ask.browser_which"))
@@ -730,7 +680,6 @@ def _run(arguments, parser, report):
 _TOOL_PROGRESS_KEYS = {
     "web_search": "ask.tool_web_search",
     "web_fetch": "ask.tool_web_fetch",
-    "weather_forecast": "ask.tool_web_search",
     "document_read": "ask.tool_document_read",
     "power_status": "ask.tool_power_status",
     "system_status": "ask.tool_system_status",
@@ -1183,7 +1132,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                               label=label or t("ask.thinking"))
                 tool_executed = True
                 tools_ran.append(name)
-                if (name in WEB_READ_TOOLS or name == "weather_forecast") and not work:
+                if name in WEB_READ_TOOLS and not work:
                     output = toolbox.run_tool(name, args, heard=task, sources=sources)
                 else:
                     output = toolbox.run_tool(name, args, heard=task)
@@ -1191,7 +1140,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     document_result = output
                 from fluxibri.i18n import is_tool_error, wrap_tool_error
                 if is_tool_error(output):
-                    if name in WEB_READ_TOOLS or name == "weather_forecast":
+                    if name in WEB_READ_TOOLS:
                         source_failed = True
                     return output
                 tools_ok.append(name)

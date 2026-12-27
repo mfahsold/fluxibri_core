@@ -478,11 +478,11 @@ class ToolCatalogSyncTest(unittest.TestCase):
         # the extra round belongs to that turn, not to the rest of the session
         self.assertIn("maxToolRounds = configuredToolRounds", extension)
 
-    def test_extension_weather_forecast_and_thinking_suppression_contract(self):
+    def test_extension_thinking_suppression_and_public_tool_contract(self):
         root = Path(__file__).resolve().parents[1]
         ts_path = root / "harness" / "pi" / "fluxibri-tools.ts"
         extension = ts_path.read_text(encoding="utf-8")
-        self.assertIn("weather_forecast", extension)
+        self.assertNotIn("weather_forecast", extension)
         self.assertIn("enable_thinking: false", extension)
         self.assertIn("reasoning_budget_tokens = 0", extension)
         node = shutil.which("node")
@@ -514,7 +514,7 @@ const pi = {
 };
 process.env.FLUXIBRI_PI_SEARCH_PREVIEWS_SEPARATOR = "\\n\\nSuchtreffer (nicht verifiziert):\\n";
 process.env.FLUXIBRI_PI_NO_READ_SOURCE = "werkzeug-fehler: kein text";
-process.env.FLUXIBRI_PI_WEB_READ_TOOLS = "web_search,web_fetch,weather_forecast";
+process.env.FLUXIBRI_PI_WEB_READ_TOOLS = "web_search,web_fetch";
 fluxibriTools(pi);
 const ctx = {
   sessionManager: { getBranch: () => [] },
@@ -522,42 +522,16 @@ const ctx = {
   getThinkingLevel: () => "off",
 };
 
-// 1) weather_forecast publicLookup: Call 1 suppresses thinking, completes after 1 round,
-//    keeps structured text in context, and uses weather synthesis guidance without HTML-table ban.
+// 1) web_search publicLookup: Call 1, optional Call 2, and final synthesis all suppress thinking.
 handlers.get("input")({
-  text: "[fluxibri-required-tier:large]\\n[fluxibri-required-tool:weather_forecast]\\n[fluxibri-public-lookup]\\n[fluxibri-end-plan]\\nWie wird das Wetter morgen in Hamburg?",
+  text: "[fluxibri-required-tier:large]\\n[fluxibri-required-tool:web_search]\\n[fluxibri-public-lookup]\\n[fluxibri-end-plan]\\nSuche aktuelle Fakten",
 }, ctx);
 const req1 = handlers.get("before_provider_request")({
   payload: {
     model: "agent",
-    messages: [{ role: "system", content: "Sys" }, { role: "user", content: "Wetter morgen Hamburg" }],
-    tools: [{ type: "function", function: { name: "weather_forecast" } }, { type: "function", function: { name: "web_search" } }],
+    messages: [{ role: "system", content: "Sys" }, { role: "user", content: "Suche aktuelle Fakten" }],
+    tools: [{ type: "function", function: { name: "web_search" } }, { type: "function", function: { name: "web_fetch" } }],
   },
-}, ctx);
-const weatherBody = "Wettervorhersage für Hamburg:\\nSonntag, 27.12.2026: Bewölkt, Min 2 °C / Max 6 °C\\nBeleg [1]";
-const ctxOut = handlers.get("context")({
-  messages: [{ role: "toolResult", toolName: "weather_forecast", isError: false, content: [{ type: "text", text: weatherBody }] }],
-});
-handlers.get("tool_execution_end")({
-  toolName: "weather_forecast",
-  isError: false,
-  result: { content: [{ type: "text", text: weatherBody }] },
-}, ctx);
-const req2 = handlers.get("before_provider_request")({
-  payload: {
-    model: "agent",
-    messages: [
-      { role: "system", content: "Sys" },
-      { role: "user", content: "Wetter morgen Hamburg" },
-      { role: "tool", content: weatherBody },
-    ],
-    tools: [{ type: "function", function: { name: "weather_forecast" } }],
-  },
-}, ctx);
-
-// 2) web_search publicLookup Call 2 (optional follow-up): also suppresses thinking!
-handlers.get("input")({
-  text: "[fluxibri-required-tier:large]\\n[fluxibri-required-tool:web_search]\\n[fluxibri-public-lookup]\\n[fluxibri-end-plan]\\nSuche etwas",
 }, ctx);
 handlers.get("tool_execution_end")({
   toolName: "web_search",
@@ -567,35 +541,49 @@ handlers.get("tool_execution_end")({
 const searchCall2 = handlers.get("before_provider_request")({
   payload: {
     model: "agent",
-    messages: [{ role: "system", content: "Sys" }, { role: "user", content: "Suche etwas" }],
+    messages: [{ role: "system", content: "Sys" }, { role: "user", content: "Suche aktuelle Fakten" }],
+    tools: [{ type: "function", function: { name: "web_search" } }],
+  },
+}, ctx);
+handlers.get("tool_execution_end")({
+  toolName: "web_fetch",
+  isError: false,
+  result: { content: [{ type: "text", text: "Quelle: https://example.org/b\\nBeleg [2]\\nDetails" }] },
+}, ctx);
+const synthReq = handlers.get("before_provider_request")({
+  payload: {
+    model: "agent",
+    messages: [
+      { role: "system", content: "Sys" },
+      { role: "user", content: "Suche aktuelle Fakten" },
+      { role: "tool", content: "Quelle: https://example.org/b\\nBeleg [2]\\nDetails" },
+    ],
     tools: [{ type: "function", function: { name: "web_search" } }],
   },
 }, ctx);
 
-// 3) private_context blocks weather_forecast (anti-exfiltration).
+// 2) private_context blocks public web tools (anti-exfiltration) and suppresses thinking when off.
 handlers.get("input")({
-  text: "[fluxibri-private-context]\\n[fluxibri-end-plan]\\nPrivat + Wetter",
+  text: "[fluxibri-private-context]\\n[fluxibri-end-plan]\\nPrivat",
 }, ctx);
 const privateReq = handlers.get("before_provider_request")({
   payload: {
     model: "agent",
     messages: [{ role: "system", content: "Sys" }, { role: "user", content: "Privat" }],
-    tools: [{ type: "function", function: { name: "weather_forecast" } }, { type: "function", function: { name: "current_time" } }],
+    tools: [{ type: "function", function: { name: "web_search" } }, { type: "function", function: { name: "current_time" } }],
   },
 }, ctx);
 
 console.log(JSON.stringify({
   req1_reasoning: req1.reasoning_budget_tokens,
   req1_thinking: req1.chat_template_kwargs,
-  ctx_is_error: ctxOut.messages[0].isError,
-  ctx_text: ctxOut.messages[0].content[0].text,
-  req2_tools_removed: !("tools" in req2),
-  req2_reasoning: req2.reasoning_budget_tokens,
-  req2_thinking: req2.chat_template_kwargs,
-  req2_user_content: req2.messages[1].content,
   search2_reasoning: searchCall2.reasoning_budget_tokens,
   search2_thinking: searchCall2.chat_template_kwargs,
+  synth_tools_removed: !("tools" in synthReq),
+  synth_reasoning: synthReq.reasoning_budget_tokens,
+  synth_thinking: synthReq.chat_template_kwargs,
   private_tools: (privateReq.tools || []).map((t) => t.function.name),
+  private_thinking: privateReq.chat_template_kwargs,
 }));
 """
         proc = subprocess.run([node, "-e", driver, str(ts_path)],
@@ -605,16 +593,13 @@ console.log(JSON.stringify({
             self.skipTest("Node runtime lacks stripTypeScriptTypes")
         self.assertEqual(data["req1_reasoning"], 0)
         self.assertEqual(data["req1_thinking"], {"enable_thinking": False})
-        self.assertFalse(data["ctx_is_error"])
-        self.assertIn("Min 2 °C / Max 6 °C", data["ctx_text"])
-        self.assertTrue(data["req2_tools_removed"])
-        self.assertEqual(data["req2_reasoning"], 0)
-        self.assertEqual(data["req2_thinking"], {"enable_thinking": False})
-        self.assertIn("weather_forecast", data["req2_user_content"])
-        self.assertNotIn("Verbinde keine benachbarten Zahlen", data["req2_user_content"])
         self.assertEqual(data["search2_reasoning"], 0)
         self.assertEqual(data["search2_thinking"], {"enable_thinking": False})
+        self.assertTrue(data["synth_tools_removed"])
+        self.assertEqual(data["synth_reasoning"], 0)
+        self.assertEqual(data["synth_thinking"], {"enable_thinking": False})
         self.assertEqual(data["private_tools"], ["current_time"])
+        self.assertEqual(data["private_thinking"], {"enable_thinking": False})
 
 
 if __name__ == "__main__":

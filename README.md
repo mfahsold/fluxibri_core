@@ -2,7 +2,7 @@
 
 [![Rust Powergate](https://img.shields.io/badge/Powergate-Rust%20%2B%20Python%20parity-ff2bd6?style=flat-square&labelColor=0a0518)](rust-gate/)
 [![Live Swarm](https://img.shields.io/badge/Swarm%20c%3D6-19%2F24%20%C2%B7%209.46%20s%20%C2%B7%200%20err-ff6a00?style=flat-square&labelColor=0a0518)](docs/benchmarks.md)
-[![18 Tools](https://img.shields.io/badge/Tools-18%20harmonized%20%C2%B7%204%20skills-fff200?style=flat-square&labelColor=0a0518)](fluxibri/tools.json)
+[![17 Tools](https://img.shields.io/badge/Tools-17%20harmonized%20%C2%B7%204%20skills-fff200?style=flat-square&labelColor=0a0518)](fluxibri/tools.json)
 [![Lean 4 Proofs](https://img.shields.io/badge/Lean%204-7%20verified%20suites-c6ff00?style=flat-square&labelColor=0a0518)](verification/)
 [![Native Silicon](https://img.shields.io/badge/Silicon-ROCm%20%C2%B7%20MLX%20%C2%B7%20CUDA%20%C2%B7%20Hexagon%20%C2%B7%20AX8850-00f0ff?style=flat-square&labelColor=0a0518)](docs/models.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8a2bff?style=flat-square&labelColor=0a0518)](LICENSE)
@@ -14,7 +14,7 @@
 [Website & Docs](https://mfahsold.github.io/fluxibri_core/) ·
 [Story & Essay](docs/blog/solar-aware-local-ai.md) ·
 [How It Works](#how-it-works-at-home) ·
-[18 Tools & EdgeEver](#harmonized-tools-skills-living-notebooks) ·
+[17 Tools & EdgeEver](#harmonized-tools-skills-living-notebooks) ·
 [Architecture](#architecture-and-fleet) ·
 [Benchmarks](#5-measured-production-benchmarks) ·
 [Install](docs/install.md#workstation-macos-apple-silicon)
@@ -64,11 +64,11 @@ Full thesis and boundaries: [Vision & thesis](docs/vision.md) · [Essay: When Yo
 
 ## Harmonized Tools, Skills & Living Notebooks
 
-Fluxibri exposes **18 harmonized tools** ([`fluxibri/tools.json`](fluxibri/tools.json)) and **4 workspace skills** (`.agents/skills/`) behind one strict authorization and routing contract (`60 s` Python bridge timeout / `62 s` TS socket timeout, `tool_budget = 4` for `list -> read -> write` chains, and explicit `large`-tier routing for web and workspace writes):
+Fluxibri exposes **17 harmonized tools** ([`fluxibri/tools.json`](fluxibri/tools.json)) and **4 workspace skills** (`.agents/skills/`) behind one strict authorization and routing contract (`60 s` Python bridge timeout / `62 s` TS socket timeout, `tool_budget = 4` for `list -> read -> write` chains, and explicit `large`-tier routing for web and workspace writes):
 
 | Category | Tools | What Makes It Reliable |
 |---|---|---|
-| **Web, Weather & Public Research** | `web_search`, `web_fetch`, `weather_forecast`, `browser_open` | `weather_forecast` fetches structured BrightSky (DWD) / Open-Meteo forecasts with optional installation `location` config; `web_fetch` returns a compact `smart_digest` outline for long pages so follow-up reads target exact `section` slices; `find_unverified_urls()` flags guessed links. |
+| **Web & Public Research** | `web_search`, `web_fetch`, `browser_open` | `web_fetch` returns a compact `smart_digest` outline for long pages so follow-up reads target exact `section` slices; structured HTML extraction + date/numeric BM25 scoring preserve tabular facts; `find_unverified_urls()` flags guessed links. |
 | **System & Time** | `current_time`, `power_status`, `system_status` | Live energy verdicts, model tiers, and fleet overview — sleeping on-demand nodes stay asleep. |
 | **Memory & Local Notes** | `memory_save`, `memory_search`, `note_list`, `note_read`, `note_write`, `document_read` | Explicit disambiguation between local household notes (`~/.fluxibri/notes/`) and external EdgeEver memos; reviewable two-tier memory with `--memory-only` mode. |
 | **Exports & Dossier Tuning** | `document_export`, `dossier_settings` | Local export across **9 formats** (`docx`, `odt`, `rtf`, `html`, `pdf`, `xlsx`, `csv`, `svg`, `drawio`) plus live swarm/dossier length tuning (`auto` / `swarm` / `sequential`). |
@@ -166,7 +166,7 @@ python3 harness/skill_eval.py --pretty
 |---|---|
 | `rust-gate/`, `powergate/` | Production Rust Powergate (`:8091`) & dependency-free Python parity fallback |
 | `workers/on-demand-rust/`, `workers/` | Rust standby proxy, `fluxibri-ax-vision`, and native MLX/Metal/MFLUX/XPixel/Sand3D/TTS workers |
-| `fluxibri/` | `fluxibri-sessiond`, turn planning, `tools.json` (18 tools), `weather.py`, `exports.py`, `routing_evidence.py`, `answer_sources.py`, `edgeever_bridge.py`, `model_selector.py` |
+| `fluxibri/` | `fluxibri-sessiond`, turn planning, `tools.json` (17 tools), `exports.py`, `routing_evidence.py`, `answer_sources.py`, `edgeever_bridge.py`, `model_selector.py` |
 | `harness/` | `ask.py`, `burst_swarm.py`, `skill_eval.py`, `dossier.py`, `model3d.py`, two-tier memory, solar scheduler, Git-worktree coding swarm |
 | `voice/`, `app/`, `clients/control/`, `bridges/` | Split ASR→LLM→TTS, native macOS menu-bar app + `EdgeEverPanel.swift`, Rust MCP server, ACP editor bridge |
 | `.agents/skills/` | 4 reusable local skills (`dossier-note`, `household-research`, `llm-wiki`, `solar-status`) |

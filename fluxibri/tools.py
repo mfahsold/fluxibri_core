@@ -56,7 +56,7 @@ from .search_core import (
 from .tool_catalog import (
     ALLOWED_TOOLS, BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, READ_ONLY_TOOLS,
     REPEAT_SAFE_TOOLS, TOOL_SCHEMAS, TOOL_SPECS, TOOLS_SPEC_PATH, VOICE_TOOL_NAMES,
-    WEATHER_TOOL, WEB_READ_TOOLS, load_tool_specs, openai_tool_schemas,
+    WEB_READ_TOOLS, load_tool_specs, openai_tool_schemas,
 )
 from .i18n import is_source_error, is_tool_error, wrap_tool_error
 from .ui_strings import model_text
@@ -475,7 +475,7 @@ _NUMERIC_TOKEN_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
 _NAV_GARBAGE_KEYWORDS = frozenset({
     "home", "startseite", "impressum", "datenschutz", "kontakt", "login",
     "anmelden", "registrieren", "menue", "navigation", "suche", "agb",
-    "hilfe", "abo", "cookies", "vorhersagen", "regenradar", "wetterradar",
+    "hilfe", "abo", "cookies", "newsletter", "konto", "kategorien",
 })
 
 
@@ -1315,18 +1315,6 @@ def format_power_status(power: Dict[str, Any], *, grant_seconds: int = 0) -> str
     return "\n".join(parts)[:1200] or "keine signale"
 
 
-def _configured_location_safe() -> Optional[Dict[str, Any]]:
-    try:
-        from . import config as config_module
-        getter = getattr(config_module, "configured_location", None)
-        if callable(getter):
-            value = getter()
-            return dict(value) if isinstance(value, Mapping) else None
-    except (OSError, ValueError):
-        return None
-    return None
-
-
 class FluxibriToolbox:
     """Stateful executor for the shared Fluxibri household tools."""
 
@@ -1344,8 +1332,6 @@ class FluxibriToolbox:
         grant_seconds_fn: Optional[Callable[[], int]] = None,
         search_with_source_fn: Optional[Callable[..., str]] = None,
         web_fetch_fn: Optional[Callable[..., str]] = None,
-        weather_forecast_fn: Optional[Callable[..., Any]] = None,
-        config_location_fn: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
         get_json_fn: Optional[Callable[[str, float], dict]] = None,
         logger_obj: Optional[logging.Logger] = None,
         source_instructions: bool = False,
@@ -1365,8 +1351,6 @@ class FluxibriToolbox:
         self._grant_seconds_fn = grant_seconds_fn
         self._search_with_source_fn = search_with_source_fn
         self._web_fetch_fn = web_fetch_fn
-        self._weather_forecast_fn = weather_forecast_fn
-        self._config_location_fn = config_location_fn
         self._get_json_fn = get_json_fn
         self._logger = logger_obj
         self.source_instructions = source_instructions
@@ -1595,55 +1579,6 @@ class FluxibriToolbox:
                 if not dates and len(sections) >= 2 and len(full_text) > len(text) + 120:
                     text = text + "\n\n" + _format_smart_digest(sections)
                 return _source_result(url, text, response, sources)
-            if name == "weather_forecast":
-                location = str(args.get("location") or "").strip()
-                raw_days = args.get("days", 3)
-                if raw_days is None:
-                    days = 3
-                elif type(raw_days) is bool:
-                    return wrap_tool_error("days muss eine Ganzzahl sein.")
-                else:
-                    try:
-                        days = int(raw_days)
-                    except (TypeError, ValueError):
-                        return wrap_tool_error("days muss eine Ganzzahl sein.")
-                date_str = str(args.get("date") or "").strip()
-                cfg_loc = (
-                    self._config_location_fn()
-                    if self._config_location_fn is not None
-                    else _configured_location_safe()
-                )
-                weather_fn = self._weather_forecast_fn
-                if weather_fn is None:
-                    from .weather import run_weather_forecast
-                    weather_fn = run_weather_forecast
-                result = weather_fn(
-                    location=location,
-                    days=days,
-                    date=date_str,
-                    config_location=cfg_loc,
-                )
-                ok = bool(getattr(result, "ok", False))
-                text = str(getattr(result, "text", "") or "").strip()
-                error_code = str(getattr(result, "error_code", "") or "")
-                raw_source_url = str(getattr(result, "source_url", "") or "").strip()
-                src_url = source_url(raw_source_url)
-                _emit(self._logger, logging.INFO if ok else logging.WARNING,
-                      "tool.weather_forecast",
-                      "weather forecast resolved" if ok else "weather forecast failed",
-                      ok=ok, error_code=error_code or None,
-                      source_host=urllib.parse.urlsplit(src_url).hostname if src_url else None)
-                if not ok or not text:
-                    return wrap_tool_error(text or "Wetterdaten sind derzeit nicht verfügbar.")
-                src_title = str(getattr(result, "source_title", "") or "").strip()
-                src_excerpt = str(getattr(result, "source_excerpt", "") or "").strip() or text[:260]
-                if src_url:
-                    if sources is not None:
-                        number = sources.add(src_url, src_excerpt, title=src_title)
-                        if number is not None:
-                            return f"Quelle: {src_url}\nBeleg [{number}]\n{text}"
-                    return f"Quelle: {src_url}\n{text}"
-                return text
             if name == "current_time":
                 return format_current_time()
             if name == "power_status":

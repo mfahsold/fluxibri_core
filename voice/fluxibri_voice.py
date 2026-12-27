@@ -79,8 +79,7 @@ from fluxibri.prompts import (
 from fluxibri.calibration import load as load_calibration
 from fluxibri import documents
 from fluxibri.config import (
-    DEFAULT_ASR_URL, DEFAULT_GATE_URL, DEFAULT_TTS_URL, DEFAULT_VOICE_MODEL,
-    chat_url_for_gate, configured_location,
+    DEFAULT_ASR_URL, DEFAULT_GATE_URL, DEFAULT_TTS_URL, DEFAULT_VOICE_MODEL, chat_url_for_gate,
 )
 from fluxibri.model_output import has_tool_protocol
 from powergate.network import open_endpoint
@@ -89,11 +88,8 @@ from fluxibri.presentation import format_answer_sources, is_short_draft, summari
 from fluxibri.i18n import is_tool_error, wrap_tool_error
 from fluxibri.ui_strings import fail, model_text, speak, t
 from fluxibri.skills import for_turn as skills_for_turn
-from fluxibri.task_profile import (SMALL_ROUTE, answer_map_allowed, extract_weather_location,
-                                   intent_text, is_weather_query, note_append_requested,
-                                   plan_turn, rich_answer_requested, tool_prohibitions,
-                                   weather_location_from_context, weather_needs_location,
-                                   with_weather_location)
+from fluxibri.task_profile import (SMALL_ROUTE, answer_map_allowed, intent_text, note_append_requested,
+                                   plan_turn, rich_answer_requested, tool_prohibitions)
 from fluxibri.tool_access import ToolAccess
 from fluxibri.tool_catalog import WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
@@ -115,7 +111,6 @@ SEND_PACE = 0.025               # frames leave at 4x realtime: buffer-friendly
 FINAL_MAX_TOKENS = 220          # one or two spoken sentences, no essay
 TOOL_CALL_MAX_TOKENS = 96       # a tool call is JSON, not a preamble
 PROGRESS_TTS_TIMEOUT_S = 3.0
-WEATHER_FILLER_DELAY_S = 1.0
 IN_RATE = 48000                 # the client speaks 48 kHz float32
 ASR_RATE = 16000                # what Vosk wants to hear
 
@@ -138,10 +133,6 @@ def resolve_persona(value: str | None) -> str:
 
 PERSONA = resolve_persona(os.environ.get("CHAIN_PERSONA"))
 PERSONA_TOOLS = voice_tools_prompt()
-
-# Weather is live data: the model knows the season, not tomorrow's sky.
-# ``regen\w*`` is deliberately absent - it would also match Regenwald and
-# Regenwurm - and a bare temperature can be a cooking question.
 
 
 class WorkerError(Exception):
@@ -503,7 +494,6 @@ class ChainServer(ToolIntent):
             logger_obj=logger,
         )
         self.history = []          # (user, assistant) pairs of THIS session
-        self._pending_weather_request = ""
         # Composing the system prompt renders the date and time, so a per-turn
         # call would change the prompt prefix every minute and throw away the
         # model server's prefix cache. One prompt per session and variant.
@@ -830,7 +820,6 @@ class ChainServer(ToolIntent):
         self._private_tool_history = False
         self.history = self._load_session_history()
         self._private_tool_history |= self.harness == "chat" and bool(self.history)
-        self._pending_weather_request = ""
         self._prompt_cache = {}
         self.turn_count = 0
         if self.harness == "pi":
@@ -1094,8 +1083,7 @@ class ChainServer(ToolIntent):
                 and note_append_requested(intent_text(heard))):
             args = {**args, "operation": "append"}
         sources = getattr(self, "_turn_sources", None)
-        if sources is not None and not self.work_checkpoint and (
-                name in WEB_READ_TOOLS or name == "weather_forecast"):
+        if sources is not None and not self.work_checkpoint and name in WEB_READ_TOOLS:
             result = self.toolbox.run_tool(name, args, heard=heard, sources=sources)
         else:
             turn = self.current_turn_id
@@ -1200,71 +1188,9 @@ class ChainServer(ToolIntent):
                     continue
                 # A continuation can carry a read-only research request.
                 # Repeating it must not replay a write to notes or memory.
-                if self._tool_for_turn(words.lower()) in ("web_search", "weather_forecast"):
+                if self._tool_for_turn(words.lower()) == "web_search":
                     return words
                 break
-        return heard
-
-    _WEATHER_LOCATION_QUESTION = speak("voice.weather_where")
-    _WEATHER_PLACE_NAME = r"[A-ZÄÖÜ][\w-]*(?:\s+(?:(?:am|an der|im|ob der)\s+)?[A-ZÄÖÜ][\w-]*){0,3}"
-    _WEATHER_PLACE_AT_END = re.compile(
-        rf"\b(?:[Ii]n|[Bb]ei|[Ff]ür)\s+({_WEATHER_PLACE_NAME})[.!?]?\s*$")
-    _WEATHER_FOLLOWUP_RE = re.compile(
-        r"^(?:(?:und|wie|was)\s+)?(?:(?:wird|ist|sieht)\s+(?:es\s+)?)?"
-        r"(?:(?:fuer|am|an|im)\s+)?"
-        r"(?:heute|morgen|uebermorgen|wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|"
-        r"today|tomorrow|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
-        r"(?:\s+(?:frueh|morgens|mittags|nachmittags|abends|abend|nachts|aus|denn|eigentlich|bitte|mal|"
-        r"morning|afternoon|evening))*"
-        r"[?.!]*$"
-    )
-
-    def _history_context_turns(self) -> list[dict]:
-        turns: list[dict] = []
-        pending_user = ""
-        for role, words in self.history[-12:]:
-            if role == "user":
-                if pending_user:
-                    turns.append({"user": pending_user, "assistant": ""})
-                pending_user = words
-            elif role == "assistant" and pending_user:
-                turns.append({"user": pending_user, "assistant": words})
-                pending_user = ""
-        if pending_user:
-            turns.append({"user": pending_user, "assistant": ""})
-        return turns
-
-    def _weather_context(self, heard: str) -> str:
-        """Ground a bare forecast in a recent explicit place, configured location, or request one."""
-        pending = self._pending_weather_request
-        self._pending_weather_request = ""
-        if pending:
-            place_reply = re.sub(r"^(?:in|bei|für)\s+", "", heard.strip(" ?!."),
-                                 flags=re.IGNORECASE)
-            if (re.fullmatch(self._WEATHER_PLACE_NAME, place_reply)
-                    and place_reply.casefold() not in ("ja", "nein", "danke", "okay")):
-                return with_weather_location(pending, place_reply)
-        context_turns = self._history_context_turns()
-        cfg_location = configured_location()
-        if (not is_weather_query(heard)
-                and self._WEATHER_FOLLOWUP_RE.fullmatch(intent_text(heard))
-                and context_turns
-                and is_weather_query(str(context_turns[-1].get("user") or ""))):
-            place = extract_weather_location(heard) or weather_location_from_context(context_turns)
-            if place:
-                return f"{heard.strip()}\nKontext: Wettervorhersage\nOrt: {place}"
-            if cfg_location:
-                return f"{heard.strip()}\nKontext: Wettervorhersage"
-            return ""
-        if not is_weather_query(heard):
-            return heard
-        if extract_weather_location(heard):
-            return heard
-        place = weather_location_from_context(context_turns)
-        if place:
-            return with_weather_location(heard, place)
-        if weather_needs_location(heard, configured_location=cfg_location, context_turns=context_turns):
-            return ""
         return heard
 
     def _managed_work(self) -> bool:
@@ -1588,7 +1514,7 @@ class ChainServer(ToolIntent):
             obs.info(logger, "tool.required_released",
                      "required tool succeeded",
                      tool=name, next_tool=self._required_tool or None)
-        if (name in WEB_READ_TOOLS or name == "weather_forecast") and succeeded:
+        if name in WEB_READ_TOOLS and succeeded:
             return with_source_instructions(result)
         return result
 
@@ -1748,35 +1674,6 @@ class ChainServer(ToolIntent):
             obs.info(logger, "answer.sources_only", "read sources delivered after the model reached its limit")
             return self._speak_work_reply(conn, speak("voice.sources_only"), t_start)
 
-        weather_timer_lock = threading.Lock()
-        weather_timer = [None]
-        weather_active = [False]
-
-        def cancel_weather_filler():
-            with weather_timer_lock:
-                weather_active[0] = False
-                timer = weather_timer[0]
-                weather_timer[0] = None
-            if timer is not None:
-                timer.cancel()
-
-        def schedule_weather_filler():
-            def fire():
-                with weather_timer_lock:
-                    if not weather_active[0]:
-                        return
-                    weather_active[0] = False
-                    weather_timer[0] = None
-                speak_progress(speak("work.searching"))
-
-            delay = max(0.0, float(WEATHER_FILLER_DELAY_S))
-            with weather_timer_lock:
-                weather_active[0] = True
-                timer = threading.Timer(delay, fire)
-                timer.daemon = True
-                weather_timer[0] = timer
-            timer.start()
-
         def on_event(event):
             if event.get("type") == "fluxibri_route":
                 self.send_activity(
@@ -1789,17 +1686,11 @@ class ChainServer(ToolIntent):
             elif event.get("type") == "tool_execution_start":
                 tool = event.get("toolName", "")
                 self.send_status(conn, "tool", tool=tool)
-                if tool == "weather_forecast":
-                    if tool not in announced:
-                        announced.add(tool)
-                        schedule_weather_filler()
-                elif tool in WEB_READ_TOOLS and tool not in announced:
+                if tool in WEB_READ_TOOLS and tool not in announced:
                     announced.add(tool)
                     speak_progress("Ich schaue kurz im Netz.")
             elif event.get("type") == "tool_execution_end":
                 tool = event.get("toolName", "")
-                if tool == "weather_forecast":
-                    cancel_weather_filler()
                 if (tracking and tool == "note_write" and not event.get("isError")
                         and self.work_checkpoint["note"]):
                     confirm_saved_note()
@@ -1938,8 +1829,6 @@ class ChainServer(ToolIntent):
                 stage="brain", detail="; ".join(detail_parts),
                 retryable=bool(reply_failure) or error.status in (0, 429, 502, 503, 504),
                 hint=hint)
-        finally:
-            cancel_weather_filler()
         if result.get("stop_reason") == "length" and not (
                 tracking and self.work_checkpoint["note"]):
             if receipt := finish_with_sources():
@@ -1994,7 +1883,6 @@ class ChainServer(ToolIntent):
         """Dispatch the dialogue turn to the configured shared harness."""
         heard = self._strip_assistant_echo(heard)
         if documents.refers_to_document(heard) and not documents.document_path(heard):
-            self._pending_weather_request = ""
             try:
                 self._document_followup = self._read_document_followup(heard)
                 self._turn_document_result = self._document_followup
@@ -2002,13 +1890,6 @@ class ChainServer(ToolIntent):
                 return self._speak_work_reply(conn, speak("voice.document_changed"), t_start)
             except documents.DocumentError:
                 return self._speak_work_reply(conn, speak("voice.document_missing"), t_start)
-        elif heard:
-            resolved = self._weather_context(heard)
-            if not resolved:
-                reply = self._speak_work_reply(conn, self._WEATHER_LOCATION_QUESTION, t_start)
-                self._pending_weather_request = heard
-                return reply
-            heard = resolved
         self._active_conn = conn
         self.send_status(conn, "thinking")
         if self.harness == "pi":
@@ -2097,7 +1978,7 @@ class ChainServer(ToolIntent):
                 if name not in offered:
                     return
                 self.send_status(conn, "tool", tool=name)
-                if name in WEB_READ_TOOLS and name != "weather_forecast" and not announced:
+                if name in WEB_READ_TOOLS and not announced:
                     # Spoken once, after the model has committed to the real
                     # call. It is stage direction and stays out of the answer.
                     self.say(conn, "Ich schaue kurz im Netz.", rounds, counter, t_start,
@@ -2151,7 +2032,7 @@ class ChainServer(ToolIntent):
                     result = self.run_tool(name, args)
                     self._private_tool_history = plan.access.private_context
                     web_was_used = web_was_used or (
-                        (name in WEB_READ_TOOLS or name == "weather_forecast")
+                        name in WEB_READ_TOOLS
                         and not is_tool_error(result))
                 if forced and name == forced and not is_tool_error(result):
                     forced_ok = True

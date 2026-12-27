@@ -128,8 +128,8 @@ incomplete, Ask shows any partial text with a warning and leaves it out of recal
 Paste blocks into the Pi editor and press Enter to submit them as one
 question. Press `k` to copy the most recent response from
 the menu, with its source line breaks and indentation.
-If the weather question needs a location, answer it with a place name in the
-same prompt. After a successful note write, Enter reads the note and `[o]`
+If a prompt asks for a clarification, answer it in the same prompt. After a
+successful note write, Enter reads the note and `[o]`
 opens it in the default app. After resuming work in another conversation,
 you can still read the confirmed note in the original conversation via
 `/results`.
@@ -156,9 +156,6 @@ Select `[2]` and ask for current information. Ask shows when it searches
 or reads a source. The answer should cite the page that supports a claim
 for the requested place and date. The tool result provides evidence;
 correct interpretation of that evidence remains part of model quality.
-If a weather question has no place, Ask asks for it before searching and
-keeps the original question. In managed voice, the place can be the next
-utterance or come from the immediately preceding weather request.
 
 For opening-hour questions with a full date, the search keeps that date
 and looks for a matching passage on a fetched page. A snippet alone cannot
@@ -216,7 +213,7 @@ Fluxibri is collected through separate sessions on a configured installation.
 
 | Person and situation | What makes the automated journey pass |
 |---|---|
-| Household member planning tomorrow | A weather question without a location makes zero model requests. The reply adds the location to the original question, and the answer is available in the saved conversation. |
+| Household member supplying a follow-up detail | A `clarification_reply` appends the user's clarification to the original question in `session.ask`, and the answer is recorded in the saved conversation. |
 | Hands-free user interrupted by a cloud | The gate revokes voice at renewal. The saved exchange remains readable and the next session obtains a fresh lease. Ending the session releases the lease. |
 | Solar operator leaving a task overnight | The task stays pending during refusal. After the scheduler restarts into surplus, the original task number leads to one result in the API and CLI, with one upstream request. |
 | Developer integrating a local script | After the last valid meter sample expires, interactive and background requests get their configured HTTP retry delays. The worker receives only the request sent after recovery. |

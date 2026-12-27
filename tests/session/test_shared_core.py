@@ -31,9 +31,18 @@ class PromptsTest(unittest.TestCase):
 
         persona = prompts.resolve_persona("default", today=day)
         self.assertIn("ohne Werkzeugaufruf", persona)
-        clock = prompts.load_prompt("turn_context", today=day)
+        clock = prompts.load_prompt("turn_context", today=day, location=None)
         self.assertIn("Donnerstag, 15.04.2027", clock)
         self.assertIn("Freitag, 16.04.2027", clock)
+        self.assertNotIn("am Standort der Installation", clock)
+        self.assertNotIn("Konfigurierter Installationsstandort", clock)
+
+        with_loc = prompts.load_prompt(
+            "turn_context",
+            today=day,
+            location={"city": "Freiburg", "lat": None, "lon": None, "timezone": ""},
+        )
+        self.assertIn("Konfigurierter Installationsstandort: Freiburg", with_loc)
 
     def test_ask_and_voice_share_answer_guidance(self):
         guidance = prompts.load_prompt("answer")

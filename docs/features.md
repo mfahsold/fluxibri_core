@@ -1,13 +1,13 @@
 ---
 title: Capabilities
-description: Current, stable Fluxibri capabilities on main — from everyday home use to Powergate routing, 18 harmonized tools, EdgeEver living notebooks, native silicon workers, Lean 4 proofs, and protocols.
+description: Current, stable Fluxibri capabilities on main — from everyday home use to Powergate routing, 17 harmonized tools, EdgeEver living notebooks, native silicon workers, Lean 4 proofs, and protocols.
 updated: 2026-12-27
 ---
 
 <div class="fx-page-hero">
   <div class="fx-eyebrow">Capabilities</div>
   <h1>What Fluxibri <span>does today</span>.</h1>
-  <p>Production-verified capabilities on <code>main</code> — everyday features first, followed by the underlying control plane, 18 harmonized tools, native workers, and protocols.</p>
+  <p>Production-verified capabilities on <code>main</code> — everyday features first, followed by the underlying control plane, 17 harmonized tools, native workers, and protocols.</p>
   <div class="fx-actions">
     <a class="fx-btn fx-btn-primary" href="#everyday-capabilities">Everyday Capabilities</a>
     <a class="fx-btn fx-btn-tech" href="#system-reference">System Reference</a>
@@ -112,10 +112,10 @@ See [Media pipelines](pixelart-pipeline.md) and [PxlTshirt print workflow](pxlts
 | **DeskDive Desktop Bridge** | `fluxibri/desktop.py` | Configures DeskDive with a Powergate-routed Brain and exposes desktop tools over MCP (`fluxibri desktop`) |
 | **Fleet &amp; Placement Tools** | `fluxibri/fleet.py`, `fluxibri/placement.py`, `fluxibri/model_selector.py` | Live multi-node health (`fluxibri fleet`), release-stamp audit (`make release-audit`), placement (`placement_report.py`), and Empirical Bayes / Pareto model selection (`scripts/select_models.py`) |
 
-### 8. Harmonized 18-Tool Catalog, Solar-Burst Swarm, EdgeEver Bridge &amp; Telemetry
+### 8. Harmonized 17-Tool Catalog, Solar-Burst Swarm, EdgeEver Bridge &amp; Telemetry
 
-- **18 harmonized tools &amp; 4 skills (`fluxibri/tools.json`, `.agents/skills/`):**
-  - *Web &amp; weather:* `web_search`, `web_fetch` (`smart_digest` + `section`), `weather_forecast` (BrightSky/DWD for DE/DACH + Open-Meteo fallback, optional `location` config), `browser_open`
+- **17 harmonized tools &amp; 4 skills (`fluxibri/tools.json`, `.agents/skills/`):**
+  - *Web:* `web_search`, `web_fetch` (`smart_digest` + `section`), `browser_open`
   - *System:* `current_time`, `power_status`, `system_status`
   - *Memory &amp; local notes:* `memory_save`, `memory_search`, `note_list`, `note_read`, `note_write`, `document_read`
   - *Exports &amp; dossiers:* `document_export` (9 formats), `dossier_settings`
