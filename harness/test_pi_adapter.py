@@ -1,7 +1,9 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import stat
+import subprocess
 import tempfile
 import textwrap
 import time
@@ -475,6 +477,144 @@ class ToolCatalogSyncTest(unittest.TestCase):
             "maxToolRounds = Math.max(maxToolRounds, toolRounds + 1)", extension)
         # the extra round belongs to that turn, not to the rest of the session
         self.assertIn("maxToolRounds = configuredToolRounds", extension)
+
+    def test_extension_weather_forecast_and_thinking_suppression_contract(self):
+        root = Path(__file__).resolve().parents[1]
+        ts_path = root / "harness" / "pi" / "fluxibri-tools.ts"
+        extension = ts_path.read_text(encoding="utf-8")
+        self.assertIn("weather_forecast", extension)
+        self.assertIn("enable_thinking: false", extension)
+        self.assertIn("reasoning_budget_tokens = 0", extension)
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node binary unavailable")
+        driver = """
+const fs = require("node:fs");
+const path = require("node:path");
+const mod = require("node:module");
+const url = require("node:url");
+if (typeof mod.stripTypeScriptTypes !== "function") {
+  console.log(JSON.stringify({ skipped: true }));
+  process.exit(0);
+}
+const filePath = path.resolve(process.argv[1]);
+const src = fs.readFileSync(filePath, "utf8");
+const js = mod.stripTypeScriptTypes(src)
+  .replace(/^import .*$/gm, "")
+  .replace(/^export default /m, "")
+  .replace(/import\\.meta\\.url/g, JSON.stringify(url.pathToFileURL(filePath).href));
+const fluxibriTools = new Function("existsSync", "readFileSync", "connect", "Type", js + "\\nreturn fluxibriTools;")(
+  fs.existsSync, fs.readFileSync, require("node:net").connect, { Unsafe: (x) => x }
+);
+const handlers = new Map();
+const pi = {
+  on(name, fn) { handlers.set(name, fn); },
+  appendEntry() {},
+  registerTool() {},
+};
+process.env.FLUXIBRI_PI_SEARCH_PREVIEWS_SEPARATOR = "\\n\\nSuchtreffer (nicht verifiziert):\\n";
+process.env.FLUXIBRI_PI_NO_READ_SOURCE = "werkzeug-fehler: kein text";
+process.env.FLUXIBRI_PI_WEB_READ_TOOLS = "web_search,web_fetch,weather_forecast";
+fluxibriTools(pi);
+const ctx = {
+  sessionManager: { getBranch: () => [] },
+  ui: { setStatus() {} },
+  getThinkingLevel: () => "off",
+};
+
+// 1) weather_forecast publicLookup: Call 1 suppresses thinking, completes after 1 round,
+//    keeps structured text in context, and uses weather synthesis guidance without HTML-table ban.
+handlers.get("input")({
+  text: "[fluxibri-required-tier:large]\\n[fluxibri-required-tool:weather_forecast]\\n[fluxibri-public-lookup]\\n[fluxibri-end-plan]\\nWie wird das Wetter morgen in Hamburg?",
+}, ctx);
+const req1 = handlers.get("before_provider_request")({
+  payload: {
+    model: "agent",
+    messages: [{ role: "system", content: "Sys" }, { role: "user", content: "Wetter morgen Hamburg" }],
+    tools: [{ type: "function", function: { name: "weather_forecast" } }, { type: "function", function: { name: "web_search" } }],
+  },
+}, ctx);
+const weatherBody = "Wettervorhersage für Hamburg:\\nSonntag, 27.12.2026: Bewölkt, Min 2 °C / Max 6 °C\\nBeleg [1]";
+const ctxOut = handlers.get("context")({
+  messages: [{ role: "toolResult", toolName: "weather_forecast", isError: false, content: [{ type: "text", text: weatherBody }] }],
+});
+handlers.get("tool_execution_end")({
+  toolName: "weather_forecast",
+  isError: false,
+  result: { content: [{ type: "text", text: weatherBody }] },
+}, ctx);
+const req2 = handlers.get("before_provider_request")({
+  payload: {
+    model: "agent",
+    messages: [
+      { role: "system", content: "Sys" },
+      { role: "user", content: "Wetter morgen Hamburg" },
+      { role: "tool", content: weatherBody },
+    ],
+    tools: [{ type: "function", function: { name: "weather_forecast" } }],
+  },
+}, ctx);
+
+// 2) web_search publicLookup Call 2 (optional follow-up): also suppresses thinking!
+handlers.get("input")({
+  text: "[fluxibri-required-tier:large]\\n[fluxibri-required-tool:web_search]\\n[fluxibri-public-lookup]\\n[fluxibri-end-plan]\\nSuche etwas",
+}, ctx);
+handlers.get("tool_execution_end")({
+  toolName: "web_search",
+  isError: false,
+  result: { content: [{ type: "text", text: "Quelle: https://example.org/a\\nBeleg [1]\\nFakten" }] },
+}, ctx);
+const searchCall2 = handlers.get("before_provider_request")({
+  payload: {
+    model: "agent",
+    messages: [{ role: "system", content: "Sys" }, { role: "user", content: "Suche etwas" }],
+    tools: [{ type: "function", function: { name: "web_search" } }],
+  },
+}, ctx);
+
+// 3) private_context blocks weather_forecast (anti-exfiltration).
+handlers.get("input")({
+  text: "[fluxibri-private-context]\\n[fluxibri-end-plan]\\nPrivat + Wetter",
+}, ctx);
+const privateReq = handlers.get("before_provider_request")({
+  payload: {
+    model: "agent",
+    messages: [{ role: "system", content: "Sys" }, { role: "user", content: "Privat" }],
+    tools: [{ type: "function", function: { name: "weather_forecast" } }, { type: "function", function: { name: "current_time" } }],
+  },
+}, ctx);
+
+console.log(JSON.stringify({
+  req1_reasoning: req1.reasoning_budget_tokens,
+  req1_thinking: req1.chat_template_kwargs,
+  ctx_is_error: ctxOut.messages[0].isError,
+  ctx_text: ctxOut.messages[0].content[0].text,
+  req2_tools_removed: !("tools" in req2),
+  req2_reasoning: req2.reasoning_budget_tokens,
+  req2_thinking: req2.chat_template_kwargs,
+  req2_user_content: req2.messages[1].content,
+  search2_reasoning: searchCall2.reasoning_budget_tokens,
+  search2_thinking: searchCall2.chat_template_kwargs,
+  private_tools: (privateReq.tools || []).map((t) => t.function.name),
+}));
+"""
+        proc = subprocess.run([node, "-e", driver, str(ts_path)],
+                              capture_output=True, text=True, check=True, timeout=15)
+        data = json.loads(proc.stdout.strip().splitlines()[-1])
+        if data.get("skipped"):
+            self.skipTest("Node runtime lacks stripTypeScriptTypes")
+        self.assertEqual(data["req1_reasoning"], 0)
+        self.assertEqual(data["req1_thinking"], {"enable_thinking": False})
+        self.assertFalse(data["ctx_is_error"])
+        self.assertIn("Min 2 °C / Max 6 °C", data["ctx_text"])
+        self.assertTrue(data["req2_tools_removed"])
+        self.assertEqual(data["req2_reasoning"], 0)
+        self.assertEqual(data["req2_thinking"], {"enable_thinking": False})
+        self.assertIn("weather_forecast", data["req2_user_content"])
+        self.assertNotIn("Verbinde keine benachbarten Zahlen", data["req2_user_content"])
+        self.assertEqual(data["search2_reasoning"], 0)
+        self.assertEqual(data["search2_thinking"], {"enable_thinking": False})
+        self.assertEqual(data["private_tools"], ["current_time"])
 
 
 if __name__ == "__main__":

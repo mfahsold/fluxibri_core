@@ -28,13 +28,14 @@ import urllib.request
 
 from fluxibri.answer_sources import SourceCollector, source_url
 from fluxibri.config import qualify_model
-from fluxibri.search_core import canonical_url, read_source_blocks, select_passages
+from fluxibri.search_core import calendar_mentions, canonical_url, read_source_blocks, select_passages
 from fluxibri.task_profile import fold_text
 
 DEFAULT_MIN_SURPLUS_W = 500.0
 DEFAULT_MAX_QUERIES = 3
 DEFAULT_STAGE_TIMEOUT_S = 120.0
 DEFAULT_VERIFIER_TIMEOUT_S = 90.0
+DEFAULT_VERIFIER_EVIDENCE_CHARS = 8000
 
 _BURST_FEATURES = frozenset(("travel_planning", "analysis", "long_prompt"))
 _SMALL_MODEL_RE = re.compile(r"(?:^|[-_/:])(?:0\.5|1|1\.5|2|3|4)b(?:$|[-_/:])", re.IGNORECASE)
@@ -60,8 +61,13 @@ _NOISE_WORDS = frozenset(
     "anreichern zusammenfassen zusammengefasst muesstest dafuer tools haben "
     "unser unserem unserer unsere mein meinem meiner meine dein deinem deiner deine "
     "tagen tage wochen woche monat jahr kilometer km dann dort hier "
-    "fahren reisen reise august juli juni september mai april oktober november dezember januar februar maerz".split()
+    "fahren reisen reise".split()
 )
+_MONTH_WORDS = frozenset(
+    "januar februar maerz april mai juni juli august september oktober november dezember".split()
+)
+_PARTIAL_DATE_RE = re.compile(r"(?<!\d)\d{1,2}\.\d{1,2}\.(?!\d)")
+_YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 _CAMPING_RE = re.compile(r"\b(?:c(?:am|ma)ping\w*|stellpl(?:ae|a)tz\w*|wohnmobile?|camper)\b")
 _CULTURE_NATURE_RE = re.compile(r"\b(?:kultur|natur|museum|museen|sehenswuerdigkeit\w*|wander\w*|nationalpark\w*|ausflug\w*)\b")
 _ROUTE_RE = re.compile(r"\b(?:route|rundroute|reiseroute|urlaubsroute|roadtrip|etappen?|tour)\b")
@@ -291,28 +297,68 @@ def should_use_burst_swarm(
     return bool(_BURST_FEATURES.intersection(features))
 
 
+def _extract_date_tokens(text: str) -> Tuple[str, List[str]]:
+    """Extract intact calendar dates, partial dates (DD.MM.), and 4-digit years."""
+    residual = str(text or "")
+    dates: List[str] = []
+    seen = set()
+
+    def _add(raw: str) -> None:
+        item = " ".join(raw.split()).strip()
+        key = fold_text(item.lower())
+        if item and key not in seen:
+            seen.add(key)
+            dates.append(item)
+
+    spans = [span for _, span in calendar_mentions(residual)]
+    for start, end in spans:
+        _add(residual[start:end])
+    for start, end in reversed(spans):
+        residual = residual[:start] + " " + residual[end:]
+
+    for match in _PARTIAL_DATE_RE.finditer(residual):
+        _add(match.group(0))
+    residual = _PARTIAL_DATE_RE.sub(" ", residual)
+
+    for match in _YEAR_RE.finditer(residual):
+        _add(match.group(0))
+    residual = _YEAR_RE.sub(" ", residual)
+
+    return residual, dates
+
+
 def _core_keywords(text: str, *, limit: int = 8) -> List[str]:
     cleaned = _QUOTED_NAME_RE.sub(" ", str(text or ""))
+    folded_all = fold_text(cleaned.lower())
+    travel_context = bool(_CAMPING_RE.search(folded_all) or _ROUTE_RE.search(folded_all))
+    residual, date_tokens = _extract_date_tokens(cleaned)
     tokens: List[str] = []
-    seen = set()
-    for match in _WORD_RE.findall(cleaned):
+    seen = {fold_text(item.lower()) for item in date_tokens}
+    topic_budget = max(1, limit - len(date_tokens)) if date_tokens else limit
+    for match in _WORD_RE.findall(residual):
         folded = fold_text(match.lower())
         if len(folded) < 3 or folded in _NOISE_WORDS or folded in seen:
+            continue
+        if folded in _MONTH_WORDS and travel_context and not date_tokens:
             continue
         if folded.isdigit():
             continue
         seen.add(folded)
         tokens.append(match)
-        if len(tokens) >= limit:
+        if len(tokens) >= topic_budget:
             break
-    return tokens
+    return [*tokens, *date_tokens][:limit]
 
 
 def decompose_search_queries(question: str, *, max_queries: int = DEFAULT_MAX_QUERIES) -> List[str]:
     """Deterministically split a complex prompt into focused web search queries."""
+    cleaned = _QUOTED_NAME_RE.sub(" ", str(question or ""))
+    _, date_tokens = _extract_date_tokens(cleaned)
     keywords = _core_keywords(question, limit=8)
     if not keywords:
         return []
+    date_keys = {fold_text(item.lower()) for item in date_tokens}
+    topic_keywords = [kw for kw in keywords if fold_text(kw.lower()) not in date_keys]
     folded = fold_text(str(question or "").lower())
     queries: List[str] = []
 
@@ -322,9 +368,13 @@ def decompose_search_queries(question: str, *, max_queries: int = DEFAULT_MAX_QU
         if query and key not in {fold_text(q.lower()) for q in queries}:
             queries.append(query)
 
-    _add(keywords[:6])
+    if date_tokens:
+        primary_topics = topic_keywords[:max(1, 6 - len(date_tokens))]
+        _add([*primary_topics, *date_tokens])
+    else:
+        _add(keywords[:6])
     # Add targeted sub-queries for geographic/travel/research breadth.
-    anchors = keywords[:3]
+    anchors = (topic_keywords or keywords)[:3]
     if _CAMPING_RE.search(folded) and len(queries) < max_queries:
         _add([*anchors, "Campingplatz", "Region"])
     if _CULTURE_NATURE_RE.search(folded) and len(queries) < max_queries:
@@ -462,6 +512,7 @@ def run_burst_swarm(
     emit_live: Optional[Callable[..., None]] = None,
     search_question: str = "",
     system_prompt: str = "",
+    turn_instructions: str = "",
     timeout_s: float = DEFAULT_STAGE_TIMEOUT_S,
     min_surplus_w: Optional[float] = None,
 ) -> Optional[BurstResult]:
@@ -546,6 +597,13 @@ def run_burst_swarm(
         surplus_w=plan.surplus_w,
     )
 
+    base_system = str(system_prompt or "").strip()
+    extra_instructions = str(turn_instructions or "").strip()
+    if base_system and extra_instructions:
+        effective_system = base_system + "\n\n" + extra_instructions
+    else:
+        effective_system = base_system or extra_instructions
+
     def _call_worker(worker: BurstWorker, prompt: str, call_timeout: float, *,
                      max_tokens: Optional[int] = None) -> Tuple[int, str, str, str]:
         status, payload, headers = post_chat_fn(
@@ -554,7 +612,7 @@ def run_burst_swarm(
             timeout=call_timeout,
             model=worker.qualified_model,
             required_tier="large",
-            system_prompt=system_prompt or None,
+            system_prompt=effective_system or None,
             max_tokens=max_tokens,
             thinking=False,
             stream=False,
@@ -616,7 +674,7 @@ def run_burst_swarm(
         try:
             v_status, v_text, v_chan, v_model = _call_worker(
                 plan.verifier,
-                _verifier_prompt(question, draft_text[:2200], evidence[:5000]),
+                _verifier_prompt(question, draft_text[:2200], evidence[:DEFAULT_VERIFIER_EVIDENCE_CHARS]),
                 min(timeout_s, DEFAULT_VERIFIER_TIMEOUT_S),
                 max_tokens=384,
             )

@@ -223,5 +223,51 @@ class AnswerSourcesTests(unittest.TestCase):
             with self.subTest(url=case["url"]):
                 self.assertEqual(bool(source_url(case["url"])), case["allowed"])
 
+    def test_collector_accepts_round_two_sources_and_keeps_cited_cards(self):
+        collector = SourceCollector(previews=False)
+        for idx in range(1, 4):
+            num = collector.add(f"https://overview.example/page-{idx}", f"Overview {idx}")
+            self.assertEqual(num, idx)
+        # Round 2 follow-up sources must not be silently dropped after 3 Round-1 hits.
+        num4 = collector.add("https://forecast.example/hamburg", "Sonntag 27.12.: 6 °C",
+                             title="Hamburg Vorhersage")
+        num5 = collector.add("https://dwd.example/hamburg", "Wind bis 24 km/h",
+                             title="DWD Hamburg")
+        self.assertEqual(num4, 4)
+        self.assertEqual(num5, 5)
+        self.assertEqual(len(collector.cards), 5)
+
+        cards = collector.for_answer("Morgen wird es in Hamburg bis 6 °C warm [4] mit Wind [5].")
+        self.assertEqual(len(cards), 3)
+        numbers = [card["number"] for card in cards]
+        self.assertIn(4, numbers)
+        self.assertIn(5, numbers)
+        card4 = next(card for card in cards if card["number"] == 4)
+        self.assertEqual(card4["title"], "Hamburg Vorhersage")
+        # Cleaning preserves Round-2 stable numbers without renumbering [4] -> [1].
+        cleaned = clean_sources(cards)
+        self.assertIn(4, [card["number"] for card in cleaned])
+        self.assertIn(5, [card["number"] for card in cleaned])
+
+    def test_uncited_cards_are_suppressed_on_ungrounded_refusal(self):
+        collector = SourceCollector(previews=False)
+        collector.add("https://wetterprognose.example/dezember-2026.html", "Monatsausblick")
+        collector.add("https://wetter.example/magazin/dezember", "Magazin")
+        collector.add("https://wetterdienst.example/Hamburg/10-Tage-Trend/", "10-Tage-Trend")
+        refusal = (
+            "Konkrete Wetterwerte für morgen konnte ich so leider nicht belegen. "
+            "Die Suche liefert nur Übersichtsseiten ohne konkrete Vorhersage für deinen Standort. "
+            "Sag mir gern deinen Ort, dann suche ich noch einmal gezielter nach."
+        )
+        self.assertEqual(collector.for_answer(refusal), [])
+        # A normal non-refusal answer still keeps its reading links.
+        self.assertEqual(len(collector.for_answer("Im Dezember ist es meist kühl.")), 3)
+        # An answer with an explicit citation keeps cited cards even if it notes a partial gap.
+        partial = "Für Hamburg liegen 6 °C vor [3]; Windwerte konnte ich nicht belegen."
+        cards = collector.for_answer(partial)
+        self.assertEqual(len(cards), 3)
+        self.assertIn(3, [card["number"] for card in cards])
+
+
 if __name__ == "__main__":
     unittest.main()

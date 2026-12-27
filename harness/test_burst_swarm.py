@@ -284,6 +284,89 @@ class BurstSwarmTest(unittest.TestCase):
         self.assertEqual(plan.verifier.channel, "rocm")
         self.assertEqual(plan.synth.channel, "rocm")
 
+    def test_decompose_search_queries_preserves_dates_years_and_non_travel_months(self):
+        dated = decompose_search_queries("Welche Veranstaltungen gibt es am 27.12.2026 in Hamburg?")
+        self.assertTrue(dated)
+        self.assertIn("27.12.2026", dated[0])
+        self.assertIn("Hamburg", dated[0])
+
+        prose = decompose_search_queries("Konzertprogramm am 27. Dezember 2026 in Bremen vergleichen")
+        self.assertTrue(prose)
+        self.assertIn("27. Dezember 2026", prose[0])
+
+        partial = decompose_search_queries("Was ist am 27.12. in Lübeck geöffnet?")
+        self.assertTrue(partial)
+        self.assertIn("27.12.", partial[0])
+
+        monthly = decompose_search_queries("Welche Ausstellungen laufen im Dezember in Hamburg?")
+        self.assertTrue(monthly)
+        self.assertIn("Dezember", monthly[0])
+
+        dated_travel = decompose_search_queries(
+            "Camper Reiseroute Südwestschweden im August 2026 mit Göteborg und Natur."
+        )
+        self.assertTrue(dated_travel)
+        self.assertIn("2026", dated_travel[0])
+        self.assertIn("August", dated_travel[0])
+
+    def test_run_burst_swarm_forwards_turn_instructions_and_keeps_source_three_for_verifier(self):
+        seen_systems = []
+        verifier_prompts = []
+
+        def fake_fetch(url):
+            return _sunny_power() if url.endswith("/power") else _live_channels()
+
+        def fake_search(query, collector):
+            blocks = []
+            for idx, (slug, marker) in enumerate((
+                ("s1", "ALPHA_SOURCE_ONE"),
+                ("s2", "BETA_SOURCE_TWO"),
+                ("s3", "GAMMA_SOURCE_THREE"),
+            ), 1):
+                url = f"https://example.org/{slug}"
+                body = f"{marker} " + ("x" * 2400)
+                num = collector.add(url, body)
+                blocks.append(f"Quelle: {url}\nBeleg [{num}]\n{body}")
+            return "\n\n".join(blocks)
+
+        def fake_post(_base, content, *, model="", system_prompt=None, **_kw):
+            seen_systems.append((model, system_prompt))
+            if model.startswith("text:"):
+                verifier_prompts.append(content)
+                return 200, {"choices": [{"message": {"content": "Geprüft mit [3]."}}]}, {
+                    "X-Fluxibri-Channel": "text", "X-Power-Model": "mlx-community/gemma-4-12B-it-4bit",
+                }
+            if "VERIFIZIERTE WEB-BELEGE" in content:
+                return 200, {"choices": [{"message": {"content": "Antwort mit [3]."}}]}, {
+                    "X-Fluxibri-Channel": "rocm", "X-Power-Model": "qwen3.5-9b-unimerge",
+                }
+            return 200, {"choices": [{"message": {"content": "Entwurf"}}]}, {
+                "X-Fluxibri-Channel": "rocm", "X-Power-Model": "qwen3.5-9b-unimerge",
+            }
+
+        collector = SourceCollector(rich=False, previews=False)
+        ti = "Morgen: Sonntag, 27.12.2026.\nKonfigurierter Installationsstandort: Hamburg."
+        result = run_burst_swarm(
+            "http://127.0.0.1:8091",
+            "Vergleiche die Veranstaltungen morgen am 27.12.2026 in Hamburg.",
+            sources=collector,
+            post_chat_fn=fake_post,
+            search_fn=fake_search,
+            fetch_json_fn=fake_fetch,
+            system_prompt="Systembasis",
+            turn_instructions=ti,
+        )
+        self.assertIsNotNone(result)
+        self.assertEqual(len(seen_systems), 3)
+        for _model, sys_prompt in seen_systems:
+            self.assertIsNotNone(sys_prompt)
+            self.assertIn("Systembasis", sys_prompt)
+            self.assertIn("Sonntag, 27.12.2026", sys_prompt)
+            self.assertIn("Hamburg", sys_prompt)
+        self.assertEqual(len(verifier_prompts), 1)
+        # Source 3 starts past char 5000, so raising the verifier slice to 8000 keeps it intact.
+        self.assertIn("GAMMA_SOURCE_THREE", verifier_prompts[0])
+
 
 if __name__ == "__main__":
     unittest.main()

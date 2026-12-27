@@ -211,9 +211,11 @@ class TaskProfileTest(unittest.TestCase):
 
     def test_household_web_queries_respect_explicit_exclusions(self):
         intent = ToolIntent()
-        for request in ("Regnet es morgen in Freiburg?",
-                        "Hat die Stadtbibliothek Freiburg heute geöffnet?"):
-            self.assertEqual(intent._tool_for_turn(request), "web_search")
+        for request, expected in (
+            ("Regnet es morgen in Freiburg?", "weather_forecast"),
+            ("Hat die Stadtbibliothek Freiburg heute geöffnet?", "web_search"),
+        ):
+            self.assertEqual(intent._tool_for_turn(request), expected)
             self.assertEqual(intent._tool_for_turn(request + " Benutze keine Suchmaschine."), "")
         self.assertEqual(intent._tool_for_turn("Geh nicht auf Websites. Erkläre mir Dachbegrünung."), "")
         self.assertEqual(intent._tool_for_turn(
@@ -300,6 +302,15 @@ class TaskProfileTest(unittest.TestCase):
         self.assertEqual(plan.floor, "large")
         self.assertTrue(plan.pi_options()["public_lookup"])
         self.assertEqual(plan.access.allowed(), {"web_search", "web_fetch"})
+        weather_plan = plan_turn(
+            question,
+            tools=("weather_forecast", "web_search", "web_fetch", "note_read"),
+            required_tool=ToolIntent()._tool_for_turn(question),
+        )
+        self.assertEqual(weather_plan.tools, ("weather_forecast",))
+        self.assertEqual(weather_plan.floor, "large")
+        self.assertTrue(weather_plan.pi_options()["public_lookup"])
+        self.assertEqual(weather_plan.access.allowed(), {"weather_forecast", "web_search", "web_fetch"})
 
     def test_rich_answers_respect_privacy_and_need_a_concrete_target(self):
         intent = ToolIntent()

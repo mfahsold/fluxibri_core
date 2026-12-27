@@ -44,6 +44,31 @@
     }
   },
   {
+    "name": "weather_forecast",
+    "effect": "web_read",
+    "preparation": true,
+    "description": "Strukturierte Wettervorhersage (BrightSky/DWD für Deutschland, sonst Open-Meteo) für einen genannten Ort oder den konfigurierten Installationsstandort abrufen. Liefert eindeutige Tageswerte (Temperatur Min/Max, Niederschlag, Wind, Wetterlage) je Datum. Verwende dieses Werkzeug für Wetter-, Regen-, Schnee- und Temperaturvorhersagen statt web_search.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "location": {
+          "type": "string",
+          "description": "Ortsname (z. B. Hamburg, München oder Kuala Lumpur). Optional, wenn ein Installationsstandort konfiguriert ist."
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7,
+          "description": "Anzahl der Vorhersagetage ab heute (1 bis 7, Standard 3)."
+        },
+        "date": {
+          "type": "string",
+          "description": "Optionales Zieldatum im Format YYYY-MM-DD (heute bis +7 Tage)."
+        }
+      }
+    }
+  },
+  {
     "name": "browser_open",
     "effect": "handoff",
     "description": "Eine vom Nutzer angegebene öffentliche Seite im sichtbaren Fluxibri-Browser öffnen und den gerenderten Text lesen. Der Tab bleibt für die Übernahme offen.",

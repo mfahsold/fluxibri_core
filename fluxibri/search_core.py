@@ -36,7 +36,21 @@ SEARCH_NOISE_WORDS = frozenset(
     # 0.40 and 0.60 anchor coverage on identical door results.
     "wichtigste wichtigsten neueste neuesten neusten".split())
 
-_TOKEN = re.compile(r"[a-z0-9äöüß]{3,}")
+_TOKEN = re.compile(
+    r"\d{4}-\d{1,2}-\d{1,2}"
+    r"|\d{1,2}\.\d{1,2}\.(?:\d{2,4})?"
+    r"|-?\d+(?:[.,]\d+)?\s*(?:°\s*c\b|°|%)"
+    r"|\b(?:km/h|m/s|hpa|mm|cm)\b"
+    r"|[a-z0-9äöüß]{3,}"
+)
+_ISO_DATE_TOKEN = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
+_DM_DATE_TOKEN = re.compile(r"^(\d{1,2})\.(\d{1,2})\.(?:(\d{2,4}))?$")
+_COMPACT_UNIT_TOKEN = re.compile(r"^(-?\d+(?:[.,]\d+)?)\s*(°\s*c|°|%)$")
+_ZERO_SCORE_BOILERPLATE = re.compile(
+    r"\b(?:cookie\w*|impressum|datenschutz|einwillig\w*|consent|privacy\s+policy|"
+    r"werbung|partnerangebot\w*|nutzungsbedingung\w*)\b",
+    re.IGNORECASE,
+)
 PAGE_URL = re.compile(r'https?://[^\s<>"“”„«»`]+', re.IGNORECASE)
 SEARCH_PREVIEWS_SEPARATOR = "\n\nSuchtreffer (nicht verifiziert):\n"
 SOURCE_INSTRUCTIONS_SEPARATOR = "\n\n[Antwortregel]\n"
@@ -296,14 +310,56 @@ def split_passages(text: str) -> Tuple[str, ...]:
                  for i in range(0, len(sentences), 3)) or (text,)
 
 
+def _tokenize_bm25(text: str) -> List[str]:
+    """Tokenize folded text while preserving dates, temperatures, percentages, and units."""
+    raw = str(text or "")
+    folded = fold_text(raw)
+    tokens: List[str] = []
+    seen_dates: set[str] = set()
+    for token in _TOKEN.findall(folded):
+        iso = _ISO_DATE_TOKEN.match(token)
+        if iso:
+            year, month, day = iso.groups()
+            dm = f"{int(day)}.{int(month)}"
+            tokens.extend((token, dm, year))
+            seen_dates.add(dm)
+            continue
+        dm_match = _DM_DATE_TOKEN.match(token)
+        if dm_match:
+            day, month, year = dm_match.groups()
+            dm = f"{int(day)}.{int(month)}"
+            tokens.append(dm)
+            seen_dates.add(dm)
+            if year:
+                full = f"{dm}.{year}"
+                tokens.extend((full, year))
+            continue
+        unit_match = _COMPACT_UNIT_TOKEN.match(token)
+        if unit_match:
+            num, suffix = unit_match.groups()
+            compact_suffix = "".join(suffix.split())
+            compact = num + compact_suffix
+            tokens.append(compact)
+            if compact_suffix == "°c":
+                tokens.append(num + "°")
+            continue
+        tokens.append(token)
+    for found, _ in calendar_mentions(raw):
+        dm = f"{found.day}.{found.month}"
+        if dm not in seen_dates:
+            tokens.append(dm)
+            seen_dates.add(dm)
+    return tokens
+
+
 def bm25_scores(query: str, documents: Sequence[str]) -> Tuple[float, ...]:
     """Language-neutral bag-of-words relevance; no German stemmer needed."""
     documents = tuple(documents)
-    terms = [term for term in _TOKEN.findall(fold_text(query))
+    terms = [term for term in _tokenize_bm25(query)
              if term not in SEARCH_NOISE_WORDS]
     if not terms or not documents:
         return (0.0,) * len(documents)
-    tokenized = [_TOKEN.findall(fold_text(doc)) for doc in documents]
+    tokenized = [_tokenize_bm25(doc) for doc in documents]
     count = len(tokenized)
     average = sum(len(doc) for doc in tokenized) / max(1, count) or 1.0
     document_frequency = {
@@ -336,6 +392,8 @@ def select_passages(text: str, query: str, max_chars: int = 3500) -> str:
         budget = max(0, int(max_chars))
     except (TypeError, ValueError):
         budget = 0
+    if budget <= 0:
+        return ""
     text = str(text or "").strip()
     if len(text) <= budget:
         return text
@@ -348,18 +406,63 @@ def select_passages(text: str, query: str, max_chars: int = 3500) -> str:
     if scores[order[0]] > 0 and len(passages[order[0]]) >= budget:
         return passages[order[0]][:budget]
     chosen: List[int] = []
+    chosen_set: set[int] = set()
     used = 0
     for index in order:
         if chosen and scores[index] <= 0:
             break
-        room = budget - used - (1 if chosen else 0)
+        sep = 2 if chosen else 0
+        room = budget - used - sep
         if room <= 0:
             break
-        piece = passages[index][:room]
+        passage = passages[index]
+        if chosen and len(passage) > room:
+            if index < max(chosen):
+                continue
+            piece = passage[:room]
+        else:
+            piece = passage[:room]
         if not piece:
             continue
         chosen.append(index)
-        used += len(piece) + (1 if len(chosen) > 1 else 0)
+        chosen_set.add(index)
+        used += len(piece) + sep
+    # Do not strand the excerpt on a tiny title/caption match when the rest of
+    # the page has body/forecast rows whose words didn't literally match BM25.
+    min_useful = min(budget // 2, 350)
+    if chosen and used < min_useful:
+        anchor = order[0]
+        # Prefer passages directly following the highest-scored passage (e.g.
+        # forecast rows right below a heading), then preceding context.
+        neighbors = [
+            *range(anchor + 1, len(passages)),
+            *range(anchor - 1, -1, -1),
+        ]
+        target_fill = min(budget, max(700, (budget * 3) // 4))
+        for skip_boilerplate in (True, False):
+            if used >= min_useful and skip_boilerplate is False:
+                break
+            for index in neighbors:
+                if used >= target_fill:
+                    break
+                if index in chosen_set:
+                    continue
+                passage = passages[index]
+                if skip_boilerplate and _ZERO_SCORE_BOILERPLATE.search(passage):
+                    continue
+                sep = 2 if chosen else 0
+                room = budget - used - sep
+                if room <= 0:
+                    break
+                if len(passage) <= room:
+                    chosen.append(index)
+                    chosen_set.add(index)
+                    used += len(passage) + sep
+                elif used < min(200, budget // 2) and index > max(chosen):
+                    chosen.append(index)
+                    chosen_set.add(index)
+                    used += room + sep
+                    break
     if not chosen:
         return text[:budget]
     return "\n\n".join(passages[index] for index in sorted(chosen))[:budget]

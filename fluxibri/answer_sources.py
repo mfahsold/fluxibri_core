@@ -17,6 +17,7 @@ from urllib.parse import urljoin, urlsplit
 from .search_core import canonical_url
 
 MAX_SOURCES = 3
+MAX_CANDIDATES = 6
 MAX_PREVIEWS = 2
 MAX_IMAGE_BYTES = 96 * 1024
 MAX_IMAGE_DIMENSION = 2048
@@ -39,6 +40,23 @@ _PICTURE_DECORATION = re.compile(r"\b(?:placeholder|logo|avatar|favicon|og-defau
                                  re.IGNORECASE)
 _MEDIA_FIELDS = ("image_data", "image_url", "video_url")
 _MAX_INDEXED_PLACES = 48
+_REFUSAL_RE = re.compile(
+    r"\b(?:"
+    r"nicht\s+(?:belastbar\s+|sicher\s+|eindeutig\s+|so\s+|leider\s+){0,3}"
+    r"(?:beleg\w*|bestaetig\w*|bestätig\w*|ermittel\w*|ueberpruef\w*|überprüf\w*|nachweis\w*)"
+    r"|keine\s+(?:konkret\w*|verlaesslich\w*|verlässlich\w*|belastbar\w*|aktuell\w*|passend\w*|brauchbar\w*)"
+    r"\s+(?:wetter\w*|vorhersag\w*|angab\w*|wert\w*|dat\w*|treffer\w*|beleg\w*|quelle\w*|info\w*)"
+    r"|liefert\s+nur\s+(?:uebersichtsseit\w*|übersichtsseit\w*|allgemein\w*|magazin\w*)"
+    r"|ohne\s+konkrete\s+(?:vorhersag\w*|wetter\w*|angab\w*|wert\w*)"
+    r"|(?:sag|nenne)\s+mir\s+(?:gern(?:e)?\s+|bitte\s+)?(?:deinen|einen|den)\s+(?:ort|standort|stadt)"
+    r"|f(?:ue|ü)r\s+welchen\s+(?:ort|standort)"
+    r"|(?:ort|standort)\s+(?:fehlt|unbekannt|nicht\s+bekannt)"
+    r"|(?:could|can)\s+not\s+(?:verify|confirm|find\s+concrete)"
+    r"|no\s+(?:concrete|reliable)\s+(?:weather|forecast|data|evidence)"
+    r"|(?:tell|give)\s+me\s+(?:your|the)\s+(?:city|location|place)"
+    r")\b",
+    re.IGNORECASE,
+)
 
 
 def _label(value, limit):
@@ -106,22 +124,25 @@ def source_url(value):
     return value
 
 
-def clean_sources(value):
+def clean_sources(value, *, limit=MAX_SOURCES):
     """Keep the stable source numbers and drop transient preview bytes."""
     if not isinstance(value, (tuple, list)):
         return []
+    cap = max(1, min(int(limit or MAX_SOURCES), MAX_CANDIDATES))
     cards = []
     seen = set()
     used = set()
-    for item in value[:MAX_SOURCES]:
+    for item in value:
+        if len(cards) >= cap:
+            break
         if not isinstance(item, dict):
             continue
         url = source_url(item.get("url"))
         if not url or canonical_url(url) in seen:
             continue
         number = item.get("number")
-        if type(number) is not int or not 1 <= number <= MAX_SOURCES or number in used:
-            number = next(index for index in range(1, MAX_SOURCES + 1) if index not in used)
+        if type(number) is not int or not 1 <= number <= MAX_CANDIDATES or number in used:
+            number = next(index for index in range(1, MAX_CANDIDATES + 1) if index not in used)
         seen.add(canonical_url(url))
         used.add(number)
         card = {
@@ -166,19 +187,36 @@ def _named_places(card, text):
         r"(?<!\w)" + re.escape(candidate.partition(",")[0]) + r"(?!\w)", text, re.IGNORECASE)]
 
 
+def _is_ungrounded_refusal(answer):
+    return bool(_REFUSAL_RE.search(str(answer or "")))
+
+
 def answer_cards(cards, answer):
-    """Keep reading links and show media for supported parts of the reply."""
+    """Keep up to MAX_SOURCES reading links and suppress uncited refusal cards."""
+    items = list(cards or ())
+    if not items:
+        return []
     cited = {number for numbers, _ in _citations(answer) for number in numbers}
-    return [dict(card) if card["number"] in cited or _named_places(card, answer) else
+    supported = {
+        card["number"] for card in items
+        if card.get("number") in cited or _named_places(card, answer)
+    }
+    if not supported and _is_ungrounded_refusal(answer):
+        return []
+    if len(items) > MAX_SOURCES:
+        primary = [card for card in items if card.get("number") in supported]
+        secondary = [card for card in items if card.get("number") not in supported]
+        items = (primary + secondary)[:MAX_SOURCES]
+    return [dict(card) if card.get("number") in supported else
             {key: value for key, value in card.items() if key not in _MEDIA_FIELDS}
-            for card in cards]
+            for card in items]
 
 
 def map_places(cards, answer):
     from .maps import MAX_PLACES
 
     spans = list(_citations(answer))
-    sources = clean_sources(cards)
+    sources = clean_sources(cards, limit=MAX_CANDIDATES)
     places = []
     for card in sources:
         cited_text = [span for numbers, span in spans if card["number"] in numbers]
@@ -510,7 +548,7 @@ class SourceCollector:
                 card["image_data"] = preview
         return cards
 
-    def add(self, url, excerpt, response=None, *, get_preview=None):
+    def add(self, url, excerpt, response=None, *, get_preview=None, title=""):
         page = source_url(getattr(response, "url", "") or url)
         if not page or not excerpt:
             return None
@@ -518,19 +556,21 @@ class SourceCollector:
         with self._lock:
             if key in self._cards:
                 return self._cards[key]["number"]
-            if len(self._cards) >= MAX_SOURCES:
+            if len(self._cards) >= MAX_CANDIDATES:
                 return None
-        title, image, video, place, nearby = _article_metadata(page, getattr(response, "markup", ""))
+        meta_title, image, video, place, nearby = _article_metadata(
+            page, getattr(response, "markup", ""))
+        chosen_title = _label(title, 120) or meta_title
         with self._lock:
             if key in self._cards:
                 return self._cards[key]["number"]
-            if len(self._cards) >= MAX_SOURCES:
+            if len(self._cards) >= MAX_CANDIDATES:
                 return None
-            fields = {"url": page, "number": len(self._cards) + 1, "title": title,
+            fields = {"url": page, "number": len(self._cards) + 1, "title": chosen_title,
                       "excerpt": excerpt, "place": place, "places": nearby}
             if self.rich:
                 fields.update(image_url=image, video_url=video)
-            card = clean_sources([fields])[0]
+            card = clean_sources([fields], limit=MAX_CANDIDATES)[0]
             if image and self.rich and self._previews and get_preview:
                 self._preview_requests[card["number"]] = get_preview
             self._cards[key] = card

@@ -36,7 +36,9 @@ from fluxibri.api import ApiError, ControlClient
 from fluxibri.answer_sources import (find_out_of_range_citations,
     SourceCollector, clean_sources, find_unbacked_work_claims, find_unverified_urls, map_places,
 )
-from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket, qualify_model
+from fluxibri.config import (
+    AUTO_TEXT_MODEL, configured_location, default_gate_url, default_socket, qualify_model,
+)
 from fluxibri import documents
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import (
@@ -50,9 +52,11 @@ from fluxibri.calibration import load as load_calibration
 from fluxibri.routing_evidence import append_ask_event
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (MUTATING_TOOLS, answer_map_allowed, browser_requested, browser_target,
-                                   intent_text, note_append_requested, plan_turn, prohibits_memory,
+                                   extract_weather_location, intent_text, is_weather_query,
+                                   note_append_requested, plan_turn, prohibits_memory,
                                    prohibits_writes, rich_answer_requested, tool_prohibitions,
-                                   weather_needs_location)
+                                   weather_location_from_context, weather_needs_location,
+                                   with_weather_location)
 from fluxibri.tool_catalog import PUBLIC_TOOLS, WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
@@ -489,6 +493,43 @@ def _record_answer(owner, report, answer, **fields):
     return True
 
 
+_WEATHER_FOLLOWUP_RE = re.compile(
+    r"^(?:(?:und|wie|was)\s+)?(?:(?:wird|ist|sieht)\s+(?:es\s+)?)?"
+    r"(?:(?:fuer|am|an|im)\s+)?"
+    r"(?:heute|morgen|uebermorgen|wochenende|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|"
+    r"today|tomorrow|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+    r"(?:\s+(?:frueh|morgens|mittags|nachmittags|abends|abend|nachts|aus|denn|eigentlich|bitte|mal|"
+    r"morning|afternoon|evening))*"
+    r"[?.!]*$"
+)
+
+
+def _weather_context_for_ask(question: str, context_turns, cfg_location):
+    """Resolve inherited weather context or report that a location clarification is needed."""
+    if (not is_weather_query(question)
+            and _WEATHER_FOLLOWUP_RE.fullmatch(intent_text(question))
+            and context_turns):
+        latest = context_turns[-1] if isinstance(context_turns[-1], dict) else {}
+        prev_user = str(latest.get("user") or "").strip()
+        if prev_user and is_weather_query(prev_user):
+            place = extract_weather_location(question) or weather_location_from_context(context_turns)
+            if place:
+                return f"{question.strip()}\nKontext: Wettervorhersage\nOrt: {place}", False
+            if cfg_location:
+                return f"{question.strip()}\nKontext: Wettervorhersage", False
+            return question, True
+    if not is_weather_query(question):
+        return question, False
+    if extract_weather_location(question):
+        return question, False
+    place = weather_location_from_context(context_turns)
+    if place:
+        return with_weather_location(question, place), False
+    if weather_needs_location(question, configured_location=cfg_location, context_turns=context_turns):
+        return question, True
+    return question, False
+
+
 def _run(arguments, parser, report):
     if arguments.question_stdin and arguments.question:
         parser.error("--question-stdin cannot be combined with a positional question")
@@ -508,11 +549,23 @@ def _run(arguments, parser, report):
         report(error=error, error_type="memory_disabled")
         print(error)
         return 1
-    if not arguments.memory_only and weather_needs_location(question):
-        prompt = t("ask.weather_where")
-        if not report(clarification={"prompt": prompt, "field": "Ort"}):
-            print(prompt + t("ask.weather_where_hint"))
-        return 0
+    context_turns = ()
+    if arguments.context_session and not arguments.memory_only:
+        try:
+            history = ControlClient(default_socket()).call("session.context",
+                                                          session_id=arguments.context_session)
+        except (ApiError, OSError):
+            print(t("ask.context_missing"))
+            return 1
+        context_turns = history.get("turns", ())
+    if not arguments.memory_only and arguments.resume is None:
+        cfg_location = configured_location()
+        question, needs_location = _weather_context_for_ask(question, context_turns, cfg_location)
+        if needs_location:
+            prompt = t("ask.weather_where")
+            if not report(clarification={"prompt": prompt, "field": "Ort"}):
+                print(prompt + t("ask.weather_where_hint"))
+            return 0
     requested_browser_url = "" if arguments.memory_only else browser_target(question)
     if not arguments.memory_only and browser_requested(question) and not requested_browser_url:
         print(t("ask.browser_which"))
@@ -542,15 +595,6 @@ def _run(arguments, parser, report):
         return 1
     previous_document = ""
     previous_version = ""
-    context_turns = ()
-    if arguments.context_session and not arguments.memory_only:
-        try:
-            history = ControlClient(default_socket()).call("session.context",
-                                                          session_id=arguments.context_session)
-        except (ApiError, OSError):
-            print(t("ask.context_missing"))
-            return 1
-        context_turns = history.get("turns", ())
     if (not arguments.memory_only and not named_document and arguments.context_session
             and documents.refers_to_document(question)):
         previous_document, previous_version = documents.previous_reference(context_turns)
@@ -686,6 +730,7 @@ def _run(arguments, parser, report):
 _TOOL_PROGRESS_KEYS = {
     "web_search": "ask.tool_web_search",
     "web_fetch": "ask.tool_web_fetch",
+    "weather_forecast": "ask.tool_web_search",
     "document_read": "ask.tool_document_read",
     "power_status": "ask.tool_power_status",
     "system_status": "ask.tool_system_status",
@@ -713,9 +758,110 @@ def _workspace_system_note() -> str:
         return ""
 
 
+_MAX_TOOL_DIAGNOSTICS = 24
+_SAFE_TOKEN_RE = re.compile(r"^[a-zA-Z0-9_.-]{1,40}$")
+_EXC_NAME_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]{0,39})\(")
+
+
+def _safe_domain(raw_url) -> str:
+    """Extract only a public-looking hostname (never path, query, or userinfo)."""
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        return ""
+    try:
+        host = (urlsplit(raw_url.strip()).hostname or "").strip().lower().rstrip(".")
+    except ValueError:
+        return ""
+    if not host or host == "localhost" or host.endswith((".local", ".lan", ".internal", ".home.arpa")):
+        return ""
+    if host.startswith("www."):
+        host = host[4:]
+    return host[:80]
+
+
+def _safe_error_type(fields: dict) -> str:
+    code = fields.get("error_code")
+    if isinstance(code, str) and _SAFE_TOKEN_RE.fullmatch(code.strip()):
+        return code.strip()
+    raw = fields.get("error")
+    if isinstance(raw, str) and raw.strip():
+        cleaned = raw.strip()
+        match = _EXC_NAME_RE.match(cleaned)
+        if match:
+            return match.group(1)
+        low = cleaned.casefold()
+        if low.startswith(("werkzeug-fehler:", "tool-error:")):
+            return "tool_error"
+        return "error"
+    return ""
+
+
+class _AskToolDiagnosticsLogger:
+    """Bounded, prompt-free diagnostics adapter for FluxibriToolbox in Ask.
+
+    Records only structural operational metadata (event, tool name, hostname,
+    status, numeric counts, duration, error class/code) — never prompts,
+    queries, tool arguments, raw tool text, full URLs, or secrets.
+    """
+
+    def __init__(self, *, max_entries: int = _MAX_TOOL_DIAGNOSTICS):
+        self._lock = threading.Lock()
+        self._max_entries = max(1, int(max_entries))
+        self.entries: list[dict] = []
+
+    def log(self, level: int, _message: str, *args, extra=None, **_kwargs) -> None:
+        del args
+        if level < logging.INFO:
+            return
+        payload = extra if isinstance(extra, dict) else {}
+        event = str(payload.get("event") or "").strip()[:64]
+        if not event or event == "tool.result":
+            return
+        fields = payload.get("fields") if isinstance(payload.get("fields"), dict) else {}
+        entry: dict = {"event": event}
+        tool = fields.get("tool")
+        if isinstance(tool, str) and _SAFE_TOKEN_RE.fullmatch(tool.strip()):
+            entry["tool"] = tool.strip()
+        domain = _safe_domain(fields.get("url"))
+        if not domain and isinstance(fields.get("source_host"), str):
+            domain = _safe_domain("https://" + fields["source_host"].strip())
+        if domain:
+            entry["domain"] = domain
+        raw_status = fields.get("status")
+        if type(raw_status) is int and 100 <= raw_status <= 599:
+            entry["status"] = raw_status
+        elif isinstance(raw_status, str) and _SAFE_TOKEN_RE.fullmatch(raw_status.strip()):
+            entry["status"] = raw_status.strip()
+        elif type(fields.get("ok")) is bool:
+            entry["status"] = "ok" if fields["ok"] else "error"
+        elif event.endswith("failed") or level >= logging.ERROR:
+            entry["status"] = "error"
+        elif event == "tool.search_unmatched":
+            entry["status"] = "unmatched"
+        elif event == "tool.source_fetched":
+            entry["status"] = "fetched"
+        elif event == "tool.complete":
+            entry["status"] = "ok"
+        for key in ("duration_ms", "result_chars", "chars", "raw_chars", "anchors"):
+            value = fields.get(key)
+            if type(value) is int and value >= 0:
+                entry[key] = value
+        coverage = fields.get("coverage")
+        if type(coverage) in (int, float) and 0.0 <= float(coverage) <= 1.0:
+            entry["coverage"] = round(float(coverage), 2)
+        err_type = _safe_error_type(fields)
+        if err_type:
+            entry["error_type"] = err_type
+        with self._lock:
+            if len(self.entries) < self._max_entries:
+                self.entries.append(entry)
+        summary = " ".join(f"{k}={v}" for k, v in entry.items())
+        logger.log(level, "%s", summary)
+
+
 def _maybe_run_burst_swarm(arguments, question, prompt, plan, sources, system_prompt, *,
                            work, resuming, previous_document, allowed_browser_url,
-                           context_private, context_turns, emit_live, report, sink):
+                           context_private, context_turns, emit_live, report, sink,
+                           turn_instructions=""):
     from burst_swarm import decompose_search_queries, run_burst_swarm, should_use_burst_swarm
     op_model = (plan.model or arguments.model or "").strip()
     if op_model == AUTO_TEXT_MODEL:
@@ -753,6 +899,7 @@ def _maybe_run_burst_swarm(arguments, question, prompt, plan, sources, system_pr
         search_question=search_question,
         emit_live=emit_live,
         system_prompt=system_prompt,
+        turn_instructions=turn_instructions,
         timeout_s=min(float(arguments.timeout or 120.0), 120.0),
     )
     if result is None:
@@ -904,6 +1051,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     tools_ok = []
     written = []
     unbacked_claims = []
+    tool_diagnostics = _AskToolDiagnosticsLogger()
     if visual_document:
         try:
             content, vision_version = documents.vision_content(question, visual_document,
@@ -956,7 +1104,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             work=work, resuming=resuming, previous_document=previous_document,
             allowed_browser_url=allowed_browser_url, context_private=context_private,
             context_turns=context_turns, emit_live=emit_live, report=report,
-            sink=(burst_sink := {}))):
+            sink=(burst_sink := {}), turn_instructions=instructions)):
         burst_result = burst_sink["result"]
         burst = burst_result
         status = 200
@@ -989,7 +1137,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         toolbox = FluxibriToolbox(gate_url=arguments.url, memory=memory,
                                   source_label="ask", source_instructions=True,
                                   browser_enabled=bool(allowed_browser_url),
-                                  document_depth_fn=lambda: depth)
+                                  document_depth_fn=lambda: depth,
+                                  logger_obj=tool_diagnostics)
         pending = list(plan.tools)
         source_failed = False
         tool_executed = False
@@ -1034,7 +1183,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                               label=label or t("ask.thinking"))
                 tool_executed = True
                 tools_ran.append(name)
-                if name in WEB_READ_TOOLS and not work:
+                if (name in WEB_READ_TOOLS or name == "weather_forecast") and not work:
                     output = toolbox.run_tool(name, args, heard=task, sources=sources)
                 else:
                     output = toolbox.run_tool(name, args, heard=task)
@@ -1042,7 +1191,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     document_result = output
                 from fluxibri.i18n import is_tool_error, wrap_tool_error
                 if is_tool_error(output):
-                    if name in WEB_READ_TOOLS:
+                    if name in WEB_READ_TOOLS or name == "weather_forecast":
                         source_failed = True
                     return output
                 tools_ok.append(name)
@@ -1510,6 +1659,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             "out_of_range_citations": out_of_range,
             "workspace_note": bool(workspace_note_exported),
             "claim_without_tool": list(unbacked_claims),
+            **({"tool_diagnostics": list(tool_diagnostics.entries)}
+               if tool_diagnostics.entries else {}),
             **({"swarm_burst": burst_meta} if burst_meta is not None else {}),
         })
     return 0 if status == 200 and not incomplete and not truncated else 1

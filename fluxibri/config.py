@@ -57,6 +57,8 @@ DEFAULT_I18N_CONFIG: Dict[str, str] = {
     "household": "de",
 }
 _LOCALE_TAG_RE = re.compile(r"^[a-z]{2}(?:-[A-Za-z0-9]{2,8})?$")
+_TIMEZONE_RE = re.compile(r"^[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+){0,2}$")
+_LOCATION_KEYS = frozenset({"city", "lat", "lon", "timezone"})
 
 DEFAULTS: Dict[str, Any] = {
     "schema": SCHEMA_VERSION,
@@ -189,6 +191,70 @@ def validate_locale_tag(value: Any, label: str) -> str:
     if not isinstance(value, str) or not _LOCALE_TAG_RE.fullmatch(value.strip()):
         raise ConfigError("%s must be an ISO/BCP-47 locale tag (e.g. en, de, fr)" % label)
     return value.strip().lower()
+
+
+def validate_location_config(value: Mapping[str, Any]) -> Dict[str, Any]:
+    """Validate optional installation location metadata (city and/or lat+lon)."""
+    raw = _mapping(value, "location")
+    _unknown_keys(raw, set(_LOCATION_KEYS), "location")
+    city_raw = raw.get("city", "")
+    if city_raw is None:
+        city = ""
+    elif isinstance(city_raw, str):
+        city = " ".join(city_raw.split()).strip()
+        if len(city) > 120 or not all(ch.isprintable() for ch in city):
+            raise ConfigError("location.city must be a printable place name up to 120 characters")
+    else:
+        raise ConfigError("location.city must be a string")
+
+    tz_raw = raw.get("timezone", "")
+    if tz_raw is None:
+        tz = ""
+    elif isinstance(tz_raw, str):
+        tz = tz_raw.strip()
+        if tz and (len(tz) > 64 or not _TIMEZONE_RE.fullmatch(tz)):
+            raise ConfigError("location.timezone must be an IANA timezone name (e.g. Europe/Berlin)")
+    else:
+        raise ConfigError("location.timezone must be a string")
+
+    lat_raw = raw.get("lat")
+    lon_raw = raw.get("lon")
+    if (lat_raw is None) != (lon_raw is None):
+        raise ConfigError("location.lat and location.lon must be set together")
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    if lat_raw is not None:
+        if isinstance(lat_raw, bool) or not isinstance(lat_raw, (int, float)) or not math.isfinite(lat_raw) or not -90.0 <= float(lat_raw) <= 90.0:
+            raise ConfigError("location.lat must be a finite number in -90..90")
+        lat = float(lat_raw)
+    if lon_raw is not None:
+        if isinstance(lon_raw, bool) or not isinstance(lon_raw, (int, float)) or not math.isfinite(lon_raw) or not -180.0 <= float(lon_raw) <= 180.0:
+            raise ConfigError("location.lon must be a finite number in -180..180")
+        lon = float(lon_raw)
+    return {"city": city, "lat": lat, "lon": lon, "timezone": tz}
+
+
+def configured_location(cfg: Optional[Mapping[str, Any]] = None,
+                        *, path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Return validated installation location only when city or lat+lon is genuinely set."""
+    loaded: Optional[Mapping[str, Any]] = cfg
+    if loaded is None:
+        try:
+            loaded = load(path)
+        except (ConfigError, OSError, ValueError):
+            return None
+    if not isinstance(loaded, Mapping):
+        return None
+    raw = loaded.get("location")
+    if raw is None:
+        return None
+    try:
+        normalized = validate_location_config(raw)
+    except ConfigError:
+        return None
+    if normalized["city"] or (normalized["lat"] is not None and normalized["lon"] is not None):
+        return normalized
+    return None
 
 
 def validate_i18n_config(value: Mapping[str, Any]) -> Dict[str, str]:
@@ -467,7 +533,7 @@ def _private_worker_url(value: Any, label: str):
 def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -> None:
     config = _mapping(config, "configuration")
     _unknown_keys(config, {"schema", "default_profile", "profiles", "runtime", "dossier",
-                           "i18n", "logging", "model3d", "maps", "documents"},
+                           "i18n", "logging", "model3d", "maps", "documents", "location"},
                   "configuration")
     if config.get("schema") != SCHEMA_VERSION or isinstance(config.get("schema"), bool):
         raise ConfigError("unsupported configuration schema")
@@ -616,6 +682,8 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
         path = maps.get("geometry")
         if not isinstance(path, str) or "\0" in path or not Path(path).is_absolute():
             raise ConfigError("maps.geometry must be an absolute local path")
+    if "location" in config:
+        validate_location_config(config["location"])
 
 
 def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
@@ -658,6 +726,8 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
     }
     if "documents" in config:
         snapshot["documents"] = copy.deepcopy(config["documents"])
+    if "location" in config:
+        snapshot["location"] = validate_location_config(config["location"])
     allowed = {
         "voice.name", "voice.mode", "voice.asr",
         "audio.input", "audio.output", "audio.buffer_ms", "audio.margin_ms",
@@ -682,5 +752,6 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
               "runtime": snapshot["runtime"],
               "dossier": snapshot["dossier"],
               "i18n": snapshot["i18n"],
-              "logging": snapshot["logging"]})
+              "logging": snapshot["logging"],
+              **({"location": snapshot["location"]} if "location" in snapshot else {})})
     return snapshot

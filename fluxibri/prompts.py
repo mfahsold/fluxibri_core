@@ -12,9 +12,9 @@ import datetime as _datetime
 import os
 from pathlib import Path
 import re
-from typing import Any, List, Mapping, Optional
+from typing import Any, List, Mapping, Optional, Tuple
 
-from .config import default_prompts_dir, repo_root
+from .config import configured_location, default_prompts_dir, repo_root
 from .ui_strings import model_text
 
 REPO_PROMPTS_DIR = repo_root() / "prompts"
@@ -80,12 +80,32 @@ _WEEKDAYS_DE = (
 )
 
 
+_UNSET: Any = object()
+
+
+def _location_context(location: Any = _UNSET) -> Tuple[str, str]:
+    loc = configured_location() if location is _UNSET else location
+    if not isinstance(loc, Mapping):
+        return "", ""
+    city = " ".join(str(loc.get("city") or "").split()).strip()
+    if city:
+        return city, f"Konfigurierter Installationsstandort: {city}"
+    lat, lon = loc.get("lat"), loc.get("lon")
+    if (not isinstance(lat, bool) and isinstance(lat, (int, float))
+            and not isinstance(lon, bool) and isinstance(lon, (int, float))):
+        coords = f"{float(lat):.2f}, {float(lon):.2f}"
+        return coords, f"Konfigurierter Installationsstandort: {coords}"
+    return "", ""
+
+
 def _render_template(template: str,
                      variables: Optional[Mapping[str, Any]] = None,
-                     today: Optional[_datetime.date] = None) -> str:
+                     today: Optional[_datetime.date] = None,
+                     location: Any = _UNSET) -> str:
     now = _datetime.datetime.now()
     day = today or now.date()
     tomorrow = day + _datetime.timedelta(days=1)
+    location_label, location_line = _location_context(location)
     context = {
         "date": day.strftime("%d.%m.%Y"),
         "year": str(day.year),
@@ -93,6 +113,8 @@ def _render_template(template: str,
         "weekday": model_text(f"time.weekday.{day.weekday()}"),
         "tomorrow_date": tomorrow.strftime("%d.%m.%Y"),
         "tomorrow_weekday": model_text(f"time.weekday.{tomorrow.weekday()}"),
+        "location": location_label,
+        "location_line": location_line,
     }
     if variables:
         for key, value in variables.items():
@@ -107,14 +129,15 @@ def _render_template(template: str,
 
 def load_prompt(name: str, *,
                 variables: Optional[Mapping[str, Any]] = None,
-                today: Optional[_datetime.date] = None) -> str:
+                today: Optional[_datetime.date] = None,
+                location: Any = _UNSET) -> str:
     """Load and render a named prompt file (e.g. ``ask`` or ``personas/default``)."""
     path = resolve_prompt_path(name)
     if path is None:
         searched = ", ".join(str(d) for d in prompt_dirs())
         raise FileNotFoundError(f"prompt {name!r} not found in: {searched}")
     raw = path.read_text(encoding="utf-8")
-    return _render_template(raw, variables=variables, today=today)
+    return _render_template(raw, variables=variables, today=today, location=location)
 
 
 def resolve_persona(value: Optional[str] = None, *,
@@ -169,9 +192,10 @@ def voice_pi_guard_prompt(*, today: Optional[_datetime.date] = None) -> str:
 
 
 def turn_instructions(*, writing_note: bool = False, append_note: bool = False,
-                      skills: str = "", asr_hint: str = "") -> str:
+                      skills: str = "", asr_hint: str = "",
+                      location: Any = _UNSET) -> str:
     """Compose fresh context, guidance for the workflow, and selected skills."""
-    parts = [load_prompt("turn_context")]
+    parts = [load_prompt("turn_context", location=location)]
     if writing_note:
         parts.append(load_prompt("note_write"))
     if append_note:

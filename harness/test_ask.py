@@ -16,8 +16,10 @@ from unittest import mock
 import ask
 from ask import friendly
 
-# Operator calibration and live burst swarm stay hermetic in unit tests.
+# Operator calibration, installation location, and live burst swarm stay hermetic in unit tests.
+_REAL_MAYBE_RUN_BURST_SWARM = ask._maybe_run_burst_swarm
 ask.load_calibration = lambda: {}
+ask.configured_location = lambda *_a, **_kw: None
 ask._maybe_run_burst_swarm = lambda *_a, **_kw: False
 ask.append_ask_event = lambda *_a, **_kw: None
 
@@ -1229,6 +1231,211 @@ class ContinuedWorkTest(unittest.TestCase):
         self.assertEqual(find_unbacked_work_claims("Ich kann die Notiz speichern.", set()), [])
         self.assertEqual(find_unbacked_work_claims("Die Notiz wurde nicht gespeichert.", set()), [])
         self.assertEqual(find_unbacked_work_claims("I can save the note.", set()), [])
+
+    def test_weather_context_loaded_before_location_check_and_inherits_city(self):
+        from fluxibri.weather import WeatherResult
+
+        seen_prompts = []
+        prior_turns = {"turns": [
+            {"user": "Wie wird das Wetter heute in Hamburg?", "assistant": "Heute trocken, 5 °C."},
+        ]}
+        fake_weather = WeatherResult(
+            ok=True,
+            text="Sonntag, 27.12.2026: Bewölkt, Min 2 °C / Max 6 °C",
+            place="Hamburg",
+            source_title="Bright Sky (DWD)",
+            source_url="https://brightsky.dev",
+            source_excerpt="Sonntag, 27.12.2026: Min 2 °C / Max 6 °C",
+        )
+
+        class InProcessBridge:
+            last = None
+
+            def __init__(self, path, call):
+                self.path = path
+                self.call = call
+                InProcessBridge.last = self
+
+            def start(self):
+                pass
+
+            def close(self):
+                pass
+
+        class FakeSession:
+            def __init__(self, **_kwargs):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return None
+
+            def prompt(self, prompt_text, **options):
+                seen_prompts.append((prompt_text, options))
+                InProcessBridge.last.call("weather_forecast", {"location": "Hamburg"}, prompt_text, False)
+                return {"text": "Morgen in Hamburg 6 °C [1].", "stop_reason": "stop"}
+
+        def fake_control_call(_self, method, **_params):
+            if method == "session.context":
+                return prior_turns
+            if method == "session.create":
+                return {"id": "s_111111111111"}
+            if method == "session.start":
+                return {"lifecycle": "active"}
+            return {}
+
+        for followup in ("Wie wird das Wetter morgen?", "Und übermorgen?"):
+            seen_prompts.clear()
+            with self.subTest(followup=followup):
+                out = io.StringIO()
+                with mock.patch("fluxibri.api.ControlClient.call", fake_control_call), \
+                        mock.patch("fluxibri.api.ControlClient.attach",
+                                   lambda _s, _sid: contextlib.nullcontext()), \
+                        mock.patch("pi_adapter.PiRpcSession", FakeSession), \
+                        mock.patch("pi_tool_bridge.PiToolBridge", InProcessBridge), \
+                        mock.patch("fluxibri.weather.run_weather_forecast", return_value=fake_weather), \
+                        mock.patch.object(ask, "_granted_tokens", return_value=1024), \
+                        mock.patch.object(ask, "configured_location", return_value=None), \
+                        contextlib.redirect_stdout(out):
+                    code = ask.main(["--runner", "pi", "--context-session", "s_000000000001", followup])
+                self.assertEqual(code, 0)
+                self.assertEqual(len(seen_prompts), 1)
+                prompt_text, options = seen_prompts[0]
+                self.assertIn("Ort: Hamburg", prompt_text)
+                self.assertEqual(options["required_tool"], "weather_forecast")
+
+    def test_weather_uses_configured_location_and_catches_filler_without_one(self):
+        from fluxibri.weather import WeatherResult
+
+        out_missing = io.StringIO()
+        with mock.patch.object(ask, "configured_location", return_value=None), \
+                mock.patch("pi_adapter.PiRpcSession") as pi_missing, \
+                contextlib.redirect_stdout(out_missing):
+            code = ask.main(["--runner", "pi", "--no-memory",
+                             "Wie wird denn das Wetter morgen eigentlich?"])
+        self.assertEqual(code, 0)
+        self.assertIn("Where should Fluxibri check the weather", out_missing.getvalue())
+        pi_missing.assert_not_called()
+
+        seen = []
+        fake_weather = WeatherResult(
+            ok=True,
+            text="Sonntag, 27.12.2026: Bewölkt, Min 2 °C / Max 4 °C",
+            place="Hamburg",
+            source_title="Bright Sky (DWD)",
+            source_url="https://brightsky.dev",
+            source_excerpt="Sonntag, 27.12.2026: Min 2 °C / Max 4 °C",
+        )
+
+        class InProcessBridge:
+            last = None
+
+            def __init__(self, path, call):
+                self.path = path
+                self.call = call
+                InProcessBridge.last = self
+
+            def start(self):
+                pass
+
+            def close(self):
+                pass
+
+        class FakeSession:
+            def __init__(self, **_kwargs):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return None
+
+            def prompt(self, prompt_text, **options):
+                seen.append((prompt_text, options))
+                InProcessBridge.last.call("weather_forecast", {}, prompt_text, False)
+                return {"text": "Morgen in Hamburg 4 °C [1].", "stop_reason": "stop"}
+
+        out_cfg = io.StringIO()
+        cfg = {"city": "Hamburg", "lat": 53.55, "lon": 9.99, "timezone": "Europe/Berlin"}
+        with mock.patch.object(ask, "configured_location", return_value=cfg), \
+                mock.patch("fluxibri.config.configured_location", return_value=cfg), \
+                mock.patch("pi_adapter.PiRpcSession", FakeSession), \
+                mock.patch("pi_tool_bridge.PiToolBridge", InProcessBridge), \
+                mock.patch("fluxibri.weather.run_weather_forecast", return_value=fake_weather), \
+                mock.patch.object(ask, "_granted_tokens", return_value=1024), \
+                contextlib.redirect_stdout(out_cfg):
+            code = ask.main(["--runner", "pi", "--no-memory",
+                             "Wie wird denn das Wetter morgen eigentlich?"])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][1]["required_tool"], "weather_forecast")
+
+    def test_ask_tool_diagnostics_are_bounded_and_prompt_free(self):
+        import logging
+        diag = ask._AskToolDiagnosticsLogger(max_entries=3)
+        diag.log(logging.INFO, "started", extra={
+            "event": "tool.start",
+            "fields": {"tool": "web_search", "query": "TOP_SECRET_PROMPT", "arguments": {"secret": "tok_123"}},
+        })
+        diag.log(logging.DEBUG, "raw result", extra={
+            "event": "tool.result",
+            "fields": {"tool": "web_search", "result": "PRIVATE_CONTENT"},
+        })
+        diag.log(logging.INFO, "fetched", extra={
+            "event": "tool.source_fetched",
+            "fields": {
+                "url": "https://www.wetterdienst.de/Hamburg?token=secret123",
+                "chars": 1200, "raw_chars": 4500,
+            },
+        })
+        diag.log(logging.INFO, "weather", extra={
+            "event": "tool.weather_forecast",
+            "fields": {"ok": True, "source_host": "api.brightsky.dev", "duration_ms": 140},
+        })
+        diag.log(logging.WARNING, "overflow", extra={
+            "event": "tool.failed",
+            "fields": {"tool": "web_fetch", "error": "TimeoutError('secret-url')"},
+        })
+        self.assertEqual(len(diag.entries), 3)
+        serialized = json.dumps(diag.entries)
+        for forbidden in ("TOP_SECRET_PROMPT", "tok_123", "PRIVATE_CONTENT", "secret123", "Hamburg"):
+            self.assertNotIn(forbidden, serialized)
+        self.assertEqual(diag.entries[1]["domain"], "wetterdienst.de")
+        self.assertEqual(diag.entries[1]["status"], "fetched")
+        self.assertEqual(diag.entries[1]["chars"], 1200)
+        self.assertEqual(diag.entries[2]["domain"], "api.brightsky.dev")
+        self.assertEqual(diag.entries[2]["status"], "ok")
+
+    def test_maybe_run_burst_swarm_forwards_turn_instructions(self):
+        from fluxibri.answer_sources import SourceCollector
+        from fluxibri.task_profile import plan_turn
+
+        captured = {}
+
+        def fake_burst(_url, _prompt, **kwargs):
+            captured.update(kwargs)
+            return None
+
+        plan = plan_turn(
+            "Vergleiche die Veranstaltungen morgen am 27.12.2026 in Hamburg.",
+            tools=("web_search", "web_fetch"),
+            required_tool="web_search",
+        )
+        args = mock.Mock(model="", memory_only=False, progress=False, url="http://127.0.0.1:8091", timeout=60.0)
+        ti = "Morgen: Sonntag, 27.12.2026."
+        with mock.patch("burst_swarm.run_burst_swarm", side_effect=fake_burst):
+            res = _REAL_MAYBE_RUN_BURST_SWARM(
+                args, "Vergleiche Veranstaltungen morgen", "prompt", plan,
+                SourceCollector(), "sys", work=None, resuming=False,
+                previous_document="", allowed_browser_url="", context_private=False,
+                context_turns=(), emit_live=lambda **_kw: None, report=lambda **_kw: None,
+                sink={}, turn_instructions=ti,
+            )
+        self.assertFalse(res)
+        self.assertEqual(captured.get("turn_instructions"), ti)
 
 if __name__ == "__main__":
     unittest.main()

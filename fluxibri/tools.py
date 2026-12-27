@@ -56,7 +56,7 @@ from .search_core import (
 from .tool_catalog import (
     ALLOWED_TOOLS, BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, READ_ONLY_TOOLS,
     REPEAT_SAFE_TOOLS, TOOL_SCHEMAS, TOOL_SPECS, TOOLS_SPEC_PATH, VOICE_TOOL_NAMES,
-    WEB_READ_TOOLS, load_tool_specs, openai_tool_schemas,
+    WEATHER_TOOL, WEB_READ_TOOLS, load_tool_specs, openai_tool_schemas,
 )
 from .i18n import is_source_error, is_tool_error, wrap_tool_error
 from .ui_strings import model_text
@@ -269,7 +269,28 @@ def searxng_search(query: str, max_results: int = 5, base_url: str = "") -> str:
 
     with open_endpoint(request, timeout=15.0, context=ssl_context()) as response:
         data = json.loads(response.read().decode("utf-8", "replace"))
-    hits = []
+    answer_hits: List[SearchHit] = []
+    for item in (data.get("answers") if isinstance(data, dict) else []) or []:
+        if isinstance(item, dict):
+            answer_text = " ".join(str(item.get("answer") or item.get("content") or "").split())
+            link = str(item.get("url") or "").strip()
+            if not link and answer_text:
+                match = re.search(r"https?://[^\s<>\"]+", answer_text)
+                link = match.group(0).rstrip(".,);") if match else ""
+            if answer_text and link:
+                title = str(item.get("title") or "Direktantwort").strip()
+                answer_hits.append(SearchHit(
+                    url=link, title=title, snippet=answer_text,
+                    engine=str(item.get("engine") or "answer").strip()))
+        elif isinstance(item, str):
+            answer_text = " ".join(item.split())
+            match = re.search(r"https?://[^\s<>\"]+", answer_text)
+            if answer_text and match:
+                answer_hits.append(SearchHit(
+                    url=match.group(0).rstrip(".,);"),
+                    title="Direktantwort", snippet=answer_text, engine="answer"))
+
+    result_hits: List[SearchHit] = []
     for item in (data.get("results") if isinstance(data, dict) else []) or []:
         if not isinstance(item, dict):
             continue
@@ -277,10 +298,42 @@ def searxng_search(query: str, max_results: int = 5, base_url: str = "") -> str:
         link = str(item.get("url") or "").strip()
         if not title or not link:
             continue
-        hits.append(SearchHit(
+        result_hits.append(SearchHit(
             url=link, title=title,
             snippet=" ".join(str(item.get("content") or "").split()),
             engine=str(item.get("engine") or "").strip()))
+
+    infobox_hits: List[SearchHit] = []
+    for item in (data.get("infoboxes") if isinstance(data, dict) else []) or []:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("infobox") or item.get("title") or "").strip()
+        link = str(item.get("url") or "").strip()
+        if not link:
+            for ref in item.get("urls") or []:
+                if isinstance(ref, dict):
+                    candidate = str(ref.get("url") or "").strip()
+                    if candidate.startswith(("http://", "https://")):
+                        link = candidate
+                        break
+        if not title or not link:
+            continue
+        snippet_parts = []
+        content = " ".join(str(item.get("content") or "").split())
+        if content:
+            snippet_parts.append(content)
+        for attr in (item.get("attributes") or [])[:4]:
+            if isinstance(attr, dict):
+                label = " ".join(str(attr.get("label") or "").split())
+                value = " ".join(str(attr.get("value") or "").split())
+                if label and value:
+                    snippet_parts.append(f"{label}: {value}")
+        infobox_hits.append(SearchHit(
+            url=link, title=title,
+            snippet="; ".join(snippet_parts),
+            engine=str(item.get("engine") or "infobox").strip()))
+
+    hits = [*answer_hits, *result_hits, *infobox_hits]
     lines = []
     for index, hit in enumerate(dedupe_hits(hits)[:max_results], 1):
         suffix = " [%s]" % hit.engine if hit.engine else ""
@@ -387,57 +440,205 @@ def result_urls(search_result: str) -> List[str]:
 
 _CHROME_TAGS = frozenset({
     "script", "style", "nav", "footer", "header", "aside", "form", "noscript"})
+_CHROME_ROLES = frozenset({"navigation", "banner", "contentinfo"})
+_VOID_TAGS = frozenset({
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "param", "source", "track", "wbr"})
 _ARTICLE_TAGS = frozenset({"main", "article"})
-_ARTICLE_HEADINGS = frozenset({"h1", "h2", "h3", "h4"})
-_TEXT_BLOCKS = frozenset({"p", "li", "td", "figcaption", "br"}) | _ARTICLE_HEADINGS
+_ARTICLE_HEADINGS = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
+_CELL_TAGS = frozenset({"td", "th"})
+_BLOCK_BREAK_TAGS = frozenset({
+    "p", "div", "tr", "li", "br", "section", "article", "main",
+    "dt", "dd", "blockquote", "pre", "caption", "figcaption", "hr",
+    "table", "thead", "tbody", "tfoot", "ul", "ol", "dl",
+}) | _ARTICLE_HEADINGS
+_TEXT_BLOCKS = frozenset({"p", "li", "td", "th", "tr", "figcaption", "br", "dt", "dd"}) | _ARTICLE_HEADINGS
+_CMP_SKIPPABLE_TAGS = frozenset({
+    "div", "section", "aside", "dialog", "footer", "header", "form", "p", "ul", "span"})
+_CMP_CONTAINER_RE = re.compile(
+    r"(?:^|[^a-z0-9])(?:"
+    r"cookie[-_]?(?:banner|notice|consent|bar|modal|popup|overlay|dialog|wall|box|settings|layer|wrapper|container)"
+    r"|consent[-_]?(?:banner|modal|popup|overlay|dialog|manager|layer|box|wall|wrapper|container)"
+    r"|cmp[-_]?(?:box|wrapper|container|modal|overlay|banner|dialog|notice|root)"
+    r"|onetrust|usercentrics|didomi|cookiebot|borlabs[-_]?cookie|sp[-_]?message[-_]?container"
+    r"|gdpr[-_]?(?:banner|modal|notice|consent|overlay)"
+    r"|privacy[-_]?(?:banner|modal|overlay|consent|notice)"
+    r")(?:$|[^a-z0-9])",
+    re.IGNORECASE,
+)
+_MEASUREMENT_RE = re.compile(
+    r"(?:-?\d+(?:[.,]\d+)?\s*(?:°\s*[cCfF]|%|mm|cm|km/h|m/s|hpa|l/m[²2]|uhr|kw|kwh)\b"
+    r"|-?\d+(?:[.,]\d+)?\s*(?:°|%|€|\$))",
+    re.IGNORECASE,
+)
+_NUMERIC_TOKEN_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
+_NAV_GARBAGE_KEYWORDS = frozenset({
+    "home", "startseite", "impressum", "datenschutz", "kontakt", "login",
+    "anmelden", "registrieren", "menue", "navigation", "suche", "agb",
+    "hilfe", "abo", "cookies", "vorhersagen", "regenradar", "wetterradar",
+})
+
+
+def _is_cmp_container(tag: str, attr_map: Mapping[str, Optional[str]]) -> bool:
+    if tag not in _CMP_SKIPPABLE_TAGS:
+        return False
+    marker = " ".join(
+        str(attr_map.get(key) or "") for key in ("id", "class", "data-testid", "aria-label")
+    ).strip()
+    return bool(marker and _CMP_CONTAINER_RE.search(marker))
 
 
 class _MainTextExtractor(HTMLParser):
-    """Stdlib fallback: drop page chrome and keep the readable body.
+    """Stdlib fallback: drop chrome/CMP noise while keeping line and table structure.
 
-    The skip stack (instead of a counter) keeps nested chrome balanced: a
-    ``<div role="navigation">`` closes on its own ``</div>``, not on the next
-    ``</nav>``.
+    Each skipped container tracks ``[tag, depth]`` so nested same-tag elements
+    (e.g. ``<div>`` inside ``<div class="cookie-banner">``) never close the
+    skip region prematurely.
     """
 
     def __init__(self, *, skip_head=False):
         super().__init__(convert_charrefs=True)
         self.parts: List[str] = []
         self.article: List[List[str]] = [[]]
-        self._skip: List[str] = []
+        self._skip: List[List[Any]] = []
         self._skip_head = skip_head
         self._article_regions = 0
+        self._pending_sep = ""
+        self._line_has_text = False
+        self._article_pending_sep = ""
+        self._article_line_has_text = False
+
+    def _queue_sep(self, sep: str) -> None:
+        if sep == "\n":
+            self._pending_sep = "\n"
+            self._line_has_text = False
+        elif sep == " | " and self._line_has_text and self._pending_sep != "\n":
+            self._pending_sep = " | "
+
+    def _queue_article_sep(self, sep: str) -> None:
+        if sep == "\n":
+            self._article_pending_sep = "\n"
+            self._article_line_has_text = False
+        elif sep == " | " and self._article_line_has_text and self._article_pending_sep != "\n":
+            self._article_pending_sep = " | "
 
     def handle_starttag(self, tag, attrs):
+        if self._skip:
+            if tag not in _VOID_TAGS and tag == self._skip[-1][0]:
+                self._skip[-1][1] += 1
+            return
+        attr_map = dict(attrs)
+        role = str(attr_map.get("role") or "").strip().lower()
         if (tag in _CHROME_TAGS or (tag == "head" and self._skip_head)
-                or dict(attrs).get("role") == "navigation"):
-            self._skip.append(tag)
-        if not self._skip and tag in _ARTICLE_TAGS:
+                or role in _CHROME_ROLES or _is_cmp_container(tag, attr_map)):
+            if tag not in _VOID_TAGS:
+                self._skip.append([tag, 1])
+            return
+        if tag in _BLOCK_BREAK_TAGS:
+            self._queue_sep("\n")
+        elif tag in _CELL_TAGS:
+            self._queue_sep(" | ")
+        if tag in _ARTICLE_TAGS:
             self._article_regions += 1
-        if not self._skip and self._article_regions and tag in _TEXT_BLOCKS:
+        if self._article_regions:
             if tag in _ARTICLE_HEADINGS and self.article[-1]:
                 self.article.append([])
-            self.article[-1].append("\n")
+                self._article_pending_sep = ""
+                self._article_line_has_text = False
+            if tag in _CELL_TAGS:
+                self._queue_article_sep(" | ")
+            elif tag in _TEXT_BLOCKS or tag in _BLOCK_BREAK_TAGS:
+                self._queue_article_sep("\n")
 
     def handle_endtag(self, tag):
-        if not self._skip and self._article_regions and tag in _TEXT_BLOCKS:
-            self.article[-1].append("\n")
-        if not self._skip and tag in _ARTICLE_TAGS:
+        if self._skip:
+            if self._skip[-1][0] == tag:
+                self._skip[-1][1] -= 1
+                if self._skip[-1][1] <= 0:
+                    self._skip.pop()
+            return
+        if tag in _BLOCK_BREAK_TAGS:
+            self._queue_sep("\n")
+        if self._article_regions:
+            if tag in _CELL_TAGS:
+                pass
+            elif tag in _TEXT_BLOCKS or tag in _BLOCK_BREAK_TAGS:
+                self._queue_article_sep("\n")
+        if tag in _ARTICLE_TAGS:
             self._article_regions = max(0, self._article_regions - 1)
-        if self._skip and self._skip[-1] == tag:
-            self._skip.pop()
 
     def handle_data(self, data):
-        if not self._skip and data.strip():
-            self.parts.append(data.strip())
-            if self._article_regions:
-                self.article[-1].append(data.strip())
+        if self._skip:
+            return
+        chunk = " ".join(data.split())
+        if not chunk:
+            return
+        if self.parts:
+            if self._pending_sep:
+                self.parts.append(self._pending_sep)
+            else:
+                self.parts.append(" ")
+        self.parts.append(chunk)
+        self._pending_sep = ""
+        self._line_has_text = True
+        if self._article_regions:
+            bucket = self.article[-1]
+            if bucket:
+                if self._article_pending_sep:
+                    bucket.append(self._article_pending_sep)
+                else:
+                    bucket.append(" ")
+            bucket.append(chunk)
+            self._article_pending_sep = ""
+            self._article_line_has_text = True
+
+    def text(self) -> str:
+        return _normalize_text("".join(self.parts))
+
+    def article_text(self) -> str:
+        sections = (_normalize_text("".join(parts)) for parts in self.article)
+        return "\n\n".join(section for section in sections if section)
 
 
 def _normalize_text(text: str) -> str:
     """Collapse runs of spaces, keep the line structure Trafilatura emits."""
     lines = [" ".join(line.split()) for line in str(text or "").splitlines()]
     return "\n".join(line for line in lines if line)
+
+
+def _should_prefer_stdlib(traf_text: str, stdlib_text: str) -> bool:
+    """True when Trafilatura stripped away substantial structured/numeric content."""
+    if not stdlib_text:
+        return False
+    if not traf_text:
+        return True
+    traf_len = len(traf_text)
+    stdlib_len = len(stdlib_text)
+    if traf_len < 450 and stdlib_len >= max(traf_len * 2, traf_len + 150):
+        return True
+    traf_meas = len(_MEASUREMENT_RE.findall(traf_text))
+    stdlib_meas = len(_MEASUREMENT_RE.findall(stdlib_text))
+    if stdlib_meas >= 3 and stdlib_meas >= max(3, traf_meas * 3):
+        return True
+    traf_nums = len(_NUMERIC_TOKEN_RE.findall(traf_text))
+    stdlib_nums = len(_NUMERIC_TOKEN_RE.findall(stdlib_text))
+    if stdlib_nums >= 6 and stdlib_nums >= max(6, traf_nums * 3) and stdlib_len >= traf_len:
+        return True
+    return False
+
+
+def _is_nav_only_garbage(text: str) -> bool:
+    """True for nav-menu-only extracts with no sentences or measurements."""
+    cleaned = str(text or "").strip()
+    if not cleaned:
+        return True
+    if len(cleaned) >= 400 or any(ch in cleaned for ch in ".!?") or _NUMERIC_TOKEN_RE.search(cleaned):
+        return False
+    tokens = re.findall(r"[a-z]{3,}", fold_text(cleaned))
+    if not tokens:
+        return False
+    nav_hits = sum(1 for tok in tokens if tok in _NAV_GARBAGE_KEYWORDS)
+    return nav_hits >= 3 and (nav_hits / len(tokens)) >= 0.35
 
 
 class WebExtractionError(ValueError):
@@ -468,9 +669,10 @@ def extract_main_text(raw: str, url: str = "", max_chars: int = 1500, *,
                       _capture_candidate: Optional[list] = None) -> str:
     """Readable article text instead of navigation and boilerplate.
 
-    Trafilatura is the measured choice (WCXB held-out F1 0.833 vs 0.791 for
-    the hand-rolled parser class); the stdlib extractor keeps the runtime
-    working when it is not installed.
+    Trafilatura is the measured choice for prose articles, but it can strip
+    non-prose forecast tables and structured widgets down to bare headings or
+    dates. Comparing against the stdlib extractor catches that regression and
+    preserves structured rows deterministically.
     """
     try:
         budget = max(0, int(max_chars))
@@ -496,9 +698,18 @@ def extract_main_text(raw: str, url: str = "", max_chars: int = 1500, *,
                                     type(error).__name__)
             extracted = ""
         if extracted:
-            return _normalize_text(extracted)[:budget]
-    parser = _parse_html(raw)
-    return " ".join(parser.parts)[:budget]
+            traf_text = _normalize_text(extracted)
+            try:
+                stdlib_text = _parse_html(raw, skip_head=True).text()
+            except WebExtractionError:
+                stdlib_text = ""
+            if _should_prefer_stdlib(traf_text, stdlib_text):
+                _DEFAULT_LOGGER.debug(
+                    "Article extractor stripped structured content; using stdlib text")
+                return stdlib_text[:budget]
+            return traf_text[:budget]
+    parser = _parse_html(raw, skip_head=True)
+    return parser.text()[:budget]
 
 
 def _is_public_host(host: str) -> bool:
@@ -617,9 +828,8 @@ def _readable_source(output: str, *, prefer_article: bool = False) -> str:
         except WebExtractionError as error:
             _DEFAULT_LOGGER.warning("Article parse failed (%s); using the completed excerpt", error)
             return text
-        sections = (_normalize_text(" ".join(parts)) for parts in parser.article)
-        article = "\n\n".join(section for section in sections if section)
-        return (article or " ".join(parser.parts))[:20000]
+        article = parser.article_text()
+        return (article or parser.text())[:20000]
     return text
 
 
@@ -845,8 +1055,8 @@ def search_with_source(
         if required_dates:
             return _NO_DATED_EVIDENCE
         return "keine passenden treffer zu: %s" % query
-    urls = result_urls(result)[:3]
-    if not urls:
+    all_urls = result_urls(result)[:6]
+    if not all_urls:
         return _NO_DATED_EVIDENCE if required_dates else result
     dates_anchors = _dated_source_anchors(query) if required_dates else []
     rich = sources is not None and sources.rich and not required_dates
@@ -862,34 +1072,48 @@ def search_with_source(
                   url=url, error=repr(error))
             return url, None, ""
 
-    if interactive_search and len(urls) > 1:
+    primary_urls = all_urls[:3]
+    backup_urls = all_urls[3:6]
+
+    def _source_limit() -> int:
+        has_media = (rich and sources is not None
+                     and any(card.get("image_url") or card.get("video_url")
+                             for card in sources.cards))
+        return (2 if has_media else 3) if (rich or interactive_search) else 1
+
+    read_pages: Dict[str, str] = {}
+
+    def _consume(candidates) -> None:
+        for url, response, raw_source in candidates:
+            if not raw_source or _is_nav_only_garbage(raw_source):
+                continue
+            if _result_anchor_coverage(raw_source, dates_anchors) < 1:
+                continue
+            if (rich or interactive_search) and _result_anchor_coverage(raw_source, anchors) < ANCHOR_MIN_COVERAGE:
+                continue
+            source = (calendar_passages(raw_source, required_dates) if required_dates
+                      else select_passages(raw_source, query, 1750 if rich or interactive_search else 3500))
+            if not source:
+                continue
+            _emit(logger_obj, logging.INFO, "tool.source_fetched",
+                  "top search result read", url=url, chars=len(source),
+                  raw_chars=len(raw_source))
+            block = _source_result(url, source, response, sources)
+            key = block.partition("\n")[0]
+            read_pages.setdefault(key, block)
+            if len(read_pages) >= _source_limit():
+                break
+
+    if interactive_search and len(primary_urls) > 1:
         # A readable page can still lack the detail the model needs. Read
         # the bounded candidate set concurrently, then retain search order.
-        with ThreadPoolExecutor(max_workers=len(urls)) as pool:
-            candidates = list(pool.map(read_candidate, urls))
+        with ThreadPoolExecutor(max_workers=len(primary_urls)) as pool:
+            _consume(list(pool.map(read_candidate, primary_urls)))
     else:
-        candidates = map(read_candidate, urls)
+        _consume(map(read_candidate, primary_urls))
 
-    read_pages = {}
-    for url, response, raw_source in candidates:
-        if not raw_source or _result_anchor_coverage(raw_source, dates_anchors) < 1:
-            continue
-        if (rich or interactive_search) and _result_anchor_coverage(raw_source, anchors) < ANCHOR_MIN_COVERAGE:
-            continue
-        source = (calendar_passages(raw_source, required_dates) if required_dates
-                  else select_passages(raw_source, query, 1750 if rich or interactive_search else 3500))
-        if not source:
-            continue
-        _emit(logger_obj, logging.INFO, "tool.source_fetched",
-              "top search result read", url=url, chars=len(source),
-              raw_chars=len(raw_source))
-        block = _source_result(url, source, response, sources)
-        key = block.partition("\n")[0]
-        read_pages.setdefault(key, block)
-        has_media = rich and any(card.get("image_url") or card.get("video_url") for card in sources.cards)
-        source_limit = (2 if has_media else 3) if (rich or interactive_search) else 1
-        if len(read_pages) >= source_limit:
-            break
+    if backup_urls and len(read_pages) < _source_limit():
+        _consume(map(read_candidate, backup_urls))
     if read_pages:
         return ("\n\n".join(read_pages.values())
                 + ("" if required_dates else SEARCH_PREVIEWS_SEPARATOR + result))
@@ -1091,6 +1315,18 @@ def format_power_status(power: Dict[str, Any], *, grant_seconds: int = 0) -> str
     return "\n".join(parts)[:1200] or "keine signale"
 
 
+def _configured_location_safe() -> Optional[Dict[str, Any]]:
+    try:
+        from . import config as config_module
+        getter = getattr(config_module, "configured_location", None)
+        if callable(getter):
+            value = getter()
+            return dict(value) if isinstance(value, Mapping) else None
+    except (OSError, ValueError):
+        return None
+    return None
+
+
 class FluxibriToolbox:
     """Stateful executor for the shared Fluxibri household tools."""
 
@@ -1108,6 +1344,8 @@ class FluxibriToolbox:
         grant_seconds_fn: Optional[Callable[[], int]] = None,
         search_with_source_fn: Optional[Callable[..., str]] = None,
         web_fetch_fn: Optional[Callable[..., str]] = None,
+        weather_forecast_fn: Optional[Callable[..., Any]] = None,
+        config_location_fn: Optional[Callable[[], Optional[Dict[str, Any]]]] = None,
         get_json_fn: Optional[Callable[[str, float], dict]] = None,
         logger_obj: Optional[logging.Logger] = None,
         source_instructions: bool = False,
@@ -1127,6 +1365,8 @@ class FluxibriToolbox:
         self._grant_seconds_fn = grant_seconds_fn
         self._search_with_source_fn = search_with_source_fn
         self._web_fetch_fn = web_fetch_fn
+        self._weather_forecast_fn = weather_forecast_fn
+        self._config_location_fn = config_location_fn
         self._get_json_fn = get_json_fn
         self._logger = logger_obj
         self.source_instructions = source_instructions
@@ -1355,6 +1595,55 @@ class FluxibriToolbox:
                 if not dates and len(sections) >= 2 and len(full_text) > len(text) + 120:
                     text = text + "\n\n" + _format_smart_digest(sections)
                 return _source_result(url, text, response, sources)
+            if name == "weather_forecast":
+                location = str(args.get("location") or "").strip()
+                raw_days = args.get("days", 3)
+                if raw_days is None:
+                    days = 3
+                elif type(raw_days) is bool:
+                    return wrap_tool_error("days muss eine Ganzzahl sein.")
+                else:
+                    try:
+                        days = int(raw_days)
+                    except (TypeError, ValueError):
+                        return wrap_tool_error("days muss eine Ganzzahl sein.")
+                date_str = str(args.get("date") or "").strip()
+                cfg_loc = (
+                    self._config_location_fn()
+                    if self._config_location_fn is not None
+                    else _configured_location_safe()
+                )
+                weather_fn = self._weather_forecast_fn
+                if weather_fn is None:
+                    from .weather import run_weather_forecast
+                    weather_fn = run_weather_forecast
+                result = weather_fn(
+                    location=location,
+                    days=days,
+                    date=date_str,
+                    config_location=cfg_loc,
+                )
+                ok = bool(getattr(result, "ok", False))
+                text = str(getattr(result, "text", "") or "").strip()
+                error_code = str(getattr(result, "error_code", "") or "")
+                raw_source_url = str(getattr(result, "source_url", "") or "").strip()
+                src_url = source_url(raw_source_url)
+                _emit(self._logger, logging.INFO if ok else logging.WARNING,
+                      "tool.weather_forecast",
+                      "weather forecast resolved" if ok else "weather forecast failed",
+                      ok=ok, error_code=error_code or None,
+                      source_host=urllib.parse.urlsplit(src_url).hostname if src_url else None)
+                if not ok or not text:
+                    return wrap_tool_error(text or "Wetterdaten sind derzeit nicht verfügbar.")
+                src_title = str(getattr(result, "source_title", "") or "").strip()
+                src_excerpt = str(getattr(result, "source_excerpt", "") or "").strip() or text[:260]
+                if src_url:
+                    if sources is not None:
+                        number = sources.add(src_url, src_excerpt, title=src_title)
+                        if number is not None:
+                            return f"Quelle: {src_url}\nBeleg [{number}]\n{text}"
+                    return f"Quelle: {src_url}\n{text}"
+                return text
             if name == "current_time":
                 return format_current_time()
             if name == "power_status":

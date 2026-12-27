@@ -18,15 +18,16 @@ Planning a turn reads only its inputs and the packaged tool declarations.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import re
-from typing import Tuple
+from typing import Any, Mapping, Optional, Sequence, Tuple
 
 from .documents import document_path
 from .search_core import PAGE_URL, dated_opening_request, fold_text, single_page_url
 from .calibration import choose_tier
 from .tool_access import ToolAccess
 from .tool_catalog import (FLUXIBRI_TOOL_NAMES, PREPARATION_TOOLS, PUBLIC_TOOLS,
-                            REPEAT_SAFE_TOOLS as MUTATING_TOOLS, WEB_READ_TOOLS)
+                            REPEAT_SAFE_TOOLS as MUTATING_TOOLS, WEATHER_TOOL, WEB_READ_TOOLS)
 from .work_checkpoint import (ARTIFACT_TYPES, FETCH_AND_WRITE, RESEARCH_AND_WRITE,
                               WRITE_NOTE, WORK_SEQUENCES)
 
@@ -209,15 +210,100 @@ _NO_ANSWER_MAP = re.compile(
     r"\b(?:ohne|kein\w*|without|no)\s+"
     r"(?:(?:ein\w*|a|eingebettet\w*|zusaetzlich\w*|embedded)\s+)?"
     rf"(?:{_OTHER_MEDIA}\s+(?:und|oder|and|or)\s+)?{_MAP_MEDIA}\b")
-_FORECAST_TIME = r"(?:heute|morgen|uebermorgen|am wochenende)(?:\s+(?:frueh|abend))?"
+_FORECAST_TIME = (
+    r"(?:heute|morgen|uebermorgen|aktuell|gerade|jetzt|am wochenende|wochenende|"
+    r"diese woche|naechste woche|today|tomorrow|tonight|this weekend|weekend|"
+    r"(?:am\s+)?(?:montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday))"
+    r"(?:\s+(?:frueh|morgens|vormittags|mittags|nachmittags|abends|abend|nachts|"
+    r"morning|afternoon|evening|night))?"
+)
+_WEATHER_META = re.compile(
+    r"\b(?:wie funktioniert|erklaer\w*|beschreib\w*|was ist ein(?:e|en|em|er)?|"
+    r"was sind|geschichte|bedeutung|definition|buch|roman|gedicht|lied|film)\b"
+)
+_WEATHER_NOUN = re.compile(
+    r"\b(?:wetter|wettervorhersage|wetterbericht|wetterlage|weather(?:\s+(?:forecast|report))?)\b"
+)
+_WEATHER_QUERY_CUE = re.compile(
+    rf"\b(?:{_FORECAST_TIME}|wettervorhersage|wetterbericht|weather\s+(?:forecast|report)|"
+    r"draussen|vor ort|bei uns|hier|temperatur\w*|regen|schnee|sonne|wind|"
+    r"forecast|outside|rain|snow)\b|"
+    r"\bwie (?:ist|wird|sieht) (?:denn )?(?:(?:gerade|aktuell|jetzt|eigentlich|mal|wohl|denn)\s+)*"
+    r"(?:das )?(?:wetter|wetterbericht)|"
+    r"\b(?:what(?:'s| is)|how(?:'s| is)) the weather\b|"
+    r"^(?:(?:also|okay|ok|bitte|hallo|hey|hi|moin|fluxibri|sag mal|hoer mal)[, ]+)*"
+    r"(?:wetter(?:vorhersage|bericht)?|weather(?:\s+(?:forecast|report))?)\b"
+)
+_WEATHER_PRECIP_OR_TEMP = re.compile(
+    r"\b(?:(?:regnet|schneit|stuermt|gewittert|friert) es\b|"
+    r"(?:wird|soll) es\b[^.!?]{0,40}\b(?:regnen|schneien|stuermen|gewittern|frieren|"
+    r"sonnig|windig|kalt|warm|heiss|kuehl|nass|trocken)\b|"
+    r"wie (?:warm|kalt|heiss|kuehl|windig|nass|sonnig) (?:ist|wird) es\b|"
+    r"(?:will it|is it going to) (?:rain|snow)\b|"
+    r"how (?:warm|cold|hot|windy) (?:is|will) it\b)"
+)
+_WEATHER_INDOOR_OBJECT = re.compile(
+    r"\b(?:backofen|ofen|herd|wasser|boiler|heizung|raum|zimmer|wohnzimmer|kueche|"
+    r"kuehlschrank|akku|batterie|cpu|gpu|motor|kaffee|tee|suppe|dusche)\b"
+)
 _WEATHER_WITHOUT_LOCATION = re.compile(
     _REQUEST_PREFIX + r"(?:(?:sag mal|hoer mal)[, ]+)?(?:"
     rf"wie (?:ist|wird) (?:denn )?(?:(?:{_FORECAST_TIME}\s+)?(?:das )?wetter"
     rf"|(?:das )?wetter(?: denn)?\s+{_FORECAST_TIME})"
-    rf"|wetter(?:vorhersage)?(?:\s+(?:fuer\s+)?{_FORECAST_TIME})?"
+    rf"|wetter(?:vorhersage|bericht)?(?:\s+(?:fuer\s+)?{_FORECAST_TIME})?"
     r"|(?:regnet|schneit) es (?:heute|morgen|uebermorgen)"
-    r"|gibt es (?:eine )?wettervorhersage fuer (?:heute|morgen|uebermorgen))"
-    r"[?.!]*$")
+    r"|gibt es (?:eine[n]? )?wetter(?:vorhersage|bericht) fuer (?:heute|morgen|uebermorgen))"
+    r"[?.!]*$"
+)
+_EXPLICIT_ORT_LINE = re.compile(r"(?:^|\n)\s*Ort:\s*([^\n]+)", re.IGNORECASE)
+_WEATHER_PREP_PREFIX = re.compile(
+    r"\b(?:in|bei|für|fuer|auf|am|rund\s+um|nahe|for|at)\s+",
+    re.IGNORECASE,
+)
+_WEATHER_CLAUSE_END = re.compile(r"[\n.!?;,]")
+_ST_ABBREV_RE = re.compile(r"\bSt\.\s+")
+_POSTCODE_RE = re.compile(r"\b(\d{5})\b")
+_DATE_TOKEN_RE = re.compile(r"^(?:\d{1,2}\.\d{1,2}\.(?:\d{2,4})?|\d{4}-\d{2}-\d{2}|\d{1,2}\.?|\d{4})$")
+_PLACE_CONNECTORS = frozenset({"am", "an", "der", "den", "des", "im", "ob", "unter", "vor", "auf"})
+_WEATHER_NON_PLACE_WORDS = frozenset({
+    "also", "aber", "abend", "abends", "aeh", "aehm", "aktuell", "aktuelle", "aktuellen",
+    "allen", "alles", "als", "am", "an", "assistent", "auch", "auf", "aus", "ausflug",
+    "balkon", "bei", "beim", "bitte", "braucht", "brauche", "brauchst", "brauchen", "check",
+    "da", "dabei", "danke", "denn", "der", "die", "das", "dem", "den", "des", "dieser",
+    "diesem", "diesen", "dieses", "dir", "doch", "dort", "draussen", "du", "eigentlich",
+    "ein", "eine", "einem", "einen", "einer", "eines", "es", "etwa", "euch", "fahrrad",
+    "fluxibri", "friert", "fuer", "frueh", "garten", "genau", "gerade", "gern", "gerne",
+    "gewitter", "gewittert", "gibt", "grad", "habe", "haben", "hallo", "hat", "haus",
+    "heiss", "heute", "hey", "hi", "hier", "hoer", "ich", "im", "in", "internet", "ist",
+    "ja", "jacke", "januar", "februar", "maerz", "april", "mai", "juni", "juli", "august",
+    "september", "oktober", "november", "dezember", "jetzt", "kalt", "kann", "kannst",
+    "koennen", "koenntest", "kommende", "kommenden", "kommender", "komme", "kommen", "kuehl",
+    "kurz", "lage", "mal", "mein", "meine", "meinem", "meinen", "meiner", "meines", "mich",
+    "mir", "mit", "mittag", "mittags", "moin", "montag", "dienstag", "mittwoch", "donnerstag",
+    "freitag", "samstag", "sonntag", "morgen", "morgens", "morgige", "morgigen", "nach",
+    "nachmittag", "nachmittags", "nacht", "nachts", "naehe", "naechste", "naechsten", "nass",
+    "nein", "netz", "noch", "nun", "oder", "okay", "ok", "ort", "position", "prognose",
+    "regen", "regenschirm", "regnen", "regnet", "region", "reise", "sag", "sage", "sagen",
+    "schau", "schaue", "schauen", "schnee", "schneien", "schneit", "schnell", "schon",
+    "sehen", "servus", "sieht", "sich", "sie", "sind", "so", "soll", "sonne", "sonnig",
+    "spaziergang", "standort", "stadt", "stunde", "stunden", "stuermt", "such", "suche",
+    "suchen", "tag", "tage", "tagen", "temperatur", "temperaturen", "trocken", "ueber",
+    "ueberhaupt", "uebermorgen", "um", "umgebung", "und", "ungefaehr", "uns", "unser",
+    "unsere", "unserem", "unseren", "unserer", "unseres", "urlaub", "vielleicht", "voice",
+    "von", "vor", "vormittag", "vormittags", "warm", "was", "web", "werden", "wetter",
+    "wetterbericht", "wetterlage", "wettervorhersage", "wie", "wind", "windig", "wir",
+    "wird", "wirklich", "woche", "wochen", "wochenende", "wohl", "wohnung", "zu", "zum",
+    "zur", "zuhause",
+    "what", "whats", "what's", "how", "hows", "how's", "it", "its", "it's", "is", "are",
+    "will", "be", "the", "weather", "forecast", "report", "like", "today", "tomorrow",
+    "tonight", "this", "next", "week", "weekend", "morning", "afternoon", "evening", "night",
+    "rain", "snow", "raining", "snowing", "going", "to", "warm", "cold", "hot", "windy",
+    "outside", "here", "my", "our", "current", "location", "area", "position", "please",
+    "actually", "really", "just", "tell", "me", "can", "could", "would", "should", "you",
+    "check", "for", "at", "on", "of", "about", "do", "does", "we", "need", "an", "a",
+    "umbrella", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+})
 
 # Quoted examples and titles are arguments, not additional commands. Keep
 # a placeholder so “Notiere «Milch»” still names something to write.
@@ -314,9 +400,149 @@ def local_lookup_scope(folded: str) -> str:
     return "notes" if match["scope"] == "notizen" else "memory"
 
 
-def weather_needs_location(text: str) -> bool:
-    folded = intent_text(text)
-    return bool(_WEATHER_WITHOUT_LOCATION.fullmatch(folded))
+def _has_configured_location(location: Optional[Mapping[str, Any]]) -> bool:
+    if not isinstance(location, Mapping):
+        return False
+    city = " ".join(str(location.get("city") or "").split()).strip()
+    if city:
+        return True
+    lat, lon = location.get("lat"), location.get("lon")
+    return (
+        not isinstance(lat, bool) and isinstance(lat, (int, float)) and math.isfinite(lat)
+        and not isinstance(lon, bool) and isinstance(lon, (int, float)) and math.isfinite(lon)
+    )
+
+
+def is_weather_query(text: str) -> bool:
+    """True when ``text`` asks for a live weather, precipitation, or outdoor temperature forecast."""
+    raw = str(text or "")
+    if not raw.strip() or PAGE_URL.search(raw) or document_path(raw):
+        return False
+    folded = intent_text(raw)
+    if not folded or prohibits_web(folded) or _WEATHER_META.search(folded):
+        return False
+    if write_intents(folded) and not _EXPLICIT_ORT_LINE.search(raw):
+        return False
+    if _WEATHER_NOUN.search(folded) and _WEATHER_QUERY_CUE.search(folded):
+        return True
+    if _WEATHER_PRECIP_OR_TEMP.search(folded) and not _WEATHER_INDOOR_OBJECT.search(folded):
+        # Require a forecast-time, outdoor, or explicit-place cue for bare temperature questions.
+        if re.search(r"\b(?:regnet|schneit|stuermt|gewittert|friert|regnen|schneien|rain|snow)\b", folded):
+            return True
+        if re.search(rf"\b(?:{_FORECAST_TIME}|draussen|outside|hier|bei uns|vor ort|in\s+[a-z])", folded):
+            return True
+    return False
+
+
+def extract_weather_location(text: str) -> str:
+    """Extract an explicitly named city or postcode from a weather or location message."""
+    raw = str(text or "").strip()
+    if not raw:
+        return ""
+    ort = _EXPLICIT_ORT_LINE.search(raw)
+    if ort:
+        place = " ".join(ort.group(1).split()).strip(" ,.;:!?")
+        if place and fold_text(place) not in _WEATHER_NON_PLACE_WORDS:
+            return place
+    for match in _WEATHER_PREP_PREFIX.finditer(raw):
+        tail = raw[match.end():]
+        # Keep "St. " intact when scanning to the end of the clause.
+        protected = _ST_ABBREV_RE.sub("St_ ", tail)
+        end_match = _WEATHER_CLAUSE_END.search(protected)
+        segment = (protected[:end_match.start()] if end_match else protected).replace("St_ ", "St. ").strip()
+        words = re.findall(r"St\.|[A-Za-zÄÖÜäöüß0-9][A-Za-zÄÖÜäöüß0-9.\-']*", segment)
+        picked: list[str] = []
+        idx = 0
+        while idx < len(words):
+            word = words[idx] if words[idx] == "St." else words[idx].rstrip(".,;:!?")
+            folded = fold_text(word)
+            if not word or _DATE_TOKEN_RE.fullmatch(word):
+                break
+            if folded in _WEATHER_NON_PLACE_WORDS:
+                # Preserve German compound place connectors like "Frankfurt am Main"
+                # or "Rothenburg ob der Tauber" only when followed by another place word.
+                if (picked and folded in _PLACE_CONNECTORS and idx + 1 < len(words)):
+                    nxt = words[idx + 1] if words[idx + 1] == "St." else words[idx + 1].rstrip(".,;:!?")
+                    nxt_folded = fold_text(nxt)
+                    if nxt_folded in _PLACE_CONNECTORS and idx + 2 < len(words):
+                        nxt2 = words[idx + 2] if words[idx + 2] == "St." else words[idx + 2].rstrip(".,;:!?")
+                        if nxt2 and not _DATE_TOKEN_RE.fullmatch(nxt2) and fold_text(nxt2) not in _WEATHER_NON_PLACE_WORDS:
+                            picked.extend((word, nxt, nxt2))
+                            idx += 3
+                            continue
+                    elif nxt and not _DATE_TOKEN_RE.fullmatch(nxt) and nxt_folded not in _WEATHER_NON_PLACE_WORDS:
+                        picked.extend((word, nxt))
+                        idx += 2
+                        continue
+                break
+            picked.append(word)
+            if len(picked) >= 4:
+                break
+            idx += 1
+        if picked:
+            candidate = " ".join(picked).strip(" -")
+            if len(candidate) >= 2 and any(ch.isalpha() for ch in candidate):
+                return candidate
+    postcode = _POSTCODE_RE.search(raw)
+    if postcode:
+        return postcode.group(1)
+    # Fallback for bare forms like "Wetter Hamburg", "Wetterbericht München morgen".
+    tokens = re.findall(r"[A-Za-zÄÖÜäöüß0-9][A-Za-zÄÖÜäöüß0-9.\-']*", raw)
+    residue = []
+    for token in tokens:
+        clean = token.rstrip(".,;:!?")
+        folded = fold_text(clean)
+        if not clean or _DATE_TOKEN_RE.fullmatch(clean):
+            continue
+        if folded in _WEATHER_NON_PLACE_WORDS:
+            continue
+        if len(folded) < 3 and not clean.isupper():
+            continue
+        residue.append(clean)
+    if residue and any(any(ch.isalpha() for ch in item) for item in residue):
+        return " ".join(residue[:4])
+    return ""
+
+
+def weather_location_from_context(
+    context_turns: Optional[Sequence[Mapping[str, Any]]],
+) -> str:
+    """Recover a user-stated place from recent conversation turns (never from unverified hits)."""
+    if not context_turns:
+        return ""
+    for turn in reversed(tuple(context_turns)[-6:]):
+        if not isinstance(turn, Mapping):
+            continue
+        user_text = str(turn.get("user") or "").strip()
+        if not user_text:
+            continue
+        if _EXPLICIT_ORT_LINE.search(user_text):
+            place = extract_weather_location(user_text)
+            if place:
+                return place
+        if is_weather_query(user_text) or _VISIT_CONTEXT.search(intent_text(user_text)):
+            place = extract_weather_location(user_text)
+            if place:
+                return place
+    return ""
+
+
+def weather_needs_location(
+    text: str,
+    *,
+    configured_location: Optional[Mapping[str, Any]] = None,
+    context_turns: Optional[Sequence[Mapping[str, Any]]] = None,
+) -> bool:
+    """True when a weather forecast query has no city, no configured location, and no context place."""
+    if _has_configured_location(configured_location):
+        return False
+    if not is_weather_query(text):
+        return False
+    if extract_weather_location(text):
+        return False
+    if weather_location_from_context(context_turns):
+        return False
+    return True
 
 
 def with_weather_location(question: str, location: str) -> str:
@@ -1087,6 +1313,8 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
         denied.update({"workspace_list", "workspace_read", "workspace_write"} & available)
     elif ws_active:
         denied.update({"note_list", "note_read", "note_write"} & available)
+    if required_tool == WEATHER_TOOL and WEATHER_TOOL not in available and "web_search" in available - denied:
+        required_tool = "web_search"
     if required_tool in denied:
         required_tool = ""
     if "memory_search" in available:
@@ -1096,7 +1324,7 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
             denied.add("memory_search")
     inferred = ()
     if work_steps is None and infer_work and required_tool in (
-            "", "web_search", "web_fetch", "note_write", "power_status",
+            "", "web_search", "web_fetch", WEATHER_TOOL, "note_write", "power_status",
             "system_status", "current_time"):
         inferred = _artifact_steps(text)
         if not available.issuperset(inferred) or denied.intersection(inferred):
@@ -1155,7 +1383,7 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     # hallucinate weather/current facts instead.
     if (not explicit_tier and not operator_model and not planned_work and not completed_work
             and job_class == "interactive" and requirement.tier == "small"
-            and sequence in (("web_search",), ("web_fetch",))
+            and sequence in (("web_search",), ("web_fetch",), (WEATHER_TOOL,))
             and not dated_opening_request(text)):
         requirement = Requirement("large", "web_lookup", requirement.features + ("web_lookup",))
     if (not explicit_tier and not operator_model and not planned_work and not completed_work
@@ -1166,10 +1394,10 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
     model = operator_model or (SMALL_ROUTE if floor == "small" else "")
     public_lookup = (job_class == "interactive" and not planned_work and not permitted_writes
                      and not ({"analysis", "long_output"} & set(requirement.features))
-                     and (sequence == ("web_search",)
+                     and (sequence in (("web_search",), (WEATHER_TOOL,))
                           or (sequence == ("web_fetch",) and evidence_tool == "web_fetch"))
                      and not dated_opening_request(text))
-    if public_lookup and sequence == ("web_search",):
+    if public_lookup and sequence in (("web_search",), (WEATHER_TOOL,)):
         denied.update(available - WEB_READ_TOOLS)
     access = ToolAccess(available, available - denied,
                         closed=completed_work or (capability_only and not sequence))
@@ -1237,7 +1465,9 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
                                      or explicit_fetch_requested(folded)
                                      or forced in WEB_READ_TOOLS
                                      or bool(WEB_READ_TOOLS & artifact_steps)):
-        denied |= {"web_search", "web_fetch"}
+        denied |= WEB_READ_TOOLS
+    elif forced != WEATHER_TOOL and not is_weather_query(text or ""):
+        denied.add(WEATHER_TOOL)
     if local_lookup_scope(folded) != "memory":
         denied.add("memory_search")
     if local_lookup_scope(folded) != "notes" and not export_wanted:

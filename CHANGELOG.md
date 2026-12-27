@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 
 # Changelog
@@ -12,6 +12,23 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Structured `weather_forecast` tool (18th harmonized tool) & optional installation location.**
+  Added stdlib-only `fluxibri/weather.py` using BrightSky (DWD open data) for
+  Germany/DACH with automatic Open-Meteo fallback and global Open-Meteo
+  coverage (zero API keys, strict JSON validation, fail-closed on missing
+  location, unknown city, or out-of-range dates). Registered
+  `weather_forecast` (`effect: "web_read"`, `preparation: true`) in
+  `fluxibri/tools.json`, `fluxibri/tool_catalog.py`, `fluxibri/tool_intent.py`,
+  and `fluxibri/task_profile.py`, routing weather, precipitation, and outdoor
+  temperature intents directly to structured forecasts instead of brittle HTML
+  scraping. Added optional top-level `location` (`city`, `lat`, `lon`,
+  `timezone`) validation and `configured_location()` in `fluxibri/config.py`,
+  updated `prompts/turn_context.txt` / `fluxibri/prompts.py` to inject the
+  configured location only when explicitly set (removing misleading
+  `"am Standort der Installation"` wording when unset), and broadened
+  `weather_needs_location()` to catch natural German/English deictic and
+  filler phrasings (`eigentlich`, `bei uns`, `hier`, `Wetterbericht`) while
+  honoring explicit cities, configured locations, and recent user context turns.
 - **Desktop app: deep Neon Pop-Melt, seamless 3D lacquer & responsive overhaul.**
   `app/src/views.rs`, `app/src/main.rs`, secondary Rust panels, and
   `app/EdgeEverPanel.swift` now share generated tokens (`app/src/theme.rs` and

@@ -6,18 +6,20 @@ from .search_core import dated_opening_request
 from .tools import document_path
 from .work_recall import research_followup
 from .task_profile import (
-    browser_target, explicit_fetch_requested, intent_text, local_lookup_scope, local_power_requested,
-    needs_artifact_research, prohibits_web, prohibits_writes, public_evidence_tool, required_tier,
-    system_status_requested, tool_prohibitions, workspace_requested,
-    workspace_tool_for_turn, write_intents,
+    browser_target, explicit_fetch_requested, intent_text, is_weather_query, local_lookup_scope,
+    local_power_requested, needs_artifact_research, prohibits_web, prohibits_writes,
+    public_evidence_tool, required_tier, system_status_requested, tool_prohibitions,
+    workspace_requested, workspace_tool_for_turn, write_intents,
 )
+from .tool_catalog import WEATHER_TOOL
 
-_WEATHER = re.compile(r"\b(?:wetter|wettervorhersage)\b")
+_WEATHER = re.compile(r"\b(?:wetter|wettervorhersage|wetterbericht|wetterlage|weather)\b")
 _WEATHER_STATUS = re.compile(
-    r"\b(?:heute|morgen|uebermorgen|aktuell|gerade|wochenende)\b|"
-    r"\bwie (?:ist|wird) (?:das )?wetter\b|^wetter(?:\s+[\w-]+){0,3}[?.!]*$")
+    r"\b(?:heute|morgen|uebermorgen|aktuell|gerade|wochenende|today|tomorrow|weekend|forecast)\b|"
+    r"\bwie (?:ist|wird) (?:denn )?(?:das )?wetter\b|^(?:wetter|wettervorhersage|wetterbericht|weather)(?:\s+[\w-]+){0,4}[?.!]*$")
 _PRECIPITATION_FORECAST = re.compile(
-    r"\b(?:regnet|schneit) es\b[^.!?]*\b(?:heute|morgen|uebermorgen|am wochenende)\b")
+    r"\b(?:regnet|schneit|stuermt|gewittert) es\b[^.!?]*\b(?:heute|morgen|uebermorgen|am wochenende|draussen|in\s+\w)\b|"
+    r"\b(?:will it|is it going to) (?:rain|snow)\b")
 _OPENING_HOURS = re.compile(
     r"\b(?:hat|ist)\b[^.!?]*\b(?:heute|morgen|jetzt)\b[^.!?]*\b(?:offen|geoeffnet)\b|"
     r"^oeffnungszeiten\s+\w")
@@ -221,13 +223,16 @@ class ToolIntent:
             return "web_search"
         if writes and writes[0][0] == 0:
             return writes[0][1]
+        if not web_denied and not _META_EXPLANATION.search(folded) and not re.search(r"\bwie funktioniert\b", folded) and (
+                is_weather_query(lowered)
+                or _PRECIPITATION_FORECAST.search(folded)
+                or (_WEATHER.search(folded) and _WEATHER_STATUS.search(folded))):
+            return WEATHER_TOOL
         if not web_denied and (
                 self._is_web_request(folded)
                 or evidence_tool == "web_search"
-                or _PRECIPITATION_FORECAST.search(folded)
                 or _OPENING_HOURS.search(folded)
-                or dated_opening_request(lowered)
-                or (_WEATHER.search(folded) and _WEATHER_STATUS.search(folded))):
+                or dated_opening_request(lowered)):
             return "web_search"
         if writes:
             return writes[0][1]

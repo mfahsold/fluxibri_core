@@ -14,16 +14,23 @@ _PARAMETERS = {spec["name"]: spec["parameters"] for spec in TOOL_SPECS}
 
 def _validate(name: str, arguments: dict) -> None:
     schema = _PARAMETERS[name]
-    if not set(schema.get("required", ())) <= arguments.keys():
+    required = set(schema.get("required", ()))
+    if not required <= arguments.keys():
         raise ValueError(model_text("tool.invalid_arguments"))
     for key, value in arguments.items():
         field = schema["properties"].get(key)
         if not field:
             continue
+        if value is None and key not in required:
+            continue
         if field["type"] == "string":
-            valid = isinstance(value, str) and bool(value.strip())
+            valid = isinstance(value, str) and (
+                bool(value.strip()) or (key not in required and "enum" not in field)
+            )
         elif field["type"] == "integer":
             valid = type(value) is int and field.get("minimum", value) <= value <= field.get("maximum", value)
+        elif field["type"] == "boolean":
+            valid = type(value) is bool
         else:
             valid = False
         if not valid or ("enum" in field and value not in field["enum"]):
