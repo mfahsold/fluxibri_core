@@ -435,10 +435,6 @@ _LONG_PROMPT_CHARS = 500
 _LONG_PROMPT_WORDS = 35
 _MANY_QUESTIONS = 2
 _LONG_OUTPUT_TOKENS = 512
-_TRAVEL_PLANNING = re.compile(
-    r"\b(?:rundroute\w*|reiseroute\w*|urlaubsroute\w*|roadtrip\w*|geheimtipps?|"
-    r"c(?:am|ma)pingpl(?:ae|a)tz\w*|stellpl(?:ae|a)tz\w*|itinerary)\b"
-)
 
 # Work that needs more than one short hop: a source to weigh, not a fact to
 # look up. Written on folded text (umlauts already expanded to ae/oe/ue).
@@ -780,8 +776,6 @@ def required_tier(text: str, *, explicit: str = "",
     features = []
     if len(folded.strip()) >= _LONG_PROMPT_CHARS or len(folded.split()) >= _LONG_PROMPT_WORDS:
         features.append("long_prompt")
-    if _TRAVEL_PLANNING.search(folded):
-        features.append("travel_planning")
     if raw.count("?") >= _MANY_QUESTIONS:
         features.append("many_questions")
     if _ANALYSIS.search(folded):
@@ -1167,69 +1161,26 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
                  browser_url="", memory_available=True):
     """Select relevant tools from the existing catalog for a turn.
 
-    Pure function: reads the request and an optional lesson list, returns the
-    subset of ``available`` that the request can honestly use.
+    Pure function: delegates permission and intent gating to :func:`plan_turn`
+    so tool-denial rules live in one place.
     """
+    del lessons
     available_names = [name for name in (available or FLUXIBRI_TOOL_NAMES)
                        if name in FLUXIBRI_TOOL_NAMES]
     if not available_names:
         available_names = [name for name in FLUXIBRI_TOOL_NAMES]
-    available_set = set(available_names)
-
-    folded = intent_text(text or "")
-    denied = set(tool_prohibitions(text or ""))
-    if no_memory or not memory_available:
-        denied |= {"memory_search", "memory_save"}
-    if not browser_url:
-        denied |= {"browser_open"}
-    if not local_power_requested(folded):
-        denied.add("power_status")
-    if not system_status_requested(folded):
-        denied.add("system_status")
-    if not document_path(text or ""):
-        denied.add("document_read")
-    if not dossier_settings_requested(folded):
-        denied.add("dossier_settings")
-    if not workspace_requested(folded):
-        denied |= {"workspace_list", "workspace_read", "workspace_write"}
-    else:
-        if not workspace_write_requested(folded):
-            denied.add("workspace_write")
-        if not workspace_local_explicit(folded):
-            denied |= {"note_list", "note_read", "note_write"}
-    export_wanted = document_export_requested(text or "")
-    if not export_wanted:
-        denied.add("document_export")
-
-    writes = () if prohibits_writes(folded) else write_intents(folded)
-    write_tools = {tool for _, tool in writes}
-    artifact_steps = set(_artifact_steps(text or ""))
-    if "memory_save" not in write_tools:
-        denied.add("memory_save")
-    if "note_write" not in write_tools and "note_write" not in artifact_steps:
-        denied.add("note_write")
-    if not writes and not artifact_steps and not export_wanted:
-        denied |= {"note_list", "note_read"}
-    forced = _forced_tool(text or "")
-    if prohibits_web(folded) or not (public_evidence_tool(text or "")
-                                     or explicit_fetch_requested(folded)
-                                     or forced in WEB_READ_TOOLS
-                                     or bool(WEB_READ_TOOLS & artifact_steps)):
-        denied |= WEB_READ_TOOLS
-    if local_lookup_scope(folded) != "memory":
-        denied.add("memory_search")
-    if local_lookup_scope(folded) != "notes" and not export_wanted:
-        denied |= {"note_list", "note_read"}
-
-    selected = []
-    for name in available_names:
-        if name in denied:
-            continue
-        selected.append(name)
-    if forced in available_set and forced not in denied and forced not in selected:
-        selected.append(forced)
-
-    selected_set = set(selected)
+    raw = text or ""
+    eligible = [
+        name for name in available_names
+        if not ((no_memory or not memory_available) and name in ("memory_search", "memory_save"))
+        and not (not browser_url and name == "browser_open")
+        and not (not document_path(raw) and name == "document_read")
+    ]
+    forced = _forced_tool(raw)
+    plan = plan_turn(raw, tools=tuple(eligible), required_tool=forced)
+    selected_set = set(plan.access.available - set(plan.denied_tools))
+    if forced in eligible and forced not in plan.denied_tools:
+        selected_set.add(forced)
     return tuple(name for name in FLUXIBRI_TOOL_NAMES if name in selected_set)
 
 

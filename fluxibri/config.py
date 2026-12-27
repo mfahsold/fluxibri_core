@@ -391,35 +391,8 @@ def dossier_config(config: Optional[Mapping[str, Any]] = None,
     return validate_dossier_config(loaded.get("dossier", {}))
 
 
-def save_dossier_config(updates: Mapping[str, Any], *, path: Optional[Path] = None) -> Dict[str, Any]:
-    """Validate and persist dossier & swarm settings into config.json atomically."""
-    if not isinstance(updates, Mapping):
-        raise ConfigError("dossier settings update must be an object")
-    target = Path(path) if path else default_path()
-    if target.exists():
-        try:
-            existing = json.loads(target.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
-            raise ConfigError("configuration is not readable: %s" % error) from error
-        if not isinstance(existing, dict):
-            raise ConfigError("configuration must be a JSON object")
-    else:
-        existing = default_config()
-    current = existing.get("dossier")
-    merged_dossier = {
-        **DEFAULT_DOSSIER_CONFIG,
-        **(current if isinstance(current, dict) else {}),
-        **dict(updates),
-    }
-    validated = validate_dossier_config(merged_dossier)
-    candidate = copy.deepcopy(existing)
-    candidate["dossier"] = validated
-    # Validate full merged config before writing to disk.
-    full = _merge(default_config(), candidate)
-    runtime = candidate.get("runtime")
-    if isinstance(runtime, dict) and isinstance(runtime.get("gate_url"), str) and "chat_url" not in runtime:
-        full["runtime"]["chat_url"] = chat_url_for_gate(runtime["gate_url"])
-    validate(full)
+def _atomic_write_json(target: Path, candidate: Mapping[str, Any]) -> None:
+    """Atomically write a validated user configuration object with mode 0600."""
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     payload = json.dumps(candidate, indent=2, ensure_ascii=False) + "\n"
     fd, tmp_name = tempfile.mkstemp(prefix=".config-", suffix=".tmp", dir=str(target.parent))
@@ -436,7 +409,100 @@ def save_dossier_config(updates: Mapping[str, Any], *, path: Optional[Path] = No
         except OSError:
             pass
         raise
+
+
+def _read_raw_config(target: Path) -> Dict[str, Any]:
+    if target.exists():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise ConfigError("configuration is not readable: %s" % error) from error
+        if not isinstance(existing, dict):
+            raise ConfigError("configuration must be a JSON object")
+        return existing
+    return default_config()
+
+
+def save_dossier_config(updates: Mapping[str, Any], *, path: Optional[Path] = None) -> Dict[str, Any]:
+    """Validate and persist dossier & swarm settings into config.json atomically."""
+    if not isinstance(updates, Mapping):
+        raise ConfigError("dossier settings update must be an object")
+    target = Path(path) if path else default_path()
+    existing = _read_raw_config(target)
+    current = existing.get("dossier")
+    merged_dossier = {
+        **DEFAULT_DOSSIER_CONFIG,
+        **(current if isinstance(current, dict) else {}),
+        **dict(updates),
+    }
+    validated = validate_dossier_config(merged_dossier)
+    candidate = copy.deepcopy(existing)
+    candidate["dossier"] = validated
+    # Validate full merged config before writing to disk.
+    full = _merge(default_config(), candidate)
+    runtime = candidate.get("runtime")
+    if isinstance(runtime, dict) and isinstance(runtime.get("gate_url"), str) and "chat_url" not in runtime:
+        full["runtime"]["chat_url"] = chat_url_for_gate(runtime["gate_url"])
+    validate(full)
+    _atomic_write_json(target, candidate)
     return validated
+
+
+def _prepare_client_route_prefs(
+    updates: Mapping[str, Any], *, path: Optional[Path] = None
+) -> tuple[Path, Dict[str, Any], Dict[str, str]]:
+    """Validate client route preferences and return ``(target_path, raw_config, prefs)``."""
+    if not isinstance(updates, Mapping):
+        raise ConfigError("client_prefs must be an object")
+    allowed = {"runtime_model", "dossier_swarm_model"}
+    unknown = sorted(set(updates) - allowed)
+    if unknown:
+        raise ConfigError("unknown client_prefs key(s): " + ", ".join(unknown))
+    target = Path(path) if path else default_path()
+    existing = _read_raw_config(target)
+    candidate = copy.deepcopy(existing)
+    if "runtime_model" in updates and updates["runtime_model"] is not None:
+        model = updates["runtime_model"]
+        if not isinstance(model, str) or not re.fullmatch(r"[\w./:-]{1,128}", model.strip(), re.ASCII):
+            raise ConfigError("client_prefs.runtime_model must name a valid route or model")
+        runtime = candidate.get("runtime")
+        if not isinstance(runtime, dict):
+            runtime = copy.deepcopy(DEFAULTS["runtime"])
+            candidate["runtime"] = runtime
+        runtime["model"] = model.strip()
+    if "dossier_swarm_model" in updates and updates["dossier_swarm_model"] is not None:
+        swarm_model = updates["dossier_swarm_model"]
+        if not isinstance(swarm_model, str) or not re.fullmatch(r"[\w./:-]{1,128}", swarm_model.strip(), re.ASCII):
+            raise ConfigError("client_prefs.dossier_swarm_model must name a valid route or model")
+        dossier = candidate.get("dossier")
+        merged_dossier = {
+            **DEFAULT_DOSSIER_CONFIG,
+            **(dossier if isinstance(dossier, dict) else {}),
+            "swarm_model": swarm_model.strip(),
+        }
+        candidate["dossier"] = validate_dossier_config(merged_dossier)
+    full = _merge(default_config(), candidate)
+    runtime = candidate.get("runtime")
+    if isinstance(runtime, dict) and isinstance(runtime.get("gate_url"), str) and "chat_url" not in runtime:
+        full["runtime"]["chat_url"] = chat_url_for_gate(runtime["gate_url"])
+    validate(full)
+    return target, candidate, {
+        "runtime_model": str(full["runtime"]["model"]),
+        "dossier_swarm_model": str(full["dossier"]["swarm_model"]),
+    }
+
+
+def validate_client_route_prefs(updates: Mapping[str, Any], *, path: Optional[Path] = None) -> Dict[str, str]:
+    """Validate client route preferences against config.json without modifying disk."""
+    _target, _candidate, prefs = _prepare_client_route_prefs(updates, path=path)
+    return prefs
+
+
+def save_client_route_prefs(updates: Mapping[str, Any], *, path: Optional[Path] = None) -> Dict[str, str]:
+    """Validate and atomically persist client route preferences (runtime.model / dossier.swarm_model)."""
+    target, candidate, prefs = _prepare_client_route_prefs(updates, path=path)
+    _atomic_write_json(target, candidate)
+    return prefs
 
 
 def _merge(base: Dict[str, Any], overlay: Mapping[str, Any]) -> Dict[str, Any]:

@@ -13,6 +13,81 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
+## 2026-12-27 — Model benchmark & hot-swap control contract, Wave 1 KISS/DRY helpers, and Powergate parity
+
+- **Shape.**
+  1. **Model lifecycle control (`fluxibri/models_ctl.py`, `fluxibri/api.py`, `bin/fluxibri.py`, `app/src/models_settings.rs`):**
+     Adds `models.*` JSON-lines RPCs on the user-local `fluxibri-sessiond`
+     socket (advertised via `system.capabilities["models_settings"] = true`),
+     matching `fluxibri models` CLI subcommands (`list`, `bench`, `rank`,
+     `route`, `swap`, `unload`, `rollback`), and a native macOS Neon Pop-Melt
+     `Models & Benchmarks…` window under `More ▾ → Settings`:
+     - `models.inventory`: passive read of `/power`, `/channels`, redacted
+       local `powergate.env` routing (`headers` and secrets excluded), local
+       macOS LaunchAgent worker states, and offline local weight packs under
+       `models/` and the Hugging Face cache (rejecting metadata-only stubs;
+       never calling `/v1/models` or waking on-demand workers).
+     - `models.benchmark` (streaming `benchmark.progress` frames before final
+       reply, supported by `fluxibri/api.py` and `clients/control/src/lib.rs`):
+       runs standardized `quick`, `standard`, or `vision` checks strictly
+       through Powergate (`POST /v1/chat/completions`), separates
+       `cold_start_ms` from warm metrics (`decode_tok_s`, `ttft_ms_p50`,
+       `lat_p50_ms`, `lat_p95_ms`, `energy_wh_per_req`), enforces the 16 GB
+       workstation memory ceiling by unloading a prior Mac worker before
+       waking another, and appends content-free `0600` records to
+       `~/.fluxibri/telemetry/benchmarks.jsonl` (zero prompts or answers).
+       `fluxibri/model_selector.py` ingests `benchmarks.jsonl` directly
+       alongside `official_ai_eval` JSON reports, and
+       `scripts/benchmark_placement.py --record` aligns with the same schema.
+     - `models.benchmarks.history`: returns recent `benchmarks.jsonl` runs
+       with live `model_selector` rankings and `proposed_aliases`.
+     - `models.routing.save_apply`: validates candidate `powergate.env`
+       updates via `powergate.config.load()` before writing, saves a `0600`
+       backup (`powergate.env.bak`), persists optional `client_prefs`
+       (`runtime.model`, `dossier.swarm_model`) in `~/.fluxibri/config.json`,
+       refuses apply while `voice_busy` or any channel `inflight > 0`,
+       restarts `com.fluxibri.powergate`, verifies `/channels`, and rolls back
+       automatically if readiness fails.
+     - `models.local.unload`, `models.local.swap`, `models.rollback`: strictly
+       loopback-only Mac worker lifecycle controls on allowlisted ports
+       (`8090`, `8094`, `8095`, `8096`, `8099`). `models.local.swap` requires
+       `confirm: true`, verifies offline weights on disk (never downloads),
+       drains the target and peer Mac workers via `POST /_fluxibri/unload`
+       (aborting on `409 busy`), backs up the plist under
+       `~/.fluxibri/backups/`, re-renders from tracked templates with
+       `HF_HUB_OFFLINE=1`, reloads via `launchctl`, verifies `/healthz`, and
+       auto-rolls back on failure.
+  2. **Wave 1 KISS/DRY/SoC cleanups:** Consolidates duplicated local gate HTTP
+     openers, URL normalizers, `/channels` fetchers, thinking suppression
+     (`reasoning_budget_tokens=0` + `chat_template_kwargs.enable_thinking=false`),
+     and `<think>` stripping into stdlib-only `fluxibri/gate_http.py`; extracts
+     shared host manifest helpers in `scripts/_hosts.py` and AppKit secondary-window
+     helpers in `app/src/views.rs`; deletes orphaned `fluxibri/model3d_runtime.py`
+     and legacy Bonsai plist template; finishes domain-agnostic cleanup in
+     `fluxibri/task_profile.py` and `harness/burst_swarm.py`.
+  3. **Powergate Python↔Rust parity:** Brings `powergate/server.py` into exact
+     parity with `rust-gate/src/main.rs` on `io_host_group` in `/channels` and
+     `/v1/models` augmentation (`fluxibri-pool` / `fluxibri-channel`), and
+     forwards `reasoning_budget_tokens` in both `powergate/context_budget.py`
+     and `rust-gate/src/context_budget.rs`.
+- **Why.** Operators need one fast, model-agnostic workflow to compare
+  candidates, update Powergate tier/pool routing, and swap local Mac packs
+  without hand-editing plists/env files or introducing a web UI or second
+  routing authority. Unifying gate HTTP, thinking suppression, and benchmark
+  telemetry eliminates duplicated code and schema drift across clients.
+- **Boundary.** Powergate remains the sole admission and routing authority.
+  No web UI, no control plane, and no automatic model downloads are added.
+  Remote Linux workers (`fluxibri-server`, `jetson`, `t14s`, `pi`, `pi-worker`)
+  remain strictly behind SSH host deployment scripts
+  (`scripts/install_remote.sh`, `scripts/promote_unsloth_artifact.py`,
+  `fluxibri nodes`); the desktop app and sessiond never run SSH or modify
+  remote systemd units.
+- **Tests.** `tests/session/test_models_ctl.py`, `tests/session/test_api.py`,
+  `tests/session/test_gate_http.py`, `scripts/test_benchmark_placement.py`,
+  `scripts/test_model_selector.py`, `powergate/` and `rust-gate/` parity
+  suites, `clients/control/` streaming tests, and AppKit `check_layout`
+  snapshots.
+
 ## 2026-12-27 — Keep Fluxibri Core domain-agnostic (no weather feature); generic search/extraction & optional installation location
 
 - **Shape.** Fluxibri Core removes all hardcoded weather-specific logic

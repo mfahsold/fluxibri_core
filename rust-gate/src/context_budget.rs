@@ -66,7 +66,12 @@ pub fn count_request(mode: &str, payload: &Value) -> Option<(String, Value)> {
     let mut body = Map::new();
     body.insert("model".into(), object.get("model")?.clone());
     body.insert("input".into(), Value::Array(inputs));
-    for field in ["chat_template_kwargs", "enable_thinking", "reasoning"] {
+    for field in [
+        "chat_template_kwargs",
+        "enable_thinking",
+        "reasoning",
+        "reasoning_budget_tokens",
+    ] {
         if let Some(value) = object.get(field) {
             body.insert(field.into(), value.clone());
         }
@@ -142,6 +147,43 @@ mod tests {
                 "chat_template_kwargs": {"enable_thinking": false},
             })
         );
+    }
+
+    #[test]
+    fn forwards_reasoning_budget_tokens_and_thinking_controls() {
+        for budget in [json!(0), json!(256), Value::Null] {
+            let payload = json!({
+                "model": "ling-3.0-tiny",
+                "messages": [{"role": "user", "content": "Hi"}],
+                "chat_template_kwargs": {"enable_thinking": false},
+                "enable_thinking": false,
+                "reasoning": "low",
+                "reasoning_budget_tokens": budget,
+            });
+            let (chat_path, chat_body) = count_request("chat", &payload).unwrap();
+            assert_eq!(chat_path, CHAT_COUNT_PATH);
+            assert_eq!(chat_body["reasoning_budget_tokens"], budget);
+
+            let (resp_path, resp_body) = count_request("responses", &payload).unwrap();
+            assert_eq!(resp_path, RESPONSES_COUNT_PATH);
+            assert_eq!(
+                resp_body,
+                json!({
+                    "model": "ling-3.0-tiny",
+                    "input": [{"role": "user", "content": "Hi"}],
+                    "chat_template_kwargs": {"enable_thinking": false},
+                    "enable_thinking": false,
+                    "reasoning": "low",
+                    "reasoning_budget_tokens": budget,
+                })
+            );
+        }
+        let plain = json!({
+            "model": "ling-3.0-tiny",
+            "messages": [{"role": "user", "content": "Hi"}],
+        });
+        let (_, resp_body) = count_request("responses", &plain).unwrap();
+        assert!(resp_body.get("reasoning_budget_tokens").is_none());
     }
 
     #[test]

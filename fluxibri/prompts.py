@@ -74,12 +74,6 @@ def resolve_prompt_path(name: str) -> Optional[Path]:
     return None
 
 
-_WEEKDAYS_DE = (
-    "Montag", "Dienstag", "Mittwoch", "Donnerstag",
-    "Freitag", "Samstag", "Sonntag",
-)
-
-
 _UNSET: Any = object()
 
 

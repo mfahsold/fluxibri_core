@@ -1223,6 +1223,53 @@ host/runtime, memory/draw/energy evidence before an explicit operator
 promotion. Gate logs plus `scripts/stats.py` remain the continuous production
 telemetry layer.
 
+#### Live benchmark, routing, and safe local Mac swap (`fluxibri models`)
+
+For routine side-by-side benchmarking, Powergate routing updates, and local
+Mac worker swaps (also available in `Fluxibri.app` under **More ▾ → Settings →
+Models & Benchmarks…**), use the unified `fluxibri models` workflow:
+
+```bash
+# Passive inventory (reads /channels and local verified packs; never wakes workers)
+fluxibri models list
+
+# Standardized benchmark routed through Powergate (separates cold-start vs warm)
+fluxibri models bench --route text:model-a --route edge:model-b --profile quick --compare-thinking
+
+# Rank recorded candidates (~/.fluxibri/telemetry/benchmarks.jsonl) and preview pool aliases
+fluxibri models rank --profile swarm
+fluxibri models rank --emit-pools
+
+# Validate, back up (~/.fluxibri/powergate.env.bak), and apply tier routing when gate is idle
+fluxibri models route --small edge:model-b --large text:model-a --apply
+
+# Unload an idle local Mac worker or swap an already-downloaded local pack (offline only)
+fluxibri models unload vision
+fluxibri models swap vision org/cached-mlx-pack --max-kv-size 8192 --update-gate --confirm
+
+# Roll back the last powergate.env or local Mac worker LaunchAgent backup
+fluxibri models rollback vision --confirm
+fluxibri models rollback gate --confirm
+```
+
+Operational boundaries:
+
+- **Powergate stays the single authority:** `fluxibri models bench` routes
+  every trial through `POST /v1/chat/completions` on Powergate and stops with
+  an explicit refusal on `503`/`429` verdicts.
+- **16 GB Mac ceiling:** benchmarking multiple local Mac workers or swapping a
+  local pack unloads heavy local peers (`:8090`, `:8094`, `:8095`, `:8096`,
+  `:8099`) via loopback `POST /_fluxibri/unload` first and aborts on `409 busy`.
+- **Offline packs only:** `swap` verifies real weight files (`.gguf` magic or
+  `.safetensors`) and rejects metadata-only Hugging Face cache stubs without
+  downloading anything.
+- **Remote Linux nodes stay behind SSH deployment scripts:** weight updates
+  and systemd changes on remote nodes remain explicit operations via
+  `fluxibri nodes deploy --device <name> --restart` (`scripts/install_remote.sh`)
+  or `scripts/promote_unsloth_artifact.py`.
+- **Ledger reset note:** applying `powergate.env` changes restarts Powergate,
+  which resets its in-memory daily background Wh ledger.
+
 Each pair uses the same case and trial, and model order alternates. The
 summary shows paired regressions and improvements by case, matched latency
 for pairs that both passed, and elapsed seconds per successful task including

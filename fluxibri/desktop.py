@@ -18,6 +18,7 @@ import sys
 from typing import Any, Dict, List, Optional
 
 from .config import default_gate_url
+from .gate_http import normalize_gate_url
 from .power import PowerClient, workspace_power
 
 
@@ -59,12 +60,10 @@ def find_binary() -> Optional[str]:
 
 
 def _gate_base(gate_url: Optional[str]) -> str:
-    base = (gate_url or default_gate_url()).strip().rstrip("/")
-    if base.endswith("/v1"):
-        base = base[:-3].rstrip("/")
-    if not base.startswith(("http://", "https://")):
-        raise ValueError("the Fluxibri gate URL must use http or https")
-    return base
+    try:
+        return normalize_gate_url(gate_url)
+    except ValueError as error:
+        raise ValueError("the Fluxibri gate URL must use http or https") from error
 
 
 def _toml_string(value: str) -> str:

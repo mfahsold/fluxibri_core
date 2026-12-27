@@ -45,8 +45,12 @@ if str(REPO) not in sys.path:
 
 from fluxibri.edgeever_bridge import EdgeEverError, save_edgeever_login
 
+if __package__:
+    from ._hosts import load_hosts, validate_ssh_target
+else:
+    from _hosts import load_hosts, validate_ssh_target
+
 COMPOSE_SOURCE = REPO / "deploy" / "optional" / "edgeever" / "compose.yaml"
-DEFAULT_HOSTS_FILE = Path.home() / ".fluxibri" / "hosts.json"
 DEFAULT_CONFIG_PATH = Path.home() / ".fluxibri" / "edgeever.json"
 DEFAULT_IMAGE = "ghcr.io/tianma-if/edgeever"
 DEFAULT_VERSION = "v2.43.0"
@@ -60,7 +64,6 @@ PREFERRED_DEVICES = ("fluxibri-server", "pi", "pi-worker", "t14s", "jetson")
 MEM_LIMIT_RE = re.compile(r"^[1-9]\d{0,5}[mMgG]$")
 VERSION_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 KERNEL_RE = re.compile(r"(\d+)\.(\d+)")
-HOST_RE = re.compile(r"^[A-Za-z0-9._-]+(?:@[A-Za-z0-9._:-]+)?$")
 
 
 @dataclass(frozen=True)
@@ -110,32 +113,6 @@ def validate_version(value: str) -> str:
     if not cleaned or not VERSION_RE.fullmatch(cleaned):
         raise ValueError(f"invalid EdgeEver image tag {value!r}")
     return cleaned
-
-
-def validate_ssh_target(target: str) -> str:
-    cleaned = str(target or "").strip()
-    if not cleaned or not HOST_RE.fullmatch(cleaned):
-        raise ValueError(
-            f"invalid SSH target {target!r}: expected user@host or SSH alias"
-        )
-    return cleaned
-
-
-def load_hosts(hosts_file: Optional[Path] = None) -> Dict[str, str]:
-    path = hosts_file or Path(os.environ.get("FLUXIBRI_HOSTS_FILE") or DEFAULT_HOSTS_FILE)
-    if not path.is_file():
-        return {}
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    return {
-        str(k): str(v).strip()
-        for k, v in raw.items()
-        if isinstance(k, str) and isinstance(v, str) and v.strip()
-    }
 
 
 def recommend_device(hosts: Dict[str, str]) -> Optional[str]:

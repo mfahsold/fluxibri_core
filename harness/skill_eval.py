@@ -16,7 +16,6 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -26,6 +25,7 @@ if str(ROOT) not in sys.path:
 
 from fluxibri.answer_sources import find_unbacked_work_claims, find_unverified_urls
 from fluxibri.config import default_gate_url
+from fluxibri.gate_http import fetch_channels
 from fluxibri.power import PowerClient, power_source
 from fluxibri.skills import parse
 from fluxibri.tools import FluxibriToolbox, safe_note_name
@@ -147,11 +147,7 @@ def valid_contract(case):
 def _fetch_channel_draws(gate_url, timeout=2.0):
     """Best-effort channel/model draw_w map from local Powergate /channels."""
     try:
-        base = gate_url.rstrip("/")
-        if base.endswith("/v1"):
-            base = base[:-3]
-        with urllib.request.urlopen(base + "/channels", timeout=timeout) as resp:
-            payload = json.loads(resp.read(65536).decode("utf-8"))
+        payload = fetch_channels(gate_url, timeout=timeout)
     except (OSError, ValueError):
         return {}, {}
     by_channel, by_model = {}, {}
@@ -162,11 +158,18 @@ def _fetch_channel_draws(gate_url, timeout=2.0):
         if isinstance(draw_w, bool) or not isinstance(draw_w, (int, float)) or draw_w <= 0:
             continue
         name = str(row.get("name") or "")
-        model = str(row.get("model") or "")
         if name:
             by_channel[name] = float(draw_w)
-        if model:
-            by_model[model] = float(draw_w)
+        models = row.get("models")
+        if isinstance(models, list):
+            for item in models:
+                model_name = str(item or "").strip()
+                if model_name:
+                    by_model[model_name] = float(draw_w)
+        else:
+            model = str(row.get("model") or "").strip()
+            if model:
+                by_model[model] = float(draw_w)
     return by_channel, by_model
 
 

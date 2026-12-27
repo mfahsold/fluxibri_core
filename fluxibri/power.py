@@ -9,6 +9,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, Tuple
 
+from .gate_http import fetch_channels, fetch_gate_json, local_opener, normalize_gate_url
+
 
 _STATUS_FIELDS = {
     "signals": ("pv_w", "load_w", "battery_charge_w", "battery_soc"),
@@ -71,10 +73,8 @@ class PowerAdmission:
 class PowerClient:
     def __init__(self, base_url: str, model: str = "voice:chain", timeout: float = 5.0,
                  *, adaptive_tts: bool = False):
-        base = base_url.rstrip("/")
-        if base.endswith("/v1"):
-            base = base[:-3].rstrip("/")
-        self.base_url = base
+        raw = str(base_url or "").strip()
+        self.base_url = normalize_gate_url(raw) if raw else ""
         self.model = model
         self.timeout = timeout
         self.adaptive_tts = adaptive_tts
@@ -93,7 +93,7 @@ class PowerClient:
             headers={"Content-Type": "application/json"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            with local_opener().open(request, timeout=self.timeout) as response:
                 return response.status, json.loads(response.read() or b"{}")
         except urllib.error.HTTPError as error:
             try:
@@ -141,10 +141,7 @@ class PowerClient:
         if not self.base_url:
             return {"reachable": False, "error": "no gate configured"}
         try:
-            with urllib.request.urlopen(self.base_url + "/power", timeout=self.timeout) as response:
-                body = json.loads(response.read() or b"{}")
-            if not isinstance(body, dict):
-                raise ValueError("invalid power response")
+            body = fetch_gate_json(self.base_url, "/power", timeout=self.timeout)
             body["reachable"] = True
             return body
         except (urllib.error.URLError, OSError, ValueError) as error:
@@ -168,17 +165,11 @@ def live_swarm_status(gate_url: str, timeout: float = 1.0) -> Dict[str, Any]:
         "auto_workers": 3,
         "members": [],
     }
-    base = (gate_url or "").strip().rstrip("/")
-    if base.endswith("/v1"):
-        base = base[:-3].rstrip("/")
-    if not base:
+    if not (gate_url or "").strip():
         return fallback
     try:
-        with urllib.request.urlopen(base + "/channels", timeout=timeout) as response:
-            body = json.loads(response.read() or b"{}")
+        body = fetch_channels(gate_url, timeout=timeout)
     except (urllib.error.URLError, OSError, ValueError):
-        return fallback
-    if not isinstance(body, dict):
         return fallback
     aliases = body.get("aliases")
     routes = [str(item) for item in aliases if isinstance(item, str) and item.strip()] if isinstance(aliases, list) else []

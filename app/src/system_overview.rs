@@ -1,16 +1,16 @@
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::*;
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_foundation::NSRect;
 use serde_json::{Value, json};
-use std::cell::Cell;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, TITLEBAR_INSET, button,
-    description, label, rect, show_window, string, style_neon_window, workspace_window,
+    CONTROL_HEIGHT, Canvas, ControlRow, GAP, NeonStyle, NeonSurface, SpectrumMeter,
+    TITLEBAR_INSET, button, description, label, rect, scroll_text_view, show_window, string,
+    style_neon_window, window_origin, workspace_window,
 };
 use crate::{Incoming, post, session};
 
@@ -84,50 +84,6 @@ define_class!(
 impl RainbowBar {
     pub(crate) fn new(frame: NSRect, mtm: MainThreadMarker) -> Retained<Self> {
         unsafe { msg_send![super(Self::alloc(mtm).set_ivars(())), initWithFrame: frame] }
-    }
-}
-
-define_class!(
-    #[unsafe(super(NSView, NSResponder, objc2_foundation::NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[ivars = Cell<f64>]
-    struct SpectrumMeter;
-
-    impl SpectrumMeter {
-        #[unsafe(method(isFlipped))]
-        fn flipped(&self) -> bool { true }
-
-        #[unsafe(method(viewDidChangeEffectiveAppearance))]
-        fn appearance_changed(&self) {
-            self.setNeedsDisplay(true);
-        }
-
-        #[unsafe(method(viewDidChangeBackingProperties))]
-        fn backing_changed(&self) {
-            self.setNeedsDisplay(true);
-        }
-
-        #[unsafe(method(drawRect:))]
-        fn draw_meter(&self, _: NSRect) {
-            crate::views::draw_3d_spectrum_bar(
-                self.bounds(),
-                self.ivars().get(),
-                crate::views::is_dark(self),
-            );
-        }
-    }
-);
-
-impl SpectrumMeter {
-    fn new(frame: NSRect, mtm: MainThreadMarker) -> Retained<Self> {
-        unsafe {
-            msg_send![super(Self::alloc(mtm).set_ivars(Cell::new(0.0))), initWithFrame: frame]
-        }
-    }
-
-    fn set_fraction(&self, fraction: f64) {
-        self.ivars().set(fraction.clamp(0.0, 1.0));
-        self.setNeedsDisplay(true);
     }
 }
 
@@ -269,8 +225,12 @@ impl Window {
         devices_card.enable_hover();
         root.addSubview(&devices_card);
 
-        let (scroll, devices_body) =
-            read_only_box(rect(MARGIN + 8.0, devices_y + 6.0, width - 16.0, 162.0), mtm);
+        let (scroll, devices_body) = scroll_text_view(
+            rect(MARGIN + 8.0, devices_y + 6.0, width - 16.0, 162.0),
+            false,
+            false,
+            mtm,
+        );
         devices_body.setString(&string("No device snapshot loaded yet."));
         description(&devices_body, "Household Devices");
         root.addSubview(&scroll);
@@ -443,7 +403,7 @@ impl Window {
         crate::layout_check::fit_button(&self.copy)?;
         let left = self.refresh.frame();
         let right = self.copy.frame();
-        if left.max().x + GAP > right.origin.x || right.max().x > WIDTH - INSET {
+        if left.max().x + GAP > right.origin.x || right.max().x > WIDTH - crate::views::INSET {
             return Err("System overview buttons must fit cleanly on one row.".into());
         }
         Ok(())
@@ -677,58 +637,6 @@ fn format_activity(activity: &Value, notes: &Value) -> String {
     } else {
         parts.join(" · ")
     }
-}
-
-fn window_origin(workspace: NSRect, size: NSSize, screen: NSRect) -> NSPoint {
-    let right = workspace.max().x + GAP;
-    let left = workspace.origin.x - size.width - GAP;
-    let x = if right + size.width <= screen.max().x {
-        right
-    } else if left >= screen.origin.x {
-        left
-    } else {
-        workspace.origin.x + INSET * 2.0
-    };
-    let y = workspace.max().y - size.height;
-    NSPoint::new(
-        x.clamp(
-            screen.origin.x,
-            (screen.max().x - size.width).max(screen.origin.x),
-        ),
-        y.clamp(
-            screen.origin.y,
-            (screen.max().y - size.height).max(screen.origin.y),
-        ),
-    )
-}
-
-fn read_only_box(
-    frame: NSRect,
-    mtm: MainThreadMarker,
-) -> (Retained<NSScrollView>, Retained<NSTextView>) {
-    let scroll = NSScrollView::new(mtm);
-    scroll.setFrame(frame);
-    scroll.setHasVerticalScroller(true);
-    scroll.setAutohidesScrollers(true);
-    scroll.setBorderType(NSBorderType::NoBorder);
-    let view = NSTextView::new(mtm);
-    let size = scroll.contentSize();
-    view.setFrame(rect(0.0, 0.0, size.width, size.height));
-    view.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
-    if let Some(container) = unsafe { view.textContainer() } {
-        container.setWidthTracksTextView(true);
-    }
-    let font = NSFont::systemFontOfSize(12.0);
-    view.setFont(Some(&font));
-    view.setTextContainerInset(NSSize::new(6.0, 4.0));
-    view.setRichText(false);
-    view.setEditable(false);
-    view.setSelectable(true);
-    view.setVerticallyResizable(true);
-    view.setDrawsBackground(false);
-    scroll.setDrawsBackground(false);
-    scroll.setDocumentView(Some(&view));
-    (scroll, view)
 }
 
 #[cfg(test)]

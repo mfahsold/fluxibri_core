@@ -24,13 +24,14 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from typing import Any, Dict, List, Mapping
-import urllib.request
+from typing import Any, Dict, List, Mapping, Set, Tuple
 
 REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from fluxibri.config import AUTO_TEXT_MODEL  # noqa: E402
+from fluxibri.gate_http import fetch_channels  # noqa: E402
 from fluxibri.model_selector import (  # noqa: E402
     DEFAULT_PROFILES,
     ModelEvidence,
@@ -39,16 +40,28 @@ from fluxibri.model_selector import (  # noqa: E402
     rank_models,
     summarize_profile,
 )
+from fluxibri.task_profile import SMALL_ROUTE  # noqa: E402
+
+_BASE_POOL_ROUTES = frozenset({
+    AUTO_TEXT_MODEL, SMALL_ROUTE, "swarm", "fleet", "auto", "small", "large",
+})
 
 
-def _fetch_channels(url: str) -> Dict[str, Mapping[str, Any]]:
-    with urllib.request.urlopen(url, timeout=5) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+def _fetch_channels(url: str) -> Tuple[Dict[str, Mapping[str, Any]], Set[str]]:
+    base = str(url or "").strip().rstrip("/")
+    if base.endswith("/channels"):
+        base = base[:-len("/channels")]
+    data = fetch_channels(base, timeout=5.0)
     out: Dict[str, Mapping[str, Any]] = {}
     for ch in data.get("channels") or []:
         if isinstance(ch, Mapping) and ch.get("name"):
             out[str(ch["name"])] = ch
-    return out
+    aliases = {
+        str(name).strip()
+        for name in (data.get("aliases") or ())
+        if isinstance(name, str) and name.strip()
+    }
+    return out, aliases
 
 
 def _channel_meta(route: str, channels: Mapping[str, Mapping[str, Any]]) -> Dict[str, Any]:
@@ -64,12 +77,14 @@ def _channel_meta(route: str, channels: Mapping[str, Mapping[str, Any]]) -> Dict
 
 
 def _load_candidates(paths: List[Path], channels: Mapping[str, Mapping[str, Any]],
-                     include_pools: bool) -> List[ModelEvidence]:
+                     include_pools: bool, *,
+                     pool_routes: Set[str] | None = None) -> List[ModelEvidence]:
+    excluded_pools = _BASE_POOL_ROUTES | (pool_routes or set())
     candidates: List[ModelEvidence] = []
     for path in paths:
         report = json.loads(path.read_text(encoding="utf-8"))
         route = str(report.get("model") or "").strip()
-        if not include_pools and route in {"swarm", "fleet", "quiet", "auto", "small", "large"}:
+        if not include_pools and route in excluded_pools:
             continue
         meta = _channel_meta(route, channels)
         candidates.append(evidence_from_eval_report(report, route=route, **meta))
@@ -81,7 +96,7 @@ def _render_text(summaries: List[Dict[str, Any]]) -> str:
     for summary in summaries:
         w = summary["weights"]
         n_est = summary.get("est_n_per_model_for_power_80")
-        n_text = f" · n≈{n_est}/Modell für 80% Power" if n_est else ""
+        n_text = f" · n≈{n_est}/model for 80% power" if n_est else ""
         lines.append(
             f"\n### {summary['profile']} — {summary['description']} "
             f"(wQ={w['quality']:.2f}, wL={w['latency']:.2f}, wE={w['energy']:.2f} "
@@ -102,7 +117,7 @@ def _render_text(summaries: List[Dict[str, Any]]) -> str:
                 f"{row['utility']:+6.3f} {row['win_prob']*100:6.1f}% {pareto:>3} {safe:>5}"
             )
         for row in summary["excluded"]:
-            lines.append(f"  --  {row['route']:<34} ausgeschlossen: {row['excluded_reason']}")
+            lines.append(f"  --  {row['route']:<34} excluded: {row['excluded_reason']}")
     return "\n".join(lines).lstrip("\n")
 
 
@@ -119,8 +134,10 @@ def main(argv: List[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="Print full JSON report")
     args = parser.parse_args(argv)
 
-    channels = _fetch_channels(args.channels) if args.channels else {}
-    candidates = _load_candidates(args.reports, channels, include_pools=args.include_pools)
+    channels, aliases = _fetch_channels(args.channels) if args.channels else ({}, set())
+    candidates = _load_candidates(
+        args.reports, channels, include_pools=args.include_pools, pool_routes=aliases,
+    )
     if not candidates:
         print("No eligible evaluation reports found.", file=sys.stderr)
         return 1

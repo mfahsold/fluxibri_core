@@ -239,6 +239,60 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(member.floor, "large")
         self.assertEqual(member.role, "text")
 
+    def test_pool_member_rejects_explicit_empty_or_null_optional_fields(self):
+        primary = {"base": "http://primary/v1", "capability": "text",
+                   "draw_w": 20, "max_inflight": 2, "models": ["tiny"]}
+        peer = {"base": "http://peer/v1", "capability": "text",
+                "draw_w": 15, "max_inflight": 1, "models": ["peer"]}
+        base_env = dict(
+            BASE,
+            MODEL_SMALL="text:tiny",
+            MODEL_LARGE="edge:peer",
+            CHANNELS_JSON=json.dumps({"text": primary, "edge": peer}),
+        )
+
+        # Omitted optional fields remain valid in both pools and aliases.
+        ok = config.load(dict(
+            base_env,
+            MODEL_POOLS_JSON=json.dumps({"aliases": {"fleet": [{"model": "edge:peer"}]}}),
+        ))
+        member = ok.model_aliases["fleet"].members[0]
+        self.assertIsNone(member.quality_rank)
+        self.assertEqual(member.floor, "")
+        self.assertEqual(member.role, "text")
+
+        bad_cases = [
+            ({"floor": ""}, "floor"),
+            ({"floor": None}, "floor"),
+            ({"floor": False}, "floor"),
+            ({"floor": "medium"}, "floor"),
+            ({"role": ""}, "role"),
+            ({"role": "   "}, "role"),
+            ({"role": " text "}, "role"),
+            ({"role": None}, "role"),
+            ({"quality_rank": None}, "quality_rank"),
+            ({"quality_rank": -1}, "quality_rank"),
+            ({"quality_rank": True}, "quality_rank"),
+            ({"quality_rank": 1.5}, "quality_rank"),
+        ]
+        for extra, expected in bad_cases:
+            with self.subTest(extra=extra), self.assertRaisesRegex(config.ConfigError, expected):
+                config.load(dict(
+                    base_env,
+                    MODEL_POOLS_JSON=json.dumps(
+                        {"aliases": {"fleet": [{"model": "edge:peer", **extra}]}}
+                    ),
+                ))
+
+        for bad_aliases in (None, []):
+            with self.subTest(aliases=bad_aliases), self.assertRaisesRegex(
+                config.ConfigError, "aliases must be an object"
+            ):
+                config.load(dict(
+                    base_env,
+                    MODEL_POOLS_JSON=json.dumps({"aliases": bad_aliases}),
+                ))
+
     def test_an_alias_names_workers_of_different_strength(self):
         """An alias is an ordered list; its members need no shared budget."""
         strong = {"base": "http://strong/v1", "capability": "text",

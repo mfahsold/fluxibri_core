@@ -2,7 +2,7 @@
 
 use crate::session::{self, Result};
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, GAP, INSET, NeonStyle, NeonSurface, Notice, TITLEBAR_INSET, button,
+    CONTROL_HEIGHT, Canvas, GAP, NeonStyle, NeonSurface, Notice, TITLEBAR_INSET, button,
     description, label, rect, string, style_neon_window, symbol, trailing_button, workspace_window,
 };
 use objc2::rc::Retained;
@@ -414,6 +414,7 @@ impl Card {
         }
     }
 
+    #[cfg(any(test, debug_assertions))]
     pub fn place(
         &mut self,
         job: Option<&Job>,
@@ -423,7 +424,7 @@ impl Card {
         detail_room: f64,
         stale: bool,
     ) -> f64 {
-        self.place_at(job, INSET, y, enabled, width, detail_room, stale)
+        self.place_at(job, crate::views::INSET, y, enabled, width, detail_room, stale)
     }
 
     pub fn place_at(

@@ -227,6 +227,71 @@ pub fn show_window(window: &NSWindow, mtm: MainThreadMarker) {
     }
 }
 
+/// Place a secondary settings/status window beside the main workspace window,
+/// clamping cleanly inside the visible screen bounds.
+pub(crate) fn window_origin(workspace: NSRect, size: NSSize, screen: NSRect) -> NSPoint {
+    let right = workspace.max().x + GAP;
+    let left = workspace.origin.x - size.width - GAP;
+    let x = if right + size.width <= screen.max().x {
+        right
+    } else if left >= screen.origin.x {
+        left
+    } else {
+        workspace.origin.x + INSET * 2.0
+    };
+    let y = workspace.max().y - size.height;
+    NSPoint::new(
+        x.clamp(
+            screen.origin.x,
+            (screen.max().x - size.width).max(screen.origin.x),
+        ),
+        y.clamp(
+            screen.origin.y,
+            (screen.max().y - size.height).max(screen.origin.y),
+        ),
+    )
+}
+
+/// Transparent bordered-free scrollable `NSTextView` shared across secondary settings/status windows.
+pub(crate) fn scroll_text_view(
+    frame: NSRect,
+    editable: bool,
+    monospaced: bool,
+    mtm: MainThreadMarker,
+) -> (Retained<NSScrollView>, Retained<NSTextView>) {
+    let scroll = NSScrollView::new(mtm);
+    scroll.setFrame(frame);
+    scroll.setHasVerticalScroller(true);
+    scroll.setAutohidesScrollers(true);
+    scroll.setBorderType(NSBorderType::NoBorder);
+    scroll.setDrawsBackground(false);
+    scroll.contentView().setDrawsBackground(false);
+    let view = NSTextView::new(mtm);
+    let size = scroll.contentSize();
+    view.setFrame(rect(0.0, 0.0, size.width, size.height));
+    view.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
+    // The text view owns its text container and both stay on the main thread.
+    if let Some(container) = unsafe { view.textContainer() } {
+        container.setWidthTracksTextView(true);
+    }
+    let font = if monospaced {
+        NSFont::monospacedSystemFontOfSize_weight(12.0, unsafe { NSFontWeightRegular })
+    } else {
+        NSFont::systemFontOfSize(12.0)
+    };
+    view.setFont(Some(&font));
+    view.setTextColor(Some(&NSColor::labelColor()));
+    view.setInsertionPointColor(Some(&link_color()));
+    view.setTextContainerInset(NSSize::new(6.0, 4.0));
+    view.setRichText(false);
+    view.setEditable(editable);
+    view.setSelectable(true);
+    view.setVerticallyResizable(true);
+    view.setDrawsBackground(false);
+    scroll.setDocumentView(Some(&view));
+    (scroll, view)
+}
+
 #[derive(Default)]
 pub struct CanvasState {
     backdrop: bool,
@@ -805,6 +870,46 @@ pub(crate) fn draw_3d_spectrum_bar(bounds: NSRect, fraction: f64, dark: bool) {
         }
     }
     NSGraphicsContext::restoreGraphicsState_class();
+}
+
+define_class!(
+    #[unsafe(super(NSView, NSResponder, objc2_foundation::NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = Cell<f64>]
+    pub(crate) struct SpectrumMeter;
+
+    impl SpectrumMeter {
+        #[unsafe(method(isFlipped))]
+        fn flipped(&self) -> bool { true }
+
+        #[unsafe(method(viewDidChangeEffectiveAppearance))]
+        fn appearance_changed(&self) {
+            self.setNeedsDisplay(true);
+        }
+
+        #[unsafe(method(viewDidChangeBackingProperties))]
+        fn backing_changed(&self) {
+            self.setNeedsDisplay(true);
+        }
+
+        #[unsafe(method(drawRect:))]
+        fn draw_meter(&self, _: NSRect) {
+            draw_3d_spectrum_bar(self.bounds(), self.ivars().get(), is_dark(self));
+        }
+    }
+);
+
+impl SpectrumMeter {
+    pub(crate) fn new(frame: NSRect, mtm: MainThreadMarker) -> Retained<Self> {
+        unsafe {
+            msg_send![super(Self::alloc(mtm).set_ivars(Cell::new(0.0))), initWithFrame: frame]
+        }
+    }
+
+    pub(crate) fn set_fraction(&self, fraction: f64) {
+        self.ivars().set(fraction.clamp(0.0, 1.0));
+        self.setNeedsDisplay(true);
+    }
 }
 
 fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {

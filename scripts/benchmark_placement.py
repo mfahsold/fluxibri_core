@@ -6,6 +6,7 @@ import base64
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 from statistics import median
 import struct
@@ -19,6 +20,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from fluxibri.config import chat_url_for_gate, default_gate_url, qualify_model
+from fluxibri.gate_http import extract_choice_text, fetch_channels, suppress_thinking
 from fluxibri.tool_catalog import TOOL_SCHEMAS
 
 TOOLS = {tool["function"]["name"]: tool for tool in TOOL_SCHEMAS}
@@ -63,7 +65,7 @@ def correct(workload, expected, choice):
     message = choice["message"]
     calls = message.get("tool_calls") or []
     if workload in ("lookup", "vision-color"):
-        answer = (message.get("content") or "").strip()
+        answer = extract_choice_text({"choices": [choice]}, strip_think=True)
         if workload == "vision-color":
             answer = answer.casefold().rstrip(".!")
         return (choice.get("finish_reason") == "stop" and not calls and
@@ -103,9 +105,7 @@ def discover_candidates(payload, capability):
 
 
 def fetch_candidates(gate_url, capability):
-    url = gate_url.rstrip("/") + "/channels"
-    with request.urlopen(url, timeout=5) as response:
-        payload = json.load(response)
+    payload = fetch_channels(gate_url, timeout=5.0)
     return discover_candidates(payload, capability)
 
 
@@ -113,14 +113,22 @@ def record_row(path, row, *, role, candidate):
     """Append a content-free local benchmark observation outside Git."""
     path = Path(path).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    observation = dict(row)
+    observation = {k: v for k, v in row.items() if k != "answer"}
+    observation.setdefault("schema", 1)
+    observation.setdefault("kind", "benchmark_trial")
     observation.setdefault("role", role)
     observation.setdefault("candidate", candidate)
+    observation.setdefault("route", candidate)
+    observation.setdefault("channel", observation.get("channel") or candidate.partition(":")[0])
+    observation.setdefault("served_model", observation.get("served") or "")
+    mode = str(observation.get("mode") or "default")
+    observation.setdefault("thinking_mode", "thinking_off" if mode == "thinking-off" else mode)
     observation.setdefault("recorded_at", datetime.now(timezone.utc).isoformat())
-    with path.open("a", encoding="utf-8") as handle:
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(observation, ensure_ascii=False) + "\n")
     try:
-        path.chmod(0o600)
+        os.chmod(path, 0o600)
     except OSError:
         pass
 
@@ -130,7 +138,7 @@ def trial(url, model, workload, index, mode, timeout):
     body, expected = task(workload, index)
     body.update(model=model, temperature=0, max_tokens=64, stream=False)
     if mode == "thinking-off":
-        body["chat_template_kwargs"] = {"enable_thinking": False}
+        suppress_thinking(body, enabled=False)
     started = time.monotonic()
     row = dict(model=model, workload=workload, index=index, mode=mode, success=False)
     req = request.Request(url, data=json.dumps(body).encode(),

@@ -8,11 +8,8 @@
       "headers": { "X-Job-Class": "interactive" },
       "models": [
         { "id": "agent", "name": "Fluxibri automatic (interactive)" },
-        { "id": "mlx-community/gemma-4-12B-it-4bit", "name": "Gemma 4 12B Unified MLX (power-gated)" },
-        { "id": "t14s-cpu:qwen4-35b-a3b", "name": "Qwen 4 35B-A3B AD-IQ2-v3 Oryon CPU (power-gated)" },
-        { "id": "t14s-npu:qwen3.5-9b", "name": "Qwen 3.5 9B Hexagon NPU (power-gated)" },
-        { "id": "jetson:qwen3.5-4b", "name": "Qwen 3.5 4B CUDA (power-gated)" },
-        { "id": "t14s-lfm3:qwen3.5-4b", "name": "Qwen 3.5 4B Hexagon NPU (power-gated)" }
+        { "id": "fleet", "name": "Fluxibri fleet alias (interactive)" },
+        { "id": "swarm", "name": "Fluxibri dynamic swarm (interactive)" }
       ]
     },
     "fluxibri-background": {
@@ -22,11 +19,8 @@
       "headers": { "X-Job-Class": "background" },
       "models": [
         { "id": "agent", "name": "Fluxibri automatic (background)" },
-        { "id": "mlx-community/gemma-4-12B-it-4bit", "name": "Gemma 4 12B Unified MLX (background)" },
-        { "id": "t14s-cpu:qwen4-35b-a3b", "name": "Qwen 4 35B-A3B AD-IQ2-v3 Oryon CPU (background)" },
-        { "id": "t14s-npu:qwen3.5-9b", "name": "Qwen 3.5 9B Hexagon NPU (background)" },
-        { "id": "jetson:qwen3.5-4b", "name": "Qwen 3.5 4B CUDA (background)" },
-        { "id": "t14s-lfm3:qwen3.5-4b", "name": "Qwen 3.5 4B Hexagon NPU (background)" }
+        { "id": "fleet", "name": "Fluxibri fleet alias (background)" },
+        { "id": "swarm", "name": "Fluxibri dynamic swarm (background)" }
       ]
     }
   }

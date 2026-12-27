@@ -18,16 +18,16 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-import json
 import os
 import re
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import urllib.error
-import urllib.request
+from urllib.parse import urlsplit
 
 from fluxibri.answer_sources import SourceCollector, source_url
 from fluxibri.config import qualify_model
+from fluxibri.gate_http import extract_choice_text, fetch_gate_json, normalize_gate_url
 from fluxibri.search_core import calendar_mentions, canonical_url, read_source_blocks, select_passages
 from fluxibri.task_profile import fold_text
 
@@ -37,7 +37,7 @@ DEFAULT_STAGE_TIMEOUT_S = 120.0
 DEFAULT_VERIFIER_TIMEOUT_S = 90.0
 DEFAULT_VERIFIER_EVIDENCE_CHARS = 8000
 
-_BURST_FEATURES = frozenset(("travel_planning", "analysis", "long_prompt"))
+_BURST_FEATURES = frozenset(("analysis", "long_prompt"))
 _SMALL_MODEL_RE = re.compile(r"(?:^|[-_/:])(?:0\.5|1|1\.5|2|3|4)b(?:$|[-_/:])", re.IGNORECASE)
 _MOE_OR_LARGE_RE = re.compile(r"(?:35b|32b|30b|27b|24b|14b|12b)", re.IGNORECASE)
 _FAMILY_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
@@ -52,25 +52,17 @@ _FAMILY_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
 _NOISE_WORDS = frozenset(
     "wir ich du ihr sie es ein eine einer einem einen der die das den dem des "
     "und oder aber mit ohne fuer von vom aus bei nach zur zum ueber unter "
-    "gerne grerne bitte mal noch schon ganz nicht sehr viele viel wenig einige "
-    "ein paar gute guten guter gutes bitte erzeuge erzeug erstelle plane planen "
+    "gerne bitte mal noch schon ganz nicht sehr viele viel wenig einige "
+    "ein paar gute guten guter gutes erzeuge erzeug erstelle plane planen "
     "wollen moechten moechte haette haetten koenntest kannst suche such intensiver "
-    "aktuellen aktuelle aktuell geheimtipps bildern bildenr biler bilder foto fotos "
-    "webseite website webseitenbilder quellen quellne quelen karte karten "
-    "kartenausschnitten kartneausschnitten katenauschnitt recherche suche websuche "
-    "anreichern zusammenfassen zusammengefasst muesstest dafuer tools haben "
+    "aktuellen aktuelle aktuell bilder foto fotos webseite website webseitenbilder "
+    "quellen karte karten kartenausschnitten recherche websuche anreichern "
+    "zusammenfassen zusammengefasst muesstest dafuer tools haben "
     "unser unserem unserer unsere mein meinem meiner meine dein deinem deiner deine "
-    "tagen tage wochen woche monat jahr kilometer km dann dort hier "
-    "fahren reisen reise".split()
-)
-_MONTH_WORDS = frozenset(
-    "januar februar maerz april mai juni juli august september oktober november dezember".split()
+    "tagen tage wochen woche monat jahr kilometer km dann dort hier".split()
 )
 _PARTIAL_DATE_RE = re.compile(r"(?<!\d)\d{1,2}\.\d{1,2}\.(?!\d)")
 _YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
-_CAMPING_RE = re.compile(r"\b(?:c(?:am|ma)ping\w*|stellpl(?:ae|a)tz\w*|wohnmobile?|camper)\b")
-_CULTURE_NATURE_RE = re.compile(r"\b(?:kultur|natur|museum|museen|sehenswuerdigkeit\w*|wander\w*|nationalpark\w*|ausflug\w*)\b")
-_ROUTE_RE = re.compile(r"\b(?:route|rundroute|reiseroute|urlaubsroute|roadtrip|etappen?|tour)\b")
 _WORD_RE = re.compile(r"[A-Za-zÄÖÜäöüß0-9][A-Za-zÄÖÜäöüß0-9-]{1,}")
 _QUOTED_NAME_RE = re.compile(r'["„“«»]\s*[^"„“«»]{1,24}\s*["„“«»]')
 
@@ -327,10 +319,8 @@ def _extract_date_tokens(text: str) -> Tuple[str, List[str]]:
     return residual, dates
 
 
-def _core_keywords(text: str, *, limit: int = 8) -> List[str]:
+def _core_keywords(text: str, *, limit: int = 12) -> List[str]:
     cleaned = _QUOTED_NAME_RE.sub(" ", str(text or ""))
-    folded_all = fold_text(cleaned.lower())
-    travel_context = bool(_CAMPING_RE.search(folded_all) or _ROUTE_RE.search(folded_all))
     residual, date_tokens = _extract_date_tokens(cleaned)
     tokens: List[str] = []
     seen = {fold_text(item.lower()) for item in date_tokens}
@@ -338,8 +328,6 @@ def _core_keywords(text: str, *, limit: int = 8) -> List[str]:
     for match in _WORD_RE.findall(residual):
         folded = fold_text(match.lower())
         if len(folded) < 3 or folded in _NOISE_WORDS or folded in seen:
-            continue
-        if folded in _MONTH_WORDS and travel_context and not date_tokens:
             continue
         if folded.isdigit():
             continue
@@ -351,15 +339,14 @@ def _core_keywords(text: str, *, limit: int = 8) -> List[str]:
 
 
 def decompose_search_queries(question: str, *, max_queries: int = DEFAULT_MAX_QUERIES) -> List[str]:
-    """Deterministically split a complex prompt into focused web search queries."""
+    """Deterministically split a complex prompt into domain-agnostic search queries."""
     cleaned = _QUOTED_NAME_RE.sub(" ", str(question or ""))
     _, date_tokens = _extract_date_tokens(cleaned)
-    keywords = _core_keywords(question, limit=8)
+    keywords = _core_keywords(question, limit=12)
     if not keywords:
         return []
     date_keys = {fold_text(item.lower()) for item in date_tokens}
     topic_keywords = [kw for kw in keywords if fold_text(kw.lower()) not in date_keys]
-    folded = fold_text(str(question or "").lower())
     queries: List[str] = []
 
     def _add(parts: Sequence[str]) -> None:
@@ -368,34 +355,32 @@ def decompose_search_queries(question: str, *, max_queries: int = DEFAULT_MAX_QU
         if query and key not in {fold_text(q.lower()) for q in queries}:
             queries.append(query)
 
-    if date_tokens:
-        primary_topics = topic_keywords[:max(1, 6 - len(date_tokens))]
-        _add([*primary_topics, *date_tokens])
-    else:
-        _add(keywords[:6])
-    # Add targeted sub-queries for geographic/travel/research breadth.
-    anchors = (topic_keywords or keywords)[:3]
-    if _CAMPING_RE.search(folded) and len(queries) < max_queries:
-        _add([*anchors, "Campingplatz", "Region"])
-    if _CULTURE_NATURE_RE.search(folded) and len(queries) < max_queries:
-        _add([*anchors, "Sehenswürdigkeiten", "Natur", "Kultur"])
-    elif _ROUTE_RE.search(folded) and len(queries) < max_queries:
-        _add([*anchors, "Reiseroute", "Tipps"])
+    base_primary = 5 if len(topic_keywords) >= 6 else 6
+    primary_limit = max(1, base_primary - len(date_tokens)) if date_tokens else base_primary
+    primary_topics = topic_keywords[:primary_limit]
+    _add([*primary_topics, *date_tokens] if date_tokens else primary_topics)
+
+    # Pair leading anchor terms with remaining facets so multi-part requests
+    # fan out cleanly without embedding any single-domain keywords.
+    anchors = (primary_topics or keywords)[:2]
+    remainder = topic_keywords[primary_limit:]
+    offset = 0
+    while remainder[offset:] and len(queries) < max_queries:
+        chunk = remainder[offset : offset + 3]
+        _add([*anchors, *chunk, *date_tokens[:1]])
+        offset += 3
     return queries[:max_queries]
 
 
-def _extract_choice_text(payload: Dict[str, Any]) -> str:
-    choices = payload.get("choices") or []
-    if not choices or not isinstance(choices[0], dict):
-        return ""
-    message = choices[0].get("message") or {}
-    return str(message.get("content") or "").strip()
+_extract_choice_text = extract_choice_text
 
 
 def _fetch_json(url: str, *, timeout: float = 2.5) -> Dict[str, Any]:
-    with urllib.request.urlopen(url, timeout=timeout) as response:
-        data = json.loads(response.read().decode("utf-8"))
-    return data if isinstance(data, dict) else {}
+    parsed = urlsplit(str(url or "").strip())
+    if not parsed.scheme or not parsed.netloc:
+        raise ValueError("invalid gate URL")
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    return fetch_gate_json(origin, parsed.path or "/", timeout=timeout)
 
 
 def _block_dedup_key(snippet: str) -> str:
@@ -445,12 +430,12 @@ def _draft_prompt(question: str) -> str:
 
 def _verifier_prompt(question: str, draft: str, evidence: str) -> str:
     return (
-        "Du bist ein knapper, strenger Fakten- und Geografie-Prüfer (Cross-Check). "
+        "Du bist ein knapper, strenger Fakten- und Konsistenz-Prüfer (Cross-Check). "
         "Prüfe den folgenden ENTWURF ausschließlich anhand der echten WEB-BELEGE. "
         "Liste kurz und präzise:\n"
-        "1. Geografie-, Regions-, Entfernungs- oder Faktfehler im Entwurf\n"
-        "2. Behauptungen, Namen, Preise oder Orte, die in den Web-Belegen NICHT bestätigt werden\n"
-        "3. Konkrete bestätigte Fakten/Orte aus den Web-Belegen mit ihrer [Nummer]\n\n"
+        "1. Sach-, Orts-, Zahlen- oder Logikfehler im Entwurf\n"
+        "2. Behauptungen, Namen, Zahlen oder Fakten, die in den Web-Belegen NICHT bestätigt werden\n"
+        "3. Konkrete bestätigte Fakten aus den Web-Belegen mit ihrer [Nummer]\n\n"
         f"ANFRAGE:\n{question}\n\n"
         f"ENTWURF:\n{draft[:4000]}\n\n"
         f"WEB-BELEGE:\n{evidence}"
@@ -475,7 +460,7 @@ def _synth_prompt(
         citation_rule = (
             f"STRIKTE QUELLENREGEL: Erlaubte Quellen-Nummern sind ausschließlich {allowed}. "
             f"Nutze NIEMALS höhere Nummern (z. B. [{upper + 1}]). "
-            "Nenne KEINE Stadtteile, Burgen, Klöster, Inseln, Campingplätze oder Fährpreise, "
+            "Nenne KEINE konkreten Namen, Orte, Zahlen, Termine oder Preise, "
             "die nicht durch die Web-Belege oder den Prüfer bestätigt wurden — lasse Unbelegtes weg "
             "oder kennzeichne es ausdrücklich als ungeprüft. "
             "Schreibe KEINE URLs (kein http:// oder https://) in den Antworttext — "
@@ -484,12 +469,12 @@ def _synth_prompt(
     else:
         citation_rule = (
             "Es liegen keine verifizierten Web-Seiten vor. Erfinde KEINE URLs, keine Nummern [1] "
-            "und kennzeichne unsichere Orts-/Preisangaben offen."
+            "und kennzeichne unsichere Detailangaben offen."
         )
     parts = [
         "Erstelle die finale, gut lesbare und faktentreue Antwort in derselben Sprache wie die Anfrage.",
         citation_rule,
-        "Korrigiere sämtliche vom Prüfer gefundenen Fehler (insbesondere Geografie, Regionen und unbelegte Tipps).",
+        "Korrigiere sämtliche vom Prüfer gefundenen Fehler (insbesondere Sach-, Orts- und Zahlenfehler sowie unbelegte Behauptungen).",
         f"ANFRAGE:\n{question}",
     ]
     if evidence:
@@ -524,7 +509,7 @@ def run_burst_swarm(
         if min_surplus_w is None
         else min_surplus_w
     )
-    base = base_url.rstrip("/")
+    base = normalize_gate_url(base_url)
     try:
         power_payload = fetch_json_fn(base + "/power")
         channels_payload = fetch_json_fn(base + "/channels")

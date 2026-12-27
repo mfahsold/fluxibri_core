@@ -1,6 +1,6 @@
 //! Native layout regression checks, run on the AppKit main thread.
 
-use crate::{App, Delegate, Incoming, Request, Tab, VoicePhase, json, rect, session, string};
+use crate::{App, Delegate, EnergyTone, Incoming, Request, Tab, VoicePhase, json, rect, session, string};
 use objc2::rc::Retained;
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, msg_send};
 use objc2_app_kit::*;
@@ -188,6 +188,301 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     let system_view = system.window.contentView().ok_or("System Overview has no content view.")?;
     snapshot(&system_view, output, "system-overview.png", false, mtm)?;
     snapshot(&system_view, output, "system-overview-dark.png", true, mtm)?;
+
+    let mut models = crate::models_settings::Window::new(&app.window, delegate.as_ref(), mtm);
+    models.finish_load(Ok(json!({
+        "inventory": {
+            "gate_reachable": true,
+            "gate_mode": "on",
+            "power_source": "solar",
+            "busy": false,
+            "busy_reason": "",
+            "tiers": {
+                "small": "edge-a:small-4b",
+                "large": "gpu-box:large-12b",
+                "vision": "local-mlx:vision-12b",
+                "voice": "voice:chain"
+            },
+            "client_prefs": {
+                "runtime_model": "agent",
+                "dossier_swarm_model": "swarm"
+            },
+            "channels": [
+                {
+                    "name": "edge-a",
+                    "capability": "text",
+                    "energy_class": "low",
+                    "host_group": "edge",
+                    "base": "http://127.0.0.1:8080",
+                    "models": ["small-4b"],
+                    "routes": ["edge-a:small-4b"],
+                    "draw_w": 11.0,
+                    "context_window": 16384,
+                    "max_inflight": 2,
+                    "inflight": 0,
+                    "on_demand": false,
+                    "text_only": true,
+                    "backend_running": true,
+                    "energy": "solar",
+                    "circuit_open": false,
+                    "latency_ms": 210.0,
+                    "enable_thinking": false,
+                    "local_worker_service": null,
+                    "remote_deploy_hint": "scripts/deploy.py --host edge-a"
+                },
+                {
+                    "name": "gpu-box",
+                    "capability": "text",
+                    "energy_class": "high",
+                    "host_group": "gpu",
+                    "base": "http://127.0.0.1:8088",
+                    "models": ["large-12b"],
+                    "routes": ["gpu-box:large-12b"],
+                    "draw_w": 75.0,
+                    "context_window": 32768,
+                    "max_inflight": 2,
+                    "inflight": 1,
+                    "on_demand": true,
+                    "text_only": true,
+                    "backend_running": true,
+                    "energy": "solar",
+                    "circuit_open": false,
+                    "latency_ms": 340.0,
+                    "enable_thinking": true,
+                    "local_worker_service": null,
+                    "remote_deploy_hint": "scripts/deploy.py --host gpu-box"
+                },
+                {
+                    "name": "local-mlx",
+                    "capability": "vision",
+                    "energy_class": "medium",
+                    "host_group": "workstation",
+                    "base": "http://127.0.0.1:8090",
+                    "models": ["vision-12b"],
+                    "routes": ["local-mlx:vision-12b"],
+                    "draw_w": 18.0,
+                    "context_window": 32768,
+                    "max_inflight": 1,
+                    "inflight": 0,
+                    "on_demand": true,
+                    "text_only": false,
+                    "backend_running": false,
+                    "energy": "solar",
+                    "circuit_open": false,
+                    "latency_ms": 480.0,
+                    "enable_thinking": false,
+                    "local_worker_service": "vision",
+                    "remote_deploy_hint": null
+                },
+                {
+                    "name": "local-gguf",
+                    "capability": "text",
+                    "energy_class": "low",
+                    "host_group": "workstation",
+                    "base": "http://127.0.0.1:8095",
+                    "models": ["compact-9b"],
+                    "routes": ["local-gguf:compact-9b"],
+                    "draw_w": 14.0,
+                    "context_window": 16384,
+                    "max_inflight": 2,
+                    "inflight": 0,
+                    "on_demand": true,
+                    "text_only": true,
+                    "backend_running": false,
+                    "energy": "solar",
+                    "circuit_open": false,
+                    "latency_ms": 290.0,
+                    "enable_thinking": false,
+                    "local_worker_service": "smolswarm",
+                    "remote_deploy_hint": null
+                }
+            ],
+            "aliases": {
+                "agent": [{"model": "gpu-box:large-12b", "floor": "large", "quality_rank": 1, "role": "primary", "text_only": true}],
+                "fleet": [{"model": "edge-a:small-4b", "floor": "small", "quality_rank": 2, "role": "balanced", "text_only": true}],
+                "swarm": [{"model": "local-gguf:compact-9b", "floor": "small", "quality_rank": 3, "role": "parallel", "text_only": true}]
+            },
+            "local_workers": [
+                {
+                    "service": "vision",
+                    "label": "com.fluxibri.vision",
+                    "display_name": "Unified Vision & MLX",
+                    "port": 8090,
+                    "kind": "mlx",
+                    "active_pack": "vision-pack-12b-4bit",
+                    "active_alias": "vision-12b",
+                    "max_kv_size": 32768,
+                    "installed": true,
+                    "running": true,
+                    "rollback_available": true
+                },
+                {
+                    "service": "smolswarm",
+                    "label": "com.fluxibri.smolswarm",
+                    "display_name": "Local GGUF Worker",
+                    "port": 8095,
+                    "kind": "gguf",
+                    "active_pack": "compact-9b-q4.gguf",
+                    "active_alias": "compact-9b",
+                    "max_kv_size": 16384,
+                    "installed": true,
+                    "running": false,
+                    "rollback_available": true
+                },
+                {
+                    "service": "unsloth",
+                    "label": "com.fluxibri.unsloth",
+                    "display_name": "Local MLX Text Pilot",
+                    "port": 8099,
+                    "kind": "mlx",
+                    "active_pack": "text-pack-8b-4bit",
+                    "active_alias": "text-pilot-8b",
+                    "max_kv_size": 16384,
+                    "installed": true,
+                    "running": false,
+                    "rollback_available": false
+                }
+            ],
+            "local_packs": [
+                {"id": "vision-pack-12b-4bit", "kind": "mlx", "path": "/models/vision-12b", "size_gb": 7.4, "verified_weights": true},
+                {"id": "text-pack-8b-4bit", "kind": "mlx", "path": "/models/text-8b", "size_gb": 4.9, "verified_weights": true},
+                {"id": "compact-9b-q4.gguf", "kind": "gguf", "path": "/models/compact-9b.gguf", "size_gb": 5.6, "verified_weights": true},
+                {"id": "fast-4b-q4.gguf", "kind": "gguf", "path": "/models/fast-4b.gguf", "size_gb": 2.7, "verified_weights": true}
+            ],
+            "rollback_available": {"gate": true, "vision": true, "smolswarm": true, "unsloth": false},
+            "summary": "Powergate on (solar) · 4 channels (2 warm) · 3 local Mac workers · 4 verified local packs."
+        },
+        "history": {
+            "runs": [
+                {
+                    "run_id": "b_20261227_01",
+                    "profile": "standard",
+                    "results": [
+                        {
+                            "route": "gpu-box:large-12b",
+                            "channel": "gpu-box",
+                            "served_model": "large-12b",
+                            "thinking_mode": "off",
+                            "passed": 6,
+                            "total": 6,
+                            "pass_rate": 1.0,
+                            "cold_start_ms": 0.0,
+                            "ttft_ms_p50": 165.0,
+                            "lat_p50_ms": 1140.0,
+                            "lat_p95_ms": 1520.0,
+                            "decode_tok_s": 58.4,
+                            "draw_w": 75.0,
+                            "energy_wh_per_req": 0.024,
+                            "http_errors": 0,
+                            "power_mode": "on",
+                            "power_source": "solar",
+                            "status": "ok",
+                            "error": ""
+                        },
+                        {
+                            "route": "edge-a:small-4b",
+                            "channel": "edge-a",
+                            "served_model": "small-4b",
+                            "thinking_mode": "off",
+                            "passed": 5,
+                            "total": 6,
+                            "pass_rate": 0.833,
+                            "cold_start_ms": 0.0,
+                            "ttft_ms_p50": 110.0,
+                            "lat_p50_ms": 790.0,
+                            "lat_p95_ms": 1020.0,
+                            "decode_tok_s": 39.2,
+                            "draw_w": 11.0,
+                            "energy_wh_per_req": 0.002,
+                            "http_errors": 0,
+                            "power_mode": "on",
+                            "power_source": "solar",
+                            "status": "ok",
+                            "error": ""
+                        },
+                        {
+                            "route": "local-gguf:compact-9b",
+                            "channel": "local-gguf",
+                            "served_model": "compact-9b",
+                            "thinking_mode": "on",
+                            "passed": 5,
+                            "total": 6,
+                            "pass_rate": 0.833,
+                            "cold_start_ms": 1820.0,
+                            "ttft_ms_p50": 310.0,
+                            "lat_p50_ms": 1680.0,
+                            "lat_p95_ms": 2210.0,
+                            "decode_tok_s": 34.1,
+                            "draw_w": 14.0,
+                            "energy_wh_per_req": 0.007,
+                            "http_errors": 0,
+                            "power_mode": "on",
+                            "power_source": "solar",
+                            "status": "ok",
+                            "error": ""
+                        }
+                    ]
+                }
+            ],
+            "rankings": {
+                "swarm": [
+                    {
+                        "route": "gpu-box:large-12b",
+                        "pass_rate": 1.0,
+                        "eb_score": 0.912,
+                        "lcb95": 0.824,
+                        "decode_tok_s": 58.4,
+                        "lat_p50_ms": 1140.0,
+                        "wh_per_req": 0.024,
+                        "pareto": true,
+                        "win_prob": 0.62
+                    },
+                    {
+                        "route": "edge-a:small-4b",
+                        "pass_rate": 0.833,
+                        "eb_score": 0.805,
+                        "lcb95": 0.691,
+                        "decode_tok_s": 39.2,
+                        "lat_p50_ms": 790.0,
+                        "wh_per_req": 0.002,
+                        "pareto": true,
+                        "win_prob": 0.24
+                    },
+                    {
+                        "route": "local-gguf:compact-9b",
+                        "pass_rate": 0.833,
+                        "eb_score": 0.788,
+                        "lcb95": 0.672,
+                        "decode_tok_s": 34.1,
+                        "lat_p50_ms": 1680.0,
+                        "wh_per_req": 0.007,
+                        "pareto": false,
+                        "win_prob": 0.14
+                    }
+                ]
+            },
+            "proposed_aliases": {
+                "swarm": [{"model": "gpu-box:large-12b", "floor": "large", "quality_rank": 1}],
+                "solar_eco": [{"model": "edge-a:small-4b", "floor": "small", "quality_rank": 1}],
+                "fast_chat": [{"model": "edge-a:small-4b", "floor": "small", "quality_rank": 1}]
+            },
+            "summary": "3 routes ranked from run b_20261227_01 · 2 Pareto-optimal candidates."
+        }
+    })));
+    models.check_layout()?;
+    let models_view = models
+        .window
+        .contentView()
+        .ok_or("Models & Benchmarks has no content view.")?;
+    models.select_tab(0);
+    snapshot(&models_view, output, "models-routing.png", false, mtm)?;
+    snapshot(&models_view, output, "models-routing-dark.png", true, mtm)?;
+    models.select_tab(1);
+    snapshot(&models_view, output, "models-benchmarks.png", false, mtm)?;
+    snapshot(&models_view, output, "models-benchmarks-dark.png", true, mtm)?;
+    models.select_tab(2);
+    snapshot(&models_view, output, "models-local-workers.png", false, mtm)?;
+    snapshot(&models_view, output, "models-local-workers-dark.png", true, mtm)?;
     app.mic_picker.removeAllItems();
     app.mic_picker
         .addItemWithTitle(&string("Default microphone"));
@@ -195,6 +490,9 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         "Waiting for power",
         "1430 W solar · +880 W surplus",
         Some("The household is using the available budget."),
+        Some(1430.0),
+        Some(880.0),
+        EnergyTone::Waiting,
     );
     app.live.append("You", "Does it wait?", true, None, mtm);
     let short = app
@@ -458,7 +756,14 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     let standard_editor_width = scoped.input.frame().size.width;
     let conversation_height = scoped.live.scroll.frame().size.height;
     let menu_title = |app: &App| app.more.itemAtIndex(0).map(|item| item.title().to_string());
-    scoped.set_energy("Solar available", "", None);
+    scoped.set_energy(
+        "Solar available",
+        "",
+        None,
+        None,
+        None,
+        EnergyTone::Available,
+    );
     scoped
         .input
         .setStringValue(&string(draft));
@@ -716,7 +1021,14 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     // Verify live ActivityCard telemetry, intermediate tool findings, streaming draft bubble,
     // provenance stamp on completion, and dynamic window resizing.
     let mut telemetry = App::new(&delegate, mtm, 580.0);
-    telemetry.set_energy("Power available", "2180 W solar · +1540 W surplus", None);
+    telemetry.set_energy(
+        "Power available",
+        "2180 W solar · +1540 W surplus",
+        None,
+        Some(2180.0),
+        Some(1540.0),
+        EnergyTone::Available,
+    );
     telemetry
         .live
         .append("You", "Compare our current solar surplus with Hamburg weather today.", true, None, mtm);
@@ -1003,7 +1315,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         }
     }
     println!(
-        "AppKit layout checks passed for Ask, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, 3D design, and Network Settings."
+        "AppKit layout checks passed for Ask, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, 3D design, Network Settings, and Models & Benchmarks."
     );
     Ok(())
 }

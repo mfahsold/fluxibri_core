@@ -97,6 +97,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     result = self._ask(request_id, params, memory_only=method == "session.ask_memory")
                     self._reply(request_id, result)
                     return
+                if method == "models.benchmark":
+                    result = self._models_benchmark(request_id, params)
+                    self._reply(request_id, result)
+                    return
                 result = self._dispatch(method, params)
                 self._reply(request_id, result)
             except (ApiError, ImageQueueError) as error:
@@ -198,6 +202,45 @@ class ControlHandler(socketserver.StreamRequestHandler):
         return service.text_runtime.ask(question.strip(), gate_url, progress=progress,
                                         disconnected=disconnected, resume=resume, **options)
 
+    def _models_benchmark(self, request_id: Any, params: Dict[str, Any]) -> dict:
+        from . import models_ctl
+
+        unknown = sorted(set(params) - {"routes", "profile", "compare_thinking"})
+        if unknown:
+            raise ApiError("bad_request", "unknown models.benchmark field(s): " + ", ".join(unknown))
+        routes = params.get("routes")
+        if not isinstance(routes, list) or not all(isinstance(r, str) for r in routes):
+            raise ApiError("bad_request", "routes must be a list of route strings")
+        profile = params.get("profile", "quick")
+        if not isinstance(profile, str):
+            raise ApiError("bad_request", "profile must be a string")
+        compare_thinking = params.get("compare_thinking", False)
+        if type(compare_thinking) is not bool:
+            raise ApiError("bad_request", "compare_thinking must be a boolean")
+
+        service = self.server.service  # type: ignore[attr-defined]
+        gate_url = str(service.effective_config()["runtime"].get("gate_url", ""))
+
+        def progress(text: str, done: int, total: int) -> None:
+            self._write({
+                "id": request_id,
+                "event": "benchmark.progress",
+                "text": text,
+                "done": int(done),
+                "total": int(total),
+            })
+
+        try:
+            return models_ctl.run_benchmark(
+                routes,
+                profile=profile,
+                compare_thinking=compare_thinking,
+                gate_url=gate_url,
+                progress_cb=progress,
+            )
+        except models_ctl.ModelsControlError as error:
+            raise ApiError(error.code, error.message) from error
+
     def _dispatch(self, method: str, params: Dict[str, Any]) -> Any:
         service = self.server.service  # type: ignore[attr-defined]
         if method == "system.hello":
@@ -211,7 +254,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     "ask_memory_only": True,
                     "workspace": True, "workspace_summary": True, "image_requests": True, "image_queue": True,
                     "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled,
-                    "dossier_settings": True, "desktop": True,
+                    "dossier_settings": True, "models_settings": True, "desktop": True,
                     "system_status": True}
         if method == "desktop.status":
             from .desktop import status as desktop_status
@@ -354,6 +397,99 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 return network.apply(gate_url)
             except (ValueError, OSError) as error:
                 raise ApiError("network_error", str(error)) from error
+        if method in (
+            "models.inventory",
+            "models.benchmarks.history",
+            "models.routing.save_apply",
+            "models.local.unload",
+            "models.local.swap",
+            "models.rollback",
+        ):
+            from . import models_ctl
+
+            eff = service.effective_config()
+            gate_url = str(eff["runtime"].get("gate_url", ""))
+            cfg_path = service.config_path
+            try:
+                if method == "models.inventory":
+                    if params:
+                        raise ApiError("bad_request", "models.inventory does not accept parameters")
+                    return models_ctl.collect_inventory(
+                        gate_url=gate_url,
+                        config_path=cfg_path,
+                        effective_config=eff,
+                        repo_root=service.root,
+                    )
+                if method == "models.benchmarks.history":
+                    unknown = sorted(set(params) - {"limit", "route"})
+                    if unknown:
+                        raise ApiError("bad_request", "unknown models.benchmarks.history field(s): " + ", ".join(unknown))
+                    return models_ctl.benchmark_history(
+                        gate_url=gate_url,
+                        limit=params.get("limit", 50),
+                        route=str(params.get("route") or ""),
+                    )
+                if method == "models.routing.save_apply":
+                    unknown = sorted(set(params) - {"tiers", "aliases", "channel_updates", "client_prefs", "apply"})
+                    if unknown:
+                        raise ApiError("bad_request", "unknown models.routing.save_apply field(s): " + ", ".join(unknown))
+                    apply_flag = params.get("apply", True)
+                    if type(apply_flag) is not bool:
+                        raise ApiError("bad_request", "apply must be a boolean")
+                    result = models_ctl.save_and_apply_routing(
+                        tiers=params.get("tiers"),
+                        aliases=params.get("aliases"),
+                        channel_updates=params.get("channel_updates"),
+                        client_prefs=params.get("client_prefs"),
+                        apply=apply_flag,
+                        gate_url=gate_url,
+                        config_path=cfg_path,
+                        repo_root=service.root,
+                    )
+                    if params.get("client_prefs") and cfg_path is not None:
+                        service.reload_config()
+                    return result
+                if method == "models.local.unload":
+                    unknown = sorted(set(params) - {"service", "port"})
+                    if unknown:
+                        raise ApiError("bad_request", "unknown models.local.unload field(s): " + ", ".join(unknown))
+                    return models_ctl.unload_local_worker(
+                        service=params.get("service"),
+                        port=params.get("port"),
+                        gate_url=gate_url,
+                        config_path=cfg_path,
+                        repo_root=service.root,
+                    )
+                if method == "models.local.swap":
+                    unknown = sorted(set(params) - {
+                        "service", "pack_id", "alias", "max_kv_size",
+                        "update_gate_routing", "confirm",
+                    })
+                    if unknown:
+                        raise ApiError("bad_request", "unknown models.local.swap field(s): " + ", ".join(unknown))
+                    return models_ctl.swap_local_worker(
+                        service=str(params.get("service") or ""),
+                        pack_id=str(params.get("pack_id") or ""),
+                        alias=str(params.get("alias") or ""),
+                        max_kv_size=params.get("max_kv_size"),
+                        update_gate_routing=bool(params.get("update_gate_routing", False)),
+                        confirm=params.get("confirm") is True,
+                        gate_url=gate_url,
+                        config_path=cfg_path,
+                        repo_root=service.root,
+                    )
+                unknown = sorted(set(params) - {"target", "confirm"})
+                if unknown:
+                    raise ApiError("bad_request", "unknown models.rollback field(s): " + ", ".join(unknown))
+                return models_ctl.rollback_target(
+                    target=str(params.get("target") or ""),
+                    confirm=params.get("confirm") is True,
+                    gate_url=gate_url,
+                    config_path=cfg_path,
+                    repo_root=service.root,
+                )
+            except models_ctl.ModelsControlError as error:
+                raise ApiError(error.code, error.message) from error
         if method == "workspace.fleet":
             if params:
                 raise ApiError("bad_request", "workspace.fleet does not accept parameters")
@@ -617,6 +753,8 @@ class ControlClient:
                         break
                     if (method in ("session.ask", "session.ask_memory")
                             and response.get("event") == "ask.output"):
+                        continue
+                    if method == "models.benchmark" and response.get("event") == "benchmark.progress":
                         continue
                     if response.get("ok") is True and "result" in response:
                         return response["result"]

@@ -26,6 +26,24 @@ fn context_translation_and_fitting_match_python() {
             "reasoning": "low",
         }),
         json!({
+            "model": "ling-3.0-tiny",
+            "messages": [{"role": "user", "content": "Kurze Antwort"}],
+            "chat_template_kwargs": {"enable_thinking": false},
+            "enable_thinking": false,
+            "reasoning": "none",
+            "reasoning_budget_tokens": 0,
+        }),
+        json!({
+            "model": "ling-3.0-tiny",
+            "messages": [{"role": "user", "content": "Mit Denkpuffer"}],
+            "reasoning_budget_tokens": 256,
+        }),
+        json!({
+            "model": "ling-3.0-tiny",
+            "messages": [{"role": "user", "content": "Null-Budget"}],
+            "reasoning_budget_tokens": null,
+        }),
+        json!({
             "model": "served",
             "messages": [{"role": "user", "content": "Hi"}],
             "tools": [{"type": "function", "function": {"name": "lookup"}}],

@@ -38,6 +38,7 @@ from fluxibri.answer_sources import (find_out_of_range_citations,
 )
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket, qualify_model
 from fluxibri import documents
+from fluxibri.gate_http import extract_choice_text, normalize_gate_url, suppress_thinking
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import (
     DraftStreamFilter, explain_http_reply, format_answer_sources,
@@ -108,7 +109,7 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
     if max_tokens is not None:
         payload["max_tokens"] = int(max_tokens)
     if thinking is False:
-        payload["chat_template_kwargs"] = {"enable_thinking": False}
+        suppress_thinking(payload, enabled=False)
     body = json.dumps(payload).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if required_tier:
@@ -116,7 +117,7 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         # weaker model when the sun cannot pay for it.
         headers["X-Required-Tier"] = required_tier
     request = urllib.request.Request(
-        base.rstrip("/") + "/v1/chat/completions",
+        normalize_gate_url(base) + "/v1/chat/completions",
         data=body, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -187,10 +188,13 @@ def _chat_stream(response, *, on_delta=None):
 
 
 def _gate_channels_url(base: str) -> str:
-    parsed = urlsplit(str(base or "").strip())
-    if not parsed.scheme or not parsed.netloc:
+    raw = str(base or "").strip()
+    if raw.endswith("/chat/completions"):
+        raw = raw[:-len("/chat/completions")]
+    try:
+        return normalize_gate_url(raw) + "/channels"
+    except ValueError:
         return ""
-    return f"{parsed.scheme}://{parsed.netloc}/channels"
 
 
 def _format_surplus(value) -> str:
@@ -1041,8 +1045,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             served_model = headers.get("X-Power-Model", "") or payload.get("model", "")
             served_channel = headers.get("X-Fluxibri-Channel", "")
             served_tier = headers.get("X-Power-Tier", "") or "vision"
-            message = (payload.get("choices") or [{}])[0].get("message") or {}
-            content_text = str(message.get("content") or "").strip()
+            content_text = extract_choice_text(payload)
             if not content_text or has_tool_protocol(content_text):
                 kind = "tool_protocol_output" if content_text else "empty_assistant"
                 status, payload = 502, {"error": {"type": kind}}
@@ -1076,7 +1079,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             print(f"Swarm burst: {stages} ({len(burst.queries)} queries, {burst.evidence_count} sources)",
                   file=sys.stderr, flush=True)
     elif arguments.runner == "pi":
-        from pi_adapter import PiAborted, PiError, PiRpcSession, PiTimeout
+        from pi_adapter import PiAborted, PiError, PiRpcSession, PiTimeout, retry_pi_prompt
         from pi_tool_bridge import PiToolBridge, make_socket_dir
         from harness.dossier import DossierError, write_dossier
         from harness.pi_adapter import PiError as WriterPiError, PiTimeout as WriterPiTimeout
@@ -1210,8 +1213,6 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             deadline = time.monotonic() + arguments.timeout
 
             def ask_model(model, options):
-                transient = 0
-                loading_started = None
                 draft_filter = DraftStreamFilter()
                 writing_announced = False
 
@@ -1257,41 +1258,26 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                                 emit_live(kind="draft", text=visible)
 
                 call_options = {**options, "on_event": on_pi_event} if live_events else options
-                while True:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise PiTimeout("prompt deadline reached")
-                    try:
-                        draft_filter.reset()
-                        with (_InflightPoller(arguments.url, emit_live=emit_live, show_cli=arguments.progress)
-                              if arguments.progress else ExitStack()):
-                            with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
-                                              tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
-                                              binary=arguments.pi_bin, timeout=remaining) as session:
-                                return session.prompt(prompt, **call_options)
-                    except PiError as error:
-                        payload = {"error": {"type": error.error_type,
-                                             "code": error.error_code,
-                                             "loading": error.error_type == "model_loading"}}
-                        headers = {"Retry-After": error.retry_after} if error.retry_after else {}
-                        action = retry_action(
-                            error.status, payload, headers, attempt=transient,
-                            loading_started=loading_started, now=time.monotonic())
-                        if action is None:
-                            raise
-                        delay = action["delay"]
-                        if delay >= (deadline - time.monotonic() - 1.0):
-                            raise
-                        loading_started = action["loading_started"]
-                        transient += 1
-                        if arguments.progress:
-                            key = ("ask.retry_model_loading" if action["loading"]
-                                   else "ask.retry_transient")
-                            retry_msg = (t(key, seconds=int(delay)) if action["loading"]
-                                         else t(key, status=error.status, seconds=int(delay)))
-                            print(retry_msg, file=sys.stderr, flush=True)
-                            emit_live(kind="stage", stage="gate", label=retry_msg)
-                        time.sleep(delay)
+
+                def run_attempt(remaining):
+                    draft_filter.reset()
+                    with (_InflightPoller(arguments.url, emit_live=emit_live, show_cli=arguments.progress)
+                          if arguments.progress else ExitStack()):
+                        with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
+                                          tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
+                                          binary=arguments.pi_bin, timeout=remaining) as session:
+                            return session.prompt(prompt, **call_options)
+
+                def on_retry(action, error, delay):
+                    if arguments.progress:
+                        key = ("ask.retry_model_loading" if action["loading"]
+                               else "ask.retry_transient")
+                        retry_msg = (t(key, seconds=int(delay)) if action["loading"]
+                                     else t(key, status=error.status, seconds=int(delay)))
+                        print(retry_msg, file=sys.stderr, flush=True)
+                        emit_live(kind="stage", stage="gate", label=retry_msg)
+
+                return retry_pi_prompt(run_attempt, deadline=deadline, on_retry=on_retry)
 
             limit_error = None
             try:
@@ -1444,8 +1430,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             served_channel = headers.get("X-Fluxibri-Channel", "")
             served_tier = headers.get("X-Power-Tier", "")
         if status == 200:
-            message = (payload.get("choices") or [{}])[0].get("message") or {}
-            if has_tool_protocol(str(message.get("content") or "")):
+            if has_tool_protocol(extract_choice_text(payload, strip_think=False)):
                 status, payload = 502, {"error": {"type": "tool_protocol_output"}}
     elapsed_ms = max(1, int(round((time.monotonic() - turn_started) * 1000)))
     if served_model:

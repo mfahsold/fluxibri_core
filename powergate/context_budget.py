@@ -28,7 +28,12 @@ def count_request(mode, payload):
     if mode == "chat":
         return COUNT_PATHS[mode], payload
     body = {"model": payload["model"], "input": inputs}
-    for field in ("chat_template_kwargs", "enable_thinking", "reasoning"):
+    for field in (
+        "chat_template_kwargs",
+        "enable_thinking",
+        "reasoning",
+        "reasoning_budget_tokens",
+    ):
         if field in payload:
             body[field] = payload[field]
     return COUNT_PATHS[mode], body

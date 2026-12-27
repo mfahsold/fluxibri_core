@@ -327,3 +327,117 @@ print(json.dumps(out))
         assert_eq!(actual, reference[index], "signals {raw}");
     }
 }
+
+#[test]
+fn pool_member_validation_matches_python() {
+    let root = repo_root();
+    let channels = json!({
+        "text": {
+            "base": "http://127.0.0.1:8090/v1",
+            "capability": "text",
+            "draw_w": 20.0,
+            "max_inflight": 2,
+            "models": ["tiny"],
+        },
+        "edge": {
+            "base": "http://127.0.0.1:8095/v1",
+            "capability": "text",
+            "draw_w": 15.0,
+            "max_inflight": 1,
+            "models": ["peer"],
+        },
+    });
+    let pool_cases: Vec<Value> = vec![
+        json!({"aliases": {"fleet": [{"model": "edge:peer"}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "quality_rank": 0, "floor": "small", "role": "draft"}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "quality_rank": 2, "floor": "large", "role": "synth"}]}}),
+        json!({"small": [{"model": "edge:peer"}], "aliases": {}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "floor": ""}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "floor": null}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "floor": false}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "floor": "medium"}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "role": ""}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "role": "   "}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "role": " padded "}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "role": null}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "quality_rank": null}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "quality_rank": -1}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "quality_rank": true}]}}),
+        json!({"aliases": {"fleet": [{"model": "edge:peer", "quality_rank": 1.5}]}}),
+        json!({"aliases": null}),
+        json!({"aliases": []}),
+    ];
+    let script = r#"import json, sys
+sys.path.insert(0, "powergate")
+import config
+data = json.load(sys.stdin)
+out = []
+for pools in data["cases"]:
+    env = dict(data["base"], MODEL_POOLS_JSON=json.dumps(pools))
+    try:
+        s = config.load(env)
+        aliases = {
+            name: [
+                {
+                    "model": m.model,
+                    "tools": list(m.tools),
+                    "text_only": m.text_only,
+                    "quality_rank": m.quality_rank,
+                    "floor": m.floor,
+                    "role": m.role,
+                }
+                for m in alias.members
+            ]
+            for name, alias in sorted(s.model_aliases.items())
+        }
+        out.append({"ok": True, "aliases": aliases})
+    except config.ConfigError:
+        out.append({"ok": False})
+print(json.dumps(out))
+"#;
+    let base_env = json!({
+        "POWERGATE_MODE": "off",
+        "CHANNELS_JSON": channels.to_string(),
+        "MODEL_SMALL": "text:tiny",
+        "MODEL_LARGE": "edge:peer",
+    });
+    let reference = python(&root, script, &json!({"base": base_env, "cases": pool_cases}));
+    for (idx, pools) in pool_cases.iter().enumerate() {
+        let pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), channels.to_string()),
+            ("MODEL_SMALL".to_string(), "text:tiny".to_string()),
+            ("MODEL_LARGE".to_string(), "edge:peer".to_string()),
+            ("MODEL_POOLS_JSON".to_string(), pools.to_string()),
+        ];
+        let actual = match config::config_from_pairs(&pairs) {
+            Ok(cfg) => {
+                let aliases: serde_json::Map<String, Value> = cfg
+                    .model_pools
+                    .aliases
+                    .iter()
+                    .map(|(name, alias)| {
+                        (
+                            name.clone(),
+                            json!(alias
+                                .members
+                                .iter()
+                                .map(|m| json!({
+                                    "model": m.model,
+                                    "tools": m.tools,
+                                    "text_only": m.text_only,
+                                    "quality_rank": m.quality_rank,
+                                    "floor": m.floor,
+                                    "role": m.role,
+                                }))
+                                .collect::<Vec<_>>()),
+                        )
+                    })
+                    .collect();
+                json!({"ok": true, "aliases": aliases})
+            }
+            Err(_) => json!({"ok": false}),
+        };
+        assert_eq!(actual, reference[idx], "pool validation mismatch for case {idx}: {pools}");
+    }
+}

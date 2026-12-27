@@ -14,12 +14,12 @@ import time
 from typing import Any, Dict, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
+from .gate_http import CLOSED_THINK_RE as _CLOSED_THINK_RE, extract_choice_text
 from .model_output import has_tool_protocol
 from .search_core import SEARCH_PREVIEWS_SEPARATOR, SOURCE_INSTRUCTIONS_SEPARATOR
 from .ui_strings import t
 
 LIVE_EVENT_PREFIX = "\x02fluxibri\t"
-_CLOSED_THINK_RE = re.compile(r"<think>[\s\S]*?</think>\s*", re.IGNORECASE)
 _SOURCE_LINE_RE = re.compile(r"^Quelle:\s*(https?://\S+)", re.MULTILINE)
 _SURPLUS_RE = re.compile(r"UEBERSCHUSS:\s*([+-]?\d+(?:\.\d+)?)\s*W")
 
@@ -362,8 +362,7 @@ def explain_http_reply(status: int, payload: Any,
     """Render a Powergate HTTP response or refusal."""
     hdrs = headers or {}
     if status == 200:
-        message = (payload.get("choices") or [{}])[0].get("message", {})
-        return str(message.get("content") or "").strip() or t("http.empty_assistant")
+        return extract_choice_text(payload) or t("http.empty_assistant")
     error = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
     kind = error.get("type", "")
     wait = format_wait(hdrs.get("Retry-After"))

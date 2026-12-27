@@ -80,6 +80,7 @@ HELP_SECTIONS = (
         ("fluxibri nodes [list|check|register|deploy]", "guided onboarding and rollout for nodes"),
         ("fluxibri doctor", "diagnose the installed chain"),
         ("fluxibri hosts [--url URL]", "list configured channels by host"),
+        ("fluxibri models [list|bench|rank|route|swap|unload|rollback]", "inspect, benchmark, route, and swap local models"),
         ("fluxibri dev on|off|status", "temporary development energy override"),
     )),
     ("Work and memory", (
@@ -725,6 +726,9 @@ def main(argv=None):
         return feedback(rest)
     if command == "hosts":
         return hosts(rest)
+    if command == "models":
+        from fluxibri.models_ctl import main as models_main
+        return models_main(rest)
     if command == "voice":
         return managed_voice(rest, prog="fluxibri voice")
     if command == "talk":

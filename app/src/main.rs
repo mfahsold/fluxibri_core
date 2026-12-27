@@ -7,6 +7,7 @@ mod layout_check;
 mod map;
 mod markdown;
 mod model3d;
+mod models_settings;
 mod network_settings;
 mod system_overview;
 mod workspace_panel;
@@ -85,6 +86,10 @@ pub fn open_map(places: Vec<String>) {
 enum Incoming {
     DossierSettings(session::Result<Value>),
     DossierSaved(session::Result<Value>),
+    ModelsState(session::Result<Value>),
+    ModelsBenchmarkProgress(String),
+    ModelsBenchmarkDone(session::Result<Value>),
+    ModelsActionDone(session::Result<Value>),
     NetworkSettings(session::Result<Value>),
     NetworkMessage(session::Result<String>),
     SystemStatus(session::Result<Value>),
@@ -306,6 +311,7 @@ const NETWORK_SETTINGS: isize = 20;
 const DOSSIER_SETTINGS: isize = 24;
 const SYSTEM_OVERVIEW: isize = 40;
 const WORKSPACE_PANEL: isize = 45;
+const MODELS_SETTINGS: isize = 50;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const VOICE_IDLE_HEIGHT: f64 = 44.0;
 const RECEIPT_COMPOSER_HEIGHT: f64 = 44.0;
@@ -326,6 +332,24 @@ struct LayoutMetrics {
     composer_pad: f64,
     bottom_inset: f64,
     activity_h: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EnergyTone {
+    Available,
+    Waiting,
+    Development,
+    Unavailable,
+    Checking,
+}
+
+#[derive(Debug, PartialEq)]
+struct PowerSummary {
+    title: &'static str,
+    readings: String,
+    pv_w: Option<f64>,
+    surplus_w: Option<f64>,
+    tone: EnergyTone,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -507,6 +531,7 @@ struct App {
     status_item: Retained<NSStatusItem>,
     window: Retained<NSWindow>,
     dossier: Option<dossier_settings::Window>,
+    models: Option<models_settings::Window>,
     network: Option<network_settings::Window>,
     system: Option<system_overview::Window>,
     last_workspace_url: Option<String>,
@@ -869,6 +894,12 @@ impl App {
                 dossier.setTarget(Some(target.as_ref()));
                 dossier.setAction(Some(sel!(workspaceMenuAction:)));
                 settings.addItem(&dossier);
+                let models = NSMenuItem::new(mtm);
+                models.setTitle(&string("Models & Benchmarks…"));
+                models.setTag(MODELS_SETTINGS);
+                models.setTarget(Some(target.as_ref()));
+                models.setAction(Some(sel!(workspaceMenuAction:)));
+                settings.addItem(&models);
                 let network = NSMenuItem::new(mtm);
                 network.setTitle(&string("Network…"));
                 network.setTag(NETWORK_SETTINGS);
@@ -953,6 +984,7 @@ impl App {
             status_item,
             window,
             dossier: None,
+            models: None,
             network: None,
             system: None,
             last_workspace_url: None,
@@ -1044,7 +1076,14 @@ impl App {
             map_preview_loading: false,
             pending_map_preview: None,
         };
-        app.set_energy("Checking Fluxibri…", "", None);
+        app.set_energy(
+            "Checking Fluxibri…",
+            "",
+            None,
+            None,
+            None,
+            EnergyTone::Checking,
+        );
         app.layout();
         app
     }
@@ -1240,9 +1279,8 @@ impl App {
         self.height = height;
         self.root.setFrame(rect(0.0, 0.0, width, height));
         self.root.setNeedsDisplay(true);
-        let title = self.energy.stringValue().to_string();
         let values = self.energy_values.stringValue().to_string();
-        self.relayout_energy(&title, &values);
+        self.relayout_energy(&values);
         if !self.notice_text.is_empty() {
             let content = self.content_width();
             self.notice.set(&self.notice_text, content);
@@ -1272,9 +1310,8 @@ impl App {
             editor && ask && !clarifying && !memory && (self.model3d.available || design);
         let (left, content) = self.column();
         let right = left + content;
-        let title_str = self.energy.stringValue().to_string();
         let values_str = self.energy_values.stringValue().to_string();
-        self.relayout_energy(&title_str, &values_str);
+        self.relayout_energy(&values_str);
         self.window_title.setFrame(rect(
             ((self.width - 140.0) / 2.0).floor().max(84.0),
             ((m.titlebar_y - 16.0) / 2.0).floor().max(6.0),
@@ -2025,6 +2062,20 @@ impl App {
             }
             return;
         }
+        if tag == MODELS_SETTINGS {
+            let models = self.models.get_or_insert_with(|| {
+                models_settings::Window::new(&self.window, target.as_ref(), self.mtm)
+            });
+            models.show(self.mtm);
+            models.load(self.socket.clone());
+            return;
+        }
+        if models_settings::handles_action(tag) {
+            if let Some(models) = &mut self.models {
+                models.action(tag, self.socket.clone());
+            }
+            return;
+        }
         if self.busy || self.voice.is_some() {
             return;
         }
@@ -2133,7 +2184,7 @@ impl App {
         }
     }
 
-    fn relayout_energy(&self, title: &str, values: &str) {
+    fn relayout_energy(&self, values: &str) {
         let m = self.metrics();
         let (left, content) = self.column();
         let right = left + content;
@@ -2141,7 +2192,6 @@ impl App {
         let bar_h = m.energy_h;
         let row_y = bar_y + if bar_h >= 32.0 { 4.5 } else { 2.5 };
         self.energy_bar.setFrame(rect(left, bar_y, content, bar_h));
-        self.update_energy_meter(&self.energy_values.stringValue().to_string());
         self.energy_logo
             .setFrame(rect(left + 10.0, row_y + 1.0, 17.0, 17.0));
         self.energy_dot
@@ -2160,7 +2210,6 @@ impl App {
         } else {
             inner_span
         };
-        let _ = title;
         self.energy
             .setFrame(rect(inner_left, row_y, title_width, 18.0));
         self.energy_values.setFrame(rect(
@@ -2171,59 +2220,52 @@ impl App {
         ));
     }
 
-    /// Surplus share of the solar output, read from the values the bar already shows.
-    fn update_energy_meter(&self, values: &str) {
-        let watts = |marker: &str| -> Option<f64> {
-            let head = values.split(marker).next()?;
-            if head.len() == values.len() {
-                return None;
+    /// Surplus share of solar output, computed directly from structured power telemetry.
+    fn update_energy_meter(&self, pv_w: Option<f64>, surplus_w: Option<f64>) {
+        let share = match (pv_w, surplus_w) {
+            (Some(solar), Some(surplus))
+                if solar.is_finite() && surplus.is_finite() && solar > 0.0 =>
+            {
+                Some((surplus / solar).clamp(0.0, 1.0))
             }
-            let token = head
-                .trim_end()
-                .trim_end_matches('W')
-                .trim_end()
-                .rsplit(' ')
-                .next()?;
-            token.trim_start_matches('+').replace(',', "").parse().ok()
-        };
-        let share = match (watts(" solar"), watts(" W surplus")) {
-            (Some(solar), Some(surplus)) if solar > 0.0 => Some((surplus / solar).clamp(0.0, 1.0)),
             _ => None,
         };
         self.energy_bar.set_meter(share);
     }
 
-    fn apply_energy_theme(&self, title: &str) {
-        let (dot, style) = if title.starts_with("Power available")
-            || title.starts_with("Solar available")
-        {
-            (views::themed(crate::theme::LIME, 1.0), views::NeonStyle::Solar)
-        } else if title.starts_with("Waiting") {
-            (
+    fn apply_energy_theme(&self, tone: EnergyTone) {
+        let (dot, style) = match tone {
+            EnergyTone::Available => (views::themed(crate::theme::LIME, 1.0), views::NeonStyle::Solar),
+            EnergyTone::Waiting => (
                 views::themed(crate::theme::ORANGE, 1.0),
                 views::NeonStyle::Waiting,
-            )
-        } else if title == "Development mode" {
-            (views::neon_cyan(), views::NeonStyle::Chrome)
-        } else if title.contains("unavailable") {
-            (views::neon_pink(), views::NeonStyle::Refusal)
-        } else {
-            (
+            ),
+            EnergyTone::Development => (views::neon_cyan(), views::NeonStyle::Chrome),
+            EnergyTone::Unavailable => (views::neon_pink(), views::NeonStyle::Refusal),
+            EnergyTone::Checking => (
                 views::themed(crate::theme::VIOLET, 1.0),
                 views::NeonStyle::Chrome,
-            )
+            ),
         };
         self.energy_dot.setFillColor(&dot);
         self.energy_bar.set_style(style);
     }
 
-    fn set_energy(&self, title: &str, values: &str, reason: Option<&str>) {
+    pub(crate) fn set_energy(
+        &self,
+        title: &str,
+        values: &str,
+        reason: Option<&str>,
+        pv_w: Option<f64>,
+        surplus_w: Option<f64>,
+        tone: EnergyTone,
+    ) {
         let detail = !values.is_empty();
         self.energy.setStringValue(&string(title));
         self.energy_values.setStringValue(&string(values));
-        self.apply_energy_theme(title);
-        self.update_energy_meter(values);
-        self.relayout_energy(title, values);
+        self.apply_energy_theme(tone);
+        self.update_energy_meter(pv_w, surplus_w);
+        self.relayout_energy(values);
         self.energy_values.setHidden(!detail);
         let tooltip = [Some(title), detail.then_some(values), reason]
             .into_iter()
@@ -2906,6 +2948,26 @@ impl App {
                     dossier.finish_save(result);
                 }
             }
+            Incoming::ModelsState(result) => {
+                if let Some(models) = &mut self.models {
+                    models.finish_load(result);
+                }
+            }
+            Incoming::ModelsBenchmarkProgress(line) => {
+                if let Some(models) = &mut self.models {
+                    models.finish_benchmark_progress(line);
+                }
+            }
+            Incoming::ModelsBenchmarkDone(result) => {
+                if let Some(models) = &mut self.models {
+                    models.finish_benchmark_done(result);
+                }
+            }
+            Incoming::ModelsActionDone(result) => {
+                if let Some(models) = &mut self.models {
+                    models.finish_action(result);
+                }
+            }
             Incoming::NetworkSettings(result) => {
                 if let Some(network) = &mut self.network {
                     network.finish_load(result);
@@ -2956,11 +3018,18 @@ impl App {
                             self.model3d.available = available;
                             self.layout();
                         }
-                        let (title, readings) = power_summary(&value);
+                        let summary = power_summary(&value);
                         let reason = value["power"]["decision"]["reason"]
                             .as_str()
                             .filter(|reason| !reason.is_empty());
-                        self.set_energy(title, &readings, reason);
+                        self.set_energy(
+                            summary.title,
+                            &summary.readings,
+                            reason,
+                            summary.pv_w,
+                            summary.surplus_w,
+                            summary.tone,
+                        );
                         if let Some(name) = value["persona_name"]
                             .as_str()
                             .filter(|name| !name.is_empty())
@@ -2975,7 +3044,14 @@ impl App {
                         self.maps_available = None;
                         self.pi_missing = false;
                         self.voice_route_missing = false;
-                        self.set_energy("Session service unavailable", "", None);
+                        self.set_energy(
+                            "Session service unavailable",
+                            "",
+                            None,
+                            None,
+                            None,
+                            EnergyTone::Unavailable,
+                        );
                         self.idle_voice_detail = Some("Session service unavailable");
                     }
                 }
@@ -3273,11 +3349,11 @@ impl App {
             Request::Diagnostics => {
                 let version = value["version"].as_str().unwrap_or("unknown");
                 let count = rows(&value["sessions"]).len();
-                let (power, readings) = power_summary(&value);
-                let power = if readings.is_empty() {
-                    power.to_owned()
+                let summary = power_summary(&value);
+                let power = if summary.readings.is_empty() {
+                    summary.title.to_owned()
                 } else {
-                    format!("{power} · {readings}")
+                    format!("{} · {}", summary.title, summary.readings)
                 };
                 let setup = if value["setup"]["pi_runner_available"] == false {
                     "\nInstall Pi to use Ask and Voice. In Terminal, run 'fluxibri doctor' after setup."
@@ -3914,36 +3990,65 @@ fn document_roots(value: &Value) -> Vec<PathBuf> {
     .collect()
 }
 
-fn power_summary(value: &Value) -> (&'static str, String) {
+fn power_summary(value: &Value) -> PowerSummary {
     let power = &value["power"];
     if power["reachable"] != true {
-        return ("Powergate unavailable", String::new());
+        return PowerSummary {
+            title: "Powergate unavailable",
+            readings: String::new(),
+            pv_w: None,
+            surplus_w: None,
+            tone: EnergyTone::Unavailable,
+        };
     }
     if power["mode"] == "off" {
-        return ("Development mode", "Energy limits bypassed".into());
+        return PowerSummary {
+            title: "Development mode",
+            readings: "Energy limits bypassed".into(),
+            pv_w: None,
+            surplus_w: None,
+            tone: EnergyTone::Development,
+        };
     }
     if !text(&power["error"]).is_empty() {
-        return ("Power reading unavailable", String::new());
+        return PowerSummary {
+            title: "Power reading unavailable",
+            readings: String::new(),
+            pv_w: None,
+            surplus_w: None,
+            tone: EnergyTone::Unavailable,
+        };
     }
-    let status = match (
-        power["decision"]["allowed"] == true,
-        power["source"] == "simulated",
-    ) {
+    let allowed = power["decision"]["allowed"] == true;
+    let status = match (allowed, power["source"] == "simulated") {
         (true, true) => "Power available · Simulation",
         (false, true) => "Waiting · Simulation",
         (true, false) => "Power available",
         (false, false) => "Waiting for power",
     };
-    let readings = match (
-        power["signals"]["pv_w"].as_f64(),
-        power["decision"]["surplus_w"].as_f64(),
-    ) {
+    let pv_w = power["signals"]["pv_w"]
+        .as_f64()
+        .filter(|v| v.is_finite());
+    let surplus_w = power["decision"]["surplus_w"]
+        .as_f64()
+        .filter(|v| v.is_finite());
+    let readings = match (pv_w, surplus_w) {
         (Some(solar), Some(surplus)) => {
             format!("{solar:.0} W solar · {surplus:+.0} W surplus")
         }
         _ => String::new(),
     };
-    (status, readings)
+    PowerSummary {
+        title: status,
+        readings,
+        pv_w,
+        surplus_w,
+        tone: if allowed {
+            EnergyTone::Available
+        } else {
+            EnergyTone::Waiting
+        },
+    }
 }
 
 fn voice_route_missing(value: &Value) -> bool {
@@ -4161,9 +4266,14 @@ mod tests {
     fn a_low_simulated_reading_still_shows_that_power_is_waiting() {
         let value = json!({
             "power": {"reachable": true, "mode": "on", "source": "simulated",
-                      "decision": {"allowed": false}}
+                      "signals": {"pv_w": 920.0},
+                      "decision": {"allowed": false, "surplus_w": 140.0}}
         });
-        assert_eq!(power_summary(&value).0, "Waiting · Simulation");
+        let summary = power_summary(&value);
+        assert_eq!(summary.title, "Waiting · Simulation");
+        assert_eq!(summary.tone, EnergyTone::Waiting);
+        assert_eq!(summary.pv_w, Some(920.0));
+        assert_eq!(summary.surplus_w, Some(140.0));
     }
 
     #[test]
@@ -4172,7 +4282,9 @@ mod tests {
             "setup": {"pi_runner_available": false},
             "power": {"reachable": true, "error": "", "decision": {"allowed": true}}
         });
-        assert_eq!(power_summary(&value).0, "Power available");
+        let summary = power_summary(&value);
+        assert_eq!(summary.title, "Power available");
+        assert_eq!(summary.tone, EnergyTone::Available);
         assert_eq!(voice_status(&value), Some("Ask and Voice need Pi"));
         value["setup"]["pi_runner_available"] = json!(true);
         assert!(voice_route_missing(&value));
@@ -4180,6 +4292,17 @@ mod tests {
         value["power"]["voice"] = json!({"allowed": false});
         assert!(!voice_route_missing(&value));
         assert_eq!(voice_status(&value), Some("Waiting for power"));
+    }
+
+    #[test]
+    fn power_summary_reports_structured_tones_for_dev_and_unavailable_states() {
+        let dev = power_summary(&json!({"power": {"reachable": true, "mode": "off"}}));
+        assert_eq!(dev.tone, EnergyTone::Development);
+        assert_eq!(dev.pv_w, None);
+        assert_eq!(dev.surplus_w, None);
+
+        let offline = power_summary(&json!({"power": {"reachable": false}}));
+        assert_eq!(offline.tone, EnergyTone::Unavailable);
     }
 
     #[test]

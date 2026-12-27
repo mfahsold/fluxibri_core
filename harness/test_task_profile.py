@@ -701,15 +701,26 @@ class TaskProfileTest(unittest.TestCase):
         self.assertIsNone(required_tier("Hallo").log_fields()["features"])
 
 
-    def test_travel_planning_and_typo_tolerant_followup_require_search_and_large(self):
+    def test_domain_agnostic_planning_and_typo_tolerant_followup_require_search_and_large(self):
         intent = ToolIntent()
         tools = ("web_search", "web_fetch", "note_read", "note_list", "note_write", "memory_save")
 
-        turn1 = ("Wir planen mit unserem Camper T4 eine kleine Rundroute an der Ostküste "
-                 "nahe Göteborg mit Sauna und guten Campingplätzen für 4 Personen.")
-        plan1 = plan_turn(turn1, tools=tools, required_tool=intent._tool_for_turn(turn1.lower()))
-        self.assertEqual(plan1.floor, "large")
-        self.assertIn("travel_planning", plan1.requirement.features)
+        # Domain-specific travel words no longer trigger a special travel_planning feature;
+        # generic analysis/long_prompt features handle complex planning prompts instead.
+        short_domain = (
+            "Wir planen mit unserem Camper T4 eine kleine Rundroute an der Ostküste "
+            "nahe Göteborg mit Sauna und guten Campingplätzen für 4 Personen."
+        )
+        short_plan = plan_turn(short_domain, tools=tools, required_tool=intent._tool_for_turn(short_domain.lower()))
+        self.assertNotIn("travel_planning", short_plan.requirement.features)
+
+        complex_plan = plan_turn(
+            "Vergleiche zwei Optionen für eine detaillierte 14-Tage-Route an der Ostküste "
+            "nahe Göteborg mit Vor- und Nachteilen.",
+            tools=tools,
+        )
+        self.assertEqual(complex_plan.floor, "large")
+        self.assertIn("analysis", complex_plan.requirement.features)
 
         turn2 = "such noch intensiver nach aktuellen geheimtipps und cmapingplätzen direkt am wasser"
         req2 = intent._tool_for_turn(turn2.lower(), has_context=True)

@@ -4568,4 +4568,340 @@ mod tests {
         assert!(ids.contains(&"rocm:qwen3.5-9b-unimerge"));
         assert!(ids.contains(&"text:tiny"));
     }
+
+    #[actix_web::test]
+    async fn get_models_preserves_malformed_and_non_200_responses() {
+        use actix_web::test;
+        let reply_state = Arc::new(Mutex::new((
+            200u16,
+            "application/json".to_string(),
+            br#"{"object":"list","data":[{"id":"tiny","object":"model"}]}"#.to_vec(),
+        )));
+        let shared = reply_state.clone();
+        let stub = StubServer::start(move |_| {
+            let (status, ctype, body) = shared.lock().unwrap().clone();
+            StubReply {
+                status,
+                headers: vec![("Content-Type".into(), ctype)],
+                body,
+            }
+        });
+        let channels = json!({
+            "text": {"base": stub.url() + "/v1", "capability": "text", "draw_w": 15.0, "max_inflight": 1, "models": ["tiny"]},
+            "vision": {"base": "http://127.0.0.1:18092/v1", "capability": "vision", "draw_w": 25.0, "max_inflight": 1, "models": ["vl-4b"]},
+            "image": {"base": "http://127.0.0.1:18094/v1", "capability": "image", "draw_w": 45.0, "max_inflight": 1, "models": ["flux"]},
+            "voice": {"base": "http://192.0.2.14:8085", "capability": "voice", "draw_w": 8.0, "session_base": "http://192.0.2.14:8085", "models": ["chain"]},
+            "mesh": {"base": "http://127.0.0.1:18097/v1", "capability": "model3d", "draw_w": 45.0, "max_inflight": 1, "models": ["mesh-v1"]},
+        });
+        let pools = json!({"aliases": {"fleet": [{"model": "text:tiny"}], "alpha": [{"model": "text:tiny"}]}});
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("POLICY_JSON".into(), chat_policy_json()),
+            ("MODEL_SMALL".into(), "text:tiny".into()),
+            ("MODEL_LARGE".into(), "text:tiny".into()),
+            ("MODEL_VISION".into(), "vision:vl-4b".into()),
+            ("VOICE_ALIAS".into(), "voice:chain".into()),
+            ("MODEL_POOLS_JSON".into(), pools.to_string()),
+        ])
+        .unwrap();
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+
+        for uri in ["/v1/models", "/v1/models?verbose=1"] {
+            let response = test::call_service(&app, test::TestRequest::get().uri(uri).to_request()).await;
+            assert_eq!(response.status().as_u16(), 200);
+            let body: Value = test::read_body_json(response).await;
+            let ids: Vec<&str> = body["data"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|item| item["id"].as_str())
+                .collect();
+            assert_eq!(
+                ids,
+                vec!["tiny", "alpha", "fleet", "swarm", "text:tiny", "vision:vl-4b"]
+            );
+        }
+
+        for (ctype, raw) in [
+            ("text/html", b"<html>bad gateway page</html>".to_vec()),
+            ("application/octet-stream", vec![0xff, 0xfe, 0x00]),
+            ("application/json", br#"{"object":"list"}"#.to_vec()),
+        ] {
+            *reply_state.lock().unwrap() = (200, ctype.into(), raw.clone());
+            let response = test::call_service(
+                &app,
+                test::TestRequest::get().uri("/v1/models").to_request(),
+            )
+            .await;
+            assert_eq!(response.status().as_u16(), 200);
+            assert_eq!(test::read_body(response).await.as_ref(), raw.as_slice());
+        }
+
+        *reply_state.lock().unwrap() = (
+            500,
+            "application/json".into(),
+            br#"{"object":"list","data":[]}"#.to_vec(),
+        );
+        let response = test::call_service(
+            &app,
+            test::TestRequest::get().uri("/v1/models").to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 500);
+        let body: Value = test::read_body_json(response).await;
+        assert_eq!(body, json!({"object": "list", "data": []}));
+    }
+
+    #[actix_web::test]
+    async fn responses_context_count_forwards_reasoning_budget_tokens() {
+        use actix_web::test;
+        let stub = context_stub(120, 0);
+        let channels = json!({
+            "text": {
+                "base": stub.url() + "/v1",
+                "capability": "text",
+                "draw_w": 20.0,
+                "max_inflight": 1,
+                "models": ["ling-3.0-tiny"],
+                "context_window": 1024,
+                "context_counter": "responses",
+            }
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("POLICY_JSON".into(), chat_policy_json()),
+            ("MODEL_SMALL".into(), "text:ling-3.0-tiny".into()),
+            ("MODEL_LARGE".into(), "text:ling-3.0-tiny".into()),
+        ])
+        .unwrap();
+        let app = test::init_service(App::new().app_data(web::Data::new(state(cfg))).configure(configure)).await;
+        let response = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .set_payload(
+                    json!({
+                        "model": "text:ling-3.0-tiny",
+                        "messages": [{"role": "user", "content": "ping"}],
+                        "chat_template_kwargs": {"enable_thinking": false},
+                        "enable_thinking": false,
+                        "reasoning_budget_tokens": 0,
+                    })
+                    .to_string(),
+                )
+                .to_request(),
+        )
+        .await;
+        assert_eq!(response.status().as_u16(), 200);
+        let sent = stub.requests();
+        let count_req = sent
+            .iter()
+            .find(|req| req.path == "/v1/responses/input_tokens")
+            .expect("expected responses input_tokens request");
+        let count_body: Value = serde_json::from_slice(&count_req.body).unwrap();
+        assert_eq!(count_body["reasoning_budget_tokens"], 0);
+        assert_eq!(count_body["enable_thinking"], false);
+        assert_eq!(count_body["chat_template_kwargs"], json!({"enable_thinking": false}));
+    }
+
+    #[test]
+    fn augment_models_list_matches_python() {
+        use std::io::Write;
+        use std::process::{Command, Stdio};
+
+        let channels = json!({
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "draw_w": 20.0, "max_inflight": 1, "models": ["tiny"]},
+            "remote": {"base": "http://192.0.2.14:8080/v1", "capability": "text", "draw_w": 15.0, "max_inflight": 2, "models": ["fast-2b"]},
+            "vision": {"base": "http://127.0.0.1:8092/v1", "capability": "vision", "draw_w": 25.0, "max_inflight": 1, "models": ["vl-4b"]},
+            "voice": {"base": "http://192.0.2.14:8085", "capability": "voice", "draw_w": 8.0, "session_base": "http://192.0.2.14:8085", "models": ["chain"]},
+            "image": {"base": "http://127.0.0.1:8094/v1", "capability": "image", "draw_w": 45.0, "max_inflight": 1, "models": ["flux"]},
+            "mesh": {"base": "http://127.0.0.1:8097/v1", "capability": "model3d", "draw_w": 45.0, "max_inflight": 1, "models": ["mesh-v1"]},
+        });
+        let pools = json!({
+            "aliases": {
+                "zeta": [{"model": "remote:fast-2b"}],
+                "alpha": [{"model": "text:tiny"}],
+                "fleet": [{"model": "remote:fast-2b"}, {"model": "text:tiny"}],
+            }
+        });
+        let env_pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), channels.to_string()),
+            ("MODEL_SMALL".to_string(), "text:tiny".to_string()),
+            ("MODEL_LARGE".to_string(), "remote:fast-2b".to_string()),
+            ("MODEL_VISION".to_string(), "vision:vl-4b".to_string()),
+            ("VOICE_ALIAS".to_string(), "voice:chain".to_string()),
+            ("MODEL_POOLS_JSON".to_string(), pools.to_string()),
+        ];
+        let cfg = config::config_from_pairs(&env_pairs).unwrap();
+        let headers = vec![
+            ("Content-Type".to_string(), "application/json".to_string()),
+            ("Content-Length".to_string(), "999".to_string()),
+            ("X-Upstream".to_string(), "ok".to_string()),
+        ];
+        let cases: Vec<Vec<u8>> = vec![
+            br#"{"object":"list","data":[{"id":"tiny","object":"model"},{"id":"fleet","object":"model","owned_by":"upstream"}]}"#.to_vec(),
+            br#"{"object":"list","data":["weird",{"id":42},{"object":"model"},{"id":"tiny"}]}"#.to_vec(),
+            br#"{"object":"list","data":[]}"#.to_vec(),
+            vec![0xff, 0xfe, 0x00],
+            b"not json".to_vec(),
+            b"[]".to_vec(),
+            br#"{"object":"list"}"#.to_vec(),
+            br#"{"object":"list","data":"bad"}"#.to_vec(),
+            br#"{"object":"list","data":[],"x":NaN}"#.to_vec(),
+        ];
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let script = r#"import json, sys
+sys.path.insert(0, "powergate")
+import config, server
+data = json.load(sys.stdin)
+settings = config.load(data["env"])
+headers = [tuple(pair) for pair in data["headers"]]
+out = []
+for raw_bytes in data["cases"]:
+    h, b = server.augment_models_list(settings, list(headers), bytes(raw_bytes))
+    try:
+        parsed = json.loads(
+            b.decode("utf-8"), parse_constant=server._reject_json_constant
+        )
+        out.append({"headers": [list(p) for p in h], "json": parsed})
+    except (UnicodeDecodeError, ValueError):
+        out.append({"headers": [list(p) for p in h], "raw": list(b)})
+print(json.dumps(out))
+"#;
+        let py_input = json!({
+            "env": env_pairs.iter().cloned().collect::<HashMap<_, _>>(),
+            "headers": headers.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>(),
+            "cases": cases.iter().map(|c| c.iter().copied().collect::<Vec<u8>>()).collect::<Vec<_>>(),
+        });
+        let mut child = Command::new("python3")
+            .current_dir(root)
+            .arg("-c")
+            .arg(script)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(serde_json::to_string(&py_input).unwrap().as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(
+            output.status.success(),
+            "Python reference failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let reference: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(reference.len(), cases.len());
+        for (idx, raw) in cases.iter().enumerate() {
+            let (rust_h, rust_b) = augment_models_list(&cfg, headers.clone(), raw.clone());
+            let rust_val = match serde_json::from_slice::<Value>(&rust_b) {
+                Ok(parsed) => json!({
+                    "headers": rust_h.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>(),
+                    "json": parsed,
+                }),
+                Err(_) => json!({
+                    "headers": rust_h.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>(),
+                    "raw": rust_b,
+                }),
+            };
+            assert_eq!(rust_val, reference[idx], "augment_models_list mismatch on case {idx}");
+        }
+    }
+
+    #[actix_web::test]
+    async fn channels_io_host_group_matches_python() {
+        use std::net::TcpListener;
+        use std::process::{Command, Stdio};
+
+        let channels = json!({
+            "text": {"base": "http://127.0.0.1:18090/v1", "capability": "text", "draw_w": 20.0, "max_inflight": 1, "models": ["local-m"]},
+            "remote": {"base": "http://192.0.2.14:8080/v1", "capability": "text", "draw_w": 15.0, "max_inflight": 1, "models": ["remote-m"]},
+            "voice": {"base": "http://192.0.2.14:8085", "capability": "voice", "draw_w": 8.0, "session_base": "http://192.0.2.14:8085"},
+            "tunneled": {"base": "http://127.0.0.1:18080/v1", "capability": "text", "draw_w": 12.0, "max_inflight": 1, "models": ["tun-m"], "host_group": "edge-box"},
+            "remote-local": {"base": "http://192.0.2.15:8080/v1", "capability": "text", "draw_w": 12.0, "max_inflight": 1, "models": ["rl-m"], "host_group": "local"},
+        });
+        let env_pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), channels.to_string()),
+            ("MODEL_SMALL".to_string(), "text:local-m".to_string()),
+            ("MODEL_LARGE".to_string(), "remote:remote-m".to_string()),
+            ("VOICE_ALIAS".to_string(), "voice:chain".to_string()),
+        ];
+        let cfg = config::config_from_pairs(&env_pairs).unwrap();
+        let rust_inv = channel_inventory(&state(cfg)).await;
+
+        let port = {
+            let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+            probe.local_addr().unwrap().port()
+        };
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let mut cmd = Command::new("python3");
+        cmd.current_dir(root)
+            .arg("powergate/server.py")
+            .env("POWERGATE_BIND", "127.0.0.1")
+            .env("POWERGATE_PORT", port.to_string())
+            .env("ENERGY_ENDPOINT", "")
+            .env("POLICY_JSON", "")
+            .env("MODEL_POOLS_JSON", "")
+            .env("MODEL_VISION", "")
+            .env("MODEL_VOICE", "")
+            .env("BYPASS_TOKEN", "")
+            .env("FLUXIBRI_NETWORK_CONFIG", "")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        for (k, v) in &env_pairs {
+            cmd.env(k, v);
+        }
+        let mut child = cmd.spawn().unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let url = format!("http://127.0.0.1:{port}/channels");
+        let mut py_inv: Option<Value> = None;
+        for _ in 0..100 {
+            if let Ok(resp) = client.get(&url).send().await {
+                if resp.status().is_success() {
+                    let raw = resp.bytes().await.unwrap();
+                    py_inv = Some(serde_json::from_slice::<Value>(&raw).unwrap());
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        let py_inv = py_inv.expect("Python powergate /channels did not respond");
+
+        assert_eq!(rust_inv["channels"], py_inv["channels"]);
+        let by_name: HashMap<&str, (&str, &str)> = rust_inv["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row["name"].as_str().unwrap(),
+                    (
+                        row["host_group"].as_str().unwrap(),
+                        row["io_host_group"].as_str().unwrap(),
+                    ),
+                )
+            })
+            .collect();
+        assert_eq!(by_name["text"], ("local", ""));
+        assert_eq!(by_name["remote"], ("192.0.2.14", "192.0.2.14"));
+        assert_eq!(by_name["voice"], ("local", "192.0.2.14"));
+        assert_eq!(by_name["tunneled"], ("edge-box", "edge-box"));
+        assert_eq!(by_name["remote-local"], ("local", "192.0.2.15"));
+    }
 }

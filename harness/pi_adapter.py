@@ -24,6 +24,8 @@ import time
 from typing import Any, Callable, Iterable, Optional
 import uuid
 
+from fluxibri.gate_http import normalize_gate_url
+from fluxibri.gate_retry import retry_action
 from fluxibri.model_output import TOOL_PROTOCOL_PATTERN, has_tool_protocol
 from fluxibri.search_core import NO_READ_SOURCE, SEARCH_PREVIEWS_SEPARATOR
 from fluxibri.tool_catalog import PREPARATION_TOOLS, WEB_READ_TOOLS
@@ -63,13 +65,57 @@ class PiProtocolError(PiError):
 
 
 def _gate_base(url: str) -> str:
-    value = str(url or "").rstrip("/")
+    value = str(url or "").strip().rstrip("/")
     for suffix in ("/chat/completions",):
         if value.endswith(suffix):
             value = value[:-len(suffix)]
-    if not value.endswith("/v1"):
-        value += "/v1"
-    return value
+    return normalize_gate_url(value) + "/v1"
+
+
+def retry_pi_prompt(
+    run_attempt: Callable[[float], dict],
+    *,
+    deadline: float,
+    on_retry: Optional[Callable[[dict, PiError, float], None]] = None,
+    now: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> dict:
+    """Run one Pi prompt attempt with bounded transient and model-loading retries."""
+    transient = 0
+    loading_started: Optional[float] = None
+    while True:
+        remaining = deadline - now()
+        if remaining <= 0:
+            raise PiTimeout("prompt deadline reached")
+        try:
+            return run_attempt(remaining)
+        except PiError as error:
+            payload = {
+                "error": {
+                    "type": error.error_type,
+                    "code": error.error_code,
+                    "loading": error.error_type == "model_loading",
+                }
+            }
+            headers = {"Retry-After": error.retry_after} if error.retry_after else {}
+            action = retry_action(
+                error.status,
+                payload,
+                headers,
+                attempt=transient,
+                loading_started=loading_started,
+                now=now(),
+            )
+            if action is None:
+                raise
+            delay = action["delay"]
+            if delay >= (deadline - now() - 1.0):
+                raise
+            loading_started = action["loading_started"]
+            transient += 1
+            if on_retry is not None:
+                on_retry(action, error, delay)
+            sleep(delay)
 
 
 def _write_private(path: Path, text: str) -> None:

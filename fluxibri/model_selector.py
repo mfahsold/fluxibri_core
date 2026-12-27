@@ -536,6 +536,307 @@ def evidence_from_eval_report(
     )
 
 
+def _parse_suite_map(raw_suites: Any) -> Dict[str, SuiteStats]:
+    suites: Dict[str, SuiteStats] = {}
+    if not isinstance(raw_suites, Mapping):
+        return suites
+    for name, value in raw_suites.items():
+        if isinstance(value, str) and "/" in value:
+            left, right = value.split("/", 1)
+            try:
+                passed, total = int(left.strip()), int(right.strip())
+                if total >= 0 and 0 <= passed <= total:
+                    suites[str(name)] = SuiteStats(passed=passed, total=total)
+            except ValueError:
+                continue
+        elif isinstance(value, Mapping):
+            try:
+                passed = int(value.get("passed", 0))
+                total = int(value.get("total", 0))
+                if total >= 0 and 0 <= passed <= total:
+                    suites[str(name)] = SuiteStats(passed=passed, total=total)
+            except (TypeError, ValueError):
+                continue
+    return suites
+
+
+def _channel_meta_for_route(
+    route: str,
+    channels: Optional[Mapping[str, Mapping[str, Any]]] = None,
+) -> Dict[str, Any]:
+    if not channels:
+        return {}
+    ch_name = route.split(":", 1)[0] if ":" in route else ""
+    ch = channels.get(ch_name)
+    if not isinstance(ch, Mapping):
+        return {}
+    return {
+        "draw_w": float(ch.get("draw_w") or 0.0),
+        "context_window": int(ch.get("context_window") or 0),
+        "max_inflight": int(ch.get("max_inflight") or 0),
+        "text_only": bool(ch.get("text_only")),
+        "supports_vision": ch.get("capability") == "vision",
+    }
+
+
+def evidence_from_benchmark_row(
+    row: Mapping[str, Any],
+    *,
+    channels: Optional[Mapping[str, Mapping[str, Any]]] = None,
+) -> Optional[ModelEvidence]:
+    """Convert one unified ``benchmarks.jsonl`` run summary into :class:`ModelEvidence`."""
+    if not isinstance(row, Mapping):
+        return None
+    route = str(row.get("route") or row.get("candidate") or row.get("model") or "").strip()
+    if not route:
+        return None
+    status = str(row.get("status") or "ok")
+    if status == "refused":
+        return None
+    suites = _parse_suite_map(row.get("suite_scores"))
+    if not suites:
+        try:
+            passed = int(row.get("passed") or 0)
+            total = int(row.get("total") or 0)
+        except (TypeError, ValueError):
+            passed, total = 0, 0
+        if total > 0 and 0 <= passed <= total:
+            suite_name = str(row.get("profile") or row.get("role") or "default")
+            suites[suite_name] = SuiteStats(passed=passed, total=total)
+    if not suites:
+        return None
+    meta = _channel_meta_for_route(route, channels)
+    draw_w = float(row.get("draw_w") or meta.get("draw_w") or 0.0)
+    context_window = int(row.get("context_window") or meta.get("context_window") or 0)
+    if "max_inflight" in row and row["max_inflight"] is not None:
+        max_inflight = int(row["max_inflight"])
+    elif "max_inflight" in meta:
+        max_inflight = int(meta["max_inflight"])
+    else:
+        max_inflight = 1
+    text_only = bool(row.get("text_only") if "text_only" in row else meta.get("text_only", False))
+    supports_vision = bool(
+        row.get("supports_vision")
+        if "supports_vision" in row
+        else (row.get("role") == "vision" or row.get("capability") == "vision" or meta.get("supports_vision", False))
+    )
+    raw_safety = row.get("safety_passed")
+    safety_passed: Optional[bool] = raw_safety if isinstance(raw_safety, bool) else None
+    total_tasks = int(row.get("total") or sum(s.total for s in suites.values()))
+    return ModelEvidence(
+        route=route,
+        suites=suites,
+        latency_p50_ms=float(row.get("lat_p50_ms") or 0.0),
+        latency_p95_ms=float(row.get("lat_p95_ms") or 0.0),
+        draw_w=draw_w,
+        context_window=context_window,
+        max_inflight=max(1, max_inflight),
+        supports_vision=supports_vision,
+        text_only=text_only,
+        safety_passed=safety_passed,
+        http_errors=int(row.get("http_errors") or 0),
+        http_total=max(total_tasks, int(row.get("http_errors") or 0)),
+        label=str(row.get("served_model") or row.get("label") or ""),
+    )
+
+
+_TRIAL_WORKLOAD_TO_SUITE = {
+    "lookup": "MMLU-Pro",
+    "forced-status": "BFCL",
+    "vision-color": "vision",
+}
+
+
+def evidence_from_benchmark_jsonl(
+    rows: Iterable[Mapping[str, Any]],
+    *,
+    channels: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    thinking_mode: Optional[str] = None,
+    latest_only: bool = True,
+) -> List[ModelEvidence]:
+    """Ingest unified ``benchmarks.jsonl`` run rows and legacy placement trial rows.
+
+    Run-level rows (``kind == "benchmark_run"`` or containing ``suite_scores`` /
+    ``lat_p50_ms``) take precedence per route when present. Legacy per-trial
+    rows from ``scripts/benchmark_placement.py --record`` (skipping warmup
+    ``index == 0``) are aggregated cleanly into the same :class:`ModelEvidence`
+    shape.
+    """
+    run_rows_by_route: Dict[str, List[Mapping[str, Any]]] = {}
+    trial_rows_by_route: Dict[str, List[Mapping[str, Any]]] = {}
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        if thinking_mode is not None:
+            row_mode = str(row.get("thinking_mode") or row.get("mode") or "default")
+            if row_mode != thinking_mode:
+                continue
+        route = str(row.get("route") or row.get("candidate") or row.get("model") or "").strip()
+        if not route:
+            continue
+        kind = str(row.get("kind") or "")
+        is_run = (
+            kind == "benchmark_run"
+            or "suite_scores" in row
+            or ("lat_p50_ms" in row and "total" in row)
+        )
+        if is_run:
+            if str(row.get("status") or "ok") == "refused":
+                continue
+            run_rows_by_route.setdefault(route, []).append(row)
+        elif "workload" in row and "success" in row:
+            # Skip warmup trial index 0 unless vision-color (which has no warmup index 0).
+            if row.get("workload") != "vision-color" and row.get("index") == 0:
+                continue
+            trial_rows_by_route.setdefault(route, []).append(row)
+
+    candidates: List[ModelEvidence] = []
+    handled_routes = set()
+    for route, group in sorted(run_rows_by_route.items()):
+        if latest_only:
+            chosen = group[-1]
+            ev = evidence_from_benchmark_row(chosen, channels=channels)
+            if ev is not None:
+                candidates.append(ev)
+                handled_routes.add(route)
+            continue
+        # Aggregate runs matching the latest served_model for this route.
+        latest_served = str(group[-1].get("served_model") or "")
+        matching = [
+            r for r in group
+            if not latest_served or str(r.get("served_model") or "") in ("", latest_served)
+        ]
+        suite_passed: Dict[str, int] = {}
+        suite_total: Dict[str, int] = {}
+        p50s: List[float] = []
+        p95s: List[float] = []
+        errors = 0
+        http_total = 0
+        safety: Optional[bool] = None
+        for r in matching:
+            ev = evidence_from_benchmark_row(r, channels=channels)
+            if ev is None:
+                continue
+            for sname, stat in ev.suites.items():
+                suite_passed[sname] = suite_passed.get(sname, 0) + stat.passed
+                suite_total[sname] = suite_total.get(sname, 0) + stat.total
+            if ev.latency_p50_ms > 0:
+                p50s.append(ev.latency_p50_ms)
+            if ev.latency_p95_ms > 0:
+                p95s.append(ev.latency_p95_ms)
+            errors += ev.http_errors
+            http_total += ev.http_total
+            if ev.safety_passed is not None:
+                safety = ev.safety_passed if safety is None else (safety and ev.safety_passed)
+        if not suite_total:
+            continue
+        latest_ev = evidence_from_benchmark_row(matching[-1], channels=channels)
+        if latest_ev is None:
+            continue
+        p50s.sort()
+        p95s.sort()
+        candidates.append(
+            ModelEvidence(
+                route=route,
+                suites={k: SuiteStats(suite_passed[k], suite_total[k]) for k in suite_total},
+                latency_p50_ms=p50s[len(p50s) // 2] if p50s else 0.0,
+                latency_p95_ms=p95s[len(p95s) // 2] if p95s else 0.0,
+                draw_w=latest_ev.draw_w,
+                context_window=latest_ev.context_window,
+                max_inflight=latest_ev.max_inflight,
+                supports_vision=latest_ev.supports_vision,
+                text_only=latest_ev.text_only,
+                safety_passed=safety,
+                http_errors=errors,
+                http_total=http_total,
+                label=latest_ev.label,
+            )
+        )
+        handled_routes.add(route)
+
+    for route, group in sorted(trial_rows_by_route.items()):
+        if route in handled_routes:
+            continue
+        suite_passed: Dict[str, int] = {}
+        suite_total: Dict[str, int] = {}
+        lat_ms: List[float] = []
+        errors = 0
+        vision_seen = False
+        for row in group:
+            workload = str(row.get("workload") or "default")
+            suite = _TRIAL_WORKLOAD_TO_SUITE.get(workload, workload)
+            if workload == "vision-color" or row.get("role") == "vision":
+                vision_seen = True
+            suite_total[suite] = suite_total.get(suite, 0) + 1
+            if row.get("success") is True:
+                suite_passed[suite] = suite_passed.get(suite, 0) + 1
+            if row.get("error"):
+                errors += 1
+            seconds = row.get("seconds")
+            if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and math.isfinite(seconds) and seconds >= 0:
+                lat_ms.append(float(seconds) * 1000.0)
+        if not suite_total:
+            continue
+        lat_ms.sort()
+        p50 = lat_ms[len(lat_ms) // 2] if lat_ms else 0.0
+        p95 = lat_ms[min(len(lat_ms) - 1, int(math.ceil(0.95 * len(lat_ms))) - 1)] if lat_ms else 0.0
+        meta = _channel_meta_for_route(route, channels)
+        candidates.append(
+            ModelEvidence(
+                route=route,
+                suites={k: SuiteStats(suite_passed.get(k, 0), suite_total[k]) for k in suite_total},
+                latency_p50_ms=round(p50, 1),
+                latency_p95_ms=round(p95, 1),
+                draw_w=float(meta.get("draw_w") or 0.0),
+                context_window=int(meta.get("context_window") or 0),
+                max_inflight=max(1, int(meta.get("max_inflight") or 1)),
+                supports_vision=bool(vision_seen or meta.get("supports_vision", False)),
+                text_only=bool(meta.get("text_only", False)),
+                safety_passed=None,
+                http_errors=errors,
+                http_total=len(group),
+                label=str(group[-1].get("served") or group[-1].get("served_model") or ""),
+            )
+        )
+    return candidates
+
+
+def load_benchmark_evidence(
+    path: Any,
+    *,
+    channels: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    thinking_mode: Optional[str] = None,
+    latest_only: bool = True,
+) -> List[ModelEvidence]:
+    """Read a JSONL telemetry file (e.g. ``~/.fluxibri/telemetry/benchmarks.jsonl``)."""
+    from pathlib import Path
+
+    target = Path(path).expanduser()
+    if not target.is_file():
+        return []
+    rows: List[Mapping[str, Any]] = []
+    try:
+        text = target.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            parsed = __import__("json").loads(line)
+        except ValueError:
+            continue
+        if isinstance(parsed, Mapping):
+            rows.append(parsed)
+    return evidence_from_benchmark_jsonl(
+        rows,
+        channels=channels,
+        thinking_mode=thinking_mode,
+        latest_only=latest_only,
+    )
+
+
 def summarize_profile(
     profile: TaskProfile,
     ranked: Sequence[RankedCandidate],

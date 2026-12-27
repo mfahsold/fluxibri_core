@@ -47,7 +47,6 @@ import argparse
 from datetime import datetime
 import fcntl
 import hashlib
-import ipaddress
 import json
 import math
 import os
@@ -56,7 +55,6 @@ import signal
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 from uuid import uuid4
 
@@ -65,6 +63,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_path, default_tasks_dir, load
+from fluxibri.gate_http import extract_choice_text, local_opener, normalize_gate_url
 from fluxibri.receipt_work import KIND as RECEIPTS_KIND, ReceiptError
 from fluxibri.task_profile import (TIER_RANK as GATE_TIER_RANK,
                                    intent_text, needs_artifact_research, plan_turn,
@@ -96,7 +95,7 @@ class GateClient:
     """
 
     def __init__(self, url, timeout, job_class="background", opener=None):
-        self.base = url.rstrip("/")
+        self.base = normalize_gate_url(url)
         self.timeout = timeout
         self.job_class = job_class
         self.open = opener.open if opener is not None else urllib.request.urlopen
@@ -123,9 +122,8 @@ class GateClient:
             payload = json.loads(response.read())
             choices = payload.get("choices") if isinstance(payload, dict) else None
             choice = choices[0] if isinstance(choices, list) and choices else None
-            message = choice.get("message") if isinstance(choice, dict) else None
             return {
-                "answer": message.get("content", "") if isinstance(message, dict) else "",
+                "answer": extract_choice_text(payload),
                 "finish_reason": choice.get("finish_reason") if isinstance(choice, dict) else None,
                 "tier": response.headers.get("X-Power-Tier", ""),
                 "model": response.headers.get("X-Power-Model", ""),
@@ -138,26 +136,13 @@ def load_tasks(directory):
     return [(str(item["path"]), item["raw"]) for item in list_pending(Path(directory))]
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
 def local_review_gate(url, timeout):
     """Keep memory evidence on this host's Powergate connection."""
-    parsed = urllib.parse.urlsplit(url)
-    host = parsed.hostname or ""
     try:
-        loopback = ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        loopback = host == "localhost"
-    if (not loopback or parsed.scheme not in ("http", "https")
-            or parsed.username is not None or parsed.query or parsed.fragment
-            or parsed.path.rstrip("/") not in ("", "/v1")):
-        raise ValueError(t("scheduler.needs_local_powergate"))
-    base = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, "", "", ""))
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
-    return GateClient(base, timeout, job_class="background", opener=opener)
+        base = normalize_gate_url(url, require_local=True)
+    except ValueError as error:
+        raise ValueError(t("scheduler.needs_local_powergate")) from error
+    return GateClient(base, timeout, job_class="background", opener=local_opener())
 
 
 def _task_digest(task):

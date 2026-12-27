@@ -2,14 +2,15 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::*;
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_foundation::NSRect;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, TITLEBAR_INSET, button,
-    description, label, rect, show_window, string, style_neon_window, workspace_window,
+    CONTROL_HEIGHT, Canvas, ControlRow, NeonStyle, NeonSurface, TITLEBAR_INSET, button,
+    description, label, rect, scroll_text_view, show_window, string, style_neon_window,
+    window_origin, workspace_window,
 };
 use crate::{Incoming, post, session};
 
@@ -149,7 +150,12 @@ impl Window {
         status_card.setFrame(rect(MARGIN, status_card_y, width, 98.0));
         status_card.enable_hover();
         root.addSubview(&status_card);
-        let (output, report) = report_box(rect(MARGIN + 8.0, status_card_y + 6.0, width - 16.0, 86.0), mtm);
+        let (output, report) = scroll_text_view(
+            rect(MARGIN + 8.0, status_card_y + 6.0, width - 16.0, 86.0),
+            false,
+            false,
+            mtm,
+        );
         description(&report, "Active dossier profile");
         root.addSubview(&output);
 
@@ -363,7 +369,9 @@ impl Window {
         for control in controls {
             crate::layout_check::fit_button(control)?;
             let frame = control.frame();
-            if frame.origin.x < right + GAP || frame.max().x > WIDTH - INSET {
+            if frame.origin.x < right + crate::views::GAP
+                || frame.max().x > WIDTH - crate::views::INSET
+            {
                 return Err("Dossier settings actions must fit on one row with space between them.".into());
             }
             right = frame.max().x;
@@ -439,51 +447,4 @@ fn parse_section_words(field: &NSTextField) -> Result<u64, String> {
         return Err("Words per section must be 0 (auto) or between 100 and 1000.".into());
     }
     Ok(value)
-}
-
-fn window_origin(workspace: NSRect, size: NSSize, screen: NSRect) -> NSPoint {
-    let right = workspace.max().x + GAP;
-    let left = workspace.origin.x - size.width - GAP;
-    let x = if right + size.width <= screen.max().x {
-        right
-    } else if left >= screen.origin.x {
-        left
-    } else {
-        workspace.origin.x + INSET * 2.0
-    };
-    let y = workspace.max().y - size.height;
-    NSPoint::new(
-        x.clamp(
-            screen.origin.x,
-            (screen.max().x - size.width).max(screen.origin.x),
-        ),
-        y.clamp(
-            screen.origin.y,
-            (screen.max().y - size.height).max(screen.origin.y),
-        ),
-    )
-}
-
-fn report_box(frame: NSRect, mtm: MainThreadMarker) -> (Retained<NSScrollView>, Retained<NSTextView>) {
-    let scroll = NSScrollView::new(mtm);
-    scroll.setFrame(frame);
-    scroll.setHasVerticalScroller(true);
-    scroll.setAutohidesScrollers(true);
-    scroll.setBorderType(NSBorderType::NoBorder);
-    scroll.setDrawsBackground(false);
-    let editor = NSTextView::new(mtm);
-    let size = scroll.contentSize();
-    editor.setFrame(rect(0.0, 0.0, size.width, size.height));
-    editor.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
-    if let Some(container) = unsafe { editor.textContainer() } {
-        container.setWidthTracksTextView(true);
-    }
-    editor.setFont(Some(&NSFont::systemFontOfSize(12.0)));
-    editor.setTextContainerInset(NSSize::new(4.0, 4.0));
-    editor.setRichText(false);
-    editor.setEditable(false);
-    editor.setVerticallyResizable(true);
-    editor.setDrawsBackground(false);
-    scroll.setDocumentView(Some(&editor));
-    (scroll, editor)
 }

@@ -167,6 +167,57 @@ def upstream_url(base, path):
     return base + path
 
 
+def _reject_json_constant(_value):
+    raise ValueError("invalid JSON constant")
+
+
+def augment_models_list(settings, headers, data):
+    """Append configured pool aliases, swarm, and channel:model routes to /v1/models."""
+    try:
+        payload = json.loads(data.decode("utf-8"), parse_constant=_reject_json_constant)
+    except (UnicodeDecodeError, ValueError):
+        return headers, data
+    if not isinstance(payload, dict):
+        return headers, data
+    items = payload.get("data")
+    if not isinstance(items, list):
+        return headers, data
+    seen = {
+        item["id"]
+        for item in items
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    }
+
+    def push_model(model_id, owned_by):
+        if model_id and model_id not in seen:
+            seen.add(model_id)
+            items.append({
+                "id": model_id,
+                "object": "model",
+                "owned_by": owned_by,
+            })
+
+    for alias in sorted(settings.model_aliases):
+        push_model(alias, "fluxibri-pool")
+    push_model(SWARM_ROUTE, "fluxibri-pool")
+    for name in sorted(settings.channels):
+        channel = settings.channels[name]
+        if channel.capability in ("text", "vision"):
+            for model in channel.models:
+                push_model("%s:%s" % (channel.name, model), "fluxibri-channel")
+
+    try:
+        encoded = json.dumps(payload).encode("utf-8")
+    except (TypeError, ValueError):
+        return headers, data
+    filtered_headers = [
+        (key, value)
+        for key, value in headers
+        if key.lower() != "content-length"
+    ]
+    return filtered_headers, encoded
+
+
 @dataclass(frozen=True)
 class PowerReading:
     signals: Signals
@@ -679,6 +730,7 @@ class Handler(BaseHTTPRequestHandler):
                     "name": c.name, "capability": c.capability,
                     "energy_class": c.energy_class, "base": c.base, "host_group": c.physical_group,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
+                    "io_host_group": c.io_host_group,
                     "on_demand": c.on_demand, "text_only": c.text_only,
                     "backend_running": self.warm_probe.running(c),
                     **({"context_window": c.context_window} if c.context_window else {}),
@@ -1046,7 +1098,10 @@ class Handler(BaseHTTPRequestHandler):
                 "type": route.error_type,
                 "message": route.error_message}}, extra)
         if not gated:
-            return self.emit(*self.forward(body, route.channel),
+            status, resp_headers, data = self.forward(body, route.channel)
+            if path == "/v1/models" and status == 200:
+                resp_headers, data = augment_models_list(self.settings, resp_headers, data)
+            return self.emit(status, resp_headers, data,
                              {"X-Fluxibri-Request": self.request_id})
 
         budget_wh = self.settings.policy.background_energy_budget_wh

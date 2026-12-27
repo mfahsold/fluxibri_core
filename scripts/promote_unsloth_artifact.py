@@ -48,6 +48,11 @@ from fluxibri.artifact_promotion import (  # noqa: E402
     verify_files,
 )
 
+if __package__:
+    from ._hosts import load_hosts, load_profiles
+else:
+    from _hosts import load_hosts, load_profiles
+
 DEFAULT_RECORD_DIR = Path.home() / ".fluxibri" / "training" / "promotions"
 
 
@@ -65,31 +70,6 @@ class Target:
     scope: str
     sudo: bool
     host: str = ""
-
-
-def load_profiles(root: Path = REPO) -> Dict[str, Dict[str, Any]]:
-    profiles: Dict[str, Dict[str, Any]] = {}
-    for path in sorted((Path(root) / "deploy" / "hosts").glob("*/install.json")):
-        try:
-            profile = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(profile, dict) and isinstance(profile.get("device"), str):
-            profiles[profile["device"]] = profile
-    return profiles
-
-
-def load_hosts(path: Optional[Path] = None) -> Dict[str, str]:
-    target = Path(path or os.environ.get(
-        "FLUXIBRI_HOSTS_FILE", Path.home() / ".fluxibri" / "hosts.json"))
-    try:
-        values = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(values, dict):
-        return {}
-    return {key: value for key, value in values.items()
-            if isinstance(key, str) and isinstance(value, str) and value.strip()}
 
 
 def target_specs(profiles: Mapping[str, Mapping[str, Any]]) -> List[Target]:

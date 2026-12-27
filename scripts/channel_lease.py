@@ -30,13 +30,19 @@ from pathlib import Path
 import subprocess
 import sys
 import time
-import urllib.request
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fluxibri.config import default_gate_url, gate_base_url
+from fluxibri.config import default_gate_url
+from fluxibri.gate_http import fetch_gate_json, normalize_gate_url
+
+if __package__:
+    from ._hosts import hosts_file_path, load_hosts
+else:
+    from _hosts import hosts_file_path, load_hosts
 
 DEFAULT_STATE = Path.home() / ".fluxibri" / "channel-lease.json"
 # The whitelist: unit -> the one channel it serves.  Adding a machine means
@@ -47,16 +53,17 @@ UNITS = {
 
 
 def get_json(url, timeout=10.0):
-    with urllib.request.urlopen(url, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+    parsed = urlsplit(str(url or "").strip())
+    if not parsed.scheme or not parsed.netloc:
+        raise ValueError("invalid URL")
+    return fetch_gate_json(f"{parsed.scheme}://{parsed.netloc}", parsed.path or "/", timeout=timeout)
 
 
 def host_for(device):
     """SSH target from the operator's hosts table, the same one installs use."""
-    path = Path(os.environ.get("FLUXIBRI_HOSTS_FILE",
-                              Path.home() / ".fluxibri" / "hosts.json"))
-    table = json.loads(path.read_text(encoding="utf-8"))
-    host = table.get(device, "") if isinstance(table, dict) else ""
+    path = hosts_file_path()
+    table = load_hosts(path)
+    host = table.get(device, "")
     if not host:
         raise SystemExit("no SSH target for %r: add it to %s or pass --host"
                          % (device, path))
@@ -99,7 +106,7 @@ def poll_once(gate_url, host, unit, channel, idle_minutes, state,
     only thing this sidecar trusts from the host.
     """
     now = time.time() if now is None else now
-    base = gate_base_url(gate_url)
+    base = normalize_gate_url(gate_url)
     power = get(base + "/power")
     allowed = bool((power.get("decision") or {}).get("allowed"))
     channels = get(base + "/channels")

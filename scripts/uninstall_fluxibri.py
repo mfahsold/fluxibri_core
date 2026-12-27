@@ -19,7 +19,6 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import json
 import os
 from pathlib import Path
 import shutil
@@ -28,8 +27,12 @@ import sys
 import time
 from typing import Dict, List, Optional, Sequence
 
+if __package__:
+    from ._hosts import load_hosts, load_profiles
+else:
+    from _hosts import load_hosts, load_profiles
+
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_HOSTS_FILE = Path.home() / ".fluxibri" / "hosts.json"
 DEFAULT_FLUXIBRI_DIR = Path.home() / ".fluxibri"
 DEFAULT_LAUNCH_AGENTS = Path.home() / "Library" / "LaunchAgents"
 CLUTTER_MARKERS = (".bak", ".before")
@@ -43,35 +46,6 @@ def list_fluxibri_plists(launch_agents_dir: Path = DEFAULT_LAUNCH_AGENTS) -> Lis
     if not launch_agents_dir.is_dir():
         return []
     return sorted(launch_agents_dir.glob("com.fluxibri.*.plist"))
-
-
-def load_hosts(path: Optional[Path] = None) -> Dict[str, str]:
-    target = path or Path(os.environ.get("FLUXIBRI_HOSTS_FILE") or DEFAULT_HOSTS_FILE)
-    if not target.is_file():
-        return {}
-    try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    return {
-        str(k): str(v).strip()
-        for k, v in raw.items()
-        if isinstance(k, str) and isinstance(v, str) and v.strip()
-    }
-
-
-def load_profiles(repo: Path = REPO) -> Dict[str, dict]:
-    out: Dict[str, dict] = {}
-    for path in sorted((repo / "deploy" / "hosts").glob("*/install.json")):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(data, dict) and data.get("device"):
-            out[str(data["device"])] = data
-    return out
 
 
 def build_remote_cleanup_command(profile: dict) -> str:

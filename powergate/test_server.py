@@ -2594,6 +2594,303 @@ class PowerVoiceBlockTest(unittest.TestCase):
         self.assertEqual(headers.get("X-Fluxibri-Error-Code"), "insufficient_surplus")
 
 
+class ContextBudgetTest(unittest.TestCase):
+    def test_count_request_forwards_reasoning_budget_tokens_in_chat_and_responses(self):
+        import context_budget
+
+        for budget in (0, 256, None):
+            payload = {
+                "model": "ling-3.0-tiny",
+                "messages": [{"role": "user", "content": "Hi"}],
+                "chat_template_kwargs": {"enable_thinking": False},
+                "enable_thinking": False,
+                "reasoning": "low",
+                "reasoning_budget_tokens": budget,
+            }
+            chat_path, chat_body = context_budget.count_request("chat", dict(payload))
+            self.assertEqual(chat_path, "/v1/chat/completions/input_tokens")
+            self.assertEqual(chat_body["reasoning_budget_tokens"], budget)
+
+            resp_path, resp_body = context_budget.count_request("responses", dict(payload))
+            self.assertEqual(resp_path, "/v1/responses/input_tokens")
+            self.assertEqual(resp_body, {
+                "model": "ling-3.0-tiny",
+                "input": [{"role": "user", "content": "Hi"}],
+                "chat_template_kwargs": {"enable_thinking": False},
+                "enable_thinking": False,
+                "reasoning": "low",
+                "reasoning_budget_tokens": budget,
+            })
+
+        plain = {"model": "ling-3.0-tiny", "messages": [{"role": "user", "content": "Hi"}]}
+        _, resp_body = context_budget.count_request("responses", plain)
+        self.assertNotIn("reasoning_budget_tokens", resp_body)
+
+
+class AugmentModelsListTest(unittest.TestCase):
+    def _settings(self):
+        import config
+
+        channels = {
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text",
+                     "draw_w": 20.0, "max_inflight": 1, "models": ["tiny"]},
+            "remote": {"base": "http://192.0.2.14:8080/v1", "capability": "text",
+                       "draw_w": 15.0, "max_inflight": 2, "models": ["fast-2b"]},
+            "vision": {"base": "http://127.0.0.1:8092/v1", "capability": "vision",
+                       "draw_w": 25.0, "max_inflight": 1, "models": ["vl-4b"]},
+            "voice": {"base": "http://192.0.2.14:8085", "capability": "voice",
+                      "draw_w": 8.0, "session_base": "http://192.0.2.14:8085",
+                      "models": ["chain"]},
+            "image": {"base": "http://127.0.0.1:8094/v1", "capability": "image",
+                      "draw_w": 45.0, "max_inflight": 1, "models": ["flux"]},
+            "mesh": {"base": "http://127.0.0.1:8097/v1", "capability": "model3d",
+                     "draw_w": 45.0, "max_inflight": 1, "models": ["mesh-v1"]},
+        }
+        pools = {
+            "aliases": {
+                "zeta": [{"model": "remote:fast-2b"}],
+                "alpha": [{"model": "text:tiny"}],
+                "fleet": [{"model": "remote:fast-2b"}, {"model": "text:tiny"}],
+            }
+        }
+        return config.load({
+            "POWERGATE_MODE": "off",
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_SMALL": "text:tiny",
+            "MODEL_LARGE": "remote:fast-2b",
+            "MODEL_VISION": "vision:vl-4b",
+            "VOICE_ALIAS": "voice:chain",
+            "MODEL_POOLS_JSON": json.dumps(pools),
+        })
+
+    def test_augment_models_list_adds_aliases_swarm_and_text_vision_channel_models(self):
+        import server
+
+        settings = self._settings()
+        upstream_body = json.dumps({
+            "object": "list",
+            "data": [
+                {"id": "tiny", "object": "model"},
+                {"id": "fleet", "object": "model", "owned_by": "upstream"},
+            ],
+        }).encode("utf-8")
+        headers = [
+            ("Content-Type", "application/json"),
+            ("Content-Length", str(len(upstream_body))),
+            ("X-Upstream", "ok"),
+        ]
+        new_headers, new_body = server.augment_models_list(settings, headers, upstream_body)
+        self.assertEqual(new_headers, [("Content-Type", "application/json"), ("X-Upstream", "ok")])
+        parsed = json.loads(new_body.decode("utf-8"))
+        self.assertEqual(parsed["data"], [
+            {"id": "tiny", "object": "model"},
+            {"id": "fleet", "object": "model", "owned_by": "upstream"},
+            {"id": "alpha", "object": "model", "owned_by": "fluxibri-pool"},
+            {"id": "zeta", "object": "model", "owned_by": "fluxibri-pool"},
+            {"id": "swarm", "object": "model", "owned_by": "fluxibri-pool"},
+            {"id": "remote:fast-2b", "object": "model", "owned_by": "fluxibri-channel"},
+            {"id": "text:tiny", "object": "model", "owned_by": "fluxibri-channel"},
+            {"id": "vision:vl-4b", "object": "model", "owned_by": "fluxibri-channel"},
+        ])
+
+    def test_augment_models_list_returns_malformed_or_non_list_payloads_unchanged(self):
+        import server
+
+        settings = self._settings()
+        headers = [("Content-Type", "text/plain"), ("Content-Length", "12")]
+        for raw in (
+            b"\xff\xfe",
+            b"not json",
+            b"[]",
+            b'{"object":"list"}',
+            b'{"object":"list","data":"bad"}',
+            b'{"object":"list","data":[],"x":NaN}',
+        ):
+            with self.subTest(raw=raw):
+                got_headers, got_body = server.augment_models_list(settings, headers, raw)
+                self.assertEqual(got_headers, headers)
+                self.assertEqual(got_body, raw)
+
+    def test_augment_models_list_tolerates_non_dict_and_non_string_id_entries(self):
+        import server
+
+        settings = self._settings()
+        raw = json.dumps({
+            "object": "list",
+            "data": ["weird", {"id": 42}, {"object": "model"}, {"id": "tiny"}],
+        }).encode("utf-8")
+        _, out = server.augment_models_list(settings, [], raw)
+        ids = [item["id"] for item in json.loads(out)["data"]
+               if isinstance(item, dict) and isinstance(item.get("id"), str)]
+        self.assertEqual(
+            ids,
+            ["tiny", "alpha", "fleet", "zeta", "swarm", "remote:fast-2b", "text:tiny", "vision:vl-4b"],
+        )
+
+
+class GateParityHTTPTest(unittest.TestCase):
+    def test_channels_emits_io_host_group_for_local_remote_and_explicit_groups(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        upstream = Stub(Upstream)
+        for stub in (plant, upstream):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": upstream.url + "/v1", "capability": "text",
+                     "draw_w": 20.0, "max_inflight": 1, "models": ["local-m"]},
+            "remote": {"base": "http://192.0.2.14:8080/v1", "capability": "text",
+                       "draw_w": 15.0, "max_inflight": 1, "models": ["remote-m"]},
+            "voice": {"base": "http://192.0.2.14:8085", "capability": "voice",
+                      "draw_w": 8.0, "session_base": "http://192.0.2.14:8085"},
+            "tunneled": {"base": "http://127.0.0.1:18080/v1", "capability": "text",
+                         "draw_w": 12.0, "max_inflight": 1, "models": ["tun-m"],
+                         "host_group": "edge-box"},
+            "remote-local": {"base": "http://192.0.2.15:8080/v1", "capability": "text",
+                             "draw_w": 12.0, "max_inflight": 1, "models": ["rl-m"],
+                             "host_group": "local"},
+        }
+        gate = Gate(plant.url, upstream.url, {
+            "POWERGATE_MODE": "off",
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_SMALL": "text:local-m",
+            "MODEL_LARGE": "remote:remote-m",
+            "VOICE_ALIAS": "voice:chain",
+        })
+        self.addCleanup(gate.close)
+        status, body = gate.get("/channels")
+        self.assertEqual(status, 200)
+        by_name = {row["name"]: row for row in body["channels"]}
+        self.assertEqual(
+            {name: (row["host_group"], row["io_host_group"]) for name, row in by_name.items()},
+            {
+                "text": ("local", ""),
+                "remote": ("192.0.2.14", "192.0.2.14"),
+                "voice": ("local", "192.0.2.14"),
+                "tunneled": ("edge-box", "edge-box"),
+                "remote-local": ("local", "192.0.2.15"),
+            },
+        )
+
+    def test_get_models_augments_valid_list_and_passes_through_malformed_and_errors(self):
+        reply_spec = {"status": 200, "ctype": "application/json", "body": b"{}"}
+
+        class ModelsUpstream(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                raw = reply_spec["body"]
+                self.send_response(reply_spec["status"])
+                self.send_header("Content-Type", reply_spec["ctype"])
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        plant = Stub(Plant)
+        upstream = Stub(ModelsUpstream)
+        for stub in (plant, upstream):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": upstream.url + "/v1", "capability": "text",
+                     "draw_w": 15.0, "max_inflight": 1, "models": ["tiny"]},
+            "vision": {"base": "http://127.0.0.1:18092/v1", "capability": "vision",
+                       "draw_w": 25.0, "max_inflight": 1, "models": ["vl-4b"]},
+            "image": {"base": "http://127.0.0.1:18094/v1", "capability": "image",
+                      "draw_w": 45.0, "max_inflight": 1, "models": ["flux"]},
+            "voice": {"base": "http://192.0.2.14:8085", "capability": "voice",
+                      "draw_w": 8.0, "session_base": "http://192.0.2.14:8085",
+                      "models": ["chain"]},
+            "mesh": {"base": "http://127.0.0.1:18097/v1", "capability": "model3d",
+                     "draw_w": 45.0, "max_inflight": 1, "models": ["mesh-v1"]},
+        }
+        pools = {"aliases": {"fleet": [{"model": "text:tiny"}], "alpha": [{"model": "text:tiny"}]}}
+        gate = Gate(plant.url, upstream.url, {
+            "POWERGATE_MODE": "off",
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_SMALL": "text:tiny",
+            "MODEL_LARGE": "text:tiny",
+            "MODEL_VISION": "vision:vl-4b",
+            "VOICE_ALIAS": "voice:chain",
+            "MODEL_POOLS_JSON": json.dumps(pools),
+        })
+        self.addCleanup(gate.close)
+
+        def fetch_raw(path):
+            req = urllib.request.Request(gate.url + path, headers={"X-Request-ID": "models-check"})
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    return resp.status, dict(resp.headers), resp.read()
+            except urllib.error.HTTPError as err:
+                return err.code, dict(err.headers), err.read()
+
+        reply_spec.update(
+            status=200,
+            ctype="application/json",
+            body=json.dumps({"object": "list", "data": [{"id": "tiny", "object": "model"}]}).encode("utf-8"),
+        )
+        for path in ("/v1/models", "/v1/models?verbose=1"):
+            status, headers, raw = fetch_raw(path)
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get("X-Fluxibri-Request"), "models-check")
+            self.assertEqual(int(headers.get("Content-Length", "0")), len(raw))
+            ids = [item["id"] for item in json.loads(raw)["data"]]
+            self.assertEqual(ids, ["tiny", "alpha", "fleet", "swarm", "text:tiny", "vision:vl-4b"])
+
+        # Malformed / non-JSON upstream bodies must pass through cleanly without crashing.
+        for bad_ctype, bad_body in (
+            ("text/html", b"<html>bad gateway page</html>"),
+            ("application/octet-stream", b"\xff\xfe\x00"),
+            ("application/json", b'{"object":"list"}'),
+        ):
+            reply_spec.update(status=200, ctype=bad_ctype, body=bad_body)
+            status, _headers, raw = fetch_raw("/v1/models")
+            self.assertEqual(status, 200)
+            self.assertEqual(raw, bad_body)
+
+        # Non-200 JSON responses must not be augmented.
+        err_body = json.dumps({"object": "list", "data": []}).encode("utf-8")
+        reply_spec.update(status=500, ctype="application/json", body=err_body)
+        status, _headers, raw = fetch_raw("/v1/models")
+        self.assertEqual(status, 500)
+        self.assertEqual(json.loads(raw), {"object": "list", "data": []})
+
+    def test_context_count_forwards_reasoning_budget_tokens_over_http(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        worker = Stub(tagged_upstream("worker", count_tokens=120))
+        for stub in (plant, worker):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {"base": worker.url + "/v1", "capability": "text",
+                     "draw_w": 20.0, "max_inflight": 1, "models": ["ling-3.0-tiny"],
+                     "context_window": 2048, "context_counter": "responses"},
+        }
+        gate = Gate(plant.url, worker.url, {
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_SMALL": "text:ling-3.0-tiny",
+            "MODEL_LARGE": "text:ling-3.0-tiny",
+        })
+        self.addCleanup(gate.close)
+        code, _headers, _reply = gate.post({
+            "model": "text:ling-3.0-tiny",
+            "messages": [{"role": "user", "content": "ping"}],
+            "chat_template_kwargs": {"enable_thinking": False},
+            "enable_thinking": False,
+            "reasoning_budget_tokens": 0,
+        })
+        self.assertEqual(code, 200)
+        count_calls = [entry for entry in STATE["requests"]
+                       if entry["path"] == "/v1/responses/input_tokens"]
+        self.assertEqual(len(count_calls), 1)
+        count_body = json.loads(count_calls[0]["body"])
+        self.assertEqual(count_body["reasoning_budget_tokens"], 0)
+        self.assertEqual(count_body["enable_thinking"], False)
+        self.assertEqual(count_body["chat_template_kwargs"], {"enable_thinking": False})
+
 
 if __name__ == "__main__":
     unittest.main()

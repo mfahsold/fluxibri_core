@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import re
 import urllib.error
 from http.client import HTTPException
-from urllib.parse import urlsplit, urlunsplit
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import Request
 
-from .image_runtime import NoRedirect, reference_bytes
+from .gate_http import local_opener, normalize_gate_url
+from .image_runtime import reference_bytes
 from .model3d import image_dimensions
 
 MAX_STYLE = 600
@@ -63,18 +62,11 @@ class PhotoDesignError(Exception):
 
 
 def _endpoint(gate_url: str) -> str:
-    parsed = urlsplit(gate_url)
-    if parsed.hostname == "localhost":
-        local = True
-    else:
-        try:
-            local = ipaddress.ip_address(parsed.hostname or "").is_loopback
-        except ValueError:
-            local = False
-    if (not local or parsed.scheme not in {"http", "https"} or parsed.username is not None
-            or parsed.query or parsed.fragment or parsed.path.rstrip("/") not in {"", "/v1"}):
-        raise ValueError("Print design requires a local Powergate.")
-    return urlunsplit((parsed.scheme, parsed.netloc, "/v1/chat/completions", "", ""))
+    try:
+        base = normalize_gate_url(gate_url, require_local=True)
+    except ValueError as error:
+        raise ValueError("Print design requires a local Powergate.") from error
+    return base + "/v1/chat/completions"
 
 
 def _reply_content(response) -> dict:
@@ -158,7 +150,7 @@ def plan_photo_print(gate_url: str, image, style: str = "") -> dict:
     request = Request(_endpoint(gate_url), data=json.dumps(payload).encode(),
                       headers={"Content-Type": "application/json"})
     # The reference belongs on this installation even if the request fails.
-    http = build_opener(ProxyHandler({}), NoRedirect())
+    http = local_opener()
     try:
         with http.open(request, timeout=DESIGN_TIMEOUT) as response:
             result = _reply_content(response)

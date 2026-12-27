@@ -81,6 +81,7 @@ from fluxibri import documents
 from fluxibri.config import (
     DEFAULT_ASR_URL, DEFAULT_GATE_URL, DEFAULT_TTS_URL, DEFAULT_VOICE_MODEL, chat_url_for_gate,
 )
+from fluxibri.gate_http import extract_choice_text, strip_think_tags, suppress_thinking
 from fluxibri.model_output import has_tool_protocol
 from powergate.network import open_endpoint
 from fluxibri.search_core import dated_opening_request, single_page_url
@@ -1939,18 +1940,22 @@ class ChainServer(ToolIntent):
                  history_turns=len(self.history) // 2,
                  transcript=heard)
         if capability_only:
-            body = {"model": self.model, "messages": messages,
-                    "max_tokens": int(os.environ.get("CHAIN_MAX_TOKENS", "320")),
-                    "temperature": float(os.environ.get("CHAIN_TEMPERATURE", "0.0")),
-                    "stream": True}
+            body = suppress_thinking({
+                "model": self.model, "messages": messages,
+                "max_tokens": int(os.environ.get("CHAIN_MAX_TOKENS", "320")),
+                "temperature": float(os.environ.get("CHAIN_TEMPERATURE", "0.0")),
+                "stream": True,
+            })
         else:
-            body = {"model": self.model, "messages": messages,
-                    "max_tokens": int(os.environ.get("CHAIN_MAX_TOKENS", "320")),
-                    "temperature": float(os.environ.get("CHAIN_TEMPERATURE", "0.0")),
-                    "stream": True,
-                    "tools": allowed_tools,
-                    "tool_choice": ({"type": "function", "function": {"name": forced}}
-                                    if forced else "auto")}
+            body = suppress_thinking({
+                "model": self.model, "messages": messages,
+                "max_tokens": int(os.environ.get("CHAIN_MAX_TOKENS", "320")),
+                "temperature": float(os.environ.get("CHAIN_TEMPERATURE", "0.0")),
+                "stream": True,
+                "tools": allowed_tools,
+                "tool_choice": ({"type": "function", "function": {"name": forced}}
+                                if forced else "auto"),
+            })
         rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
         counter = [0]
         if forced:
@@ -2157,7 +2162,7 @@ class ChainServer(ToolIntent):
                         stage="brain", detail=repr(obj)[:1000], retryable=True,
                         hint=fail("voice", "brain_invalid", "tip"))
                 message = (obj.get("choices") or [{}])[0].get("message") or {}
-                text = (message.get("content") or "")
+                text = extract_choice_text(obj)
                 calls = message.get("tool_calls") or []
                 # a tool-choice round may carry "Gerne, ich suche …" beside
                 # the real call. Speaking it before the filler produces two
@@ -2216,6 +2221,7 @@ class ChainServer(ToolIntent):
                     if fn.get("arguments"):
                         slot["function"]["arguments"] += fn["arguments"]
             calls = [by_index[k] for k in sorted(by_index)]
+            reply = strip_think_tags("".join(parts))
             if calls:
                 # The tool wins. Any prose streamed beside its call was a
                 # preamble/announcement and must stay out of the mouth;
@@ -2224,15 +2230,14 @@ class ChainServer(ToolIntent):
                     if on_tool:
                         on_tool(call)
             elif not hold_reply:
-                reply = "".join(parts)
                 _validate_voice_answer(reply)
                 rounds["buf"] += reply
                 self.pump_sentences(conn, rounds, counter, t_start, final=True)
         obs.info(logger, "brain.stream_done", "answer stream consumed",
                  duration_ms=round((time.monotonic() - model_started) * 1000),
-                 content_chars=sum(len(part) for part in parts),
+                 content_chars=len(reply),
                  tool_calls=len(calls), streaming=True)
-        return "".join(parts), calls
+        return reply, calls
 
     SENTENCE_END = re.compile(r"(?<=[.!?…])[\"\"')\]]*\s+")
 

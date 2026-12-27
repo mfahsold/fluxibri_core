@@ -33,6 +33,13 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from fluxibri.config import default_gate_url
+from fluxibri.gate_http import (
+    extract_choice_text,
+    fetch_channels,
+    local_opener,
+    normalize_gate_url,
+    suppress_thinking,
+)
 from fluxibri.prompts import ask_system_prompt
 
 DEFAULT_TIMEOUT = 120.0
@@ -72,8 +79,7 @@ def fleet_models(base: str, timeout: float = 10.0) -> List[str]:
     only answer when they are asked to start.
     """
     try:
-        with urllib.request.urlopen(base.rstrip("/") + "/channels", timeout=timeout) as response:
-            body = json.loads(response.read().decode("utf-8"))
+        body = fetch_channels(base, timeout=timeout)
     except (urllib.error.URLError, OSError, TimeoutError, ValueError):
         return []
     models = []
@@ -89,20 +95,20 @@ def fleet_models(base: str, timeout: float = 10.0) -> List[str]:
 def ask_model(base: str, model: str, question: str,
               timeout: float = DEFAULT_TIMEOUT) -> Answer:
     """Ask one model through the gate. A refusal is a result, not a crash."""
-    payload = {
+    payload = suppress_thinking({
         "model": model,
         "messages": [
             {"role": "system", "content": ask_system_prompt()},
             {"role": "user", "content": question},
         ],
-    }
+    })
     request = urllib.request.Request(
-        base.rstrip("/") + "/v1/chat/completions",
+        normalize_gate_url(base) + "/v1/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"})
     started = time.time()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with local_opener().open(request, timeout=timeout) as response:
             body = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         detail = ""
@@ -116,12 +122,10 @@ def ask_model(base: str, model: str, question: str,
         return Answer(model=model, ok=False, seconds=time.time() - started,
                       error=str(error))
     elapsed = time.time() - started
-    try:
-        choice = body["choices"][0]["message"]
-        text = choice.get("content") or ""
-    except (KeyError, IndexError, TypeError):
+    if not isinstance(body, dict) or not isinstance(body.get("choices"), list) or not body["choices"]:
         return Answer(model=model, ok=False, seconds=elapsed,
                       error="malformed reply from the gate")
+    text = extract_choice_text(body)
     usage = body.get("usage") or {}
     return Answer(
         model=model,

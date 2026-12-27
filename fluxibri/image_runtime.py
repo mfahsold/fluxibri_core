@@ -10,9 +10,9 @@ import re
 import threading as _threading
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 
+from .gate_http import local_opener, normalize_gate_url
 from .matting import CUTOUT_STRATEGIES, parse_background_spec
 from .print_profile import validate_print_profile
 
@@ -221,11 +221,6 @@ def reference_bytes(reference):
     return image
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
 # Short-lived health cache so we do not probe /healthz on every render.
 _health_cache: dict = {}
 _health_lock = _threading.Lock()
@@ -249,14 +244,12 @@ def _health_ok(gate_url, base, http):
 
 
 def render_image(gate_url, operation, data, *, retries=0, path=None):
-    gate = urllib.parse.urlsplit(gate_url)
-    if (gate.scheme not in ("http", "https") or gate.hostname not in ("127.0.0.1", "::1", "localhost")
-            or gate.username or gate.query or gate.fragment):
-        raise ValueError("Image requests require a local Powergate.")
+    try:
+        base = normalize_gate_url(gate_url, require_local=True)
+    except ValueError as error:
+        raise ValueError("Image requests require a local Powergate.") from error
     body = json.dumps(image_request(operation, data)).encode("utf-8")
-    prefix = gate_url.rstrip("/")
-    base = prefix[:-3] if prefix.endswith("/v1") else prefix
-    http = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    http = local_opener()
     if not _health_ok(gate_url, base, http):
         return {"status": 503, "payload": {"error": {"type": "image_unavailable",
                  "message": "Image rendering is unavailable on the local gate."}}}

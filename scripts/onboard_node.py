@@ -20,17 +20,29 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import re
 import shlex
 import subprocess
 import sys
 from typing import Dict, List, Optional, Sequence
 
+if __package__:
+    from ._hosts import (
+        hosts_file_path,
+        load_hosts,
+        load_profile_entries,
+        validate_ssh_target,
+    )
+else:
+    from _hosts import (
+        hosts_file_path,
+        load_hosts,
+        load_profile_entries,
+        validate_ssh_target,
+    )
+
 REPO = Path(__file__).resolve().parents[1]
 HOSTS_DIR = REPO / "deploy" / "hosts"
 INSTALL_SCRIPT = REPO / "scripts" / "install_remote.sh"
-DEFAULT_HOSTS_FILE = Path.home() / ".fluxibri" / "hosts.json"
-SSH_TARGET_RE = re.compile(r"^[A-Za-z0-9._-]+(?:@[A-Za-z0-9._:-]+)?$")
 
 ROLE_HINTS = {
     "fluxibri-server": "ROCm GPU burst server + recommended EdgeEver host",
@@ -57,16 +69,10 @@ class NodeProfile:
 
 def discover_profiles(repo: Path = REPO) -> List[NodeProfile]:
     profiles: List[NodeProfile] = []
-    for path in sorted((repo / "deploy" / "hosts").glob("*/install.json")):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(data, dict) or not data.get("device"):
-            continue
+    for device, (data, path) in sorted(load_profile_entries(repo).items()):
         profiles.append(
             NodeProfile(
-                device=str(data["device"]),
+                device=device,
                 scope=str(data.get("scope") or "user"),
                 sudo=bool(data.get("sudo")),
                 probe=str(data.get("probe") or ""),
@@ -75,39 +81,6 @@ def discover_profiles(repo: Path = REPO) -> List[NodeProfile]:
             )
         )
     return profiles
-
-
-def hosts_file_path(override: Optional[Path] = None) -> Path:
-    if override is not None:
-        return override
-    env = os.environ.get("FLUXIBRI_HOSTS_FILE")
-    return Path(env) if env else DEFAULT_HOSTS_FILE
-
-
-def load_hosts(path: Optional[Path] = None) -> Dict[str, str]:
-    target = hosts_file_path(path)
-    if not target.is_file():
-        return {}
-    try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    return {
-        str(k): str(v).strip()
-        for k, v in raw.items()
-        if isinstance(k, str) and isinstance(v, str) and v.strip()
-    }
-
-
-def validate_ssh_target(target: str) -> str:
-    cleaned = str(target or "").strip()
-    if not cleaned or not SSH_TARGET_RE.fullmatch(cleaned):
-        raise ValueError(
-            f"invalid SSH target {target!r}: expected user@host or SSH alias"
-        )
-    return cleaned
 
 
 def register_host(device: str, target: str, *, hosts_path: Optional[Path] = None, repo: Path = REPO) -> Path:

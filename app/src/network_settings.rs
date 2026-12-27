@@ -2,14 +2,14 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::*;
-use objc2_foundation::{NSPoint, NSRect, NSSize};
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::views::{
-    CONTROL_HEIGHT, Canvas, ControlRow, GAP, INSET, NeonStyle, NeonSurface, TITLEBAR_INSET, button,
-    description, label, rect, show_window, string, style_neon_window, workspace_window,
+    CONTROL_HEIGHT, Canvas, ControlRow, NeonStyle, NeonSurface, TITLEBAR_INSET, button,
+    description, label, rect, scroll_text_view, show_window, string, style_neon_window,
+    window_origin, workspace_window,
 };
 use crate::{Incoming, post, session};
 
@@ -74,7 +74,12 @@ impl Window {
         editor_card.setFrame(rect(MARGIN, editor_y, width, 114.0));
         editor_card.enable_hover();
         root.addSubview(&editor_card);
-        let (input, editor) = text_box(rect(MARGIN + 8.0, editor_y + 6.0, width - 16.0, 102.0), true, mtm);
+        let (input, editor) = scroll_text_view(
+            rect(MARGIN + 8.0, editor_y + 6.0, width - 16.0, 102.0),
+            true,
+            true,
+            mtm,
+        );
         description(&editor, "Tailscale worker addresses");
         root.addSubview(&input);
 
@@ -88,7 +93,12 @@ impl Window {
         status_card.setFrame(rect(MARGIN, status_card_y, width, 86.0));
         status_card.enable_hover();
         root.addSubview(&status_card);
-        let (output, report) = text_box(rect(MARGIN + 8.0, status_card_y + 6.0, width - 16.0, 74.0), false, mtm);
+        let (output, report) = scroll_text_view(
+            rect(MARGIN + 8.0, status_card_y + 6.0, width - 16.0, 74.0),
+            false,
+            false,
+            mtm,
+        );
         description(&report, "Connection status");
         root.addSubview(&output);
 
@@ -256,36 +266,15 @@ impl Window {
         for control in controls {
             crate::layout_check::fit_button(control)?;
             let frame = control.frame();
-            if frame.origin.x < right + GAP || frame.max().x > WIDTH - INSET {
+            if frame.origin.x < right + crate::views::GAP
+                || frame.max().x > WIDTH - crate::views::INSET
+            {
                 return Err("Network actions must fit on one row with space between them.".into());
             }
             right = frame.max().x;
         }
         Ok(())
     }
-}
-
-fn window_origin(workspace: NSRect, size: NSSize, screen: NSRect) -> NSPoint {
-    let right = workspace.max().x + GAP;
-    let left = workspace.origin.x - size.width - GAP;
-    let x = if right + size.width <= screen.max().x {
-        right
-    } else if left >= screen.origin.x {
-        left
-    } else {
-        workspace.origin.x + INSET * 2.0
-    };
-    let y = workspace.max().y - size.height;
-    NSPoint::new(
-        x.clamp(
-            screen.origin.x,
-            (screen.max().x - size.width).max(screen.origin.x),
-        ),
-        y.clamp(
-            screen.origin.y,
-            (screen.max().y - size.height).max(screen.origin.y),
-        ),
-    )
 }
 
 fn mappings(text: &str) -> Result<Map<String, Value>, &'static str> {
@@ -303,44 +292,4 @@ fn mappings(text: &str) -> Result<Map<String, Value>, &'static str> {
         }
     }
     Ok(hosts)
-}
-
-fn text_box(
-    frame: NSRect,
-    editable: bool,
-    mtm: MainThreadMarker,
-) -> (Retained<NSScrollView>, Retained<NSTextView>) {
-    let scroll = NSScrollView::new(mtm);
-    scroll.setFrame(frame);
-    scroll.setHasVerticalScroller(true);
-    scroll.setAutohidesScrollers(true);
-    scroll.setBorderType(NSBorderType::NoBorder);
-    scroll.setDrawsBackground(false);
-    let editor = NSTextView::new(mtm);
-    let size = scroll.contentSize();
-    editor.setFrame(rect(0.0, 0.0, size.width, size.height));
-    editor.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable);
-    // The text view owns its text container and both stay on the main thread.
-    if let Some(container) = unsafe { editor.textContainer() } {
-        container.setWidthTracksTextView(true);
-    }
-    let font = if editable {
-        NSFont::monospacedSystemFontOfSize_weight(12.0, unsafe { NSFontWeightRegular })
-    } else {
-        NSFont::systemFontOfSize(12.0)
-    };
-    editor.setFont(Some(&font));
-    editor.setTextColor(Some(&NSColor::labelColor()));
-    editor.setInsertionPointColor(Some(&crate::views::link_color()));
-    editor.setDrawsBackground(false);
-    editor.setTextContainerInset(NSSize::new(6.0, 4.0));
-    editor.setRichText(false);
-    editor.setEditable(editable);
-    editor.setVerticallyResizable(true);
-    if !editable {
-        editor.setDrawsBackground(false);
-        scroll.setDrawsBackground(false);
-    }
-    scroll.setDocumentView(Some(&editor));
-    (scroll, editor)
 }

@@ -13,8 +13,7 @@ from fluxibri.tools import publish_work_note
 from fluxibri.work_checkpoint import (confirm_dossier_text, dossier_markdown,
                                       dossier_parallel_bounds, dossier_progress,
                                       dossier_prompt, work_note_name, _excerpt)
-from fluxibri.gate_retry import retry_action
-from harness.pi_adapter import PiError, PiRpcSession, PiTimeout
+from harness.pi_adapter import PiError, PiRpcSession, PiTimeout, retry_pi_prompt
 
 
 _SYSTEM_PROMPT = (
@@ -73,44 +72,33 @@ def _prompt_retry(pi, prompt: str, *, deadline: float,
                   route_sink: Optional[Dict[str, Any]] = None,
                   **options) -> dict:
     """Retry transient gate refusals; reset the Pi session between attempts."""
-    transient = 0
-    loading_started = None
     call_options = dict(options)
     if on_event is not None:
         call_options["on_event"] = on_event
-    while True:
-        try:
-            pi.timeout = _remaining_seconds(deadline)
-            result = pi.prompt(prompt, **call_options)
-            _record_route(result, route_sink)
-            return result
-        except PiError as error:
-            payload = {"error": {"type": error.error_type,
-                                 "code": error.error_code,
-                                 "loading": error.error_type == "model_loading"}}
-            headers = {"Retry-After": error.retry_after} if error.retry_after else {}
-            action = retry_action(
-                error.status, payload, headers, attempt=transient,
-                loading_started=loading_started, now=time.monotonic())
-            if action is None:
-                raise
-            delay = action["delay"]
-            if delay >= (deadline - time.monotonic() - 1.0):
-                raise
-            loading_started = action["loading_started"]
-            transient += 1
-            if progress is not None:
-                from fluxibri.ui_strings import t
-                if action["loading"]:
-                    progress(t("ask.retry_model_loading", seconds=int(delay)))
-                else:
-                    progress(t("ask.retry_transient", status=error.status, seconds=int(delay)))
-            time.sleep(delay)
-            pi.timeout = _remaining_seconds(deadline)
+    needs_reset = [False]
+
+    def run_attempt(remaining: float) -> dict:
+        pi.timeout = remaining
+        if needs_reset[0]:
+            needs_reset[0] = False
             try:
                 pi.new_session()
             except Exception:
                 pass
+        result = pi.prompt(prompt, **call_options)
+        _record_route(result, route_sink)
+        return result
+
+    def on_retry(action: dict, error: PiError, delay: float) -> None:
+        needs_reset[0] = True
+        if progress is not None:
+            from fluxibri.ui_strings import t
+            if action["loading"]:
+                progress(t("ask.retry_model_loading", seconds=int(delay)))
+            else:
+                progress(t("ask.retry_transient", status=error.status, seconds=int(delay)))
+
+    return retry_pi_prompt(run_attempt, deadline=deadline, on_retry=on_retry)
 
 
 def _resolve_workers(configured: int, gate_url: str, fallback: int = 3) -> int:

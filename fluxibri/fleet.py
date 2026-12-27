@@ -22,7 +22,8 @@ import urllib.request
 
 from powergate.network import open_endpoint
 from .api import ControlClient
-from .config import default_gate_url, default_socket, load as load_config
+from .config import default_socket, load as load_config
+from .gate_http import normalize_gate_url
 from .presentation import summarize_power_state
 from .ui_strings import t
 
@@ -219,7 +220,7 @@ def collect_fleet(gate_url: Optional[str] = None,
     ``probe_session=False`` also avoids calling the session socket from a
     handler already serving that socket. Existing callers retain live probes.
     """
-    url = (gate_url or default_gate_url()).rstrip("/")
+    url = normalize_gate_url(gate_url)
     sock = socket_path or default_socket()
     try:
         cfg = load_config()

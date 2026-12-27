@@ -115,6 +115,25 @@ fn read_reply_with_progress(
             }
             continue;
         }
+        if method == "models.benchmark" && reply["event"] == "benchmark.progress" {
+            let text = reply["text"].as_str().map(str::trim).unwrap_or("");
+            let formatted = match (reply["done"].as_u64(), reply["total"].as_u64()) {
+                (Some(done), Some(total)) if !text.is_empty() => {
+                    let prefix = format!("[{done}/{total}]");
+                    if text.starts_with(&prefix) {
+                        text.to_owned()
+                    } else {
+                        format!("{prefix} {text}")
+                    }
+                }
+                (Some(done), Some(total)) => format!("[{done}/{total}]"),
+                _ => text.to_owned(),
+            };
+            if !formatted.is_empty() {
+                progress(&formatted);
+            }
+            continue;
+        }
         match reply["ok"].as_bool() {
             Some(true) => {
                 if let Some(result) = reply.get_mut("result") {
@@ -210,6 +229,63 @@ mod tests {
     fn progress_events_are_ignored_by_other_methods() {
         let mut input = "{\"id\":1,\"event\":\"ask.output\",\"text\":\"Reading\"}\n{\"id\":1,\"ok\":true,\"result\":1}\n".as_bytes();
         assert!(read_reply(&mut input, "session.get", 1024).is_err());
+
+        let mut bench_event = "{\"id\":1,\"event\":\"benchmark.progress\",\"text\":\"Step 1\",\"done\":1,\"total\":3}\n{\"id\":1,\"ok\":true,\"result\":1}\n".as_bytes();
+        assert!(read_reply(&mut bench_event, "session.ask", 1024).is_err());
+
+        let mut ask_event = "{\"id\":1,\"event\":\"ask.output\",\"text\":\"Reading\"}\n{\"id\":1,\"ok\":true,\"result\":1}\n".as_bytes();
+        assert!(read_reply(&mut ask_event, "models.benchmark", 1024).is_err());
+    }
+
+    #[test]
+    fn benchmark_progress_streams_counts_and_text_before_final_reply() {
+        let input = concat!(
+            "{\"id\":1,\"event\":\"benchmark.progress\",\"text\":\"Starting quick suite\"}\n",
+            "{\"id\":1,\"event\":\"benchmark.progress\",\"text\":\"Running route-a\",\"done\":1,\"total\":3}\n",
+            "{\"id\":1,\"event\":\"benchmark.progress\",\"text\":\"[2/3] Running route-b\",\"done\":2,\"total\":3}\n",
+            "{\"id\":1,\"event\":\"benchmark.progress\",\"done\":3,\"total\":3}\n",
+            "{\"id\":1,\"event\":\"benchmark.progress\"}\n",
+            "{\"id\":1,\"ok\":true,\"result\":{\"run_id\":\"b_01\",\"results\":[]}}\n"
+        );
+        let mut seen = Vec::new();
+        let value = read_reply_with_progress(
+            &mut input.as_bytes(),
+            "models.benchmark",
+            4096,
+            &mut |text| seen.push(text.to_owned()),
+        )
+        .unwrap();
+        assert_eq!(
+            seen,
+            vec![
+                "Starting quick suite",
+                "[1/3] Running route-a",
+                "[2/3] Running route-b",
+                "[3/3]",
+            ]
+        );
+        assert_eq!(value, json!({"run_id": "b_01", "results": []}));
+    }
+
+    #[test]
+    fn benchmark_progress_propagates_request_errors_after_progress_frames() {
+        let input = concat!(
+            "{\"id\":1,\"event\":\"benchmark.progress\",\"text\":\"Checking worker\",\"done\":0,\"total\":2}\n",
+            "{\"id\":1,\"ok\":false,\"error\":{\"code\":\"busy\",\"message\":\"Active inference in progress\"}}\n"
+        );
+        let mut seen = Vec::new();
+        let err = read_reply_with_progress(
+            &mut input.as_bytes(),
+            "models.benchmark",
+            4096,
+            &mut |text| seen.push(text.to_owned()),
+        )
+        .unwrap_err();
+        assert_eq!(seen, vec!["[0/2] Checking worker"]);
+        assert!(matches!(
+            err,
+            Error::Request { code, message } if code == "busy" && message == "Active inference in progress"
+        ));
     }
 
     #[test]

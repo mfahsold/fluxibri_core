@@ -12,6 +12,27 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Model Benchmark & Hot-Swap workflow (`fluxibri models`, `models.*` sessiond RPCs, native macOS Settings window), Wave 1 KISS/DRY cleanups, and Powergate parity.**
+  Added `fluxibri/models_ctl.py` and the `fluxibri models` CLI (`list`,
+  `bench`, `rank`, `route`, `swap`, `unload`, `rollback`) backed by
+  `fluxibri-sessiond` Unix socket RPCs (`models.inventory`, streaming
+  `models.benchmark` with `benchmark.progress` frames,
+  `models.benchmarks.history`, `models.routing.save_apply`,
+  `models.local.unload`, `models.local.swap`, `models.rollback`; advertised via
+  `system.capabilities["models_settings"]`), paired with the native macOS Neon
+  Pop-Melt **Models & Benchmarks…** Settings window under `More ▾ → Settings`.
+  Benchmarks run strictly through Powergate, separate cold-start from warm
+  metrics, enforce the 16 GB Mac peer-unload rule, and record content-free
+  `0600` telemetry to `~/.fluxibri/telemetry/benchmarks.jsonl` directly
+  ingested by `fluxibri/model_selector.py` alongside `benchmark_placement.py`
+  and `official_ai_eval` reports. Local Mac swaps validate offline weights
+  (rejecting metadata-only stubs), require explicit confirmation, back up
+  plists and `powergate.env`, and roll back automatically on failed readiness;
+  remote Linux nodes remain behind SSH deployment scripts. Consolidated shared
+  gate HTTP and thinking-suppression helpers into stdlib-only
+  `fluxibri/gate_http.py`, cleaned up residual dead/domain-specific code, and
+  closed Python↔Rust Powergate parity on `io_host_group`, `/v1/models`
+  augmentation, and `reasoning_budget_tokens` context-budget forwarding.
 - **Domain-agnostic Core cleanup, generic search/extraction hardening & optional installation location.**
   Removed experimental hardcoded weather-specific routing and clarification
   logic from `fluxibri/task_profile.py`, `fluxibri/tool_intent.py`,

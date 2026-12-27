@@ -726,9 +726,6 @@ def _pool_member(raw, label, problems):
     model = raw.get("model")
     tools = raw.get("tools", [])
     text_only = raw.get("text_only", False)
-    quality_rank = raw.get("quality_rank")
-    floor = raw.get("floor", "")
-    role = raw.get("role", "")
     if (not isinstance(model, str) or not model.strip() or model.strip() != model
             or not isinstance(tools, list)
             or any(not isinstance(tool, str) or not tool.strip()
@@ -739,15 +736,24 @@ def _pool_member(raw, label, problems):
         problems.append("%s text_only must be a boolean and cannot be enabled with "
                         "forced tools" % label)
         return None
-    if quality_rank is not None and (type(quality_rank) is not int or quality_rank < 0):
-        problems.append("%s quality_rank must be a nonnegative integer" % label)
-        return None
-    if floor and (not isinstance(floor, str) or floor not in ("small", "large")):
-        problems.append("%s floor must be 'small' or 'large'" % label)
-        return None
-    if role and (not isinstance(role, str) or not role.strip() or role.strip() != role):
-        problems.append("%s role must be a non-empty label" % label)
-        return None
+    quality_rank = None
+    if "quality_rank" in raw:
+        quality_rank = raw["quality_rank"]
+        if type(quality_rank) is not int or quality_rank < 0:
+            problems.append("%s quality_rank must be a nonnegative integer" % label)
+            return None
+    floor = ""
+    if "floor" in raw:
+        floor = raw["floor"]
+        if not isinstance(floor, str) or floor not in ("small", "large"):
+            problems.append("%s floor must be 'small' or 'large'" % label)
+            return None
+    role = ""
+    if "role" in raw:
+        role = raw["role"]
+        if not isinstance(role, str) or not role.strip() or role.strip() != role:
+            problems.append("%s role must be a non-empty label" % label)
+            return None
     return PoolMember(model, tuple(tools), text_only, quality_rank, floor, role)
 
 
@@ -808,7 +814,9 @@ def _load_model_pools(raw, models, routes, channels, problems):
         pools[tier] = tuple(configured)
 
     aliases = {}
-    raw_aliases = entries.get("aliases") or {}
+    if "aliases" not in entries:
+        return pools, aliases
+    raw_aliases = entries["aliases"]
     if not isinstance(raw_aliases, dict):
         problems.append("MODEL_POOLS_JSON aliases must be an object")
         return pools, aliases

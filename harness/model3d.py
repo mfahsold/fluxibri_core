@@ -22,6 +22,7 @@ import urllib.parse
 import urllib.request
 
 from fluxibri.config import DEFAULT_MODEL3D_INFERENCE_TIMEOUT_S, DEFAULT_MODEL3D_MAX_TOKENS
+from fluxibri.gate_http import local_opener, normalize_gate_url, suppress_thinking
 from fluxibri.model3d import (FINISHED, MAX_MODEL, MAX_PREVIEW, MAX_REFERENCE, MAX_SOURCE,
                               Model3DTasks, image_dimensions, open_regular)
 from fluxibri.pipeline import Pipeline, Step
@@ -35,18 +36,11 @@ POLL_INTERVAL = 5
 MAX_RENDER_REPLY = 10 * 1024 * 1024
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
 def gate_base(url):
-    parsed = urllib.parse.urlsplit(url)
-    if (parsed.scheme not in {"http", "https"} or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
-            or parsed.username or parsed.query or parsed.fragment or parsed.path not in {"", "/", "/v1", "/v1/"}):
-        raise ValueError("3D work requires a local Powergate.")
-    base = url.rstrip("/")
-    return base[:-3] if base.endswith("/v1") else base
+    try:
+        return normalize_gate_url(url, require_local=True)
+    except ValueError as error:
+        raise ValueError("3D work requires a local Powergate.") from error
 
 
 def render_endpoint(url):
@@ -68,8 +62,7 @@ def render_endpoint(url):
     return origin + "/v1/renders"
 
 
-def local_http():
-    return urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+local_http = local_opener
 
 
 def route_message(error):
@@ -101,10 +94,14 @@ def inference(url, model, max_tokens, prompt, reference, timeout_s=DEFAULT_MODEL
         format_name, _, _ = image_dimensions(data)
         image = f"data:image/{format_name};base64," + base64.b64encode(data).decode("ascii")
         content = [{"type": "text", "text": content}, {"type": "image_url", "image_url": {"url": image}}]
-    body = {"model": model, "messages": [{"role": "system", "content": SYSTEM_PROMPT},
-                                        {"role": "user", "content": content}],
-            "stream": True, "temperature": 0, "max_tokens": max_tokens,
-            "chat_template_kwargs": {"enable_thinking": False}}
+    body = suppress_thinking({
+        "model": model,
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                     {"role": "user", "content": content}],
+        "stream": True,
+        "temperature": 0,
+        "max_tokens": max_tokens,
+    })
     request = urllib.request.Request(base + "/v1/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json", "X-Job-Class": "background",
                                               "X-Fluxibri-Task": "model3d"})

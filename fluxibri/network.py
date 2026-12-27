@@ -5,16 +5,15 @@ import copy
 import ipaddress
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
 from urllib.parse import urlsplit
-from urllib.request import build_opener, HTTPRedirectHandler, ProxyHandler
 
 from powergate import network as profile
 from .config import default_gate_url
+from .gate_http import fetch_gate_json
 from .ui_strings import t
 
 
@@ -26,21 +25,11 @@ def save(value):
     return profile.save(profile.default_path(), value)
 
 
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-
 def _gate(gate_url, path):
-    host = urlsplit(gate_url).hostname
-    if host not in ("127.0.0.1", "::1", "localhost"):
-        return None
     try:
-        with build_opener(ProxyHandler({}), _NoRedirect()).open(gate_url + path, timeout=1.5) as response:
-            value = json.load(response)
+        return fetch_gate_json(gate_url, path, timeout=1.5, require_local=True)
     except (OSError, ValueError):
         return None
-    return value if isinstance(value, dict) else None
 
 
 def _tailscale_status():

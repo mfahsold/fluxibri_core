@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
-from powergate.network import open_endpoint
+from .gate_http import fetch_channels, fetch_gate_json, normalize_gate_url
 from .power import capability_verdicts, power_source
 from .presentation import explain_power_reason, format_wait
 from .ui_strings import t
@@ -286,16 +286,6 @@ def build_system_status(power: Optional[Mapping[str, Any]] = None,
     }
 
 
-def _gate_json(url: str, timeout: float) -> Dict[str, Any]:
-    with open_endpoint(url, timeout=timeout) as response:
-        import json
-
-        body = json.loads(response.read() or b"{}")
-    if not isinstance(body, dict):
-        raise ValueError("invalid gate response")
-    return body
-
-
 def collect_system_status(gate_url: str = "", *, timeout: float = 1.0,
                           fetch_json: Optional[Callable[[str, float], Dict[str, Any]]] = None,
                           power: Optional[Mapping[str, Any]] = None,
@@ -306,22 +296,26 @@ def collect_system_status(gate_url: str = "", *, timeout: float = 1.0,
     Only the gate origin is contacted. Worker bases, on-demand wake routes and
     health probes are never requested from here.
     """
-    base = str(gate_url or "").strip().rstrip("/")
-    if base.endswith("/v1"):
-        base = base[:-3].rstrip("/")
-    fetch = fetch_json or _gate_json
-    if not base:
+    raw_url = str(gate_url or "").strip()
+    if not raw_url:
+        return build_system_status(power, None, queue=queue, sessions=sessions,
+                                   inventory_error="unreachable")
+    try:
+        base = normalize_gate_url(raw_url)
+    except ValueError:
         return build_system_status(power, None, queue=queue, sessions=sessions,
                                    inventory_error="unreachable")
     if power is None:
         try:
-            power = fetch(base + "/power", timeout)
+            power = (fetch_json(base + "/power", timeout) if fetch_json is not None
+                     else fetch_gate_json(base, "/power", timeout=timeout))
         except Exception:
             power = None
     inventory_error = ""
     channels_payload: Optional[Dict[str, Any]] = None
     try:
-        channels_payload = fetch(base + "/channels", timeout)
+        channels_payload = (fetch_json(base + "/channels", timeout) if fetch_json is not None
+                            else fetch_channels(base, timeout=timeout))
     except Exception:
         inventory_error = "unreachable"
     if not isinstance(channels_payload, Mapping):

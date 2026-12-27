@@ -77,22 +77,23 @@ class BurstSwarmTest(unittest.TestCase):
         self.assertEqual(model_family("qwen3.5-9b-unimerge"), "qwen")
         self.assertEqual(model_family("smolswarm-9b"), "smol")
 
-    def test_decompose_search_queries_builds_focused_travel_subqueries(self):
+    def test_decompose_search_queries_builds_focused_subqueries(self):
         question = (
-            'Wir wollen im August mit unserem T4 Camper "Bo" nach Südwestschweden fahren. '
-            "2 Wochen. gerne nicht ganz so viele Kilometer. einige Tage in Göteborg, dann viel "
-            "Natur und Kultur. Bitte erzeuge eine gute Reiseroute für 2 Wochen. "
-            "Grerne mit Bildenr aus deiner Recherche und Kartneausschnitten."
+            'Wir wollen im August Wärmepumpen "Atlas" für Altbau vergleichen: '
+            "Luft-Wasser, Erdwärme, Förderung, Stromverbrauch, Lautstärke und Wartung. "
+            "Bitte erzeuge eine gute Übersicht mit Bildern aus deiner Recherche und Quellen."
         )
         queries = decompose_search_queries(question)
         self.assertGreaterEqual(len(queries), 2)
         self.assertLessEqual(len(queries), 3)
         joined = " | ".join(queries).lower()
-        self.assertIn("südwestschweden", joined)
-        self.assertIn("campingplatz", joined)
-        self.assertNotIn("bildenr", joined)
-        self.assertNotIn("kartneausschnitten", joined)
-        self.assertNotIn("bo", joined.split())
+        self.assertIn("wärmepumpen", joined)
+        self.assertIn("förderung", joined)
+        self.assertIn("wartung", joined)
+        self.assertNotIn("atlas", joined)
+        self.assertNotIn("bildern", joined)
+        self.assertNotIn("quellen", joined)
+        self.assertNotIn("campingplatz", joined)
 
     def test_personal_media_does_not_block_research_images(self):
         question = (
@@ -113,11 +114,13 @@ class BurstSwarmTest(unittest.TestCase):
     def test_should_use_burst_swarm_respects_privacy_and_opt_out(self):
         base = dict(
             plan_floor="large",
-            features=("travel_planning",),
+            features=("analysis",),
             tools=("web_search",),
             denied_tools=(),
         )
         self.assertTrue(should_use_burst_swarm(**base))
+        self.assertTrue(should_use_burst_swarm(**{**base, "features": ("long_prompt",)}))
+        self.assertFalse(should_use_burst_swarm(**{**base, "features": ("travel_planning",)}))
         self.assertFalse(should_use_burst_swarm(**{**base, "context_private": True}))
         self.assertFalse(should_use_burst_swarm(**{**base, "has_writes": True}))
         self.assertFalse(should_use_burst_swarm(**{**base, "operator_model": "rocm:qwen3.5-9b-unimerge"}))
@@ -224,15 +227,20 @@ class BurstSwarmTest(unittest.TestCase):
 
     def test_decompose_search_queries_keeps_umlauts_and_drops_filler_words(self):
         question = (
-            "Wir wollen im August mit unserem T4 Camper nach Südwestschweden fahren, "
-            "2 Wochen, Göteborg, Natur und Kultur."
+            "Wir wollen bitte gerne mit unserem Team in Südwestschweden "
+            "Göteborg, Natur, Kultur und Förderung vergleichen."
         )
         queries = decompose_search_queries(question)
+        self.assertGreaterEqual(len(queries), 2)
         joined = " | ".join(queries)
-        self.assertIn("Sehenswürdigkeiten", joined)
-        self.assertNotIn("Sehenswuerdigkeiten", joined)
-        self.assertNotIn("August", joined)
-        self.assertNotIn("fahren", joined)
+        self.assertIn("Südwestschweden", joined)
+        self.assertIn("Göteborg", joined)
+        self.assertIn("Förderung", joined)
+        self.assertNotIn("Suedwestschweden", joined)
+        self.assertNotIn("wollen", joined.lower())
+        self.assertNotIn("gerne", joined.lower())
+        self.assertNotIn("unserem", joined.lower())
+        self.assertNotIn("Sehenswürdigkeiten", joined)
 
     def test_select_plan_allows_text_only_worker_for_pure_text_burst(self):
         channels = {
