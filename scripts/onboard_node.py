@@ -44,14 +44,6 @@ REPO = Path(__file__).resolve().parents[1]
 HOSTS_DIR = REPO / "deploy" / "hosts"
 INSTALL_SCRIPT = REPO / "scripts" / "install_remote.sh"
 
-ROLE_HINTS = {
-    "fluxibri-server": "ROCm GPU burst server + recommended EdgeEver host",
-    "jetson": "Low-power CUDA edge worker",
-    "pi": "Raspberry Pi 5 NPU vision & speech node",
-    "pi-worker": "Secondary Raspberry Pi worker",
-    "t14s": "Laptop Hexagon NPU worker",
-}
-
 
 @dataclass(frozen=True)
 class NodeProfile:
@@ -61,23 +53,23 @@ class NodeProfile:
     probe: str
     units: List[str]
     manifest_path: str
-
-    @property
-    def role(self) -> str:
-        return ROLE_HINTS.get(self.device, f"{self.scope} systemd worker")
+    role: str = ""
 
 
 def discover_profiles(repo: Path = REPO) -> List[NodeProfile]:
     profiles: List[NodeProfile] = []
     for device, (data, path) in sorted(load_profile_entries(repo).items()):
+        scope = str(data.get("scope") or "user")
+        role = str(data.get("role") or "").strip() or f"{scope} systemd worker"
         profiles.append(
             NodeProfile(
                 device=device,
-                scope=str(data.get("scope") or "user"),
+                scope=scope,
                 sudo=bool(data.get("sudo")),
                 probe=str(data.get("probe") or ""),
                 units=list(data.get("units") or []),
                 manifest_path=str(path.relative_to(repo)),
+                role=role,
             )
         )
     return profiles
@@ -151,54 +143,54 @@ def _ssh_check(target: str, probe_cmd: str, key: str = "") -> Dict[str, object]:
 def cmd_list(*, probe: bool = False, key: str = "") -> int:
     profiles = discover_profiles()
     hosts = load_hosts()
-    print("Fluxibri Node-Profile:")
+    print("Fluxibri node profiles:")
     for prof in profiles:
-        configured = "konfiguriert" if prof.device in hosts else "noch offen"
+        configured = "configured" if prof.device in hosts else "unconfigured"
         line = f"  • {prof.device:<16} [{configured:<12}] {prof.role}"
         if probe and prof.device in hosts:
             status = _ssh_check(hosts[prof.device], prof.probe, key=key)
             if status.get("ok"):
-                svc = "Dienst OK" if status.get("SERVICE") == "1" else "Dienst gestoppt"
-                dkr = "Docker ✓" if status.get("DOCKER") == "1" else "ohne Docker"
+                svc = "service ok" if status.get("SERVICE") == "1" else "service stopped"
+                dkr = "Docker ok" if status.get("DOCKER") == "1" else "no Docker"
                 line += f"  → {status.get('ARCH', '?')}, {svc}, {dkr}"
             else:
-                line += "  → nicht erreichbar"
+                line += "  → unreachable"
         print(line)
-    print("\nTipp: `fluxibri nodes check --device <name>` prüft einen Node im Detail.")
-    print("      `fluxibri nodes deploy --device <name> --dry-run` zeigt die Installation als Vorschau.")
+    print("\nTip: `fluxibri nodes check --device <name>` inspects one node in detail.")
+    print("     `fluxibri nodes deploy --device <name> --dry-run` previews the installation.")
     return 0
 
 
 def cmd_check(*, device: str, key: str = "") -> int:
     profiles = {p.device: p for p in discover_profiles()}
     if device not in profiles:
-        print(f"✗ Unbekanntes Gerät '{device}'. Verfügbar: {', '.join(sorted(profiles))}", file=sys.stderr)
+        print(f"✗ Unknown device '{device}'. Available: {', '.join(sorted(profiles))}", file=sys.stderr)
         return 2
     hosts = load_hosts()
     target = hosts.get(device, "")
     if not target:
-        print(f"✗ '{device}' ist noch nicht in ~/.fluxibri/hosts.json eingetragen.")
-        print(f"  Registrieren: fluxibri nodes register --device {device} --host user@hostname")
+        print(f"✗ '{device}' is not registered in ~/.fluxibri/hosts.json yet.")
+        print(f"  Register: fluxibri nodes register --device {device} --host user@hostname")
         return 2
     prof = profiles[device]
     status = _ssh_check(target, prof.probe, key=key)
     if not status.get("ok"):
-        print(f"✗ {device} nicht erreichbar: {status.get('error')}")
+        print(f"✗ {device} unreachable: {status.get('error')}")
         return 1
-    print(f"✓ {device} ({status.get('OS', '?')} {status.get('ARCH', '?')}, Kernel {status.get('KERNEL', '?')})")
+    print(f"✓ {device} ({status.get('OS', '?')} {status.get('ARCH', '?')}, kernel {status.get('KERNEL', '?')})")
     mem = status.get("MEM_AVAIL_MB")
     disk = status.get("DISK_AVAIL_GB")
     if mem:
-        print(f"  RAM frei: {int(str(mem)) / 1024:.1f} GiB · Speicher frei: {disk} GiB")
-    print(f"  Fluxibri-Dienst: {'läuft ✓' if status.get('SERVICE') == '1' else 'antwortet noch nicht'}")
-    print(f"  Docker Compose: {'bereit ✓' if status.get('DOCKER') == '1' else 'nicht installiert (optional für EdgeEver)'}")
+        print(f"  Free RAM: {int(str(mem)) / 1024:.1f} GiB · Free disk: {disk} GiB")
+    print(f"  Fluxibri service: {'running ✓' if status.get('SERVICE') == '1' else 'not responding yet'}")
+    print(f"  Docker Compose: {'ready ✓' if status.get('DOCKER') == '1' else 'not installed (optional for EdgeEver)'}")
     return 0
 
 
 def cmd_deploy(args: argparse.Namespace) -> int:
     profiles = {p.device: p for p in discover_profiles()}
     if args.device not in profiles:
-        print(f"✗ Unbekanntes Gerät '{args.device}'. Verfügbar: {', '.join(sorted(profiles))}", file=sys.stderr)
+        print(f"✗ Unknown device '{args.device}'. Available: {', '.join(sorted(profiles))}", file=sys.stderr)
         return 2
     try:
         cmd = build_deploy_command(
@@ -212,34 +204,34 @@ def cmd_deploy(args: argparse.Namespace) -> int:
     except ValueError as error:
         print(f"✗ {error}", file=sys.stderr)
         return 2
-    print("Starte Rollout:", " ".join(shlex.quote(part) for part in cmd))
+    print("Starting rollout:", " ".join(shlex.quote(part) for part in cmd))
     return subprocess.call(cmd)
 
 
 def _interactive_menu() -> int:
     while True:
-        print("\n=== Fluxibri Node-Assistent ===")
-        print("  1) Alle Nodes anzeigen (Status prüfen)")
-        print("  2) Node registrieren (~/.fluxibri/hosts.json)")
-        print("  3) Node-Rollout als Vorschau starten (--dry-run)")
-        print("  4) Node ausrollen (install_remote.sh)")
-        print("  5) EdgeEver Workspace installieren / einrichten")
-        print("  0) Beenden")
-        choice = input("Auswahl: ").strip()
+        print("\n=== Fluxibri Node Assistant ===")
+        print("  1) List all nodes (probe status)")
+        print("  2) Register node (~/.fluxibri/hosts.json)")
+        print("  3) Preview node rollout (--dry-run)")
+        print("  4) Deploy node (install_remote.sh)")
+        print("  5) Install / configure EdgeEver workspace")
+        print("  0) Exit")
+        choice = input("Selection: ").strip()
         if choice == "0" or not choice:
             return 0
         if choice == "1":
             cmd_list(probe=True)
         elif choice == "2":
-            device = input("Gerätename (z. B. fluxibri-server, pi, jetson): ").strip()
-            host = input("SSH-Ziel (z. B. user@hostname): ").strip()
+            device = input("Device name (e.g. fluxibri-server, pi, jetson): ").strip()
+            host = input("SSH target (e.g. user@hostname): ").strip()
             try:
                 path = register_host(device, host)
-                print(f"✓ Gespeichert in {path} (mode 0600)")
+                print(f"✓ Saved to {path} (mode 0600)")
             except ValueError as error:
                 print(f"✗ {error}")
         elif choice in ("3", "4"):
-            device = input("Gerätename: ").strip()
+            device = input("Device name: ").strip()
             ns = argparse.Namespace(
                 device=device,
                 host="",
@@ -252,7 +244,7 @@ def _interactive_menu() -> int:
         elif choice == "5":
             subprocess.call([sys.executable, str(REPO / "scripts" / "install_edgeever.py")])
         else:
-            print("Bitte 0–5 eingeben.")
+            print("Please enter 0-5.")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -298,7 +290,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         except ValueError as error:
             print(f"✗ {error}", file=sys.stderr)
             return 2
-        print(f"✓ '{args.device}' in {path} gespeichert (mode 0600).")
+        print(f"✓ Saved '{args.device}' to {path} (mode 0600).")
         return 0
     if args.action == "deploy":
         return cmd_deploy(args)

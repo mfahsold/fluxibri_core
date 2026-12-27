@@ -182,7 +182,7 @@ Measured live on the heterogeneous fleet (`~/Library/Logs/powergate.log`) during
 
 ## 8. Related Technical Pages
 
-- [Architecture &amp; Routing](architecture.md) · [Models &amp; Hardware](models.md) · [Formal Proofs (Lean 4)](invariants.md) · [Resource Footprint](resource-hotspots.md) · [Operations &amp; Troubleshooting](operations.md)
+- [Architecture &amp; Routing](architecture.md) · [Models &amp; Hardware](models.md) · [Formal Proofs (Lean 4)](invariants.md) · [Runtime Bounds &amp; Tuning](models.md#runtime-bounds-security-controls-tuning-levers) · [Operations &amp; Troubleshooting](operations.md)
 
 ## Multi-model placement & burst-swarm campaign (2026-12-25)
 

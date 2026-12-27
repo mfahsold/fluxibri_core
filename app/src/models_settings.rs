@@ -17,7 +17,8 @@ use crate::system_overview::{add_window_title, apply_primary_neon_button};
 use crate::views::{
     CONTROL_HEIGHT, Canvas, ControlRow, NeonStyle, NeonSurface, NeonTabBar, SpectrumMeter,
     TITLEBAR_INSET, button, description, label, link_color, rect, scroll_text_view, show_window,
-    string, style_neon_window, tabular_digits, trailing_button, window_origin, workspace_window,
+    status_error_color, status_ok_color, string, style_neon_window, tabular_digits,
+    trailing_button, window_origin, workspace_window,
 };
 use crate::{Incoming, post, session};
 
@@ -244,13 +245,13 @@ impl Window {
 
         let tiers_y = 68.0;
         let tiers_h = 150.0;
-        let tiers_card = NeonSurface::new(NeonStyle::UserBubble, 16.0, mtm);
+        let tiers_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
         tiers_card.setFrame(rect(0.0, tiers_y, CONTENT_W, tiers_h));
         tiers_card.enable_hover();
         routing_view.addSubview(&tiers_card);
 
         let tiers_heading = label("Tier & Client Route Bindings", 12.0, true, mtm);
-        tiers_heading.setTextColor(Some(&link_color()));
+        tiers_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         tiers_heading.setFrame(rect(16.0, tiers_y + 10.0, 340.0, 17.0));
         routing_view.addSubview(&tiers_heading);
 
@@ -317,7 +318,7 @@ impl Window {
 
         let channels_heading_y = tiers_y + tiers_h + 12.0;
         let channels_heading = label("Fleet Channels & Thinking Mode", 12.0, true, mtm);
-        channels_heading.setTextColor(Some(&link_color()));
+        channels_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         channels_heading.setFrame(rect(0.0, channels_heading_y, 340.0, 17.0));
         routing_view.addSubview(&channels_heading);
 
@@ -377,13 +378,13 @@ impl Window {
 
         // ---------------- Tab 1: Benchmarks & Compare ----------------
         let setup_h = 172.0;
-        let setup_card = NeonSurface::new(NeonStyle::UserBubble, 16.0, mtm);
+        let setup_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
         setup_card.setFrame(rect(0.0, 0.0, CONTENT_W, setup_h));
         setup_card.enable_hover();
         bench_view.addSubview(&setup_card);
 
         let cand_heading = label("Candidate Routes", 12.0, true, mtm);
-        cand_heading.setTextColor(Some(&link_color()));
+        cand_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         cand_heading.setFrame(rect(16.0, 10.0, 260.0, 17.0));
         bench_view.addSubview(&cand_heading);
 
@@ -473,7 +474,7 @@ impl Window {
 
         let table_heading_y = progress_y + progress_h + 12.0;
         let table_heading = label("Rankings & Side-by-Side Comparison", 12.0, true, mtm);
-        table_heading.setTextColor(Some(&link_color()));
+        table_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         table_heading.setFrame(rect(0.0, table_heading_y, 280.0, 17.0));
         bench_view.addSubview(&table_heading);
 
@@ -1099,8 +1100,6 @@ impl Window {
             let (title_line, metrics_line, origin_badge) = channel_status_summary(ch);
             let card_style = if ch["circuit_open"] == true {
                 NeonStyle::Refusal
-            } else if ch["backend_running"] == true {
-                NeonStyle::Solar
             } else {
                 NeonStyle::Chrome
             };
@@ -1143,7 +1142,7 @@ impl Window {
             let origin = label(origin_badge, 11.0, true, self.mtm);
             origin.setAlignment(NSTextAlignment::Right);
             let origin_color = if ch["circuit_open"] == true {
-                NSColor::systemPinkColor()
+                status_error_color()
             } else if ch["local_worker_service"].as_str().is_some_and(|s| !s.is_empty()) {
                 link_color()
             } else {
@@ -1300,8 +1299,6 @@ impl Window {
 
             let style = if !installed {
                 NeonStyle::Refusal
-            } else if running {
-                NeonStyle::Solar
             } else {
                 NeonStyle::AssistantBubble
             };
@@ -1321,9 +1318,9 @@ impl Window {
             self.workers_doc.addSubview(&header);
 
             let (badge_text, badge_color) = if !installed {
-                ("✕ Not installed", NSColor::systemPinkColor())
+                ("✕ Not installed", status_error_color())
             } else if running {
-                ("● Running (Warm)", link_color())
+                ("● Running (Warm)", status_ok_color())
             } else {
                 ("○ Standby (Sleeping)", NSColor::secondaryLabelColor())
             };
@@ -1837,7 +1834,7 @@ impl Window {
         }
         let can_save = can_mutate && gate_ok;
         self.routing_save.setEnabled(can_save);
-        apply_primary_neon_button(&self.routing_save, "Save & Apply", crate::theme::PINK, can_save);
+        apply_primary_neon_button(&self.routing_save, "Save & Apply", crate::theme::VIOLET, can_save);
 
         let can_rb_gate = can_mutate && rollback_gate;
         self.routing_rollback.setEnabled(can_rb_gate);
@@ -1859,7 +1856,7 @@ impl Window {
         apply_primary_neon_button(
             &self.bench_run,
             "Run Benchmark",
-            crate::theme::CYAN,
+            crate::theme::VIOLET,
             can_run_bench,
         );
 
@@ -1889,7 +1886,7 @@ impl Window {
             apply_primary_neon_button(
                 &worker.swap_btn,
                 "Swap Pack…",
-                crate::theme::PINK,
+                crate::theme::VIOLET,
                 can_swap,
             );
         }
@@ -2496,7 +2493,7 @@ fn format_pct(value: &Value) -> String {
     let Some(num) = value.as_f64().filter(|v| v.is_finite()) else {
         return "—".to_owned();
     };
-    let pct = if num <= 1.0 && num >= 0.0 {
+    let pct = if (0.0..=1.0).contains(&num) {
         num * 100.0
     } else {
         num
@@ -2508,7 +2505,7 @@ fn format_pct_1(value: &Value) -> String {
     let Some(num) = value.as_f64().filter(|v| v.is_finite()) else {
         return "—".to_owned();
     };
-    let pct = if num <= 1.0 && num >= 0.0 {
+    let pct = if (0.0..=1.0).contains(&num) {
         num * 100.0
     } else {
         num

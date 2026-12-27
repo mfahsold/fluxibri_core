@@ -486,12 +486,18 @@ struct PinView {
     width: f64,
 }
 
+type MapLabels = (
+    Retained<NSTextField>,
+    Retained<NSTextField>,
+    Retained<NSTextField>,
+);
+
 struct MapState {
     scene: Arc<Scene>,
     excerpt: bool,
     camera: Cell<Camera>,
     controls: RefCell<Vec<Retained<NSButton>>>,
-    labels: RefCell<Option<(Retained<NSTextField>, Retained<NSTextField>, Retained<NSTextField>)>>,
+    labels: RefCell<Option<MapLabels>>,
     pins: RefCell<Vec<PinView>>,
 }
 
@@ -668,7 +674,6 @@ impl MapCanvas {
         .enumerate()
         {
             let control = button("", Some(icon), index as isize, self.as_ref(), mtm);
-            control.setContentTintColor(Some(&crate::views::link_color()));
             if control.image().is_none() {
                 control.setTitle(&string(title));
             }
@@ -683,13 +688,8 @@ impl MapCanvas {
     }
 
     fn add_pins(&self, mtm: MainThreadMarker) {
-        const PIN_STYLES: [NeonStyle; 3] = [
-            NeonStyle::UserBubble,
-            NeonStyle::AssistantBubble,
-            NeonStyle::Solar,
-        ];
-        for (index, pin) in self.ivars().scene.pins.iter().enumerate() {
-            let box_view = NeonSurface::new(PIN_STYLES[index % PIN_STYLES.len()], 11.0, mtm);
+        for pin in &self.ivars().scene.pins {
+            let box_view = NeonSurface::new(NeonStyle::Chrome, 11.0, mtm);
             box_view.enable_hover();
             let title = label(
                 &pin.title,
@@ -833,54 +833,7 @@ impl MapCanvas {
         let camera = self.projector();
         let bounds = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(frame, 14.0, 14.0);
         if !self.ivars().excerpt {
-            let full = self.bounds();
-            let (w, h) = (full.size.width, full.size.height);
-            let span = w.max(h);
-            let base = if dark {
-                crate::views::themed(INK, 1.0)
-            } else {
-                crate::views::themed(PAPER, 1.0)
-            };
-            base.setFill();
-            NSBezierPath::bezierPathWithRect(full).fill();
-            if !reduce_transparency {
-                let fields: [(Rgb, f64, f64, f64, f64); 5] = if dark {
-                    [
-                        (CYAN, 0.22, 0.10, 0.08, 0.56),
-                        (PINK, 0.26, 0.90, 0.12, 0.58),
-                        (VIOLET, 0.24, 0.14, 0.88, 0.58),
-                        (LIME, 0.16, 0.84, 0.90, 0.50),
-                        (ORANGE, 0.16, 0.92, 0.50, 0.48),
-                    ]
-                } else {
-                    [
-                        (CYAN, 0.13, 0.10, 0.08, 0.54),
-                        (PINK, 0.14, 0.90, 0.10, 0.56),
-                        (VIOLET, 0.12, 0.14, 0.88, 0.54),
-                        (LIME, 0.12, 0.82, 0.90, 0.48),
-                        (YELLOW, 0.14, 0.88, 0.50, 0.50),
-                    ]
-                };
-                for (color, alpha, cx, cy, rad) in fields {
-                    if let Some(grad) = crate::views::gradient(&[
-                        (color, alpha),
-                        (color, alpha * 0.42),
-                        (color, 0.0),
-                    ]) {
-                        let center = NSPoint::new(w * cx, h * cy);
-                        grad.drawFromCenter_radius_toCenter_radius_options(
-                            center,
-                            0.0,
-                            center,
-                            span * rad,
-                            NSGradientDrawingOptions::empty(),
-                        );
-                    }
-                }
-            }
-            if let Some(bar) = crate::views::spectrum_gradient(0.0, 1.0) {
-                bar.drawInRect_angle(rect(0.0, 0.0, w, 3.0), 0.0);
-            }
+            crate::views::draw_neon_backdrop(self, self.bounds());
         }
         NSGraphicsContext::saveGraphicsState_class();
         bounds.addClip();
@@ -1010,21 +963,21 @@ impl MapCanvas {
                 .fill();
         }
         // Subtle curved upper glass reflection across the top rim of the 3D map viewport.
-        if !reduce_transparency {
-            if let Some(gloss) = crate::views::gradient(&[
+        if !reduce_transparency
+            && let Some(gloss) = crate::views::gradient(&[
                 (Rgb(1.0, 1.0, 1.0), if dark { 0.08 } else { 0.34 }),
                 (Rgb(1.0, 1.0, 1.0), 0.0),
-            ]) {
-                gloss.drawInRect_angle(
-                    rect(frame.origin.x, frame.origin.y, frame.size.width, (frame.size.height * 0.20).min(46.0)),
-                    90.0,
-                );
-            }
+            ])
+        {
+            gloss.drawInRect_angle(
+                rect(frame.origin.x, frame.origin.y, frame.size.width, (frame.size.height * 0.20).min(46.0)),
+                90.0,
+            );
         }
         NSGraphicsContext::restoreGraphicsState_class();
 
-        // True multi-stop rainbow gradient hairline border around the map viewport.
-        let bw = if high_contrast { 2.2 } else { 1.6 };
+        // Crisp neutral glass hairline border around the map viewport.
+        let bw = if high_contrast { 1.8 } else { 1.0 };
         let inner = rect(
             frame.origin.x + bw,
             frame.origin.y + bw,
@@ -1038,17 +991,20 @@ impl MapCanvas {
             (14.0 - bw).max(0.0),
         ));
         ring.setWindingRule(NSWindingRule::EvenOdd);
-        if let Some(grad) = crate::views::spectrum_gradient(
-            0.0,
-            if high_contrast {
-                1.0
-            } else if dark {
-                0.88
-            } else {
-                0.78
-            },
-        ) {
-            grad.drawInBezierPath_angle(&ring, 24.0);
+        let rim = if dark {
+            Rgb(1.0, 1.0, 1.0)
+        } else {
+            crate::views::mix_rgb(INK, PAPER, 0.50)
+        };
+        let rim_alpha = if high_contrast {
+            0.85
+        } else if dark {
+            0.18
+        } else {
+            0.28
+        };
+        if let Some(grad) = crate::views::gradient(&[(rim, rim_alpha), (rim, rim_alpha * 0.72)]) {
+            grad.drawInBezierPath_angle(&ring, 90.0);
         }
     }
 }

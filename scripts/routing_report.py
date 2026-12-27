@@ -48,13 +48,13 @@ def build_table(buckets: dict, *, alpha: float = DEFAULT_ALPHA,
 
 def render(table: dict) -> str:
     if not table.get("buckets"):
-        return ("Fluxibri Routing-Kalibrierung: noch keine gelabelten Turns - "
-                "der Prior bleibt.")
-    lines = ["Fluxibri Routing-Kalibrierung · alpha=%.2f · min. %d Turns pro Bucket"
+        return ("Fluxibri routing calibration: no labelled turns yet — "
+                "keeping prior.")
+    lines = ["Fluxibri routing calibration · alpha=%.2f · min %d turns per bucket"
              % (table.get("alpha", DEFAULT_ALPHA),
                 table.get("min_samples", DEFAULT_MIN_SAMPLES)),
-             "  %-28s %-22s %-22s %s" % ("Bucket", "klein n/Fehler/UCB",
-                                         "gross n/Fehler/UCB", "Entscheidung")]
+             "  %-28s %-22s %-22s %s" % ("Bucket", "small n/bad/UCB",
+                                         "large n/bad/UCB", "Decision")]
     for name, row in sorted((table.get("buckets") or {}).items()):
         lines.append("  %-28s %-22s %-22s %s" % (
             name,
@@ -62,7 +62,7 @@ def render(table: dict) -> str:
                            row.get("ucb_small", 1.0)),
             "%d/%d/%.2f" % (row.get("n_large", 0), row.get("bad_large", 0),
                            row.get("ucb_large", 1.0)),
-            row.get("tier") or "Prior"))
+            row.get("tier") or "prior"))
     return "\n".join(lines)
 
 
@@ -95,7 +95,7 @@ def main(argv=None) -> int:
         temp.write_text(json.dumps(table, ensure_ascii=False, indent=2) + "\n",
                         encoding="utf-8")
         temp.replace(target)
-        print("geschrieben: %s" % target)
+        print("wrote: %s" % target)
     print(json.dumps(table, ensure_ascii=False, indent=2) if args.json
           else render(table))
     return 0

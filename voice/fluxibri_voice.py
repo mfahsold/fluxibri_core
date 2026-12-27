@@ -20,8 +20,8 @@ Environment (defaults are the household as installed 2026-12-01):
     CHAIN_SOCKET         path of the unix socket   ($TMPDIR/voice.sock;
                          legacy name: HARU_SOCKET)
     GATE_URL             powergate base URL        (empty = standalone)
-    GATE_MODEL           voice alias in the gate   (voice:chain; legacy:
-                         HARU_GATE_MODEL)
+    FLUXIBRI_GATE_MODEL  voice alias in the gate   (voice:chain; legacy:
+                         GATE_MODEL, HARU_GATE_MODEL)
     CHAIN_ASR            local | pi                (local: Parakeet on this
                          Mac's GPU, the Pi Vosk stays the per-turn fallback)
     ASR_URL              remote ASR worker         (runtime configuration)
@@ -39,12 +39,15 @@ Environment (defaults are the household as installed 2026-12-01):
 
 from __future__ import annotations
 
+import argparse
 import array
+from contextlib import contextmanager
 import datetime as _datetime
 import io
 import json
 import logging
 import os
+import queue
 import re
 import socket
 import struct
@@ -61,6 +64,11 @@ from pathlib import Path
 
 from .gate import Grant
 from . import observability as obs
+from .turn_worker_process import (
+    ATD_CHUNK_BYTES,
+    SUPPORTED_BACKENDS as TURN_BACKENDS,
+    TurnDetectorClient,
+)
 from fluxibri.answer_sources import SourceCollector, clean_sources, find_unbacked_work_claims, map_places
 from fluxibri.asr_context import (
     apply_hotwords,
@@ -115,9 +123,16 @@ PROGRESS_TTS_TIMEOUT_S = 3.0
 IN_RATE = 48000                 # the client speaks 48 kHz float32
 ASR_RATE = 16000                # what Vosk wants to hear
 
-AUDIO, START, PREPARE, UTTERANCE = 0x01, 0x02, 0x03, 0x04
+AUDIO, START, PREPARE, UTTERANCE, INTERRUPT = 0x01, 0x02, 0x03, 0x04, 0x05
 HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG, STATUS, ACTIVITY = (
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19)
+
+TURN_BUFFER_MAX_SECONDS = 20.0
+TURN_BUFFER_MAX_BYTES = int(TURN_BUFFER_MAX_SECONDS * ASR_RATE) * 2   # 640 KB @ 16 kHz Int16
+TURN_PRE_ROLL_MAX_BYTES = int(2.0 * ASR_RATE) * 2                     # 64 KB pre-roll during playback
+TURN_MIN_UTTERANCE_BYTES = ATD_CHUNK_BYTES                            # 320 ms min
+TURN_COMMIT_DEDUP_WINDOW_S = 2.5
+SMART_TURN_SPEECH_RMS = 0.008
 
 CURRENT_DATE = _datetime.date.today()
 
@@ -143,6 +158,94 @@ class WorkerError(Exception):
 class ClientGone(Exception):
     """The listener left mid-sentence; the session ends, the turn dies,
     the process and the grant cleanup continue as if asked politely."""
+
+
+class TurnInterrupted(Exception):
+    """Barge-in or client INTERRUPT (0x05) cancelled playback or generation."""
+
+    def __init__(self, reason: str = "atd_barge_in", *, partial_text: str = "",
+                 first_audio: float | None = None, stage: str = "turn"):
+        super().__init__(reason)
+        self.reason = reason
+        self.partial_text = partial_text
+        self.first_audio = first_audio
+        self.stage = stage
+
+
+class TurnAudioBuffer:
+    """Bounded rolling 16 kHz mono Int16 buffer (capped at 20 s to bound RAM)."""
+
+    def __init__(self, max_bytes: int = TURN_BUFFER_MAX_BYTES,
+                 speech_rms: float = SMART_TURN_SPEECH_RMS):
+        self.max_bytes = max(ATD_CHUNK_BYTES, int(max_bytes))
+        self.speech_rms = float(speech_rms)
+        self._lock = threading.Lock()
+        self._buf = bytearray()
+        self._saw_speech = False
+        self._quiet_chunks = 0
+
+    @staticmethod
+    def chunk_rms(chunk: bytes) -> float:
+        usable = len(chunk) - (len(chunk) % 2)
+        if usable <= 0:
+            return 0.0
+        samples = array.array("h")
+        samples.frombytes(chunk[:usable])
+        if not samples:
+            return 0.0
+        energy = 0.0
+        for sample in samples:
+            scaled = sample / 32768.0
+            energy += scaled * scaled
+        return math.sqrt(energy / len(samples))
+
+    def append(self, chunk: bytes, *, max_bytes: int | None = None) -> int:
+        if not chunk:
+            return len(self)
+        cap = self.max_bytes if max_bytes is None else max(2, min(self.max_bytes, int(max_bytes)))
+        with self._lock:
+            self._buf.extend(chunk)
+            if len(self._buf) > cap:
+                del self._buf[:-cap]
+            return len(self._buf)
+
+    def note_smart_turn_chunk(self, chunk: bytes) -> bool:
+        """Append one 16 kHz Int16 chunk; return True on a short pause after speech."""
+        rms = self.chunk_rms(chunk)
+        with self._lock:
+            self._buf.extend(chunk)
+            if len(self._buf) > self.max_bytes:
+                del self._buf[:-self.max_bytes]
+            if rms >= self.speech_rms:
+                self._saw_speech = True
+                self._quiet_chunks = 0
+                return False
+            if self._saw_speech:
+                self._quiet_chunks += 1
+                return self._quiet_chunks >= 1
+            return False
+
+    def snapshot(self) -> bytes:
+        with self._lock:
+            return bytes(self._buf)
+
+    def take_and_clear(self) -> bytes:
+        with self._lock:
+            data = bytes(self._buf)
+            self._buf.clear()
+            self._saw_speech = False
+            self._quiet_chunks = 0
+            return data
+
+    def clear(self) -> None:
+        with self._lock:
+            self._buf.clear()
+            self._saw_speech = False
+            self._quiet_chunks = 0
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._buf)
 
 
 _BRAIN_BUSY = {
@@ -442,7 +545,8 @@ class ChainServer(ToolIntent):
     handle: policy remains in Powergate.
     """
 
-    def __init__(self, path: str):
+    def __init__(self, path: str, *, turn_detector: str | None = None,
+                 turn_model_dir: str | None = None):
         self.path = path
         self.active_grant = None
         self.external_grant = bool(os.environ.get("CHAIN_EXTERNAL_GRANT_ID"))
@@ -521,6 +625,39 @@ class ChainServer(ToolIntent):
         self._simulated_power = False
         self.active_grant = None   # what a SIGTERM still owes the gate
         self._last_answered = None  # (transcript, monotonic) for the echo window
+        # Optional local CPU turn detector (default "dsp", strictly opt-in).
+        raw_detector = (
+            os.environ.get("FLUXIBRI_TURN_DETECTOR", "dsp")
+            if turn_detector is None else turn_detector
+        )
+        configured_detector = str(raw_detector or "dsp").strip().lower() or "dsp"
+        if configured_detector not in ("dsp", *TURN_BACKENDS):
+            obs.warning(logger, "turn.fallback",
+                        "unknown turn detector configured; falling back to dsp",
+                        backend=configured_detector, reason="unknown_backend",
+                        fallback="dsp")
+            configured_detector = "dsp"
+        self.turn_detector_name = configured_detector
+        self.active_turn_detector = configured_detector
+        self.turn_model_dir = str(
+            os.environ.get("FLUXIBRI_TURN_MODEL_DIR", "")
+            if turn_model_dir is None else turn_model_dir
+        ).strip()
+        self.audio_aec = os.environ.get("FLUXIBRI_AUDIO_AEC", "").strip().lower() in ("1", "true", "yes")
+        self.turn_client: TurnDetectorClient | None = None
+        self._turn_buffer = TurnAudioBuffer(max_bytes=TURN_BUFFER_MAX_BYTES)
+        self._last_turn_commit_at = 0.0
+        self._saw_post_commit_audio = False
+        self._cancel_event = threading.Event()
+        self._cancel_reason = ""
+        self._turn_active = False
+        self._queued_turns = 0
+        self._queued_turns_lock = threading.Lock()
+        self._assistant_playing = False
+        self._turn_interrupted = False
+        self._tool_write_lock = threading.Lock()
+        self._tool_write_in_progress = 0
+        self._pending_cancel_reason = ""
 
     # -- framing ----------------------------------------------------------
     def send(self, conn: socket.socket, kind: int, payload: bytes) -> None:
@@ -554,6 +691,223 @@ class ChainServer(ToolIntent):
             self.send_json(conn, ACTIVITY, fields)
         except OSError:
             pass
+
+    def send_interrupt(self, conn, reason: str = "atd_barge_in") -> None:
+        """Send INTERRUPT (0x05) to flush client TTS playback immediately."""
+        if conn is None:
+            return
+        try:
+            self.send_json(conn, INTERRUPT, {"reason": reason})
+        except OSError:
+            pass
+
+    @contextmanager
+    def _protect_tool_write(self, tool_name: str = ""):
+        """Never abort mid-write during durable tool execution (AGENTS.md Rule 10)."""
+        with self._tool_write_lock:
+            self._tool_write_in_progress += 1
+        try:
+            yield
+        finally:
+            deferred_reason = ""
+            with self._tool_write_lock:
+                self._tool_write_in_progress = max(0, self._tool_write_in_progress - 1)
+                if self._tool_write_in_progress == 0 and self._pending_cancel_reason:
+                    deferred_reason = self._pending_cancel_reason
+                    self._pending_cancel_reason = ""
+            if deferred_reason:
+                obs.info(logger, "turn.interrupt_honored_after_tool",
+                         "honoring deferred cancellation after protected tool write",
+                         tool=tool_name or None, reason=deferred_reason,
+                         backend=self.active_turn_detector)
+                self._abort_pi_session()
+
+    def _abort_pi_session(self) -> None:
+        session = getattr(self, "pi_session", None)
+        if session is None:
+            return
+        abort_fn = getattr(session, "abort", None)
+        if callable(abort_fn):
+            try:
+                abort_fn()
+            except Exception as error:
+                obs.warning(logger, "pi.abort_failed",
+                            "Pi abort command failed", error=repr(error))
+
+    def request_interrupt(self, conn, *, reason: str = "atd_barge_in",
+                          notify_client: bool = False) -> bool:
+        """Request safe turn cancellation; defer Pi abort while a tool write is active."""
+        if notify_client and conn is not None:
+            self.send_interrupt(conn, reason=reason)
+        self._cancel_reason = reason
+        self._cancel_event.set()
+        with self._tool_write_lock:
+            protected = self._tool_write_in_progress > 0
+            if protected:
+                self._pending_cancel_reason = reason
+        if protected:
+            obs.info(logger, "turn.interrupt_deferred",
+                     "cancellation deferred until active tool write finishes",
+                     reason=reason, backend=self.active_turn_detector)
+            return False
+        obs.info(logger, "turn.interrupt_requested",
+                 "turn cancellation requested",
+                 reason=reason, backend=self.active_turn_detector)
+        self._abort_pi_session()
+        return True
+
+    def _fallback_turn_detector(self, reason: str) -> None:
+        previous = self.active_turn_detector
+        self.active_turn_detector = "dsp"
+        self._turn_buffer.clear()
+        client, self.turn_client = self.turn_client, None
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+        if previous != "dsp":
+            obs.warning(logger, "turn.fallback",
+                        "turn detector unavailable; falling back to dsp",
+                        backend=previous, reason=reason, fallback="dsp")
+
+    def _ensure_turn_detector(self) -> bool:
+        if self.active_turn_detector == "dsp":
+            return False
+        if self.turn_client is None:
+            self.turn_client = TurnDetectorClient(
+                self.active_turn_detector,
+                self.turn_model_dir,
+            )
+        if not self.turn_client.ensure():
+            reason = getattr(self.turn_client, "fallback_reason", "") or "worker_unavailable"
+            self._fallback_turn_detector(reason)
+            return False
+        self.turn_client.reset()
+        obs.info(logger, "turn.ready", "local turn detector ready",
+                 backend=self.active_turn_detector, aec=self.audio_aec)
+        return True
+
+    def _parse_interrupt_reason(self, payload: bytes) -> str:
+        if not payload:
+            return "client_interrupt"
+        try:
+            obj = json.loads(payload.decode("utf-8"))
+            if isinstance(obj, dict) and isinstance(obj.get("reason"), str) and obj["reason"].strip():
+                return obj["reason"].strip()[:64]
+        except (UnicodeDecodeError, ValueError):
+            pass
+        return "client_interrupt"
+
+    def _turn_busy(self) -> bool:
+        with self._queued_turns_lock:
+            return self._turn_active or self._queued_turns > 0
+
+    def _enqueue_turn(self, turn_queue: "queue.Queue", raw_audio: bytes) -> None:
+        with self._queued_turns_lock:
+            self._queued_turns += 1
+        self._turn_active = True
+        turn_queue.put(("utterance", raw_audio))
+
+    def _dispatch_turn_commit(self, conn, turn_queue: "queue.Queue",
+                              *, latency_ms: float | None = None,
+                              probability: float | None = None) -> bool:
+        pcm16 = self._turn_buffer.take_and_clear()
+        if len(pcm16) < TURN_MIN_UTTERANCE_BYTES:
+            return False
+        self._last_turn_commit_at = time.monotonic()
+        self._saw_post_commit_audio = False
+        self.send_status(conn, "turn_commit", state="turn_commit")
+        fields = {
+            "backend": self.active_turn_detector,
+            "action": "commit_turn",
+            "audio_seconds": round(len(pcm16) / 2.0 / float(ASR_RATE), 3),
+        }
+        if latency_ms is not None:
+            fields["latency_ms"] = latency_ms
+        if probability is not None:
+            fields["probability"] = probability
+        obs.info(logger, "turn.action", "turn detector committed utterance", **fields)
+        float48 = resample_to_48k(pcm16, ASR_RATE)
+        self._enqueue_turn(turn_queue, float48)
+        return True
+
+    def _is_duplicate_utterance(self, now_mono: float) -> bool:
+        if self._last_turn_commit_at <= 0.0:
+            return False
+        elapsed = now_mono - self._last_turn_commit_at
+        if elapsed < TURN_COMMIT_DEDUP_WINDOW_S and not self._saw_post_commit_audio:
+            return True
+        return False
+
+    def _handle_turn_audio(self, conn, payload: bytes, turn_queue: "queue.Queue") -> None:
+        backend = self.active_turn_detector
+        if backend == "dsp" or self.turn_client is None:
+            return
+        if not payload or (len(payload) % 2) != 0:
+            return
+        if backend == "atd_nano":
+            if len(payload) != ATD_CHUNK_BYTES:
+                obs.debug(logger, "turn.chunk_skipped",
+                          "ignoring non-320ms audio chunk for atd_nano",
+                          backend=backend, bytes=len(payload))
+                return
+            playing = self._assistant_playing
+            busy = self._turn_busy()
+            if playing or busy:
+                self._turn_buffer.append(payload, max_bytes=TURN_PRE_ROLL_MAX_BYTES)
+            else:
+                self._turn_buffer.append(payload, max_bytes=TURN_BUFFER_MAX_BYTES)
+                if (self._last_turn_commit_at > 0.0
+                        and TurnAudioBuffer.chunk_rms(payload) >= SMART_TURN_SPEECH_RMS):
+                    self._saw_post_commit_audio = True
+            reply = self.turn_client.step(payload, assistant_playing=playing)
+            if not isinstance(reply, dict) or not reply.get("ok"):
+                if getattr(self.turn_client, "fallback_active", False):
+                    self._fallback_turn_detector(
+                        getattr(self.turn_client, "fallback_reason", "") or "worker_failed"
+                    )
+                return
+            obs.debug(logger, "turn.step", "ATD-Nano chunk evaluated",
+                      backend=backend, latency_ms=reply.get("latency_ms"),
+                      action=("stop_playback" if reply.get("stop_playback")
+                              else ("commit_turn" if reply.get("commit_turn") else "hold")),
+                      assistant_playing=playing)
+            if reply.get("stop_playback") and (playing or busy):
+                obs.info(logger, "turn.action", "ATD-Nano triggered barge-in",
+                         backend=backend, action="stop_playback",
+                         latency_ms=reply.get("latency_ms"))
+                self.request_interrupt(conn, reason="atd_barge_in", notify_client=True)
+            elif reply.get("commit_turn") and not playing and not busy:
+                self._dispatch_turn_commit(conn, turn_queue, latency_ms=reply.get("latency_ms"))
+            return
+
+        if backend == "smart_turn_v3":
+            if self._assistant_playing or self._turn_busy():
+                return
+            if (self._last_turn_commit_at > 0.0
+                    and TurnAudioBuffer.chunk_rms(payload) >= SMART_TURN_SPEECH_RMS):
+                self._saw_post_commit_audio = True
+            should_check = self._turn_buffer.note_smart_turn_chunk(payload)
+            if not should_check:
+                return
+            reply = self.turn_client.check_eot(self._turn_buffer.snapshot())
+            if not isinstance(reply, dict) or not reply.get("ok"):
+                if getattr(self.turn_client, "fallback_active", False):
+                    self._fallback_turn_detector(
+                        getattr(self.turn_client, "fallback_reason", "") or "worker_failed"
+                    )
+                return
+            obs.debug(logger, "turn.check_eot", "Smart Turn v3 pause checked",
+                      backend=backend, latency_ms=reply.get("latency_ms"),
+                      probability=reply.get("probability"),
+                      action="commit_turn" if reply.get("commit_turn") else "hold")
+            if reply.get("commit_turn"):
+                self._dispatch_turn_commit(
+                    conn, turn_queue,
+                    latency_ms=reply.get("latency_ms"),
+                    probability=reply.get("probability"),
+                )
 
     def send_failure(self, conn, failure: VoiceFailure,
                      event_name: str = "client.error", **fields) -> None:
@@ -692,6 +1046,12 @@ class ChainServer(ToolIntent):
 
     # -- session ----------------------------------------------------------
     def serve_client(self, conn: socket.socket) -> None:
+        if hasattr(conn, "setsockopt"):
+            for opt in (socket.SO_SNDBUF, socket.SO_RCVBUF):
+                try:
+                    conn.setsockopt(socket.SOL_SOCKET, opt, 64 * 1024)
+                except OSError:
+                    pass
         session_id = self.external_session_id or obs.new_id("s")
         self.session_id = session_id
         with obs.bind(session_id=session_id, turn_id=None):
@@ -714,6 +1074,13 @@ class ChainServer(ToolIntent):
                                 "client connection lost", **fields)
             finally:
                 self._stop_pi()
+                turn_client, self.turn_client = self.turn_client, None
+                if turn_client is not None:
+                    try:
+                        turn_client.close()
+                    except Exception:
+                        pass
+                self._turn_buffer.clear()
                 grant = getattr(self, "active_grant", None)
                 if grant is not None:
                     try:
@@ -767,8 +1134,13 @@ class ChainServer(ToolIntent):
 
         external_grant_id = os.environ.get("CHAIN_EXTERNAL_GRANT_ID", "")
         if external_grant_id:
-            grant = Grant(os.environ.get("GATE_URL", ""),
-                          os.environ.get("GATE_MODEL", "voice:chain"))
+            gate_model = (
+                os.environ.get("FLUXIBRI_GATE_MODEL", "").strip()
+                or os.environ.get("GATE_MODEL", "").strip()
+                or os.environ.get("HARU_GATE_MODEL", "").strip()
+                or "voice:chain"
+            )
+            grant = Grant(os.environ.get("GATE_URL", ""), gate_model)
             grant.grant_id = external_grant_id
             grant.seconds_left = int(os.environ.get("CHAIN_EXTERNAL_GRANT_SECONDS", "0"))
         else:
@@ -834,37 +1206,124 @@ class ChainServer(ToolIntent):
                     hint=fail("voice", "pi_unavailable", "tip")),
                     event_name="pi.start_failed")
                 return
+        self.active_turn_detector = self.turn_detector_name
+        self._turn_buffer.clear()
+        self._last_turn_commit_at = 0.0
+        self._saw_post_commit_audio = False
+        if self.active_turn_detector != "dsp":
+            self._ensure_turn_detector()
         self.send_json(conn, HELLO, {"frame_samples": FRAME_SAMPLES,
                                      "step_ms": STEP_MS,
-                                     "session_id": self.session_id})
+                                     "session_id": self.session_id,
+                                     "turn_detector": self.active_turn_detector})
         obs.info(logger, "session.ready", "client may speak",
-                 frame_samples=FRAME_SAMPLES, step_ms=STEP_MS)
+                 frame_samples=FRAME_SAMPLES, step_ms=STEP_MS,
+                 turn_detector=self.active_turn_detector)
 
-        while True:
-            message = self.read_message(conn)
-            if message is None:
-                obs.info(logger, "session.client_closed",
-                         "client closed the socket")
-                break
-            kind, payload = message
-            if kind == UTTERANCE:
-                if not self.handle_utterance(conn, payload, grant):
+        def _finish_turn_status():
+            if self._turn_interrupted:
+                return
+            cards = getattr(self, "_completed_sources", []) if return_sources else []
+            fields = {}
+            if cards:
+                fields = ({"sources": cards} if return_previews
+                          else {"source_text": format_answer_sources(cards)})
+                if return_previews and (places := getattr(self, "_completed_map_places", [])):
+                    fields["map_places"] = places
+            self.send_status(conn, "done", **fields)
+
+        if self.active_turn_detector == "dsp":
+            while True:
+                message = self.read_message(conn)
+                if message is None:
+                    obs.info(logger, "session.client_closed",
+                             "client closed the socket")
                     break
-                cards = getattr(self, "_completed_sources", []) if return_sources else []
-                fields = {}
-                if cards:
-                    fields = ({"sources": cards} if return_previews
-                              else {"source_text": format_answer_sources(cards)})
-                    if return_previews and (places := getattr(self, "_completed_map_places", [])):
-                        fields["map_places"] = places
-                self.send_status(conn, "done", **fields)
-            elif kind == AUDIO:
-                pass                # the client's turn machine owns VAD
-            elif kind == ERROR:
-                obs.warning(logger, "client.error_message",
-                            "client reported an error",
-                            payload=payload[:300].decode("utf-8", "replace"))
-                break
+                kind, payload = message
+                if kind == UTTERANCE:
+                    if not self.handle_utterance(conn, payload, grant):
+                        break
+                    _finish_turn_status()
+                elif kind == AUDIO:
+                    pass                # the client's turn machine owns VAD
+                elif kind == INTERRUPT:
+                    reason = self._parse_interrupt_reason(payload)
+                    self.request_interrupt(conn, reason=reason, notify_client=False)
+                elif kind == ERROR:
+                    obs.warning(logger, "client.error_message",
+                                "client reported an error",
+                                payload=payload[:300].decode("utf-8", "replace"))
+                    break
+            return
+
+        # Split socket reader vs turn worker thread so AUDIO (0x01) and
+        # INTERRUPT (0x05) are still processed while brain/TTS are active.
+        turn_queue: "queue.Queue[tuple[str, bytes] | None]" = queue.Queue(maxsize=4)
+        session_stop = threading.Event()
+        session_ctx = obs.context()
+
+        def _turn_worker() -> None:
+            with obs.bind(**session_ctx):
+                while True:
+                    item = turn_queue.get()
+                    if item is None:
+                        turn_queue.task_done()
+                        return
+                    try:
+                        if session_stop.is_set():
+                            continue
+                        _kind, raw_audio = item
+                        keep = self.handle_utterance(conn, raw_audio, grant)
+                        if not keep:
+                            session_stop.set()
+                            try:
+                                conn.shutdown(socket.SHUT_RD)
+                            except OSError:
+                                pass
+                            continue
+                        _finish_turn_status()
+                    finally:
+                        with self._queued_turns_lock:
+                            self._queued_turns = max(0, self._queued_turns - 1)
+                            if self._queued_turns == 0:
+                                self._turn_active = False
+                        turn_queue.task_done()
+
+        worker = threading.Thread(
+            target=_turn_worker,
+            name="fluxibri-voice-turn-worker",
+            daemon=True,
+        )
+        worker.start()
+        try:
+            while not session_stop.is_set():
+                message = self.read_message(conn)
+                if message is None:
+                    obs.info(logger, "session.client_closed",
+                             "client closed the socket")
+                    break
+                kind, payload = message
+                if kind == INTERRUPT:
+                    reason = self._parse_interrupt_reason(payload)
+                    self.request_interrupt(conn, reason=reason, notify_client=False)
+                elif kind == AUDIO:
+                    self._handle_turn_audio(conn, payload, turn_queue)
+                elif kind == UTTERANCE:
+                    if self._is_duplicate_utterance(time.monotonic()):
+                        obs.info(logger, "turn.utterance_deduplicated",
+                                 "dropped late client UTTERANCE after server turn_commit",
+                                 backend=self.active_turn_detector)
+                        continue
+                    self._turn_buffer.clear()
+                    self._enqueue_turn(turn_queue, payload)
+                elif kind == ERROR:
+                    obs.warning(logger, "client.error_message",
+                                "client reported an error",
+                                payload=payload[:300].decode("utf-8", "replace"))
+                    break
+        finally:
+            turn_queue.put(None)
+            worker.join(timeout=30.0)
 
     def handle_utterance(self, conn, raw: bytes, grant) -> bool:
         """Ear -> brain -> mouth, one turn. False ends the session.
@@ -880,8 +1339,52 @@ class ChainServer(ToolIntent):
         self._completed_map_places = []
         self._document_followup = None
         self._turn_document_result = None
+        self._cancel_event.clear()
+        self._cancel_reason = ""
+        self._turn_interrupted = False
+        self._turn_active = True
+        self._assistant_playing = False
         turn_id = obs.new_id("t")
         self.current_turn_id = turn_id
+        try:
+            return self._handle_utterance_body(conn, raw, grant, turn_id)
+        finally:
+            self._turn_active = False
+            self._assistant_playing = False
+
+    def _persist_interrupted_turn(self, turn_id: str, heard: str, interrupted: TurnInterrupted) -> None:
+        partial = (interrupted.partial_text or "").strip()
+        if partial:
+            if heard:
+                self.history.append(("user", heard))
+                self.history.append(("assistant", partial))
+            if self.external_grant and not self.legacy_grant:
+                try:
+                    from fluxibri.api import ControlClient
+                    client = ControlClient(Path(self.control_socket), timeout=5.0)
+                    client.call(
+                        "session.answer", session_id=self.external_session_id,
+                        answer=partial, turn=turn_id,
+                    )
+                    client.call(
+                        "session.activity", session_id=self.external_session_id,
+                        activity="listening",
+                    )
+                except Exception as error:
+                    obs.warning(logger, "session_owner.event_failed",
+                                "interrupted answer could not be persisted",
+                                error=repr(error), turn_id=turn_id)
+        elif heard and self.external_grant and not self.legacy_grant:
+            failure = VoiceFailure(
+                "turn_interrupted",
+                "Turn interrupted.",
+                stage=interrupted.stage,
+                detail=interrupted.reason,
+                retryable=True,
+            )
+            self._record_turn_failure(turn_id, failure)
+
+    def _handle_utterance_body(self, conn, raw: bytes, grant, turn_id: str) -> bool:
         with obs.bind(turn_id=turn_id):
             started = time.monotonic()
             obs.info(logger, "turn.start", "user utterance received",
@@ -998,8 +1501,21 @@ class ChainServer(ToolIntent):
             try:
                 self._turn_sources = SourceCollector(
                     rich=rich_answer_requested(heard), previews=getattr(self, "_source_previews", False))
+                if self._cancel_event.is_set():
+                    raise TurnInterrupted(self._cancel_reason or "atd_barge_in", stage="asr")
                 answer, first_audio = self.think_speak(conn, heard,
                                                        brain_started)
+            except TurnInterrupted as interrupted:
+                self._turn_interrupted = True
+                self._persist_interrupted_turn(turn_id, heard, interrupted)
+                self.send_status(conn, "done", state="done", interrupted=True)
+                obs.info(logger, "turn.interrupted", "turn interrupted cleanly",
+                         backend=self.active_turn_detector,
+                         reason=interrupted.reason,
+                         stage=interrupted.stage,
+                         partial_chars=len((interrupted.partial_text or "").strip()),
+                         duration_ms=round((time.monotonic() - started) * 1000))
+                return True
             except ClientGone:
                 obs.info(logger, "turn.client_gone",
                          "client left while the answer was being produced")
@@ -1084,13 +1600,14 @@ class ChainServer(ToolIntent):
                 and note_append_requested(intent_text(heard))):
             args = {**args, "operation": "append"}
         sources = getattr(self, "_turn_sources", None)
-        if sources is not None and not self.work_checkpoint and name in WEB_READ_TOOLS:
-            result = self.toolbox.run_tool(name, args, heard=heard, sources=sources)
-        else:
-            turn = self.current_turn_id
-            result = self.toolbox.run_tool(name, args, heard=heard)
-            if name == "document_read" and turn == self.current_turn_id:
-                self._turn_document_result = self.toolbox.document_result
+        with self._protect_tool_write(name):
+            if sources is not None and not self.work_checkpoint and name in WEB_READ_TOOLS:
+                result = self.toolbox.run_tool(name, args, heard=heard, sources=sources)
+            else:
+                turn = self.current_turn_id
+                result = self.toolbox.run_tool(name, args, heard=heard)
+                if name == "document_read" and turn == self.current_turn_id:
+                    self._turn_document_result = self.toolbox.document_result
         if not is_tool_error(result):
             finding = summarize_tool_finding(
                 name, args, result,
@@ -1224,23 +1741,24 @@ class ChainServer(ToolIntent):
                                stage="brain", detail=str(error), retryable=True) from error
 
     def _save_work(self, value) -> None:
-        saved = checkpoint(value)
-        if value is not None and saved is None:
-            raise VoiceFailure("work_state_unavailable",
-                               t("voice.work_save_failed"),
-                               stage="brain", retryable=True)
-        if self._managed_work():
-            result = self._call_session_work("session.work_checkpoint", checkpoint=saved)
-            saved = checkpoint(result.get("work"))
+        with self._protect_tool_write("work_checkpoint"):
+            saved = checkpoint(value)
             if value is not None and saved is None:
                 raise VoiceFailure("work_state_unavailable",
                                    t("voice.work_save_failed"),
                                    stage="brain", retryable=True)
-            if saved is None:
-                self._active_work_turn = ""
-            elif saved["stage"] == "requested":
-                self._active_work_turn = self.current_turn_id
-        self.work_checkpoint = saved
+            if self._managed_work():
+                result = self._call_session_work("session.work_checkpoint", checkpoint=saved)
+                saved = checkpoint(result.get("work"))
+                if value is not None and saved is None:
+                    raise VoiceFailure("work_state_unavailable",
+                                       t("voice.work_save_failed"),
+                                       stage="brain", retryable=True)
+                if saved is None:
+                    self._active_work_turn = ""
+                elif saved["stage"] == "requested":
+                    self._active_work_turn = self.current_turn_id
+            self.work_checkpoint = saved
 
     def _finish_work_turn(self) -> None:
         turn, self._active_work_turn = self._active_work_turn, ""
@@ -1482,7 +2000,7 @@ class ChainServer(ToolIntent):
         self._turn_tools = getattr(self, "_turn_tools", []) + [name]
         self._current_heard = work["request"] if work else (self._current_heard or heard)
         with obs.bind(session_id=self.session_id or None,
-                      turn_id=turn_id or None):
+                      turn_id=turn_id or None), self._protect_tool_write(name):
             result = self.run_tool(name, args)
             if turn_id != self.current_turn_id:
                 return model_text("voice.turn_ended")
@@ -1759,6 +2277,19 @@ class ChainServer(ToolIntent):
         except DossierError as error:
             return self._speak_work_reply(conn, speak(str(error)) + " " + dossier_status(),
                                           t_start)
+        except PiAborted:
+            if self._cancel_event.is_set():
+                raise TurnInterrupted(
+                    self._cancel_reason or "atd_barge_in",
+                    partial_text=rounds["text"],
+                    first_audio=rounds["first_audio"],
+                    stage="brain",
+                )
+            if tracking and self.work_checkpoint["note"]:
+                return confirm_saved_note()
+            raise VoiceFailure("brain_failed", t("voice.brain_failed.headline"),
+                               stage="brain", detail="Pi run was aborted",
+                               retryable=True, hint=t("work.check_gate_no_retry"))
         except PiTimeout as error:
             self._stop_pi()
             if tracking and self.work_checkpoint["note"]:
@@ -1858,6 +2389,13 @@ class ChainServer(ToolIntent):
             obs.warning(logger, "answer.tools_incomplete",
                         "turn ended without all required tools", tools=sorted(missing))
         if answer and not rounds["text"]:
+            if self._cancel_event.is_set():
+                raise TurnInterrupted(
+                    self._cancel_reason or "atd_barge_in",
+                    partial_text=rounds["text"],
+                    first_audio=rounds["first_audio"],
+                    stage="brain",
+                )
             _validate_voice_answer(answer)
             self.send_status(conn, "speaking")
             rounds["buf"] += clarify_power(answer)
@@ -2183,6 +2721,13 @@ class ChainServer(ToolIntent):
             # Validate the completed reply before any audio. Tool markup can
             # follow a natural sentence or be split across stream chunks.
             for raw in response:
+                if self._cancel_event.is_set():
+                    raise TurnInterrupted(
+                        self._cancel_reason or "atd_barge_in",
+                        partial_text=rounds["text"],
+                        first_audio=rounds["first_audio"],
+                        stage="brain",
+                    )
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):
                     continue
@@ -2262,6 +2807,13 @@ class ChainServer(ToolIntent):
 
     def say(self, conn, sentence: str, rounds: dict, counter: list, t_start,
             record: bool = True, *, timeout_s: float = 30.0) -> None:
+        if self._cancel_event.is_set():
+            raise TurnInterrupted(
+                self._cancel_reason or "atd_barge_in",
+                partial_text=rounds["text"],
+                first_audio=rounds["first_audio"],
+                stage="tts",
+            )
         text = self.spoken_text(sentence)
         speech = re.sub(r"\[(?:D[1-9][0-9]{0,2}|\d+(?:\s*,\s*\d+)*)\]", "", text)
         speech = re.sub(r"\s+([,.;!?])", r"\1", speech).strip()
@@ -2303,19 +2855,36 @@ class ChainServer(ToolIntent):
                     obs.warning(logger, "session_owner.event_failed",
                                 "speech worker could not be published", error=repr(error))
         stride = FRAME_SAMPLES * 4
-        for offset in range(0, len(float_bytes), stride):
-            chunk = float_bytes[offset:offset + stride]
-            try:
-                self.send(conn, FRAME, struct.pack("<If", counter[0], STEP_MS) + chunk)
-            except OSError:
-                raise ClientGone()                   # the room emptied; stop talking
-            counter[0] += 1
-            if rounds["first_audio"] is None:
-                rounds["first_audio"] = time.monotonic() - t_start
-                obs.info(logger, "tts.first_audio", "first audio frame sent",
-                         frame=counter[0] - 1, chars=len(text),
-                         first_audio_ms=round(rounds["first_audio"] * 1000))
-            time.sleep(SEND_PACE)
+        self._assistant_playing = True
+        try:
+            for offset in range(0, len(float_bytes), stride):
+                if self._cancel_event.is_set():
+                    raise TurnInterrupted(
+                        self._cancel_reason or "atd_barge_in",
+                        partial_text=rounds["text"],
+                        first_audio=rounds["first_audio"],
+                        stage="tts",
+                    )
+                chunk = float_bytes[offset:offset + stride]
+                try:
+                    self.send(conn, FRAME, struct.pack("<If", counter[0], STEP_MS) + chunk)
+                except OSError:
+                    raise ClientGone()                   # the room emptied; stop talking
+                counter[0] += 1
+                if rounds["first_audio"] is None:
+                    rounds["first_audio"] = time.monotonic() - t_start
+                    obs.info(logger, "tts.first_audio", "first audio frame sent",
+                             frame=counter[0] - 1, chars=len(text),
+                             first_audio_ms=round(rounds["first_audio"] * 1000))
+                if self._cancel_event.wait(SEND_PACE):
+                    raise TurnInterrupted(
+                        self._cancel_reason or "atd_barge_in",
+                        partial_text=rounds["text"],
+                        first_audio=rounds["first_audio"],
+                        stage="tts",
+                    )
+        finally:
+            self._assistant_playing = False
         obs.debug(logger, "tts.sentence_done", "sentence sent to client",
                   chars=len(text), frames=counter[0], sample_rate=rate)
 
@@ -2458,7 +3027,24 @@ def serve_forever(path: str) -> None:
             return
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description="Fluxibri Voice runtime server.")
+    parser.add_argument(
+        "--turn-detector",
+        choices=("dsp", *TURN_BACKENDS),
+        default=None,
+        help="Optional local turn-detector backend (default: dsp).",
+    )
+    parser.add_argument(
+        "--turn-model-dir",
+        default=None,
+        help="Optional offline model directory for staged turn-detector weights.",
+    )
+    args = parser.parse_args(argv)
+    if args.turn_detector is not None:
+        os.environ["FLUXIBRI_TURN_DETECTOR"] = args.turn_detector
+    if args.turn_model_dir is not None:
+        os.environ["FLUXIBRI_TURN_MODEL_DIR"] = args.turn_model_dir
     obs.configure_logging("fluxibri_voice")
     path = os.environ.get("CHAIN_SOCKET") or os.environ.get("HARU_SOCKET") or \
         os.path.join(os.environ.get("TMPDIR", "/tmp"), "voice.sock")

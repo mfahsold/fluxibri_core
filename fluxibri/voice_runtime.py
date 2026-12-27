@@ -14,9 +14,50 @@ import signal
 import subprocess
 import sys
 import time
-from typing import Optional
+from typing import Any, Dict, List, Mapping, Optional
 
-from .config import DEFAULT_VOICE_MODEL
+from .config import DEFAULT_TURN_DETECTOR, DEFAULT_VOICE_MODEL, TURN_DETECTORS
+
+
+def voice_turn_settings(profile: Mapping[str, Any]) -> tuple[str, str, bool]:
+    """Extract normalized ``(turn_detector, turn_model_dir, aec)`` from a profile snapshot."""
+    voice_cfg = profile.get("voice") if isinstance(profile, Mapping) else {}
+    audio_cfg = profile.get("audio") if isinstance(profile, Mapping) else {}
+    raw_detector = str((voice_cfg or {}).get("turn_detector", DEFAULT_TURN_DETECTOR) or "").strip()
+    turn_detector = raw_detector if raw_detector in TURN_DETECTORS else DEFAULT_TURN_DETECTOR
+    turn_model_dir = str((voice_cfg or {}).get("turn_model_dir", "") or "").strip()
+    audio_aec = bool((audio_cfg or {}).get("aec") is True)
+    return turn_detector, turn_model_dir, audio_aec
+
+
+def voice_turn_env(profile: Mapping[str, Any]) -> Dict[str, str]:
+    """Environment variables shared by the voice server and native Swift client."""
+    turn_detector, turn_model_dir, audio_aec = voice_turn_settings(profile)
+    return {
+        "FLUXIBRI_TURN_DETECTOR": turn_detector,
+        "FLUXIBRI_TURN_MODEL_DIR": turn_model_dir,
+        "FLUXIBRI_AUDIO_AEC": "1" if audio_aec else "0",
+    }
+
+
+def voice_server_turn_args(profile: Mapping[str, Any]) -> List[str]:
+    """CLI flags passed to ``python -m voice.fluxibri_voice``."""
+    turn_detector, turn_model_dir, _audio_aec = voice_turn_settings(profile)
+    args = ["--turn-detector", turn_detector]
+    if turn_model_dir:
+        args.extend(["--turn-model-dir", turn_model_dir])
+    return args
+
+
+def voice_client_turn_args(profile: Mapping[str, Any]) -> List[str]:
+    """Opt-in turn-detection and AEC flags for the native Swift voice CLI."""
+    turn_detector, _turn_model_dir, audio_aec = voice_turn_settings(profile)
+    args: List[str] = []
+    if turn_detector != DEFAULT_TURN_DETECTOR:
+        args.extend(["--turn-detector", turn_detector])
+    if audio_aec:
+        args.append("--aec")
+    return args
 
 
 def default_voice_log_path(root: Path) -> Path:
@@ -66,6 +107,7 @@ class VoiceRuntime:
         env["CHAIN_VOICE"] = str(self.profile["voice"].get("name", "DE-F"))
         env["CHAIN_ASR"] = str(self.profile["voice"].get("asr", "auto"))
         env["CHAIN_PERSONA"] = str(self.profile.get("persona", "default"))
+        env.update(voice_turn_env(self.profile))
         i18n_cfg = self.profile.get("i18n")
         if isinstance(i18n_cfg, dict):
             if i18n_cfg.get("ui"):
@@ -92,7 +134,7 @@ class VoiceRuntime:
         voice_python = self.root / "voice" / ".venv" / "bin" / "python"
         interpreter = str(voice_python) if voice_python.is_file() else sys.executable
         self.process = subprocess.Popen(
-            [interpreter, "-u", "-m", "voice.fluxibri_voice"],
+            [interpreter, "-u", "-m", "voice.fluxibri_voice", *voice_server_turn_args(self.profile)],
             cwd=str(self.root), env=env,
             stdout=self._log_handle, stderr=subprocess.STDOUT,
             start_new_session=True,

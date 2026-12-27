@@ -116,7 +116,7 @@ def create_backup(
                 shutil.copytree(item, target, symlinks=True)
             elif item.is_file() or item.is_symlink():
                 shutil.copy2(item, target, follow_symlinks=False)
-    print(f"✓ Backup erstellt: {dest} (mode 0700)")
+    print(f"✓ Backup created: {dest} (mode 0700)")
     return dest
 
 
@@ -144,7 +144,7 @@ def uninstall_local(
                 capture_output=True,
             )
             plist.unlink(missing_ok=True)
-            print(f"✓ Entfernt: {label}")
+            print(f"✓ Removed: {label}")
 
     app_path = Path.home() / "Applications" / "Fluxibri.app"
     bin_link = Path.home() / "bin" / "fluxibri"
@@ -155,10 +155,10 @@ def uninstall_local(
                 print(f"+ (dry-run) rm -rf {target}")
             elif target.is_dir() and not target.is_symlink():
                 shutil.rmtree(target)
-                print(f"✓ Entfernt: {target}")
+                print(f"✓ Removed: {target}")
             else:
                 target.unlink(missing_ok=True)
-                print(f"✓ Entfernt: {target}")
+                print(f"✓ Removed: {target}")
 
     if purge_clutter and fluxibri_dir.is_dir():
         for item in sorted(fluxibri_dir.iterdir()):
@@ -167,7 +167,7 @@ def uninstall_local(
                     print(f"+ (dry-run) rm -f {item}")
                 else:
                     item.unlink(missing_ok=True)
-                    print(f"✓ Altlast entfernt: {item.name}")
+                    print(f"✓ Removed backup artifact: {item.name}")
     return 0
 
 
@@ -184,7 +184,7 @@ def uninstall_remote_nodes(
         prof = profiles.get(dev)
         target = hosts.get(dev, "")
         if not prof or not target:
-            print(f"! Übersprungen: {dev} (fehlt in hosts.json oder install.json)")
+            print(f"! Skipped: {dev} (missing from hosts.json or install.json)")
             continue
         cmd_str = build_remote_cleanup_command(prof)
         if dry_run:
@@ -196,10 +196,10 @@ def uninstall_remote_nodes(
         ssh += ["--", target, cmd_str]
         r = subprocess.run(ssh, capture_output=True, text=True)
         if r.returncode == 0:
-            print(f"✓ Node aufgeräumt: {dev}")
+            print(f"✓ Cleaned node: {dev}")
         else:
             err = (r.stderr or "").strip().replace(target, f"<{dev}>")[:240]
-            print(f"✗ Fehler auf {dev}: {err}", file=sys.stderr)
+            print(f"✗ Error on {dev}: {err}", file=sys.stderr)
             rc = 1
     return rc
 

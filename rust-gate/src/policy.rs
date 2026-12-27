@@ -46,6 +46,7 @@ pub struct Policy {
     pub voice_quality_min_surplus_w: f64,
     pub background_energy_budget_wh: f64,
     pub vision_min_surplus_w: f64,
+    pub burst_min_surplus_w: f64,
     pub background_retry_after_s: u32,
     pub low_production_w: f64,
     pub interactive_retry_after_s: u32,
@@ -74,6 +75,7 @@ impl Default for Policy {
             voice_quality_min_surplus_w: 0.0,
             background_energy_budget_wh: 0.0,
             vision_min_surplus_w: 150.0,
+            burst_min_surplus_w: 500.0,
             background_retry_after_s: 900,
             low_production_w: 50.0,
             interactive_retry_after_s: 120,
@@ -101,6 +103,7 @@ impl Policy {
             self.voice_quality_min_surplus_w,
             self.background_energy_budget_wh,
             self.vision_min_surplus_w,
+            self.burst_min_surplus_w,
             self.low_production_w,
         ] {
             if !value.is_finite() {
@@ -155,6 +158,7 @@ impl Policy {
                 self.voice_quality_min_surplus_w,
             ),
             ("vision_min_surplus_w", self.vision_min_surplus_w),
+            ("burst_min_surplus_w", self.burst_min_surplus_w),
             ("low_production_w", self.low_production_w),
         ] {
             if value < 0.0 {
@@ -198,7 +202,7 @@ impl Policy {
             .max(self.voice_quality_min_surplus_w);
         if adaptive_tts
             && self.voice_quality_draw_w > 0.0
-            && remaining_w.map_or(true, |remaining| remaining >= quality_floor)
+            && remaining_w.is_none_or(|remaining| remaining >= quality_floor)
         {
             return Some(("quality".into(), self.voice_quality_draw_w));
         }
@@ -385,7 +389,7 @@ impl Policy {
         ]
         .iter()
         .all(|value| value.is_finite())
-            && signals.price_eur_kwh.map_or(true, f64::is_finite)
+            && signals.price_eur_kwh.is_none_or(f64::is_finite)
             // Mirrors the physical ranges checked by Python telemetry.
             // Freshness and exporter validation are separate, not done here.
             && signals.pv_w >= 0.0
@@ -501,7 +505,7 @@ impl Policy {
         } else if self.allow_cheap_grid
             && signals
                 .price_eur_kwh
-                .map_or(false, |price| price <= self.cheap_price_eur_kwh)
+                .is_some_and(|price| price <= self.cheap_price_eur_kwh)
         {
             decision(
                 true,
@@ -879,5 +883,47 @@ mod tests {
         };
         let d = p.decide(&s, "interactive");
         assert!(!d.allowed);
+    }
+
+    #[test]
+    fn burst_min_surplus_w_defaults_and_validates() {
+        assert_eq!(Policy::default().burst_min_surplus_w, 500.0);
+        for (raw, expected) in [
+            (r#"{}"#, 500.0),
+            (r#"{"burst_min_surplus_w": 0}"#, 0.0),
+            (r#"{"burst_min_surplus_w": 725.5}"#, 725.5),
+        ] {
+            let policy: Policy = serde_json::from_str(raw).unwrap();
+            assert_eq!(policy.burst_min_surplus_w, expected);
+            assert!(policy.validate().is_empty(), "{raw}");
+        }
+        for bad in [
+            Policy {
+                burst_min_surplus_w: -0.1,
+                ..Default::default()
+            },
+            Policy {
+                burst_min_surplus_w: f64::NAN,
+                ..Default::default()
+            },
+            Policy {
+                burst_min_surplus_w: f64::INFINITY,
+                ..Default::default()
+            },
+            Policy {
+                burst_min_surplus_w: f64::NEG_INFINITY,
+                ..Default::default()
+            },
+        ] {
+            assert!(!bad.validate().is_empty());
+        }
+        for bad_json in [
+            r#"{"burst_min_surplus_w": null}"#,
+            r#"{"burst_min_surplus_w": "500"}"#,
+            r#"{"burst_min_surplus_w": true}"#,
+            r#"{"burst_min_surplus_w": []}"#,
+        ] {
+            assert!(serde_json::from_str::<Policy>(bad_json).is_err(), "{bad_json}");
+        }
     }
 }

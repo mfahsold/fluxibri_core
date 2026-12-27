@@ -60,29 +60,46 @@ class PortCheckTest(unittest.TestCase):
             host.mkdir(parents=True)
             profile = host / "install.json"
             profile.write_text("""{
-              "device": "x", "root": "$HOME/fluxibri_core", "scope": "user", "sudo": false,
+              "device": "x", "role": "Edge worker", "edgeever_priority": 25,
+              "root": "$HOME/fluxibri_core", "scope": "user", "sudo": false,
               "probe": "true",
               "artifact_targets": {"model": {
-                "runtime": "llama.cpp",
+                "runtime": "llama-cpp",
                 "path": "$HOME/models/model.gguf",
                 "service": "model.service"
               }}
             }""")
+            self.assertEqual(check_ports.manifest_problems(root), [])
+            profile.write_text(profile.read_text().replace("llama-cpp", "llama.cpp"))
             self.assertEqual(check_ports.manifest_problems(root), [])
             profile.write_text(profile.read_text().replace("$HOME/models/model.gguf", "relative/model.gguf"))
             problems = check_ports.manifest_problems(root)
             self.assertTrue(any("artifact_targets.model has an invalid path" in item
                                 for item in problems), problems)
 
-    def test_pi_units_share_one_proxy_path_and_keep_asr_resident(self):
+    def test_bound_ports_reads_declarative_worker_json_profiles(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            host = root / "deploy" / "hosts" / "pi5"
+            wdir = root / "deploy" / "hosts" / "x" / "workers"
+            wdir.mkdir(parents=True)
+            (wdir / "demo.json").write_text('{"name": "demo", "port": 8087, "backend_port": 18087}\n')
+            self.assertEqual(set(check_ports.bound_ports(root)), {8087, 18087})
+
+    def test_declarative_on_demand_policy_enforces_proxy_path_and_resident_units(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Generic host directory proves enforcement is driven by install.json, not host names.
+            host = root / "deploy" / "hosts" / "edge-node"
             host.mkdir(parents=True)
             (host / "install.json").write_text("""{
-              "device": "pi", "root": "$HOME/fluxibri_core", "scope": "system", "sudo": true,
+              "device": "edge", "root": "$HOME/fluxibri_core", "scope": "system", "sudo": true,
               "probe": "true", "files": ["workers/on_demand.py:/opt/npu-vision/on_demand.py"],
-              "units": ["deploy/hosts/pi5/pi-asr.service:pi-asr.service"]
+              "units": ["deploy/hosts/edge-node/pi-asr.service:pi-asr.service"],
+              "on_demand_policy": {
+                "allowed_paths": ["/opt/npu-vision/fluxibri-on-demand", "/opt/npu-vision/on_demand.py"],
+                "python_fallback_target": "/opt/npu-vision/on_demand.py",
+                "resident_units": {"pi-asr.service": "pi-asr.py"}
+              }
             }""")
             asr = host / "pi-asr.service"
             asr.write_text("[Service]\nExecStart=/opt/voice/asr/.venv/bin/python /opt/voice/pi-asr.py\n")
@@ -91,7 +108,7 @@ class PortCheckTest(unittest.TestCase):
             self.assertEqual(check_ports.on_demand_problems(root), [])
             worker.write_text("[Service]\nExecStart=/usr/bin/python3 /opt/other/on_demand.py --port 8082\n")
             problems = check_ports.on_demand_problems(root)
-            self.assertTrue(any("Pi 5 units must all use /opt/npu-vision/fluxibri-on-demand or /opt/npu-vision/on_demand.py" in item
+            self.assertTrue(any("edge-node units must all use /opt/npu-vision/fluxibri-on-demand or /opt/npu-vision/on_demand.py" in item
                             for item in problems), problems)
             asr.write_text("[Service]\nExecStart=/usr/bin/python3 /opt/npu-vision/on_demand.py --port 8086\n")
             problems = check_ports.on_demand_problems(root)

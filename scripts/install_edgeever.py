@@ -46,9 +46,9 @@ if str(REPO) not in sys.path:
 from fluxibri.edgeever_bridge import EdgeEverError, save_edgeever_login
 
 if __package__:
-    from ._hosts import load_hosts, validate_ssh_target
+    from ._hosts import load_hosts, load_profiles, validate_ssh_target
 else:
-    from _hosts import load_hosts, validate_ssh_target
+    from _hosts import load_hosts, load_profiles, validate_ssh_target
 
 COMPOSE_SOURCE = REPO / "deploy" / "optional" / "edgeever" / "compose.yaml"
 DEFAULT_CONFIG_PATH = Path.home() / ".fluxibri" / "edgeever.json"
@@ -59,11 +59,20 @@ DEFAULT_MEM_LIMIT = "512m"
 DEFAULT_NOTEBOOK = "Fluxibri Workspace"
 DEFAULT_REMOTE_DIR = "$HOME/fluxibri-edgeever"
 
-# Prefer spacious x86_64 server first, then Raspberry Pi, then other Linux nodes.
-PREFERRED_DEVICES = ("fluxibri-server", "pi", "pi-worker", "t14s", "jetson")
 MEM_LIMIT_RE = re.compile(r"^[1-9]\d{0,5}[mMgG]$")
 VERSION_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 KERNEL_RE = re.compile(r"(\d+)\.(\d+)")
+
+
+def preferred_devices(repo: Path = REPO) -> Tuple[str, ...]:
+    """Return host devices ordered by declarative `edgeever_priority` in install.json."""
+    ranked: List[Tuple[int, str]] = []
+    for device, data in load_profiles(repo).items():
+        priority = data.get("edgeever_priority")
+        if type(priority) is int and priority >= 0:
+            ranked.append((priority, device))
+    ranked.sort()
+    return tuple(device for _, device in ranked)
 
 
 @dataclass(frozen=True)
@@ -115,8 +124,8 @@ def validate_version(value: str) -> str:
     return cleaned
 
 
-def recommend_device(hosts: Dict[str, str]) -> Optional[str]:
-    for name in PREFERRED_DEVICES:
+def recommend_device(hosts: Dict[str, str], *, repo: Path = REPO) -> Optional[str]:
+    for name in preferred_devices(repo):
         if hosts.get(name):
             return name
     for name in sorted(hosts):
@@ -500,8 +509,9 @@ def _prompt_mcp_and_write_config(
 
 
 def _choose_target_interactively(hosts: Dict[str, str]) -> Tuple[str, str]:
+    order = preferred_devices()
     options: List[Tuple[str, str, str]] = []
-    for name in sorted(hosts, key=lambda n: (PREFERRED_DEVICES.index(n) if n in PREFERRED_DEVICES else 99, n)):
+    for name in sorted(hosts, key=lambda n: (order.index(n) if n in order else 99, n)):
         options.append(("remote", name, hosts[name]))
     options.append(("local", "local", "dieser Rechner"))
     print("\nWähle das Ziel für EdgeEver:")

@@ -550,6 +550,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         return Err("The composer and its buttons must share one row without overlap.".into());
     }
     snapshot(&app.root, output, "ask.png", false, mtm)?;
+    snapshot(&app.root, output, "ask-dark.png", true, mtm)?;
     app.idle_voice_detail = Some("Microphone in use");
     app.layout();
     if app.voice_status.isHidden()
@@ -1008,12 +1009,12 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         .ok_or("The rendered rich answer is missing.")?;
     for absent in ["**", "$E", "$\\frac", "### ", "`code`"] {
         if rendered.contains(absent) {
-            return Err(format!("Markdown/LaTeX syntax {absent:?} remained visible.").into());
+            return Err(format!("Markdown/LaTeX syntax {absent:?} remained visible."));
         }
     }
     for present in ["mc²", "E/m = c²", "∑ᵢ₌₁ⁿ xᵢ²", "code", "Link"] {
         if !rendered.contains(present) {
-            return Err(format!("Rendered answer lost {present:?}: {rendered}").into());
+            return Err(format!("Rendered answer lost {present:?}: {rendered}"));
         }
     }
     snapshot(&rich.root, output, "rich-answer.png", true, mtm)?;

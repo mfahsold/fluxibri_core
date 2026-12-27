@@ -931,7 +931,7 @@ impl App {
         description(&refresh, "Refresh");
         refresh.setToolTip(Some(&string("Refresh this list")));
         let recover = button("Resume work", None, RECOVER, target.as_ref(), mtm);
-        let attachment_surface = views::NeonSurface::new(views::NeonStyle::Rainbow, 12.0, mtm);
+        let attachment_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 12.0, mtm);
         attachment_surface.enable_hover();
         root.addSubview(&attachment_surface);
         for view in [&attach, &remove, &send, &cancel, &copy, &refresh, &recover] {
@@ -1758,8 +1758,9 @@ impl App {
             && (has_receipts || accepts_attachment || has_text());
         self.send.setEnabled(enabled);
         if enabled {
-            self.send.setBezelColor(Some(&views::neon_pink()));
-            views::set_ink_title(&self.send, &self.send_label);
+            self.send
+                .setBezelColor(Some(&views::themed(crate::theme::VIOLET, 1.0)));
+            views::set_primary_title(&self.send, &self.send_label);
         } else {
             views::clear_neon_bezel(&self.send, &self.send_label);
         }
@@ -1847,7 +1848,7 @@ impl App {
         }
         if active && !stopping {
             self.microphone.setBezelColor(Some(&views::neon_pink()));
-            views::set_ink_title(&self.microphone, button_title);
+            views::set_primary_title(&self.microphone, button_title);
         } else {
             views::clear_neon_bezel(&self.microphone, button_title);
         }
@@ -2237,13 +2238,13 @@ impl App {
         let (dot, style) = match tone {
             EnergyTone::Available => (views::themed(crate::theme::LIME, 1.0), views::NeonStyle::Solar),
             EnergyTone::Waiting => (
-                views::themed(crate::theme::ORANGE, 1.0),
+                views::themed(crate::theme::YELLOW, 1.0),
                 views::NeonStyle::Waiting,
             ),
             EnergyTone::Development => (views::neon_cyan(), views::NeonStyle::Chrome),
             EnergyTone::Unavailable => (views::neon_pink(), views::NeonStyle::Refusal),
             EnergyTone::Checking => (
-                views::themed(crate::theme::VIOLET, 1.0),
+                views::themed(crate::theme::VIOLET, 0.85),
                 views::NeonStyle::Chrome,
             ),
         };
@@ -3821,10 +3822,13 @@ impl App {
                 self.phase.mic = if self.phase.muted { 0.0 } else { level };
                 self.mic_level.setDoubleValue(self.phase.mic);
                 let clamped = self.phase.mic.clamp(0.0, 1.0);
-                self.mic_level.setFillColor(Some(&crate::views::themed(
-                    crate::views::spectrum(0.55 - 0.55 * clamped),
-                    1.0,
-                )));
+                let meter_rgb = if clamped < 0.5 {
+                    views::mix_rgb(crate::theme::CYAN, crate::theme::VIOLET, clamped * 2.0)
+                } else {
+                    views::mix_rgb(crate::theme::VIOLET, crate::theme::PINK, (clamped - 0.5) * 2.0)
+                };
+                self.mic_level
+                    .setFillColor(Some(&views::themed(meter_rgb, 1.0)));
                 if !views::reduce_motion()
                     && self.window.isVisible()
                     && self

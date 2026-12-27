@@ -4,6 +4,9 @@ description: Measured RAM and compute profile of Fluxibri's local workers and ru
 updated: 2026-12-25
 ---
 
+> **Archived working paper (2026-12).** Table 1 was superseded by newer fleet measurements and Sections 2–4 were merged into the live hardware reference.
+> Use [Runtime Bounds, Security Controls & Tuning Levers](../../docs/models.md#runtime-bounds-security-controls-tuning-levers) instead.
+
 <div class="fx-page-hero" markdown>
 <div class="fx-eyebrow">Performance</div>
 
@@ -36,7 +39,7 @@ Every measurement below names its reference host and model pack per project conv
 | Voice chain (Vosk + Qwen 3.5 4B + TTS) | Pi 5 + Jetson | 3.2 GB + 2.8 GiB + 19.5 MB | Low | Split placement across Pi 5 audio and Jetson CUDA brain |
 | On-demand standby proxy (`fluxibri-on-demand`) | Linux ARM64 (`musl`) / macOS ARM64 | **0.44–0.55 MiB** (`musl`) / **0.6–1.7 MiB** (macOS) | ~0 % | Direct static-musl / Mach-O proxy per channel (vs ~19–21 MiB Python stdlib); ~0.20 ms `/healthz` probe |
 
-See [Hardware, models and measurements](models.md) for latency, throughput, and energy runs.
+See [Hardware, models and measurements](../../docs/models.md) for latency, throughput, and energy runs.
 
 ---
 

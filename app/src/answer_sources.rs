@@ -199,7 +199,7 @@ fn is_global_v6(ip: Ipv6Addr) -> bool {
         return is_global_v4(mapped);
     }
     let segments = ip.segments();
-    if ip.is_unspecified()
+    !(ip.is_unspecified()
         || ip.is_loopback()
         || ip.is_multicast()
         || (segments[0] & 0xfe00) == 0xfc00
@@ -216,11 +216,7 @@ fn is_global_v6(ip: Ipv6Addr) -> bool {
             && segments[2] == 0
             && segments[3] == 0
             && segments[4] == 0
-            && segments[5] == 0)
-    {
-        return false;
-    }
-    true
+            && segments[5] == 0))
 }
 
 fn display_text(s: &str, limit: usize) -> String {
@@ -304,10 +300,10 @@ impl SourcePanel {
             crate::system_overview::RainbowBar::new(rect(0.0, 0.0, width, 2.0), mtm);
         view.addSubview(&separator);
         let heading = label("Sources", 11.0, true, mtm);
-        heading.setTextColor(Some(&crate::views::link_color()));
+        heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         view.addSubview(&heading);
         let mut rows = Vec::new();
-        for (slot, (number, source, url)) in sources.enumerate() {
+        for (number, source, url) in sources {
             let host = url.host()?.to_string();
             let title = title(source, &host);
             let image = source["image_url"].as_str().and_then(browser_url);
@@ -315,13 +311,7 @@ impl SourcePanel {
             let preview = image
                 .as_ref()
                 .and_then(|_| preview_data(&source["image_data"]));
-            const CARD_STYLES: [NeonStyle; 3] = [
-                NeonStyle::UserBubble,
-                NeonStyle::AssistantBubble,
-                NeonStyle::Solar,
-            ];
-            let style = CARD_STYLES[slot % CARD_STYLES.len()];
-            let row_card = NeonSurface::new(style, 12.0, mtm);
+            let row_card = NeonSurface::new(NeonStyle::Chrome, 12.0, mtm);
             row_card.enable_hover();
             view.addSubview(&row_card);
 

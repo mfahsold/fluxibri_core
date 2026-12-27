@@ -2,8 +2,8 @@
 
 import re
 
+from .documents import document_path
 from .search_core import dated_opening_request
-from .tools import document_path
 from .work_recall import research_followup
 from .task_profile import (
     browser_target, explicit_fetch_requested, intent_text, local_lookup_scope,
@@ -38,7 +38,7 @@ _RESEARCH_ENRICHMENT = re.compile(
     rf"(?:(?:hoch|brand)?aktuell\w*|neuest\w*)\s+(?:[\w-]+\s+){{0,2}}"
     rf"(?:recherch\w*|quellen?|studien|erkenntniss\w*|ergebniss\w*|forschungen|entwicklungen|news|nachrichten)\b|"
     rf"(?:mit|inkl\.?|inklusive|samt)\s+(?:[\w-]+\s+){{0,3}}"
-    rf"(?:quellen?|quellne|quelen|webseitenbild\w*|bilder?|bildenr|fotos?|kart(?:en|ne)ausschnit\w*|maps?)\b)"
+    rf"(?:quellen?|webseitenbild\w*|bilder?|fotos?|kartenausschnit\w*|maps?)\b)"
 )
 _CURRENT_FINDINGS = (
     r"(?:erkenntniss\w*|forschungsergebniss\w*|forschungen|entwicklung\w*|"

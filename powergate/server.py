@@ -30,7 +30,8 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   MODEL_SMALL        tier model; "channel:name" pins it to a channel
   MODEL_LARGE        tier model (tier defaults live in policy.py)
   CHANNELS_JSON      JSON {name: {base, capability, timeout_s?, session_base?,
-                     models?[], max_inflight?, host_group?, text_only?}}; the capability (text,
+                     models?[], max_inflight?, host_group?, text_only?,
+                     family?, accelerator?, size_class?}}; the capability (text,
                      vision, voice, image or model3d) determines the energy class.
                      Without it the single UPSTREAM_BASE is the whole table.
   MODEL_POOLS_JSON   optional same-tier model peers for automatic text routing
@@ -658,11 +659,22 @@ class Handler(BaseHTTPRequestHandler):
             decision = self.settings.policy.with_signal_freshness(decision, stale=stale)
             threshold = self.settings.policy.solar_floor_w(wanted)
             trend, start_s, len_s = self.sampler.forecast(None if stale else threshold)
+            burst_min = self.settings.policy.burst_min_surplus_w
+            burst_allowed = (
+                True if self.settings.mode == "off"
+                else (not stale and bool(decision.allowed)
+                      and math.isfinite(burst_min) and burst_min >= 0
+                      and surplus_w(signals, self.settings.policy) >= burst_min)
+            )
             payload = {
                 "mode": self.settings.mode,
                 "source": reading.source,
                 "signals": signals.__dict__,
                 "decision": decision.__dict__,
+                "burst": {
+                    "allowed": burst_allowed,
+                    "min_surplus_w": float(burst_min),
+                },
                 "trend": trend,
                 "next_window_s": None if decision.allowed else start_s,
                 "window_len_s": len_s,
@@ -734,6 +746,9 @@ class Handler(BaseHTTPRequestHandler):
                     "on_demand": c.on_demand, "text_only": c.text_only,
                     "backend_running": self.warm_probe.running(c),
                     **({"context_window": c.context_window} if c.context_window else {}),
+                    **({"family": c.family} if c.family else {}),
+                    **({"accelerator": c.accelerator} if c.accelerator else {}),
+                    **({"size_class": c.size_class} if c.size_class else {}),
                     "models": model_names, "energy": ledger.get(c.name),
                     "inflight": occupied.get(c.base, 0),
                     "max_inflight": dynamic_max_inflight(

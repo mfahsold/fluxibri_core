@@ -10,13 +10,15 @@ and only acts on what the gate already says:
 - **stop** it after an idle window (no change in the channel's served-request
   ledger).
 
-The unit whitelist is the whole table below: a unit not named there cannot be
-started or stopped, and a unit is bound to exactly one channel.  Nothing here
-grants power - a denied /power means no start, however large the demand.
+The unit whitelist is derived from tracked declarative worker profiles under
+``deploy/hosts/*/workers/*.json`` (with optional channel-name overrides in each
+host's ``install.json``): a unit not derived there cannot be started or
+stopped, and a unit is bound to exactly one channel.  Nothing here grants power
+- a denied /power means no start, however large the demand.
 
-    python3 scripts/channel_lease.py --once
-    python3 scripts/channel_lease.py --interval 60 --idle-minutes 15
-    python3 scripts/channel_lease.py --once --dry-run
+    python3 scripts/channel_lease.py --unit fluxibri-worker@qwen4.service --once
+    python3 scripts/channel_lease.py --unit fluxibri-worker@qwen4.service --interval 60 --idle-minutes 15
+    python3 scripts/channel_lease.py --unit fluxibri-worker@qwen4.service --once --dry-run
 
 Standard library only.
 """
@@ -40,16 +42,46 @@ from fluxibri.config import default_gate_url
 from fluxibri.gate_http import fetch_gate_json, normalize_gate_url
 
 if __package__:
-    from ._hosts import hosts_file_path, load_hosts
+    from ._hosts import hosts_file_path, load_hosts, load_profile_entries
 else:
-    from _hosts import hosts_file_path, load_hosts
+    from _hosts import hosts_file_path, load_hosts, load_profile_entries
 
 DEFAULT_STATE = Path.home() / ".fluxibri" / "channel-lease.json"
-# The whitelist: unit -> the one channel it serves.  Adding a machine means
-# adding a row, never passing a unit on the command line.
-UNITS = {
-    "fluxibri-qwen4.service": "t14s-cpu",
-}
+
+
+def discover_unit_leases(repo: Path = ROOT):
+    """Derive ``{unit: (channel, device)}`` from ``deploy/hosts/*/workers/*.json``."""
+    leases = {}
+    for device, (manifest, manifest_path) in sorted(load_profile_entries(repo).items()):
+        rel_workers = manifest.get("worker_profiles_dir")
+        workers_dir = (
+            Path(repo) / rel_workers
+            if isinstance(rel_workers, str) and rel_workers.strip()
+            else manifest_path.parent / "workers"
+        )
+        if not workers_dir.is_dir():
+            continue
+        overrides = manifest.get("worker_channels")
+        if not isinstance(overrides, dict):
+            overrides = {}
+        for profile_path in sorted(workers_dir.glob("*.json")):
+            try:
+                raw = json.loads(profile_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            name = raw.get("name") if isinstance(raw, dict) else None
+            if not isinstance(name, str) or not name.strip():
+                continue
+            worker_name = name.strip()
+            unit = f"fluxibri-worker@{worker_name}.service"
+            channel = str(overrides.get(worker_name) or f"{device}-{worker_name}").strip()
+            leases[unit] = (channel, device)
+    return leases
+
+
+UNIT_SPECS = discover_unit_leases()
+# Derived whitelist: unit -> the one channel it serves.
+UNITS = {unit: spec[0] for unit, spec in UNIT_SPECS.items()}
 
 
 def get_json(url, timeout=10.0):
@@ -145,15 +177,17 @@ def poll_once(gate_url, host, unit, channel, idle_minutes, state,
     return report
 
 
-def parse_args(argv=None):
+def parse_args(argv=None, *, units=None):
+    allowed_units = sorted(UNITS if units is None else units)
     parser = argparse.ArgumentParser(
         description="Start/stop a whitelisted on-demand channel unit with the gate's permission.")
     parser.add_argument("--gate", default=default_gate_url(),
                         help="base URL (default: configured Powergate)")
-    parser.add_argument("--device", default="t14s", help="hosts.json entry")
+    parser.add_argument("--device", default="",
+                        help="hosts.json entry (default: derived from the selected worker profile)")
     parser.add_argument("--host", default="")
-    parser.add_argument("--unit", default="fluxibri-qwen4.service",
-                        choices=sorted(UNITS))
+    parser.add_argument("--unit", default=None, choices=allowed_units or None,
+                        help="whitelisted systemd worker unit derived from deploy/hosts/*/workers/*.json")
     parser.add_argument("--idle-minutes", type=float, default=15.0)
     parser.add_argument("--interval", type=float, default=60.0)
     parser.add_argument("--state", default=str(DEFAULT_STATE))
@@ -164,8 +198,12 @@ def parse_args(argv=None):
 
 def main(argv=None):
     args = parse_args(argv)
-    host = args.host or host_for(args.device)
-    channel = UNITS[args.unit]
+    if not args.unit or args.unit not in UNIT_SPECS:
+        print("channel-lease: --unit is required (available: %s)"
+              % (", ".join(sorted(UNITS)) or "none"), file=sys.stderr)
+        return 2
+    channel, default_device = UNIT_SPECS[args.unit]
+    host = args.host or host_for(args.device or default_device)
     state = load_state(args.state)
     while True:
         try:

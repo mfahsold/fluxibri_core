@@ -102,6 +102,14 @@ class WorkerProfileTests(unittest.TestCase):
         self.assertIn("scripts/worker_profile.py exec", template)
 
 
+    def test_canonicalizes_legacy_runtime_aliases(self):
+        self.assertEqual(wp.validate_profile(_base_profile(runtime="llama.cpp"))["runtime"], "llama-cpp")
+        self.assertEqual(wp.validate_profile(_base_profile(runtime="dust"))["runtime"], "llama-cpp")
+        self.assertEqual(wp.validate_profile(_base_profile(runtime="unsloth-core-mlx"))["runtime"], "unsloth-mlx")
+        self.assertEqual(wp.validate_profile(_base_profile(runtime="tarkh"))["runtime"], "tarkh")
+        with self.assertRaises(wp.ProfileError):
+            wp.validate_profile(_base_profile(runtime="vllm"))
+
     def test_expands_tilde_and_validates_working_dir(self):
         p = wp.validate_profile(_base_profile(
             proxy_bin="~/bin/fluxibri-on-demand",

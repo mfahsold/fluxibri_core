@@ -53,6 +53,37 @@ class ArtifactPromotionPolicyTest(unittest.TestCase):
         other = sample_manifest(gguf=gguf[:1], backend="unsloth-core-torch")
         self.assertEqual(promotion.select_artifact(other, "llama.cpp")["status"], "ok")
 
+    def test_normalize_runtime_maps_canonical_and_legacy_spellings(self):
+        self.assertEqual(promotion.CANONICAL_RUNTIMES, ("llama-cpp", "unsloth-mlx", "tarkh"))
+        for raw, expected in (
+            ("llama-cpp", "llama-cpp"),
+            ("llama.cpp", "llama-cpp"),
+            ("dust", "llama-cpp"),
+            ("unsloth-mlx", "unsloth-mlx"),
+            ("unsloth-core-mlx", "unsloth-mlx"),
+            ("tarkh", "tarkh"),
+            ("vllm", ""),
+            ("", ""),
+            (None, ""),
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(promotion.normalize_runtime(raw), expected)
+
+    def test_select_artifact_accepts_canonical_and_legacy_runtime_names(self):
+        gguf = [{"name": "gguf/model-Q8_0.gguf", "bytes": 20, "sha256": sha("c")}]
+        manifest = sample_manifest(gguf=gguf, backend="unsloth-mlx")
+        mlx = promotion.select_artifact(manifest, "unsloth-mlx")
+        self.assertEqual(mlx["status"], "ok")
+        self.assertEqual(mlx["runtime"], "unsloth-mlx")
+        mlx_legacy = promotion.select_artifact(manifest, "unsloth-core-mlx")
+        self.assertEqual(mlx_legacy["status"], "ok")
+        self.assertEqual(mlx_legacy["runtime"], "unsloth-mlx")
+        llama = promotion.select_artifact(manifest, "llama-cpp")
+        self.assertEqual(llama["status"], "ok")
+        self.assertEqual(llama["runtime"], "llama-cpp")
+        self.assertEqual(promotion.select_artifact(manifest, "tarkh")["code"],
+                         "unsupported_runtime")
+
     def test_select_artifact_for_mlx_requires_complete_adapter(self):
         manifest = sample_manifest()
         selected = promotion.select_artifact(manifest, "unsloth-core-mlx")

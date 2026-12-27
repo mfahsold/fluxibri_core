@@ -89,3 +89,74 @@ fn text_policy_matches_python_across_boundaries() {
         assert_eq!(actual, expected, "policy mismatch for {}", cases[index]);
     }
 }
+
+#[test]
+fn burst_policy_json_validation_matches_python() {
+    let cases = vec![
+        r#"{}"#,
+        r#"{"burst_min_surplus_w": 0}"#,
+        r#"{"burst_min_surplus_w": 0.0}"#,
+        r#"{"burst_min_surplus_w": 500}"#,
+        r#"{"burst_min_surplus_w": 725.5}"#,
+        r#"{"burst_min_surplus_w": -0.1}"#,
+        r#"{"burst_min_surplus_w": -500}"#,
+        r#"{"burst_min_surplus_w": null}"#,
+        r#"{"burst_min_surplus_w": "500"}"#,
+        r#"{"burst_min_surplus_w": true}"#,
+        r#"{"burst_min_surplus_w": false}"#,
+        r#"{"burst_min_surplus_w": []}"#,
+        r#"{"burst_min_surplus_w": {}}"#,
+        r#"{"burst_min_surplus_w": NaN}"#,
+        r#"{"burst_min_surplus_w": Infinity}"#,
+        r#"{"burst_min_surplus_w": -Infinity}"#,
+    ];
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
+    let script = r#"import json, sys
+from powergate.policy import policy_from_json
+out = []
+for raw in json.load(sys.stdin):
+    try:
+        policy = policy_from_json(raw)
+        if policy.validate():
+            out.append({"ok": False})
+        else:
+            out.append({"ok": True, "burst_min_surplus_w": float(policy.burst_min_surplus_w)})
+    except (ValueError, json.JSONDecodeError):
+        out.append({"ok": False})
+print(json.dumps(out))
+"#;
+    let mut child = Command::new("python3")
+        .current_dir(root)
+        .arg("-c")
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(serde_json::to_string(&cases).unwrap().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "Python reference failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reference.len(), cases.len());
+    for (idx, raw) in cases.iter().enumerate() {
+        let actual = match serde_json::from_str::<Policy>(raw) {
+            Ok(policy) if policy.validate().is_empty() => {
+                json!({"ok": true, "burst_min_surplus_w": policy.burst_min_surplus_w})
+            }
+            _ => json!({"ok": false}),
+        };
+        assert_eq!(actual, reference[idx], "burst policy mismatch for {raw}");
+    }
+}

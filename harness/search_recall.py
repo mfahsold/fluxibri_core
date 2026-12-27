@@ -7,8 +7,6 @@ while evidence-specific stop words and expansion logic live here.
 
 from __future__ import annotations
 
-from collections import Counter
-
 from fluxibri import search_core
 
 

@@ -102,10 +102,11 @@ impl Circuits {
         });
 
         // Stale probe check
-        if row.open_until != 0.0 && attempt.is_some() {
-            if !row.probing || row.probe_attempt != attempt {
-                return;
-            }
+        if row.open_until != 0.0
+            && attempt.is_some()
+            && (!row.probing || row.probe_attempt != attempt)
+        {
+            return;
         }
         if let Some(outcome) = outcome {
             row.last_outcome = Some(outcome.to_string());

@@ -1,5 +1,7 @@
 {
   "device": "pi-worker",
+  "role": "Secondary Raspberry Pi worker",
+  "edgeever_priority": 30,
   "root": "$HOME/fluxibri_core",
   "owner": "",
   "scope": "user",

@@ -1,5 +1,7 @@
 {
   "device": "pi",
+  "role": "Raspberry Pi 5 NPU vision & speech node",
+  "edgeever_priority": 20,
   "root": "$HOME/fluxibri_core",
   "owner": "",
   "scope": "system",
@@ -15,5 +17,15 @@
     "deploy/hosts/pi5/fluxibri-sanotts.service:fluxibri-sanotts.service",
     "deploy/hosts/pi5/pi-asr.service:pi-asr.service"
   ],
+  "on_demand_policy": {
+    "allowed_paths": [
+      "/opt/npu-vision/fluxibri-on-demand",
+      "/opt/npu-vision/on_demand.py"
+    ],
+    "python_fallback_target": "/opt/npu-vision/on_demand.py",
+    "resident_units": {
+      "pi-asr.service": "pi-asr.py"
+    }
+  },
   "probe": "curl -fsS -m 3 http://127.0.0.1:8082/healthz"
 }

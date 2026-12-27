@@ -1,6 +1,6 @@
 ---
 title: PxlTshirt print workflow and integration feedback
-description: Print-ready pixel-art pipeline for PxlTshirt: Stage-1 background keying, built-in server-side matting, decoupled target_native_grid, gradient-scoped dithering, and DTF checks.
+description: "Print-ready pixel-art pipeline for PxlTshirt: Stage-1 background keying, built-in server-side matting, decoupled target_native_grid, gradient-scoped dithering, and DTF checks."
 updated: 2026-12-25
 ---
 

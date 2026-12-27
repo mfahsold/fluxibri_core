@@ -89,11 +89,33 @@ class LeaseTest(unittest.TestCase):
         self.assertEqual(ssh.actions(), [])
         self.assertEqual(state["channels"]["t14s-cpu"]["last_activity"], 1000.0)
 
-    def test_the_unit_table_is_the_whitelist(self):
+    def test_the_unit_table_is_derived_from_worker_profiles(self):
         with self.assertRaises(SystemExit):
             lease.parse_args(["--unit", "rm.service"])
-        self.assertEqual(lease.parse_args(["--unit", "fluxibri-qwen4.service"]).unit,
-                         "fluxibri-qwen4.service")
+        with self.assertRaises(SystemExit):
+            lease.parse_args(["--unit", "fluxibri-qwen4.service"])
+        parsed = lease.parse_args(["--unit", "fluxibri-worker@qwen4.service"])
+        self.assertEqual(parsed.unit, "fluxibri-worker@qwen4.service")
+        self.assertEqual(lease.UNITS["fluxibri-worker@qwen4.service"], "t14s-cpu")
+        self.assertEqual(lease.UNIT_SPECS["fluxibri-worker@qwen4.service"], ("t14s-cpu", "t14s"))
+        self.assertEqual(lease.UNITS["fluxibri-worker@lfm3.service"], "t14s-lfm3")
+        self.assertEqual(lease.UNITS["fluxibri-worker@npu-8b.service"], "t14s-npu")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wdir = root / "deploy" / "hosts" / "lab" / "workers"
+            wdir.mkdir(parents=True)
+            (root / "deploy" / "hosts" / "lab" / "install.json").write_text(json.dumps({
+                "device": "lab",
+                "worker_channels": {"alpha": "lab-custom"},
+            }), encoding="utf-8")
+            (wdir / "alpha.json").write_text(json.dumps({"name": "alpha"}), encoding="utf-8")
+            (wdir / "beta.json").write_text(json.dumps({"name": "beta"}), encoding="utf-8")
+            discovered = lease.discover_unit_leases(root)
+            self.assertEqual(discovered, {
+                "fluxibri-worker@alpha.service": ("lab-custom", "lab"),
+                "fluxibri-worker@beta.service": ("lab-beta", "lab"),
+            })
 
     def test_gate_comes_from_shared_config_then_environment_then_flag(self):
         with tempfile.TemporaryDirectory() as work:

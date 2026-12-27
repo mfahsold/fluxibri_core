@@ -45,7 +45,12 @@ class InstallEdgeEverTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             inst.validate_ssh_target("op@node; id")
 
-    def test_recommend_device_prefers_fluxibri_server_then_pi(self):
+    def test_recommend_device_uses_declarative_install_json_priority(self):
+        self.assertFalse(hasattr(inst, "PREFERRED_DEVICES"))
+        self.assertEqual(
+            inst.preferred_devices(),
+            ("fluxibri-server", "pi", "pi-worker", "t14s", "jetson"),
+        )
         self.assertEqual(
             inst.recommend_device({"pi": "u@p", "fluxibri-server": "u@s"}),
             "fluxibri-server",

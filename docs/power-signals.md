@@ -1,7 +1,7 @@
 ---
 title: Connect a solar meter and battery to Powergate
 description: Send solar production, household load and battery readings to Fluxibri. See how Powergate calculates surplus for local AI inference.
-updated: 2026-12-16
+updated: 2026-12-27
 search:
   boost: 1.3
 ---
@@ -87,9 +87,14 @@ paths.
 Tune with `POLICY_JSON`, from the repository root:
 
 ```bash
-POLICY_JSON='{"reserve_w": 150, "large_threshold_w": 600}' \
+POLICY_JSON='{"reserve_w": 150, "large_threshold_w": 600, "burst_min_surplus_w": 500}' \
   python3 powergate/server.py
 ```
+
+`burst_min_surplus_w` (default `500.0 W`, finite `>= 0.0`) governs the
+`GET /power["burst"]` verdict (`{"allowed": bool, "min_surplus_w": float}`)
+used by multi-model solar-burst research runs; like every other threshold, it
+fails closed on stale or refused readings.
 
 Unknown keys are rejected at startup instead of being silently ignored, as
 are thresholds that do not ascend (`small <= large <= batch`) and token caps

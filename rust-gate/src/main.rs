@@ -490,12 +490,25 @@ async fn power_payload(state: &AppState, wanted: &str) -> Value {
     let age_s = reading
         .age
         .map(|age| format!("{age:.1}").parse::<f64>().unwrap_or(age));
+    let burst_allowed = if config.mode == "off" {
+        true
+    } else {
+        !stale
+            && decision.allowed
+            && policy.burst_min_surplus_w.is_finite()
+            && policy.burst_min_surplus_w >= 0.0
+            && surplus_w(signals, policy) >= policy.burst_min_surplus_w
+    };
     let mut payload = json!({
         "mode": config.mode,
         "source": reading.source,
         "production_ready": state.production,
         "signals": signals,
         "decision": decision,
+        "burst": {
+            "allowed": burst_allowed,
+            "min_surplus_w": policy.burst_min_surplus_w,
+        },
         "trend": trend,
         "next_window_s": if decision.allowed { Value::Null } else { json!(start_s) },
         "window_len_s": len_s,
@@ -1066,6 +1079,15 @@ async fn channel_inventory(data: &AppState) -> Value {
             if c.context_window() > 0 {
                 entry["context_window"] = json!(c.context_window());
             }
+            if let Some(family) = c.family.as_deref().filter(|value| !value.is_empty()) {
+                entry["family"] = json!(family);
+            }
+            if let Some(accelerator) = c.accelerator.as_deref().filter(|value| !value.is_empty()) {
+                entry["accelerator"] = json!(accelerator);
+            }
+            if let Some(size_class) = c.size_class.as_deref().filter(|value| !value.is_empty()) {
+                entry["size_class"] = json!(size_class);
+            }
             entry
         })
         .collect();
@@ -1469,6 +1491,7 @@ impl UpstreamError {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn send_upstream(
     data: &AppState,
     method: &str,
@@ -1964,7 +1987,7 @@ fn best_fitted_candidate(context_tried: &[(Route, Rejection)]) -> Option<(Route,
             .as_ref()
             .map(|channel| channel.context_window())
             .unwrap_or(0);
-        if best.as_ref().map_or(true, |(best_key, ..)| key > *best_key) {
+        if best.as_ref().is_none_or(|(best_key, ..)| key > *best_key) {
             best = Some((key, previous.clone(), rejection.clone(), room));
         }
     }
@@ -2168,7 +2191,7 @@ async fn proxy_inference(
                 candidate
                     .channel
                     .as_ref()
-                    .map_or(false, |channel| !failed_bases.contains(&channel.base))
+                    .is_some_and(|channel| !failed_bases.contains(&channel.base))
             });
         }
         let mut has_strictly_wider = false;
@@ -2214,7 +2237,7 @@ async fn proxy_inference(
             let wider: Vec<Route> = untried
                 .iter()
                 .filter(|candidate| {
-                    candidate.channel.as_ref().map_or(false, |channel| {
+                    candidate.channel.as_ref().is_some_and(|channel| {
                         i64::from(channel.context_window()) > i64::from(max_tried_window)
                     })
                 })
@@ -2258,7 +2281,7 @@ async fn proxy_inference(
             && route
                 .decision
                 .as_ref()
-                .map_or(false, |decision| decision.tier == "small")
+                .is_some_and(|decision| decision.tier == "small")
             && available.unwrap_or(0.0) < data.config.policy.small_threshold_w;
         let started = Instant::now();
         let attempt = Some(mono_now().to_bits());
@@ -2269,7 +2292,7 @@ async fn proxy_inference(
             candidate
                 .channel
                 .as_ref()
-                .map_or(false, |channel| channel.on_demand())
+                .is_some_and(|channel| channel.on_demand())
         }) {
             for candidate in &candidates {
                 let Some(channel) = candidate.channel.as_ref() else {
@@ -2421,7 +2444,7 @@ async fn proxy_inference(
                 candidate
                     .channel
                     .as_ref()
-                    .map_or(false, |other| other.base != channel.base)
+                    .is_some_and(|other| other.base != channel.base)
             });
         let is_warm = chosen.warm.unwrap_or(true);
         data.active.insert(ActiveRequest {
@@ -4778,7 +4801,7 @@ print(json.dumps(out))
         let py_input = json!({
             "env": env_pairs.iter().cloned().collect::<HashMap<_, _>>(),
             "headers": headers.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>(),
-            "cases": cases.iter().map(|c| c.iter().copied().collect::<Vec<u8>>()).collect::<Vec<_>>(),
+            "cases": cases.iter().map(|c| c.to_vec()).collect::<Vec<_>>(),
         });
         let mut child = Command::new("python3")
             .current_dir(root)
@@ -4903,5 +4926,274 @@ print(json.dumps(out))
         assert_eq!(by_name["voice"], ("local", "192.0.2.14"));
         assert_eq!(by_name["tunneled"], ("edge-box", "edge-box"));
         assert_eq!(by_name["remote-local"], ("local", "192.0.2.15"));
+    }
+
+    #[actix_web::test]
+    async fn channels_metadata_matches_python() {
+        use std::net::TcpListener;
+        use std::process::{Command, Stdio};
+
+        let channels = json!({
+            "text": {
+                "base": "http://127.0.0.1:18090/v1",
+                "capability": "text",
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "models": ["gemma-12b"],
+                "family": "gemma",
+                "accelerator": "apple",
+                "size_class": "large",
+            },
+            "partial": {
+                "base": "http://192.0.2.21:8080/v1",
+                "capability": "text",
+                "draw_w": 20.0,
+                "max_inflight": 1,
+                "models": ["qwen-9b"],
+                "family": "qwen",
+                "accelerator": "npu",
+            },
+            "bare": {
+                "base": "http://192.0.2.22:8080/v1",
+                "capability": "text",
+                "draw_w": 15.0,
+                "max_inflight": 1,
+                "models": ["plain"],
+            },
+        });
+        let env_pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), channels.to_string()),
+            ("MODEL_SMALL".to_string(), "bare:plain".to_string()),
+            ("MODEL_LARGE".to_string(), "text:gemma-12b".to_string()),
+        ];
+        let cfg = config::config_from_pairs(&env_pairs).unwrap();
+        let rust_inv = channel_inventory(&state(cfg)).await;
+
+        let port = {
+            let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+            probe.local_addr().unwrap().port()
+        };
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let mut cmd = Command::new("python3");
+        cmd.current_dir(root)
+            .arg("powergate/server.py")
+            .env("POWERGATE_BIND", "127.0.0.1")
+            .env("POWERGATE_PORT", port.to_string())
+            .env("ENERGY_ENDPOINT", "")
+            .env("POLICY_JSON", "")
+            .env("MODEL_POOLS_JSON", "")
+            .env("MODEL_VISION", "")
+            .env("VOICE_ALIAS", "")
+            .env("MODEL_VOICE", "")
+            .env("BYPASS_TOKEN", "")
+            .env("FLUXIBRI_NETWORK_CONFIG", "")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        for (k, v) in &env_pairs {
+            cmd.env(k, v);
+        }
+        let mut child = cmd.spawn().unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let url = format!("http://127.0.0.1:{port}/channels");
+        let mut py_inv: Option<Value> = None;
+        for _ in 0..100 {
+            if let Ok(resp) = client.get(&url).send().await {
+                if resp.status().is_success() {
+                    let raw = resp.bytes().await.unwrap();
+                    py_inv = Some(serde_json::from_slice::<Value>(&raw).unwrap());
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        let py_inv = py_inv.expect("Python powergate /channels did not respond");
+
+        assert_eq!(rust_inv["channels"], py_inv["channels"]);
+        let by_name: HashMap<&str, &serde_json::Map<String, Value>> = rust_inv["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| (row["name"].as_str().unwrap(), row.as_object().unwrap()))
+            .collect();
+        assert_eq!(by_name["text"].get("family"), Some(&json!("gemma")));
+        assert_eq!(by_name["text"].get("accelerator"), Some(&json!("apple")));
+        assert_eq!(by_name["text"].get("size_class"), Some(&json!("large")));
+        assert_eq!(by_name["partial"].get("family"), Some(&json!("qwen")));
+        assert_eq!(by_name["partial"].get("accelerator"), Some(&json!("npu")));
+        assert!(!by_name["partial"].contains_key("size_class"));
+        for field in ["family", "accelerator", "size_class"] {
+            assert!(!by_name["bare"].contains_key(field));
+        }
+    }
+
+    #[actix_web::test]
+    async fn power_burst_verdict_matches_python() {
+        use std::net::TcpListener;
+        use std::process::{Command, Stdio};
+
+        let snapshot = Arc::new(Mutex::new(json!({
+            "pv_w": 700.0,
+            "load_w": 100.0,
+            "battery_soc": 50.0,
+        })));
+        let exporter_snapshot = snapshot.clone();
+        let exporter = StubServer::start(move |_req| {
+            let body = serde_json::to_vec(&*exporter_snapshot.lock().unwrap()).unwrap();
+            StubReply {
+                status: 200,
+                headers: vec![("Content-Type".into(), "application/json".into())],
+                body,
+            }
+        });
+        let exporter_url = format!("{}/energy", exporter.url());
+
+        type BurstScenario<'a> = (&'a str, &'a str, &'a str, &'a str, &'a str, Value, bool, f64);
+        let scenarios: Vec<BurstScenario<'_>> = vec![
+            (
+                "exact_threshold",
+                "on",
+                &exporter_url,
+                "",
+                "interactive",
+                json!({"pv_w": 700.0, "load_w": 100.0, "battery_soc": 50.0}),
+                true,
+                500.0,
+            ),
+            (
+                "below_threshold_large_allowed",
+                "on",
+                &exporter_url,
+                "",
+                "interactive",
+                json!({"pv_w": 699.9, "load_w": 100.0, "battery_soc": 50.0}),
+                false,
+                500.0,
+            ),
+            (
+                "battery_buffer_only",
+                "on",
+                &exporter_url,
+                "",
+                "interactive",
+                json!({"pv_w": 0.0, "load_w": 100.0, "battery_soc": 85.0}),
+                false,
+                500.0,
+            ),
+            (
+                "background_refused_above_burst_floor",
+                "on",
+                &exporter_url,
+                "",
+                "background",
+                json!({"pv_w": 800.0, "load_w": 100.0, "battery_soc": 50.0}),
+                false,
+                500.0,
+            ),
+            (
+                "zero_floor_still_fails_closed_when_decision_refused",
+                "on",
+                &exporter_url,
+                r#"{"burst_min_surplus_w": 0}"#,
+                "interactive",
+                json!({"pv_w": 200.0, "load_w": 100.0, "battery_soc": 0.0}),
+                false,
+                0.0,
+            ),
+            (
+                "stale_signal_fails_closed",
+                "on",
+                "http://127.0.0.1:1/energy",
+                "",
+                "interactive",
+                json!({"pv_w": 2000.0, "load_w": 0.0, "battery_soc": 100.0}),
+                false,
+                500.0,
+            ),
+            (
+                "mode_off_allows_burst_above_any_threshold",
+                "off",
+                "",
+                r#"{"burst_min_surplus_w": 20000}"#,
+                "interactive",
+                json!({"pv_w": 0.0, "load_w": 100.0, "battery_soc": 0.0}),
+                true,
+                20000.0,
+            ),
+        ];
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+
+        for (label, mode, endpoint, policy_json, class, snap, expect_allowed, expect_min) in scenarios {
+            *snapshot.lock().unwrap() = snap;
+            let env_pairs = vec![
+                ("POWERGATE_MODE".to_string(), mode.to_string()),
+                ("ENERGY_ENDPOINT".to_string(), endpoint.to_string()),
+                ("ENERGY_TTL".to_string(), "0".to_string()),
+                ("POLICY_JSON".to_string(), policy_json.to_string()),
+            ];
+            let cfg = config::config_from_pairs(&env_pairs).unwrap();
+            let rust_power = power_payload(&state(cfg), class).await;
+
+            let port = {
+                let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+                probe.local_addr().unwrap().port()
+            };
+            let mut cmd = Command::new("python3");
+            cmd.current_dir(root)
+                .arg("powergate/server.py")
+                .env("POWERGATE_BIND", "127.0.0.1")
+                .env("POWERGATE_PORT", port.to_string())
+                .env("CHANNELS_JSON", "")
+                .env("MODEL_POOLS_JSON", "")
+                .env("MODEL_VISION", "")
+                .env("VOICE_ALIAS", "")
+                .env("MODEL_VOICE", "")
+                .env("BYPASS_TOKEN", "")
+                .env("FLUXIBRI_NETWORK_CONFIG", "")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            for (k, v) in &env_pairs {
+                cmd.env(k, v);
+            }
+            let mut child = cmd.spawn().unwrap();
+            let url = if class == "interactive" {
+                format!("http://127.0.0.1:{port}/power")
+            } else {
+                format!("http://127.0.0.1:{port}/power?class={class}")
+            };
+            let mut py_power: Option<Value> = None;
+            for _ in 0..100 {
+                if let Ok(resp) = client.get(&url).send().await {
+                    if resp.status().is_success() {
+                        let raw = resp.bytes().await.unwrap();
+                        py_power = Some(serde_json::from_slice::<Value>(&raw).unwrap());
+                        break;
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            let py_power = py_power.unwrap_or_else(|| panic!("Python /power failed for {label}"));
+
+            let expected_burst = json!({
+                "allowed": expect_allowed,
+                "min_surplus_w": expect_min,
+            });
+            assert_eq!(rust_power["burst"], expected_burst, "Rust burst mismatch for {label}");
+            assert_eq!(py_power["burst"], expected_burst, "Python burst mismatch for {label}");
+            assert_eq!(
+                rust_power["decision"]["allowed"], py_power["decision"]["allowed"],
+                "decision.allowed mismatch for {label}"
+            );
+        }
     }
 }

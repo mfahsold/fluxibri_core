@@ -127,7 +127,7 @@ class RoutingEvidenceTest(unittest.TestCase):
     def test_render_names_counts_not_content(self):
         text = routing_report.render(self.table(alpha=1.0, min_samples=1))
         self.assertIn("analysis", text)
-        self.assertIn("Routing-Kalibrierung", text)
+        self.assertIn("routing calibration", text)
 
     def test_ask_done_events_aggregate_swarm_guard_and_channel_telemetry(self):
         rows = [

@@ -49,7 +49,7 @@ impl Default for Worker {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct DispatchRequest {
     pub is_image: bool,
@@ -59,20 +59,6 @@ pub struct DispatchRequest {
     pub reserved_w: i64,
     pub any_active: bool,
     pub ordered: bool,
-}
-
-impl Default for DispatchRequest {
-    fn default() -> Self {
-        DispatchRequest {
-            is_image: false,
-            metered: false,
-            single: false,
-            available_w: 0,
-            reserved_w: 0,
-            any_active: false,
-            ordered: false,
-        }
-    }
 }
 
 /// Hard safety predicate — mirrors `FleetDispatch.eligible` in Lean 4.
@@ -186,7 +172,7 @@ pub fn select(req: &DispatchRequest, workers: &[Worker]) -> Option<usize> {
             continue;
         }
         let key = score(req, worker);
-        if best.is_none() || best_key.map_or(false, |current| key < current) {
+        if best.is_none() || best_key.is_some_and(|current| key < current) {
             best = Some(index);
             best_key = Some(key);
         }

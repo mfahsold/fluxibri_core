@@ -55,6 +55,8 @@ class Policy:
     # the SCI spec's E term: E = sum of P * t. 0 disables the energy gate.
     background_energy_budget_wh: float = 0.0
     vision_min_surplus_w: float = 150.0
+    # Multi-model solar burst requires generous surplus above single-turn text.
+    burst_min_surplus_w: float = 500.0
     # Background jobs wait for batch-grade surplus and say so for longer:
     # a harness owns the queue, the gate only states when to look again.
     background_retry_after_s: int = 900
@@ -134,7 +136,8 @@ class Policy:
         if self.cheap_price_eur_kwh < 0:
             problems.append("cheap_price_eur_kwh must be >= 0")
         for name in ("voice_min_surplus_w", "voice_draw_w", "voice_quality_draw_w",
-                     "voice_quality_min_surplus_w", "vision_min_surplus_w", "low_production_w"):
+                     "voice_quality_min_surplus_w", "vision_min_surplus_w",
+                     "burst_min_surplus_w", "low_production_w"):
             if getattr(self, name) < 0:
                 problems.append("%s must be >= 0, got %g" % (name, getattr(self, name)))
         if self.voice_quality_draw_w and self.voice_quality_draw_w <= self.voice_draw_w:

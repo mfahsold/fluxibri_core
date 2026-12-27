@@ -453,6 +453,25 @@ class PiRpcSession:
         if not response.get("success") or (response.get("data") or {}).get("cancelled"):
             raise PiError("Pi could not start a fresh session")
 
+    def abort(self, timeout: float = 2.0) -> bool:
+        """Request an asynchronous abort of the active Pi prompt.
+
+        Safe to call from another thread while ``prompt()`` holds
+        ``_prompt_lock``. Returns ``True`` when the RPC ``abort`` frame was
+        written to Pi's stdin and ``False`` if the session is already closed
+        or the pipe could not accept the command within ``timeout``.
+        """
+        if self._closed:
+            return False
+        self._counter += 1
+        request_id = "fluxibri-abort-%d-%s" % (self._counter, uuid.uuid4().hex[:6])
+        deadline = time.monotonic() + max(0.05, float(timeout))
+        try:
+            self._send({"id": request_id, "type": "abort"}, deadline)
+            return True
+        except (PiProtocolError, PiTimeout, OSError):
+            return False
+
     def _prompt(self, message: str, *, on_event: Optional[Callable[[dict], None]] = None,
                 required_tool: str = "", disable_tools: bool = False,
                 required_tier: str = "", tool_budget: int = 0,

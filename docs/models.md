@@ -1,7 +1,7 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-25
+updated: 2026-12-27
 ---
 
 <div class="fx-page-hero" markdown>
@@ -32,13 +32,14 @@ below record the exact host, runtime, pack, and measurements.
 
 | Tier / Channel | Host & Runtime | Model | Weights | Why |
 |---|---|---|---|---|
+| `rocm` (burst `large` / swarm) | GPU Server (`fluxibri-server`, RX 7900 XT 20 GiB, ROCm `llama-server` `:8088`) | `Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0` (`qwen3.5-9b-unimerge`) | ~10.1 GiB | Two 16K `q8_0` KV slots (`--ctx-size 32768 --parallel 2`, `-fa on`, `--reasoning off`); 73.5 tok/s decode, 3,038 tok/s prefill, 18/24 eval, 0.0359 Wh/req (~6 W idle; `gemma-4-12B-it-Q8_0` retained on disk for rollback) |
 | `large` & `vision` (unified) | Mac (M2 Pro 16 GB, Unsloth Core MLX `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
-| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL` (`qwen3.5-4b`, Apache 2.0) | 2.8 GiB | Two 16K slots (`--ctx-size 32768 --parallel 2`, `-fa on`, `--reasoning off`); 15.4–17.7 tok/s decode, 58.8 tok/s prefill, ~920 MiB free RAM (0 swap) |
+| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0` (`qwen3.5-2b-unimerge`) | ~2.1 GiB | Two 8K `q8_0` KV slots (`--ctx-size 16384 --parallel 2`, `-fa on`, `--reasoning off`); 36.1 tok/s decode, 1,479 tok/s prefill, 0.0081 Wh/req, ~3.1 GiB RAM (`unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL` retained on disk for rollback) |
 | `t14s-lfm3` (fast NPU 4B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 3-HTP `:8087`) | `Qwen3.5-4B-Q4_0` (`qwen3.5-4b`, Apache 2.0) | 2.5 GiB | Three virtual HTP sessions (`-ts 3,3,2 -sm layer`); 11.1 tok/s decode, 148–204 tok/s prefill, 16K context, native tool calling |
 | `t14s-npu` (on-demand NPU 9B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 4-HTP `:8098`) | `Qwen3.5-9B-Q4_K_M` (`qwen3.5-9b`, Apache 2.0) | 5.3 GiB | Four virtual HTP sessions (`-ts 3,3,3,2 -sm layer`); 6.84 tok/s decode, 93–110 tok/s prefill, 16K context; coexists on HTP v73 with the 3-HTP 4B lane |
 | `t14s-cpu` (on-demand 35B MoE) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy PLE mmap `:8089`) | `AtomicChat/Qwen4-35B-A3B-AD-IQ2-Quality-v3` (`qwen4-35b-a3b`, Apache 2.0) | 22.4 GiB (17 GiB core + 5.4 GiB lazy PLE) | Stopped at boot; 85.75 % top-1 agreement vs BF16, 12.86 tok/s decode and 47.3 tok/s prefill with role-aware thinking enabled. See [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
 | `pi-worker` (on-demand 35B MoE) | Dedicated Raspberry Pi 5 (16 GB, Tarkh v2.4.1 `:8191`) | `Qwen4-35B-A3B-Tarkh-v2-M` + `DFlash2 prexon-v9 sel-q4` (`qwen4-35b-a3b-tarkh`) | 13.3 GiB (8.0 GiB core + 5.1 GiB PLE + 213 MiB draft) | Adaptive speculative decoding (`--spec-adaptive`); 9.1–18.3 tok/s decode on Cortex-A76 CPU at 27 W |
-| `voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:qwen3.5-4b` (brain via gate) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.8 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
+| `voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:qwen3.5-2b-unimerge` (brain via gate; `qwen3.5-4b` rollback) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.1 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
 | German TTS (reference development) | Pi 5 (CPU `:8186`, `sanotts` 0.7.0) | Ampixa sanoTTS `de-nano` (Thorsten) | About 215 KB for the voice package | Local 24 kHz mono synthesis. Both German voice aliases select the same speaker. |
 | German TTS (development option) | Pi 5 (CPU `:8185`, `ptts` 0.9.0) | Gradium Phonon 40M German Q8 (CC BY-NC 4.0) | 74.6 MB | Qualified for new reference Voice sessions with injected audio. The released TTS endpoint remains available for saved sessions. |
 | `npu` (`ax-vision`) | Pi 5 (Axera AX8850 NPU `:8082`) | YOLOv5s detection and MobileNetV2 classification | AXCL model files | 0.73 s median end-to-end on the five-image loopback panel |
@@ -52,8 +53,9 @@ below record the exact host, runtime, pack, and measurements.
 
 ## Context and KV budget (2026-12-16)
 
-> **Active December 25, 2026 context windows:** In the upgraded fleet catalog above,
-> Jetson CUDA (`qwen3.5-4b`, `:8080`) runs **two 16,384-token slots** (`--ctx-size 32768 --parallel 2`, `-fa on`),
+> **Active fleet context windows:** In the current fleet catalog above,
+> `fluxibri-server` ROCm (`qwen3.5-9b-unimerge`, `:8088`) runs **two 16,384-token `q8_0` KV slots** (`--ctx-size 32768 --parallel 2`, `-fa on`),
+> Jetson CUDA (`qwen3.5-2b-unimerge`, `:8080`) runs **two 8,192-token `q8_0` KV slots** (`--ctx-size 16384 --parallel 2`, `-fa on`),
 > ThinkPad T14s Hexagon NPU runs **16,384 tokens** on both `:8087` (`qwen3.5-4b`, 3-HTP) and `:8098` (`qwen3.5-9b`, 4-HTP),
 > T14s CPU (`qwen4-35b-a3b` `AD-IQ2-Quality-v3`, `:8089`) and Pi 5 Tarkh v2.4.1 (`:8191`) run **8,192 tokens**,
 > and Mac Unsloth Core MLX (`gemma-4-12B-it-4bit`, `:8090`) runs **8,192 tokens** (`--max-kv-size 8192`).
@@ -869,6 +871,38 @@ server's word gate stays the last line of defense. For device acceptance,
 follow the microphone test in `voice/README.md`: background sounds must not
 interrupt a response, while quiet speech should still start a turn.
 
+### Opt-in local neural turn detection (experimental, 2026-12-27)
+
+Two local CPU ONNX turn-detection models are integrated as opt-in experiments
+behind `profile.voice.turn_detector` in the isolated workstation sidecar
+(`voice/turn_worker_process.py`, default `"dsp"`). Neither runs on the Pi 5
+(where continuous audio inference would contend with resident Vosk `:8086`,
+TTS `:8186/:8185/:8085`, and vision `:8082`), and neither is promoted to
+default without passing `scripts/bench_turn_detection.py`.
+
+| Candidate | License &amp; artifact | Architecture &amp; invocation | Upstream claims (not local measurements) | Fluxibri Mac M2 Pro (16 GB) status |
+|---|---|---|---|---|
+| **`pipecat-ai/smart-turn-v3`** (`smart_turn_v3`) | BSD-2-Clause; ~8–11 MB INT8 ONNX | Whisper-tiny-style log-mel encoder; **23 languages incl. German**; invoked **only on speech pauses** over trailing up to 8 s (16 kHz mono); **no AEC required** | ~12–20 ms CPU per pause check (upstream) | **OPEN (unmeasured):** step p50/p95 ms, RSS, CPU %, watt draw, German premature-EOT rate |
+| **`anandh8x/ATD-Nano`** (`atd_nano`) | Apache-2.0 (head) + BSD-2-Clause (frozen Smart Turn v3 encoder); **34.71 MB FP32 ONNX** (8.59M params: 7.79M frozen encoder + 0.80M pooled/16-prosody/GRU head) | Streaming **exact 320 ms (5,120-sample @ 16 kHz mono)** chunks + boolean `assistant_playing`; stateful (`reset()`); 8 classes → `stop_playback` &amp; `commit_turn`; **requires external AEC** (`profile.audio.aec: true`) | ~91 ms / 320 ms chunk (~3.5× RT laptop CPU); *Full-Duplex-Bench v1.5* (498 English clips): stop ≤0.64 s 48.50%, ≤1.0 s 78.00%, ≤1.6 s 98.00%; **false stops: 77.00% side-talk, 36.00% background speech, 31.63% backchannel** (48.21% avg); **`commit_turn` unmeasured**; zero German eval | **OPEN (unmeasured):** step p50/p95 ms, RSS, CPU %, watt draw, German barge-in &amp; EOT accuracy |
+
+**Key caveats before promotion (Rule 6):**
+
+- **All local numbers are OPEN (unmeasured).** Apple M2 Pro (16 GB) p50/p95
+  step latency, sidecar RSS, CPU %, electrical watt draw, and German household
+  accuracy (complete questions, German verb-final pauses, German backchannels,
+  and room side-talk/noise) have not yet been measured on Fluxibri hardware.
+- **ATD-Nano household false-stop and AEC limits:** ATD-Nano accepts only the
+  boolean `assistant_playing` flag (not speaker reference audio), so running
+  barge-in on loudspeakers without Core Audio `VoiceProcessingIO` AEC triggers
+  self-interruption. Its upstream English false-stop rates (77% side-talk,
+  36% background speech, ~32% backchannel) and unmeasured `commit_turn` make
+  it unsuitable as a household default unless local German evaluation passes
+  the PRD gates.
+- **Sources:** [Smart Turn v3 model card](https://huggingface.co/pipecat-ai/smart-turn-v3) ·
+  [Smart Turn repository](https://github.com/pipecat-ai/smart-turn) ·
+  [ATD-Nano model card](https://huggingface.co/anandh8x/ATD-Nano) ·
+  [Operations runbook](operations.md#opt-in-neural-turn-detection)
+
 ## Names
 
 The gate sends whatever `MODEL_SMALL` / `MODEL_LARGE` / `MODEL_VISION` say
@@ -1111,14 +1145,17 @@ measurements, see the Adreno notes for the updated Rusticl check.
 Hardware rail power telemetry is not yet calibrated on this host; `draw_w`
 remains a conservative estimate (`15.0 W`) until measured on the rail.
 
-### Active Hexagon NPU channel: `LFM3-1.7B-QAD-Q4_0` (2026-12-08)
+### Earlier Hexagon NPU channel: `LFM3-1.7B-QAD-Q4_0` (historical, 2026-12-08)
 
 `LiquidAI/LFM3-1.7B-QAD-Q4_0.gguf` (1.0 GiB, tool-calling and reasoning
-compact model) runs on the T14s Hexagon HTP v73 NPU via the patched
+compact model) originally ran on the T14s Hexagon HTP v73 NPU via the patched
 `libcdsprpc` (Queue Monitor support and FastRPC log/launcher fixes; see
 [operations.md](operations.md) and the T14s FastRPC patch notes) as a
-persistent user systemd service (`fluxibri-lfm3.service` on `:8087`, alias
+user systemd service (then `fluxibri-lfm3.service` on `:8087`, alias
 `lfm3-1.7b`), routed behind the workstation Powergate as channel `t14s-lfm3`.
+The `:8087` lane has since been upgraded to `Qwen3.5-4B-Q4_0` and consolidated
+under the declarative `fluxibri-worker@lfm3.service` template
+(`deploy/hosts/t14s/workers/lfm3.json`).
 
 | Backend / tuning (`LFM3-1.7B-QAD-Q4_0`, T14s) | pp512 | tg128 | Note |
 |---|---|---|---|
@@ -1236,8 +1273,10 @@ Key findings:
   passed cleanly.
 - **Thermals & status:** Peak CPU sensors reached 82–86 °C during back-to-back
   benchmarks. Installed on T14s as an **on-demand** user systemd unit
-  (`fluxibri-qwen4.service` on `:8089`). The reference installer manages
-  the NPU lane. CPU service enablement is an operator choice.
+  (`fluxibri-worker@qwen4.service` driven by `deploy/hosts/t14s/workers/qwen4.json`
+  on `:8089`, superseding the retired standalone `fluxibri-qwen4.service`). The
+  reference installer manages the NPU lanes; CPU service enablement is an
+  operator choice.
 - **Gate lane:** the on-demand server is a named text channel (`t14s-cpu`,
   model `qwen4-35b-a3b`, `draw_w` 35 W estimated until rail telemetry exists).
   A client asks for `qwen4-35b-a3b` explicitly; Powergate still decides
@@ -1410,3 +1449,32 @@ Sources: [Magnitude compatibility matrix](https://github.com/magnitudedev/magnit
 [Linux support](https://docs.magnitude.dev/installation/linux),
 [license](https://github.com/magnitudedev/magnitude/blob/main/LICENSE),
 [releases](https://github.com/magnitudedev/magnitude/releases).
+
+## Runtime Bounds, Security Controls & Tuning Levers
+
+### Resource-heavy runtime paths
+
+| Path | Primary resource | Bound / mitigation |
+|---|---|---|
+| `workers/apple-vision` (Unsloth Core MLX) | Resident RAM | Single active sequence, bounded KV cache (`--max-kv-size 8192`), unloaded after idle window |
+| `workers/gguf-text` (`llama-server`) | Resident RAM | Opt-in service; stop when not running multi-agent swarms |
+| `workers/apple-image` (MFLUX) | GPU / RAM during render | Lazy load per request; 600 s ceiling; mutual exclusion with concurrent heavy loads |
+| `workers/sand3d` (Blender in Docker) | CPU + temp RAM | Hard container caps: 2 CPUs, 1.5 GiB RAM, 96 PIDs, 130 s timeout, `--max-inflight 1` |
+| `fluxibri-on-demand` (standby proxy) | Resident RAM across 14+ standby ports | Bare-metal static-musl / Mach-O binary (`0.44–1.7 MiB` per port); `workers/on_demand.py` remains alongside for stdlib rollback |
+| `harness/swarm.py` | Subprocesses + Git worktrees | Budget-gated runs (default 1800 s) routed exclusively through Powergate |
+| `powergate/` / `rust-gate/` context checks | Short HTTP probe | Bounded by per-channel `context_window`, native worker token count, and margin check |
+| `fluxibri/store.py` (SQLite) | Disk I/O | WAL mode with bounded local storage |
+
+### Stability and security controls
+
+- **Fail-closed gate:** uncertain, stale, or missing power telemetry always produces an explicit refusal (`503` / `429` with `Retry-After`).
+- **Atomic host-group reservations:** concurrent requests sharing a physical device respect combined draw (`draw_w`) and `max_inflight` slots; voice sessions hold time-bounded leases.
+- **Bounded request surfaces:** image and `model3d` endpoints require loopback clients; Sand3D renders run offline (`--network none`, `--read-only`, `--cap-drop ALL`, UID/GID `65532`) with GLB/PNG validation.
+- **Constant-time bypass checks:** optional `BYPASS_TOKEN` comparison uses `hmac.compare_digest` (and constant-time byte comparison in `rust-gate`); channel tables are validated before binding a port.
+
+### Tuning levers
+
+- **KV cache & attention:** configure `--max-kv-size` on MLX (`8192` default) and quantized KV (`q8_0`) + flash attention (`-fa on`) on GGUF workers.
+- **On-demand heavy workers and co-residency:** keep optional large packs (`gguf-text`, `qwen4-35b-a3b`) behind `fluxibri-on-demand` so they sleep at `~0.5 MiB` when unused. On a 16 GiB Mac, do not keep Gemma 4 12B MLX (~6.8 GB) and SmolSwarm 9B GGUF (~9.6 GB) resident simultaneously — stop or unload one backend before waking or benchmarking the other.
+- **Context fit:** declare `context_window` per channel so Powergate caps completion room or reroutes oversized prompts to a wider peer before a worker silently truncates them.
+- **Retry pacing:** Powergate returns `Retry-After` guidance (120 s interactive, 900 s background, 300 s scarcity) so schedulers and external consumers back off cleanly instead of polling.

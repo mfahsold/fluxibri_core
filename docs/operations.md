@@ -1,6 +1,6 @@
 ---
 description: Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 <div class="fx-page-hero" markdown>
@@ -160,7 +160,7 @@ unloads sessiond while preserving `~/.fluxibri/config.json`.
 
 ```text
 /opt/fluxibri/
-  models/gemma4-e2b.gguf      # outside Git, never in the repository
+  models/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0.gguf  # outside Git, never in the repository
   llama-server                # CUDA sm_87 aarch64 build
   src/                        # git checkout of this repository
     deploy/hosts/jetson/llama.service
@@ -200,7 +200,7 @@ curl -s localhost:8080/health
 curl -s localhost:8080/v1/models | python3 -m json.tool
 ```
 
-`llama.service` runs `ExecStartPre` checks for `/opt/fluxibri/models/gemma4-e2b.gguf`
+`llama.service` runs `ExecStartPre` checks for `/opt/fluxibri/models/Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0.gguf`
 and a visible CUDA device (`--list-devices`) before binding `:8080`. A missing
 weight or GPU init failure therefore produces one clear failure instead of
 falling back silently to CPU. If `/usr/local/cuda-12.6` lacks `libcublas.so.12`
@@ -418,12 +418,13 @@ is never logged - counts (`messages`, `tools`, `image_parts`) stand in for it.
 
 `/channels` also reports each channel's served watt-hours (the ledger) and its
 `wanted` count - requests refused while the channel was cooling down. The
-legacy `scripts/channel_lease.py --once` sidecar remains for operator units
-that are not wrapped by an on-demand proxy; wrapped services start and stop
-their own backend child process, so `fluxibri-qwen4.service` must stay
-running as the proxy and must not be stopped by an idle lease. The unit table
-in the script is the whitelist; no command-line argument can name another unit
-or grant power.
+legacy `scripts/channel_lease.py --unit fluxibri-worker@qwen4.service --once`
+sidecar remains for operator units that are not wrapped by an on-demand proxy;
+wrapped services start and stop their own backend child process, so
+`fluxibri-worker@qwen4.service` must stay running as the proxy and must not be
+stopped by an idle lease. The unit whitelist is derived from tracked
+`deploy/hosts/*/workers/*.json` profiles and host `install.json` channel
+mappings; no command-line argument can name an unlisted unit or grant power.
 
 `circuit_open` is breaker state, not a liveness probe: it stays `false` until
 repeated upstream failures open it. `/channels` may read an on-demand
@@ -795,6 +796,104 @@ reply. With stale measurements or insufficient surplus for the base tier,
 verify that the gate refuses or revokes the grant. In development mode
 `off`, the gate bypasses energy admission and picks the highest configured
 tier. This mode does not exercise the switch.
+
+## Opt-in neural turn detection
+
+Fluxibri Voice defaults to half-duplex DSP endpointing (`"dsp"`). Two optional
+local CPU adapters (`smart_turn_v3` for pause-triggered German end-of-turn and
+`atd_nano` for continuous 320 ms streaming barge-in) can run inside an isolated
+workstation sidecar (`voice/turn_worker_process.py`) behind the existing local
+voice audio socket. **Zero new network ports** are added, and Powergate
+(`:8091`) plus Pi 5 ASR/TTS (`:8085`, `:8086`, `:8185`, `:8186`) stay
+unchanged. Both adapters remain opt-in experiments until they pass the offline
+German qualification gate below.
+
+### Idempotent setup and offline weight verification
+
+Install the pinned CPU ONNX runtime into `voice/.venv` without downloading any
+model files (`HF_HUB_OFFLINE=1` at runtime):
+
+```bash
+python3 scripts/setup_voice.py --with-turn-detector
+```
+
+Stage the operator-downloaded ONNX model files outside Git under
+`~/.fluxibri/models/turn/smart_turn_v3/` or `~/.fluxibri/models/turn/atd_nano/`
+together with an optional `sha256.json` or `SHA256SUMS` manifest, then verify
+the staged files offline:
+
+```bash
+python3 scripts/setup_voice.py --verify-turn-models
+```
+
+Missing, truncated, or SHA-256-mismatched files fail closed and fall back
+automatically to `"dsp"`.
+
+### Configuration and diagnostics
+
+Enable an adapter under the active profile in `~/.fluxibri/config.json` (keys
+are optional; existing configurations stay unchanged on `"dsp"` and
+`aec: false`):
+
+```json
+{
+  "profiles": {
+    "household": {
+      "voice": {
+        "turn_detector": "smart_turn_v3",
+        "turn_model_dir": ""
+      },
+      "audio": {
+        "aec": false
+      }
+    }
+  }
+}
+```
+
+- `profile.voice.turn_detector`: `"dsp"` (default) | `"smart_turn_v3"` |
+  `"atd_nano"`. Unknown values are rejected fail-closed.
+- `profile.voice.turn_model_dir`: optional override directory; when empty,
+  resolves to `~/.fluxibri/models/turn/<backend>/`.
+- `profile.audio.aec`: `false` (default, retains `HALOutput` for multi-channel
+  USB microphones) | `true` (opt-in macOS `VoiceProcessingIO` acoustic echo
+  cancellation). `smart_turn_v3` requires no AEC. `atd_nano` requires
+  `aec: true` for live playback barge-in; when `aec` is `false` or
+  `VoiceProcessingIO` fails to initialize on the active device, playback falls
+  back safely to muted half-duplex / `HALOutput` to prevent self-interruption.
+- Per-run overrides: `FLUXIBRI_TURN_DETECTOR`, `FLUXIBRI_TURN_MODEL_DIR`,
+  `FLUXIBRI_AUDIO_AEC` (CLI flags `--turn-detector`, `--aec`).
+
+Check bounded, prompt-free `turn.*` events in `voice/voice-server.jsonl` for
+backend selection, per-step `latency_ms` (`<200 ms` deadline), actions
+(`commit_turn`, `stop_playback`), and fallback reasons. Audio samples and
+transcripts are never written to `turn.*` diagnostics. Barge-in cancellation
+(`INTERRUPT 0x05`) flushes TTS playback (`Player.clear()`) or aborts active
+brain generation (`PiRpcSession.abort()`), never mid-write during durable tool
+execution (`note_write`, `work_checkpoint`).
+
+### German qualification gate and 1-step rollback
+
+Before promoting any turn detector beyond opt-in experiment status, run the
+offline German benchmark against synthetic and recorded household clips
+(complete German questions, mid-sentence verb-final pauses, German
+backchannels, and room side-talk/ambient noise):
+
+```bash
+python3 scripts/bench_turn_detection.py \
+  --backend smart_turn_v3 \
+  --model-dir ~/.fluxibri/models/turn/smart_turn_v3
+```
+
+The harness writes a content-free `0600` JSON report and checks the promotion
+gates: `false_stop_side_talk < 10%`, `false_stop_backchannel < 15%`,
+`premature_eot < 5%`, and `step_p95_ms < 200 ms`. All local Apple M2 Pro
+latency, RSS, CPU %, watt draw, and German household accuracy numbers remain
+OPEN until recorded by this benchmark.
+
+**1-step rollback:** set `"turn_detector": "dsp"` and `"aec": false` in
+`~/.fluxibri/config.json` (or remove both keys) and run
+`fluxibri service reload`.
 
 ## Security
 
@@ -1996,8 +2095,11 @@ HOST=user@host bash scripts/build_hexagon.sh -- --hex-only --hex-arch v79
 
 ### What runs today (2026-12-08)
 
-The Hexagon NPU is an active channel: `fluxibri-lfm3.service` serves
-`LFM3-1.7B-QAD-Q4_0` on HTP v73 (`:8087`, alias `lfm3-1.7b`). The last blocker
+The Hexagon NPU is an active channel: `fluxibri-worker@lfm3.service` (driven by
+the single-source profile `deploy/hosts/t14s/workers/lfm3.json` and
+`deploy/templates/fluxibri-worker@.service`) serves the 3-HTP NPU lane on
+`:8087` (initially qualified with `LFM3-1.7B-QAD-Q4_0`, later updated to
+`Qwen3.5-4B-Q4_0` via the same profile). The last blocker
 was the CDSP Queue Monitor contract between the DSP shell and `libcdsprpc`;
 a patched `libcdsprpc` (Queue Monitor pump, `create_queue2`) closed it. The
 full evidence chain lives in Git history; the dated decisions are in
@@ -2018,12 +2120,12 @@ Stability settings (verified with `llama-bench` and restart loops):
 
 ### Second on-demand NPU lane: Qwen3-8B (2026-12-22)
 
-`fluxibri-npu-8b.service` (`:8098`, backend `:18098`) wraps an operator
-launcher for `Qwen3-8B-Q4_K_M` in `workers/on_demand.py`. The model file
-(`~/models/qwen3-8b-q4_k_m/Qwen3-8B-Q4_K_M.gguf`, 4.68 GiB) and
-`~/llama.cpp/abmod/qwen3-8b-npu-server.sh` stay outside Git. The T14s
-installer manages the unit's proxy; a first request fails until the model is
-provisioned.
+`fluxibri-worker@npu-8b.service` (`:8098`, backend `:18098`, configured in
+`deploy/hosts/t14s/workers/npu-8b.json`) runs the multi-session Hexagon NPU
+lane behind `fluxibri-on-demand` with `GGML_HEXAGON_*` flags declared directly
+in the JSON profile. The model file stays outside Git; the T14s installer
+manages the shared `fluxibri-worker@.service` template and profiles, and a
+first request fails until the model is provisioned.
 
 The Hexagon backend supports layer splitting across virtual HTP sessions.
 One session has ~3.5 GiB usable 32-bit IOVA space, so 8B packs use three
@@ -2096,12 +2198,13 @@ or a higher generation rate alone is insufficient to qualify that build.
 
 ### The on-demand CPU lane
 
-`fluxibri-qwen4.service` (`:8089`, alias `qwen4-35b-a3b`) is an optional
-user unit for `Qwen4-35B-A3B UD-IQ2_XS` on the Oryon CPU. Its boot policy
-belongs to the operator. To start a provisioned CPU lane on demand, use:
+`fluxibri-worker@qwen4.service` (`:8089`, alias `qwen4-35b-a3b`, configured in
+`deploy/hosts/t14s/workers/qwen4.json`) is an optional user unit for
+`Qwen4-35B-A3B` on the Oryon CPU. Its boot policy belongs to the operator. To
+start a provisioned CPU lane on demand, use:
 
 ```bash
-systemctl --user start fluxibri-qwen4      # stop / status likewise
+systemctl --user start fluxibri-worker@qwen4      # stop / status likewise
 ```
 
 Its native build enables Vulkan and disables OpenMP (`-DGGML_VULKAN=ON

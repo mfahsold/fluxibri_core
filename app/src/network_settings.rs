@@ -45,7 +45,7 @@ impl Window {
         crate::system_overview::add_window_title(&root, "Network Settings", WIDTH, mtm);
 
         let mode_y = TITLEBAR_INSET + 8.0;
-        let mode_card = NeonSurface::new(NeonStyle::UserBubble, 14.0, mtm);
+        let mode_card = NeonSurface::new(NeonStyle::AssistantBubble, 14.0, mtm);
         mode_card.setFrame(rect(MARGIN, mode_y, width, 46.0));
         mode_card.enable_hover();
         root.addSubview(&mode_card);
@@ -61,7 +61,7 @@ impl Window {
 
         let hosts_y = mode_y + 60.0;
         let hosts = label("Tailscale worker addresses", 13.0, true, mtm);
-        hosts.setTextColor(Some(&crate::views::link_color()));
+        hosts.setTextColor(Some(&NSColor::secondaryLabelColor()));
         hosts.setFrame(rect(MARGIN, hosts_y, width, 18.0));
         root.addSubview(&hosts);
         let format = label("One LAN host = Tailscale IP per line.", 12.0, false, mtm);
@@ -85,7 +85,7 @@ impl Window {
 
         let status_y = editor_y + 128.0;
         let status_label = label("Connection status", 13.0, true, mtm);
-        status_label.setTextColor(Some(&crate::views::link_color()));
+        status_label.setTextColor(Some(&NSColor::secondaryLabelColor()));
         status_label.setFrame(rect(MARGIN, status_y, width, 18.0));
         root.addSubview(&status_label);
         let status_card_y = status_y + 24.0;
@@ -108,7 +108,7 @@ impl Window {
         crate::system_overview::apply_primary_neon_button(
             &apply,
             "Save and apply",
-            crate::theme::PINK,
+            crate::theme::VIOLET,
             true,
         );
         let mut actions = ControlRow::new(MARGIN, WIDTH - MARGIN, HEIGHT - MARGIN - CONTROL_HEIGHT);
@@ -253,7 +253,7 @@ impl Window {
         crate::system_overview::apply_primary_neon_button(
             &self.controls[2],
             "Save and apply",
-            crate::theme::PINK,
+            crate::theme::VIOLET,
             enabled,
         );
     }

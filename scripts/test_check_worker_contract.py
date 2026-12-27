@@ -89,14 +89,23 @@ class ContractProbeTest(unittest.TestCase):
 
     def test_llama_cpp_profile_accepts_unadvertised_token_endpoint(self):
         self.server.token_supported = False
-        report = probe.check(self.base, model="stub", timeout=5,
-                             runtime="llama-cpp")
-        self.assertTrue(report["ok"], report)
-        self.assertFalse(report["token_count_supported"])
-        strict = probe.check(self.base, model="stub", timeout=5,
-                             runtime="unsloth-mlx")
-        self.assertFalse(strict["ok"])
-        self.assertFalse(strict["checks"]["token_count"])
+        for spelling in ("llama-cpp", "llama.cpp", "dust"):
+            with self.subTest(spelling=spelling):
+                report = probe.check(self.base, model="stub", timeout=5,
+                                     runtime=spelling)
+                self.assertTrue(report["ok"], report)
+                self.assertEqual(report["runtime"], "llama-cpp")
+                self.assertFalse(report["token_count_supported"])
+        tarkh = probe.check(self.base, model="stub", timeout=5, runtime="tarkh")
+        self.assertTrue(tarkh["ok"], tarkh)
+        self.assertEqual(tarkh["runtime"], "tarkh")
+        for mlx_spelling in ("unsloth-mlx", "unsloth-core-mlx"):
+            with self.subTest(spelling=mlx_spelling):
+                strict = probe.check(self.base, model="stub", timeout=5,
+                                     runtime=mlx_spelling)
+                self.assertEqual(strict["runtime"], "unsloth-mlx")
+                self.assertFalse(strict["ok"])
+                self.assertFalse(strict["checks"]["token_count"])
 
     def test_missing_model_is_a_failed_check(self):
         report = probe.check(self.base, model="other", timeout=5)

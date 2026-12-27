@@ -31,6 +31,5 @@ All four high-resolution PNG cards live in [`docs/assets/blog/`](../../docs/asse
 ## Recommended Cross-Posting Sequence
 
 1. **Push `main`** so GitHub Actions (`pages.yml`) publishes the updated `https://mfahsold.github.io/fluxibri_core/blog/solar-aware-local-ai/`.
-2. **Coordinate shared accounts** (`@mfahsold` on Medium, X, Mastodon, Bluesky): space Fluxibri posts cleanly alongside Lixity editorial posts so followers get a clear narrative on each account.
-3. **Publish on Medium** with **Story Settings → Advanced Settings → Customize Canonical Link** set to `https://mfahsold.github.io/fluxibri_core/blog/solar-aware-local-ai/`.
-4. **Post the X, Mastodon, and Bluesky threads** with exact alt text copied from this README, then record verified live URLs (following Lixity's `sync-publications` / `record_publication` pattern).
+2. **Publish on Medium** with **Story Settings → Advanced Settings → Customize Canonical Link** set to `https://mfahsold.github.io/fluxibri_core/blog/solar-aware-local-ai/`.
+3. **Post the X, Mastodon, and Bluesky threads** with exact alt text copied from this README.

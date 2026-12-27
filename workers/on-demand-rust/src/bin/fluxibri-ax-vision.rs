@@ -173,7 +173,7 @@ where
 
 fn decode_base64_strict(input: &str) -> Result<Vec<u8>, &'static str> {
     let bytes = input.as_bytes();
-    if bytes.is_empty() || bytes.len() % 4 != 0 {
+    if bytes.is_empty() || !bytes.len().is_multiple_of(4) {
         return Err("invalid base64 image data");
     }
     fn val(b: u8) -> Option<u8> {
@@ -188,7 +188,7 @@ fn decode_base64_strict(input: &str) -> Result<Vec<u8>, &'static str> {
     }
     let mut out = Vec::with_capacity((bytes.len() / 4) * 3);
     let chunks = bytes.len() / 4;
-    for (idx, chunk) in bytes.chunks_exact(4).enumerate() {
+    for (idx, chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
         let is_last = idx + 1 == chunks;
         let pad = if chunk[3] == b'=' {
             if !is_last {

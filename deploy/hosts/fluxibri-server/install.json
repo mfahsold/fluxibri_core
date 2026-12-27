@@ -1,5 +1,7 @@
 {
   "device": "fluxibri-server",
+  "role": "ROCm GPU burst server + recommended EdgeEver host",
+  "edgeever_priority": 10,
   "root": "/opt/fluxibri/src",
   "owner": "fluxibri:fluxibri",
   "scope": "system",

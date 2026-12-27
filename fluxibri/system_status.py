@@ -11,7 +11,7 @@ sleeping device is reported from the gate's own inventory.
 
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from .gate_http import fetch_channels, fetch_gate_json, normalize_gate_url
 from .power import capability_verdicts, power_source

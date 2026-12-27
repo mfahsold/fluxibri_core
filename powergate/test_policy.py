@@ -2,7 +2,16 @@
 
 import unittest
 
-from policy import Signals, Policy, decide, decide_vision, decide_voice, refusal_code, surplus_w
+from policy import (
+    Policy,
+    Signals,
+    decide,
+    decide_vision,
+    decide_voice,
+    policy_from_json,
+    refusal_code,
+    surplus_w,
+)
 
 
 class SurplusTest(unittest.TestCase):
@@ -133,3 +142,34 @@ class VoiceSessionTest(unittest.TestCase):
         v = decide_voice(dark, policy, "haru")
         self.assertTrue(t.allowed)   # text may ride the battery buffer
         self.assertFalse(v.allowed)  # a session may not
+
+
+class BurstPolicyTest(unittest.TestCase):
+    def test_burst_min_surplus_defaults_to_500_and_parses_from_json(self):
+        self.assertEqual(Policy().burst_min_surplus_w, 500.0)
+        for raw, expected in (
+            ("{}", 500.0),
+            ('{"burst_min_surplus_w": 0}', 0),
+            ('{"burst_min_surplus_w": 0.0}', 0.0),
+            ('{"burst_min_surplus_w": 725.5}', 725.5),
+        ):
+            with self.subTest(raw=raw):
+                policy = policy_from_json(raw)
+                self.assertEqual(policy.validate(), [])
+                self.assertEqual(policy.burst_min_surplus_w, expected)
+
+    def test_burst_min_surplus_rejects_negative_nonfinite_and_wrong_types(self):
+        for bad in (
+            Policy(burst_min_surplus_w=-0.1),
+            Policy(burst_min_surplus_w=-500),
+            Policy(burst_min_surplus_w=float("nan")),
+            Policy(burst_min_surplus_w=float("inf")),
+            Policy(burst_min_surplus_w=float("-inf")),
+            Policy(burst_min_surplus_w=None),
+            Policy(burst_min_surplus_w="500"),
+            Policy(burst_min_surplus_w=True),
+            Policy(burst_min_surplus_w=False),
+        ):
+            with self.subTest(policy=bad):
+                problems = bad.validate()
+                self.assertTrue(any("burst_min_surplus_w" in p for p in problems), problems)

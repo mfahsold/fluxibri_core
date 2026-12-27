@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Deterministically generate all Fluxibri vector & raster brand assets.
 
-Single source of truth for the Fluxibri v2 "Solar Hummingbird" identity in the Neon Pop-Melt palette (design/tokens.json):
+Single source of truth for the Fluxibri v2 "Solar Hummingbird" identity in the Minimalist Studio Glossy palette (design/tokens.json):
   - docs/assets/logo.svg                        (64x64 G2-squircle master emblem)
   - docs/assets/brand/fluxibri-mark.svg         (64x64 standalone free-floating hummingbird mark)
-  - docs/assets/brand/fluxibri-banner.svg       (1200x300 glossy Neon Pop-Melt hero banner, vector-outlined)
+  - docs/assets/brand/fluxibri-banner.svg       (1200x300 Minimalist Studio Glossy hero banner, vector-outlined)
   - docs/assets/favicon.svg                     (64x64 optical small-size vector favicon)
   - docs/assets/favicon.png                     (64x64 Retina PNG favicon)
   - docs/assets/brand/fluxibri-wordmark-light.svg (bespoke vector-path logotype for light UI/README)
@@ -943,7 +943,7 @@ func drawSocialCard(ctx: CGContext) {
     let w: CGFloat = 1200
     let h: CGFloat = 630
 
-    // Neon pop-melt base: ink-2 field with soft, overlapping colour glows (no hard edges, no drips)
+    // Minimalist Studio Glossy base: ink-2 field with soft, overlapping colour glows (no hard edges, no drips)
     ctx.setFillColor(color($ink-2$).cgColor)
     ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
     let glowSpace = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -1406,7 +1406,7 @@ def _build_banner_svg(all_metrics: dict) -> str:
         '    <clipPath id="fxb-frame">\n'
         '      <rect width="1200" height="300" rx="28"/>\n'
         '    </clipPath>\n'
-        '    <!-- Full-spectrum Neon Pop-Melt blended colour fields (no drips) -->\n'
+        '    <!-- Full-spectrum Minimalist Studio Glossy blended colour fields (no drips) -->\n'
         '    <radialGradient id="fxb-melt-pink" cx="82%" cy="32%" r="52%">\n'
         '      <stop offset="0%" stop-color="@pink@" stop-opacity="0.86"/>\n'
         '      <stop offset="55%" stop-color="@pink@" stop-opacity="0.34"/>\n'

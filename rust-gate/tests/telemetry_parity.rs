@@ -189,9 +189,13 @@ print(json.dumps({
       "context_margin_tokens": c.context_margin_tokens,
       "host_group": c.host_group,
       "physical_group": c.physical_group,
+      "family": c.family,
+      "accelerator": c.accelerator,
+      "size_class": c.size_class,
     }
     for name, c in sorted(s.channels.items())
   },
+  "burst_min_surplus_w": float(s.policy.burst_min_surplus_w),
   "routes": {k: list(v) for k, v in sorted(s.routes.items())},
   "pools": {tier: [m.model for m in s.model_pools.get(tier, ())]
             for tier in ("small", "large")},
@@ -223,6 +227,9 @@ print(json.dumps({
                     "context_margin_tokens": channel.context_margin_tokens(),
                     "host_group": channel.host_group.clone().unwrap_or_default(),
                     "physical_group": channel.physical_group(),
+                    "family": channel.family.clone().unwrap_or_default(),
+                    "accelerator": channel.accelerator.clone().unwrap_or_default(),
+                    "size_class": channel.size_class.clone().unwrap_or_default(),
                 }),
             )
         })
@@ -269,6 +276,7 @@ print(json.dumps({
         "voice_model": cfg.voice_model,
         "vision_model": cfg.vision_model,
         "channels": channels,
+        "burst_min_surplus_w": cfg.policy.burst_min_surplus_w,
         "routes": routes,
         "pools": pools,
         "aliases": cfg.model_pools.aliases.keys().cloned().collect::<Vec<_>>(),
@@ -439,5 +447,89 @@ print(json.dumps(out))
             Err(_) => json!({"ok": false}),
         };
         assert_eq!(actual, reference[idx], "pool validation mismatch for case {idx}: {pools}");
+    }
+}
+
+#[test]
+fn channel_metadata_validation_matches_python() {
+    let root = repo_root();
+    let cases: Vec<Value> = vec![
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "gemma", "accelerator": "apple", "size_class": "large"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "qwen3.5", "accelerator": "gpu", "size_class": "small"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "bailing_v1-a", "accelerator": "npu", "size_class": "medium"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "lfm", "accelerator": "cpu"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "llama"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "accelerator": "npu"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "size_class": "small"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": ""}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "   "}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": " qwen"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "qwen "}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "qwen\n"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "Qwen"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "qwen/3"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": "qwén"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": null}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": 42}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "family": true}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "accelerator": ""}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "accelerator": " gpu"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "accelerator": "GPU"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "accelerator": "tpu"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "accelerator": null}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "accelerator": 1}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "size_class": ""}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "size_class": " small"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "size_class": "Large"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "size_class": "xl"}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "size_class": null}),
+        json!({"base": "http://127.0.0.1:8090/v1", "capability": "text", "size_class": false}),
+    ];
+    let script = r#"import json, sys
+sys.path.insert(0, "powergate")
+import config
+out = []
+for entry in json.load(sys.stdin):
+    env = {
+        "POWERGATE_MODE": "off",
+        "CHANNELS_JSON": json.dumps({"text": entry}),
+    }
+    try:
+        s = config.load(env)
+        c = s.channels["text"]
+        out.append({
+            "ok": True,
+            "family": c.family,
+            "accelerator": c.accelerator,
+            "size_class": c.size_class,
+        })
+    except config.ConfigError:
+        out.append({"ok": False})
+print(json.dumps(out))
+"#;
+    let reference = python(&root, script, &json!(cases));
+    for (idx, entry) in cases.iter().enumerate() {
+        let channels = json!({"text": entry}).to_string();
+        let pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), channels),
+        ];
+        let actual = match config::config_from_pairs(&pairs) {
+            Ok(cfg) => {
+                let c = &cfg.channels["text"];
+                json!({
+                    "ok": true,
+                    "family": c.family.clone().unwrap_or_default(),
+                    "accelerator": c.accelerator.clone().unwrap_or_default(),
+                    "size_class": c.size_class.clone().unwrap_or_default(),
+                })
+            }
+            Err(_) => json!({"ok": false}),
+        };
+        assert_eq!(
+            actual, reference[idx],
+            "channel metadata parity mismatch for case {idx}: {entry}"
+        );
     }
 }

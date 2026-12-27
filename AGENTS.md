@@ -20,7 +20,11 @@ before changing the system.
 - `workers/` holds replaceable model services; `bridges/` holds external seams.
 - `deploy/hosts/` describes machines, not application logic; `deploy/harness/` describes harness wiring.
 - `voice/` holds the active Fluxibri Voice ASR → brain → TTS runtime and
-  its native audio client. `archive/` holds the retired Haru end-to-end
+  its native audio client. Optional local CPU turn detection
+  (`voice/turn_worker_process.py`, supporting `smart_turn_v3` and `atd_nano`)
+  runs as an isolated workstation sidecar behind the local voice audio socket
+  (default `"dsp"`, fail-closed; Powergate and Pi 5 room audio stay unchanged;
+  zero new network ports). `archive/` holds the retired Haru end-to-end
   model and its upstream `haru`, `haru_mlx` and `haru_vllm` implementations;
   nothing in the productive path may import or start them. The default voice persona is
   configured separately in `prompts/personas/default.txt`. `fluxibri voice` is the direct voice entry
@@ -52,7 +56,9 @@ before changing the system.
   unknown draw, exhausted budgets and unavailable capacity produce a concrete
   refusal or bounded retry guidance. Never substitute a cloud route, a silent
   model downgrade or a guessed default. Optional experiments stay off by
-  default and must fall back safely.
+  default and must fall back safely; graduating any optional neural turn
+  detector from opt-in experiment to default requires passing the offline
+  German qualification gate (`scripts/bench_turn_detection.py`).
 - **Local and privacy-preserving.** Models, sessions, notes and audio stay on
   the installation unless a user explicitly invokes a web tool. Keep
   credentials, operator data and live inventories out of Git and out of
@@ -170,6 +176,11 @@ model.
   counts, statuses and fingerprints, never prompts, credentials or live
   sessions. Use explicit error types/codes and `Retry-After`; confirm lease
   release and writes with the owning service.
+- Voice barge-in cancellation (`INTERRUPT 0x05`) may abort TTS playback or
+  brain generation, **never** mid-write during durable tool execution
+  (`note_write`, `work_checkpoint`). Optional neural turn-detector weights are
+  staged offline with SHA-256 verification (`HF_HUB_OFFLINE=1`) and are never
+  auto-downloaded.
 - Treat public-repository hygiene as a functional requirement: no LAN
   addresses, host keys, user paths, household telemetry, live model
   inventories, or local env files in Git. `.gitignore`/`.gitattributes` and

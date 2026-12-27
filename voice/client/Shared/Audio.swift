@@ -170,6 +170,20 @@ final class Player {
         os_unfair_lock_unlock(&lock)
     }
 
+    /// Immediately drop all queued TTS playback buffers so barge-in stops audio
+    /// instantaneously without hangs, leaks, or spurious underrun counts.
+    @discardableResult
+    func clear() -> Int {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        let dropped = chunks.count
+        chunks.removeAll(keepingCapacity: false)
+        offset = 0
+        pad = 0
+        dry = true
+        return dropped
+    }
+
     /// True while model audio is still queued for playback. Half-duplex keeps
     /// the model's floor until this drains - a pause between two TTS sentences
     /// is not the end of the answer, and the microphone must not open there.
@@ -263,6 +277,158 @@ struct Resampler {
     }
 }
 
+// MARK: - Opt-in Turn Detection & 320 ms Chunking
+
+enum TurnDetectorMode: String, Equatable {
+    case dsp = "dsp"
+    case smartTurnV3 = "smart_turn_v3"
+    case atdNano = "atd_nano"
+
+    static func parse(_ raw: String?) -> TurnDetectorMode? {
+        guard let raw else { return .dsp }
+        let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if normalized.isEmpty { return .dsp }
+        return TurnDetectorMode(rawValue: normalized)
+    }
+
+    var streamsTurnChunks: Bool { self != .dsp }
+}
+
+func parseEnvBool(_ raw: String) -> Bool? {
+    switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+    case "1", "true", "yes", "on": return true
+    case "0", "false", "no", "off", "": return false
+    default: return nil
+    }
+}
+
+struct TurnAudioConfig: Equatable {
+    var turnDetector: TurnDetectorMode = .dsp
+    var useAEC: Bool = false
+
+    /// Resolve turn-detector and AEC configuration from session profile dictionaries
+    /// with `FLUXIBRI_TURN_DETECTOR` and `FLUXIBRI_AUDIO_AEC` environment fallbacks.
+    static func resolve(voiceProfile: [String: Any]? = nil,
+                        audioProfile: [String: Any]? = nil,
+                        environment: [String: String] = ProcessInfo.processInfo.environment) throws -> TurnAudioConfig {
+        let rawDetector: String?
+        if let profileValue = voiceProfile?["turn_detector"] {
+            guard let text = profileValue as? String else {
+                throw AudioError(description: "Invalid turn_detector value (expected dsp, smart_turn_v3, or atd_nano)")
+            }
+            rawDetector = text
+        } else {
+            rawDetector = environment["FLUXIBRI_TURN_DETECTOR"]
+        }
+        guard let detector = TurnDetectorMode.parse(rawDetector) else {
+            throw AudioError(description: "Invalid turn_detector value: \(rawDetector ?? "") (expected dsp, smart_turn_v3, or atd_nano)")
+        }
+        let useAEC: Bool
+        if let profileAEC = audioProfile?["aec"] {
+            if let flag = profileAEC as? Bool {
+                useAEC = flag
+            } else if let text = profileAEC as? String, let flag = parseEnvBool(text) {
+                useAEC = flag
+            } else {
+                throw AudioError(description: "Invalid audio.aec value (expected true or false)")
+            }
+        } else if let envAEC = environment["FLUXIBRI_AUDIO_AEC"], !envAEC.isEmpty {
+            guard let parsed = parseEnvBool(envAEC) else {
+                throw AudioError(description: "Invalid FLUXIBRI_AUDIO_AEC value: \(envAEC)")
+            }
+            useAEC = parsed
+        } else {
+            useAEC = false
+        }
+        return TurnAudioConfig(turnDetector: detector, useAEC: useAEC)
+    }
+}
+
+/// Exact 5,120-sample (320 ms @ 16 kHz mono Int16 LE = 10,240 bytes) chunk
+/// accumulator for opt-in neural turn detectors (`smart_turn_v3`, `atd_nano`).
+struct TurnChunker {
+    static let inputRate = 48_000
+    static let sampleRate = 16_000
+    static let decimationFactor = 3
+    static let chunkSamples = 5_120
+    static let chunkBytes = chunkSamples * MemoryLayout<Int16>.size  // 10,240 bytes
+
+    private var decimatorSum: Float = 0
+    private var decimatorCount = 0
+    private var bytes: [UInt8] = []
+
+    init() {
+        bytes.reserveCapacity(Self.chunkBytes)
+    }
+
+    var bufferedBytes: Int { bytes.count }
+    var bufferedSamples: Int { bytes.count / MemoryLayout<Int16>.size }
+
+    mutating func reset() {
+        decimatorSum = 0
+        decimatorCount = 0
+        bytes.removeAll(keepingCapacity: true)
+    }
+
+    /// Downsample 48 kHz mono Float32 samples (3:1 boxcar) to 16 kHz Int16 LE
+    /// and emit each completed 5,120-sample (10,240-byte) chunk.
+    mutating func append48k(_ samples: UnsafeBufferPointer<Float>, emit: ([UInt8]) -> Void) {
+        for raw in samples {
+            let clamped: Float
+            if !raw.isFinite {
+                clamped = 0
+            } else if raw > 1.0 {
+                clamped = 1.0
+            } else if raw < -1.0 {
+                clamped = -1.0
+            } else {
+                clamped = raw
+            }
+            decimatorSum += clamped
+            decimatorCount += 1
+            if decimatorCount == Self.decimationFactor {
+                let average = decimatorSum / Float(Self.decimationFactor)
+                decimatorSum = 0
+                decimatorCount = 0
+                let scaled = (average * 32_767.0).rounded()
+                let sample = Int16(clamping: Int(max(-32_768.0, min(32_767.0, scaled))))
+                let bits = UInt16(bitPattern: sample)
+                bytes.append(UInt8(bits & 0xff))
+                bytes.append(UInt8((bits >> 8) & 0xff))
+                if bytes.count == Self.chunkBytes {
+                    let completed = bytes
+                    bytes.removeAll(keepingCapacity: true)
+                    emit(completed)
+                }
+            }
+        }
+    }
+
+    mutating func append48k(_ samples: [Float], emit: ([UInt8]) -> Void) {
+        samples.withUnsafeBufferPointer { append48k($0, emit: emit) }
+    }
+
+    mutating func append48k(_ samples: [Float]) -> [[UInt8]] {
+        var emitted: [[UInt8]] = []
+        append48k(samples) { emitted.append($0) }
+        return emitted
+    }
+
+    /// Append 16 kHz mono Int16 samples directly and emit exact 10,240-byte chunks.
+    mutating func appendPCM16(_ samples: [Int16], emit: ([UInt8]) -> Void) {
+        for sample in samples {
+            let bits = UInt16(bitPattern: sample)
+            bytes.append(UInt8(bits & 0xff))
+            bytes.append(UInt8((bits >> 8) & 0xff))
+            if bytes.count == Self.chunkBytes {
+                let completed = bytes
+                bytes.removeAll(keepingCapacity: true)
+                emit(completed)
+            }
+        }
+    }
+}
+
 // MARK: - Duplex audio
 
 struct LatencyReport {
@@ -326,12 +492,25 @@ final class DuplexAudio {
     let inLatency: Double
     let outLatency: Double
     private let onAudio: (UnsafeBufferPointer<Float>) -> Void
+    /// Called with exact 10,240-byte (5,120-sample @ 16 kHz mono Int16 LE) chunks
+    /// when `turnDetector` is `.smartTurnV3` or `.atdNano`.
+    var onTurnChunk: (([UInt8]) -> Void)?
+    /// Opt-in Core Audio VoiceProcessingIO AEC. Default `false` preserves `HALOutput`
+    /// and multi-channel USB microphone selection.
+    var useAEC = false
+    private(set) var aecActive = false
+    private(set) var aecFallbackTriggered = false
+    var effectiveAEC: Bool { useAEC && !aecFallbackTriggered }
+    /// Opt-in local neural turn detector (`dsp` default keeps legacy half-duplex unchanged).
+    var turnDetector: TurnDetectorMode = .dsp
     private var inUnit: AudioUnit?
     private var outUnit: AudioUnit?
     private let buffers: UnsafeMutableAudioBufferListPointer
+    private let aecBuffers: UnsafeMutableAudioBufferListPointer
     private let capacity = 8192
     private var resampler: Resampler
     private var resampled: [Float] = []
+    private var turnChunker = TurnChunker()
     private var sent = 0  // 48 kHz samples sent so far
 
     // Measurements (audio and socket threads write, others read under the lock).
@@ -384,7 +563,20 @@ final class DuplexAudio {
     /// floor. Keep the ambient margin and crest test for automatic turns.
     private let userSpeechThreshold: Float = 0.004
     enum TurnState { case listening, user, waiting, recording, model }
-    private(set) var turn: TurnState = .listening
+    private var turnLock = os_unfair_lock()
+    private var _turn: TurnState = .listening
+    private(set) var turn: TurnState {
+        get {
+            os_unfair_lock_lock(&turnLock)
+            defer { os_unfair_lock_unlock(&turnLock) }
+            return _turn
+        }
+        set {
+            os_unfair_lock_lock(&turnLock)
+            _turn = newValue
+            os_unfair_lock_unlock(&turnLock)
+        }
+    }
     /// The player start time is latched exactly once. The old `if sent == 0`
     /// test never went false in half-duplex (sent stays 0 because nothing is
     /// transmitted), so startAt slid forward on every input callback and
@@ -456,6 +648,8 @@ final class DuplexAudio {
     private let userCaptureLock = NSLock()
     private var microphoneMuted = false
     private var inputResetPending = false
+    private var turnCommitResetPending = false
+    private var interruptResetPending = false
     private var replyPending = false
     private var userCapturing = false
     private var userCaptureBuffer: [Float] = []
@@ -518,6 +712,50 @@ final class DuplexAudio {
         userCaptureLock.lock()
         replyPending = false
         userCaptureLock.unlock()
+    }
+
+    /// Server accepted the streamed utterance via `STATUS {"state":"turn_commit"}`:
+    /// drop the local capture immediately so the 2.0 s fallback does not double-send
+    /// `UTTERANCE (0x04)`, and hold the floor until the server finishes its reply.
+    func handleTurnCommit() {
+        userCaptureLock.lock()
+        userCapturing = false
+        userCaptureBuffer.removeAll(keepingCapacity: true)
+        userUtteranceQueue.removeAll(keepingCapacity: true)
+        if halfDuplex { replyPending = true }
+        userTurnHappened = true
+        turnCommitResetPending = true
+        userCaptureLock.unlock()
+        os_unfair_lock_lock(&turnLock)
+        if _turn == .user || _turn == .waiting || _turn == .recording {
+            _turn = .listening
+        }
+        let currentTurn = _turn
+        os_unfair_lock_unlock(&turnLock)
+        os_unfair_lock_lock(&inputStatusLock)
+        publishedInput.turn = currentTurn
+        os_unfair_lock_unlock(&inputStatusLock)
+    }
+
+    /// Server or client barge-in (`INTERRUPT 0x05`): flush queued playback audio
+    /// immediately and return cleanly to the listening state.
+    func handleInterrupt(reason: String? = nil) {
+        let dropped = player.clear()
+        userCaptureLock.lock()
+        replyPending = false
+        interruptResetPending = true
+        userCaptureLock.unlock()
+        os_unfair_lock_lock(&turnLock)
+        if _turn == .model { _turn = .listening }
+        let currentTurn = _turn
+        os_unfair_lock_unlock(&turnLock)
+        os_unfair_lock_lock(&inputStatusLock)
+        publishedInput.turn = currentTurn
+        os_unfair_lock_unlock(&inputStatusLock)
+        diagnostics.event("audio.interrupt_handled", [
+            "reason": reason ?? "interrupt",
+            "dropped_frames": dropped,
+        ])
     }
 
     /// Pull the next completed user utterance (48 kHz mono PCM, plus a host
@@ -613,6 +851,10 @@ final class DuplexAudio {
                                      mData: UnsafeMutableRawPointer.allocate(byteCount: capacity * 4,
                                                                              alignment: 16))
         }
+        aecBuffers = AudioBufferList.allocate(maximumBuffers: 1)
+        aecBuffers[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(capacity * 4),
+                                    mData: UnsafeMutableRawPointer.allocate(byteCount: capacity * 4,
+                                                                            alignment: 16))
         resampler = Resampler(from: input.rate, to: 48_000)
         resampled.reserveCapacity(capacity * 2)
     }
@@ -620,14 +862,23 @@ final class DuplexAudio {
     deinit {
         for b in buffers { b.mData?.deallocate() }
         free(buffers.unsafeMutablePointer)
+        for b in aecBuffers { b.mData?.deallocate() }
+        free(aecBuffers.unsafeMutablePointer)
+    }
+
+    static func preferredCaptureSubType(useAEC: Bool) -> OSType {
+        useAEC ? kAudioUnitSubType_VoiceProcessingIO : kAudioUnitSubType_HALOutput
     }
 
     private static func makeUnit(device: AudioDeviceID, input: Bool) throws -> AudioUnit {
         var desc = AudioComponentDescription(
             componentType: kAudioUnitType_Output, componentSubType: kAudioUnitSubType_HALOutput,
             componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
+        guard let component = AudioComponentFindNext(nil, &desc) else {
+            throw AudioError(description: "HALOutput audio component unavailable")
+        }
         var unit: AudioUnit?
-        try ok(AudioComponentInstanceNew(AudioComponentFindNext(nil, &desc)!, &unit), "AudioComponentInstanceNew")
+        try ok(AudioComponentInstanceNew(component, &unit), "AudioComponentInstanceNew")
         let u = unit!
         var configured = false
         defer { if !configured { AudioComponentInstanceDispose(u) } }
@@ -643,34 +894,71 @@ final class DuplexAudio {
         return u
     }
 
-    private static func floatFormat(rate: Double, channels: Int) -> AudioStreamBasicDescription {
-        AudioStreamBasicDescription(
-            mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
-            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | kAudioFormatFlagIsNonInterleaved,
-            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4,
-            mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0)
+    private func startVoiceProcessingUnit(refCon: UnsafeMutableRawPointer) throws {
+        var desc = AudioComponentDescription(
+            componentType: kAudioUnitType_Output, componentSubType: kAudioUnitSubType_VoiceProcessingIO,
+            componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
+        guard let component = AudioComponentFindNext(nil, &desc) else {
+            throw AudioError(description: "VoiceProcessingIO audio component unavailable")
+        }
+        var unit: AudioUnit?
+        try ok(AudioComponentInstanceNew(component, &unit), "VoiceProcessingIO new")
+        let u = unit!
+        var configured = false
+        defer {
+            if !configured {
+                AudioOutputUnitStop(u)
+                AudioComponentInstanceDispose(u)
+            }
+        }
+        var on: UInt32 = 1
+        try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Input, 1, &on, 4),
+               "VoiceProcessingIO EnableIO input")
+        try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Output, 0, &on, 4),
+               "VoiceProcessingIO EnableIO output")
+        var bypass: UInt32 = 0
+        try ok(AudioUnitSetProperty(u, kAUVoiceIOProperty_BypassVoiceProcessing, kAudioUnitScope_Global, 0,
+                                    &bypass, UInt32(MemoryLayout<UInt32>.size)),
+               "VoiceProcessingIO enable AEC")
+        if input.id == output.id {
+            var id = input.id
+            try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                        &id, UInt32(MemoryLayout<AudioDeviceID>.size)),
+                   "VoiceProcessingIO CurrentDevice")
+        } else if input.id != defaultDevice(input: true) || output.id != defaultDevice(input: false) {
+            throw AudioError(description: "VoiceProcessingIO requires matching or default input/output devices")
+        }
+        let size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+        var monoFormat = Self.floatFormat(rate: rate, channels: 1)
+        try ok(AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1,
+                                    &monoFormat, size), "VoiceProcessingIO input format")
+        try ok(AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0,
+                                    &monoFormat, size), "VoiceProcessingIO output format")
+        var inCallback = AURenderCallbackStruct(inputProc: { refCon, flags, ts, bus, frames, _ in
+            Unmanaged<DuplexAudio>.fromOpaque(refCon).takeUnretainedValue()
+                .handleInput(flags, ts, bus, frames)
+        }, inputProcRefCon: refCon)
+        try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_SetInputCallback, kAudioUnitScope_Global, 0,
+                                    &inCallback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)),
+               "VoiceProcessingIO input callback")
+        var outCallback = AURenderCallbackStruct(inputProc: { refCon, _, ts, _, frames, data in
+            Unmanaged<DuplexAudio>.fromOpaque(refCon).takeUnretainedValue()
+                .handleOutput(ts, frames, data!)
+        }, inputProcRefCon: refCon)
+        try ok(AudioUnitSetProperty(u, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0,
+                                    &outCallback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)),
+               "VoiceProcessingIO render callback")
+        try ok(AudioUnitInitialize(u), "VoiceProcessingIO initialize")
+        resampler = Resampler(from: rate, to: rate)
+        inUnit = u
+        outUnit = nil
+        aecActive = true
+        try ok(AudioOutputUnitStart(u), "VoiceProcessingIO start")
+        configured = true
     }
 
-    private let stepMs: Double
-
-    func start() throws {
-        let inFrames = setBufferFrames(input.id, UInt32(input.rate * bufferMs / 1000))
-        let outFrames = setBufferFrames(output.id, UInt32(output.rate * bufferMs / 1000))
-        inputBufferMs = Double(inFrames) / input.rate * 1000
-        outputBufferMs = Double(outFrames) / output.rate * 1000
-        // A frame can land just after an output cycle began: keep at least one
-        // output cycle (plus 5 ms) of slack, and plan with the real buffers.
-        marginMs = max(marginMs, outputBufferMs + 5)
-        os_unfair_lock_lock(&player.lock)
-        player.margin = Int(marginMs / 1000 * rate)
-        os_unfair_lock_unlock(&player.lock)
-        lead = inputBufferMs / 1000 + stepMs / 1000 + 0.005 + outputBufferMs / 1000 + outLatency
-            + marginMs / 1000
+    private func startHALUnits(refCon: UnsafeMutableRawPointer) throws {
         let size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        let refCon = Unmanaged.passUnretained(self).toOpaque()
-
-        var started = false
-        defer { if !started { stop() } }
         let inU = try Self.makeUnit(device: input.id, input: true)
         inUnit = inU
         var inFormat = Self.floatFormat(rate: input.rate, channels: max(1, input.inputs))
@@ -697,10 +985,62 @@ final class DuplexAudio {
                                     &outCallback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)),
                "render callback")
 
+        resampler = Resampler(from: input.rate, to: rate)
+        aecActive = false
         try ok(AudioUnitInitialize(inU), "initialize input")
         try ok(AudioUnitInitialize(outU), "initialize output")
         try ok(AudioOutputUnitStart(outU), "start output")
         try ok(AudioOutputUnitStart(inU), "start input")
+    }
+
+    private static func floatFormat(rate: Double, channels: Int) -> AudioStreamBasicDescription {
+        AudioStreamBasicDescription(
+            mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | kAudioFormatFlagIsNonInterleaved,
+            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4,
+            mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0)
+    }
+
+    private let stepMs: Double
+
+    func start() throws {
+        let inFrames = setBufferFrames(input.id, UInt32(input.rate * bufferMs / 1000))
+        let outFrames = setBufferFrames(output.id, UInt32(output.rate * bufferMs / 1000))
+        inputBufferMs = Double(inFrames) / input.rate * 1000
+        outputBufferMs = Double(outFrames) / output.rate * 1000
+        // A frame can land just after an output cycle began: keep at least one
+        // output cycle (plus 5 ms) of slack, and plan with the real buffers.
+        marginMs = max(marginMs, outputBufferMs + 5)
+        os_unfair_lock_lock(&player.lock)
+        player.margin = Int(marginMs / 1000 * rate)
+        os_unfair_lock_unlock(&player.lock)
+        lead = inputBufferMs / 1000 + stepMs / 1000 + 0.005 + outputBufferMs / 1000 + outLatency
+            + marginMs / 1000
+        let refCon = Unmanaged.passUnretained(self).toOpaque()
+
+        var started = false
+        defer { if !started { stop() } }
+        aecActive = false
+        aecFallbackTriggered = false
+        if useAEC {
+            do {
+                try startVoiceProcessingUnit(refCon: refCon)
+                started = true
+                return
+            } catch {
+                stop()
+                aecFallbackTriggered = true
+                let detail = String(describing: error)
+                diagnostics.warn("audio.aec_fallback", [
+                    "reason": detail,
+                    "input": input.name,
+                    "output": output.name,
+                ])
+                let notice = "Fluxibri Voice: Core Audio AEC unavailable (\(detail)); falling back to HALOutput.\n"
+                FileHandle.standardError.write(Data(notice.utf8))
+            }
+        }
+        try startHALUnits(refCon: refCon)
         started = true
     }
 
@@ -709,6 +1049,7 @@ final class DuplexAudio {
         if let u = inUnit { AudioOutputUnitStop(u); AudioComponentInstanceDispose(u) }
         outUnit = nil
         inUnit = nil
+        aecActive = false
     }
 
     private func publishInput(frames: UInt32 = 0, error: OSStatus? = nil) {
@@ -729,13 +1070,15 @@ final class DuplexAudio {
             publishInput(error: kAudioUnitErr_TooManyFramesToProcess)
             return kAudioUnitErr_TooManyFramesToProcess
         }
-        for i in 0..<buffers.count { buffers[i].mDataByteSize = frames * 4 }
-        let status = AudioUnitRender(inUnit!, flags, ts, bus, frames, buffers.unsafeMutablePointer)
+        let activeBuffers = aecActive ? aecBuffers : buffers
+        for i in 0..<activeBuffers.count { activeBuffers[i].mDataByteSize = frames * 4 }
+        let status = AudioUnitRender(inUnit!, flags, ts, bus, frames, activeBuffers.unsafeMutablePointer)
         if status != noErr {
             publishInput(error: status)
             return status
         }
-        analyzeInput(buffers, frames: frames, adc: adc, seenAt: now())
+        analyzeInput(activeBuffers, frames: frames, adc: adc, seenAt: now(),
+                     sampleRate: aecActive ? rate : input.rate)
         return noErr
     }
 
@@ -743,19 +1086,39 @@ final class DuplexAudio {
         userCaptureLock.lock()
         let muted = microphoneMuted
         let reset = inputResetPending
+        let commitReset = turnCommitResetPending
+        let interruptReset = interruptResetPending
         inputResetPending = false
+        turnCommitResetPending = false
+        interruptResetPending = false
         userCaptureLock.unlock()
         if reset {
             // These buffers belong to the input callback. Clear them on its
             // next pass even if the microphone was toggled twice in between.
             preRoll.removeAll(keepingCapacity: true)
             resampled.removeAll(keepingCapacity: true)
-            resampler = Resampler(from: input.rate, to: rate)
+            resampler = Resampler(from: aecActive ? rate : input.rate, to: rate)
+            turnChunker.reset()
             inputEnvelope = 0
             speechChannel = nil
             onsetVoice = 0
             lastVoicedWindow = 0
             if turn != .model { turn = .listening }
+        }
+        if commitReset {
+            preRoll.removeAll(keepingCapacity: true)
+            turnChunker.reset()
+            onsetVoice = 0
+            lastVoicedWindow = 0
+            if turn == .user || turn == .waiting || turn == .recording {
+                turn = .listening
+            }
+        }
+        if interruptReset {
+            floorHoldUntil = 0
+            lastModelVoice = 0
+            onsetVoice = 0
+            if turn == .model { turn = .listening }
         }
         if muted {
             schedulePlayerStart(adc: adc)
@@ -775,15 +1138,17 @@ final class DuplexAudio {
     func processInput(_ buffers: UnsafeMutableAudioBufferListPointer,
                       frames: UInt32, adc: Double, seenAt: Double) {
         guard prepareInput(adc: adc) else { return }
-        analyzeInput(buffers, frames: frames, adc: adc, seenAt: seenAt)
+        analyzeInput(buffers, frames: frames, adc: adc, seenAt: seenAt, sampleRate: input.rate)
     }
 
     private func analyzeInput(_ buffers: UnsafeMutableAudioBufferListPointer,
-                              frames: UInt32, adc: Double, seenAt: Double) {
+                              frames: UInt32, adc: Double, seenAt: Double,
+                              sampleRate: Double) {
         // USB interfaces often have a single microphone on input 2. Compare
         // the channels while listening, then keep the selected channel for
         // the entire utterance to avoid switching or mixing unrelated inputs.
-        let locked = turn == .user || turn == .waiting || turn == .recording ? speechChannel : nil
+        let currentTurn = turn
+        let locked = currentTurn == .user || currentTurn == .waiting || currentTurn == .recording ? speechChannel : nil
         guard let mic = MicrophoneFrame.select(from: buffers, frames: Int(frames), lockedChannel: locked) else {
             publishInput(error: kAudioUnitErr_InvalidPropertyValue)
             return
@@ -791,7 +1156,7 @@ final class DuplexAudio {
         schedulePlayerStart(adc: adc)
         let mono = mic.samples
         let level = mic.level
-        let duration = Double(frames) / input.rate
+        let duration = Double(frames) / sampleRate
         inputEnvelope = max(level, inputEnvelope * levelDecay(frames))
         resampled.removeAll(keepingCapacity: true)
         resampler.process(mono, into: &resampled)
@@ -840,6 +1205,7 @@ final class DuplexAudio {
         lastThreshold = threshold
         let canOpen = t >= floorHoldUntil  // not while the room still rings
         let manualToggle = halfDuplex && takeManualToggle() && canListen
+        var openedSmartTurn = false
         switch turn {
         case .listening:
             // Do not open a turn while the model still has audio queued: the
@@ -850,6 +1216,7 @@ final class DuplexAudio {
                 automaticCaptureStarted = t
                 lastUserVoice = t
                 userCaptureReset(at: t)
+                openedSmartTurn = (turnDetector == .smartTurnV3)
             }
         case .user:
             if isVoice { lastUserVoice = t }
@@ -874,11 +1241,45 @@ final class DuplexAudio {
                 finishManualCapture()
             }
         case .model:
-            // The microphone stays muted while the model speaks.
-            for i in resampled.indices { resampled[i] = 0 }
-            inputEnvelope = 0
+            // Keep the mic muted during model playback unless opt-in ATD-Nano
+            // is running with active Core Audio AEC to cancel speaker bleed.
+            if !(turnDetector == .atdNano && effectiveAEC) {
+                for i in resampled.indices { resampled[i] = 0 }
+                inputEnvelope = 0
+                if turnDetector == .atdNano { turnChunker.reset() }
+            }
         }
-        if !gated && !halfDuplex && allowsCurrentInput {
+        if turnDetector.streamsTurnChunks && allowsCurrentInput, let emitChunk = onTurnChunk {
+            switch turnDetector {
+            case .dsp:
+                break
+            case .smartTurnV3:
+                let activeTurn = turn
+                if activeTurn == .user || activeTurn == .waiting || activeTurn == .recording {
+                    if openedSmartTurn {
+                        turnChunker.reset()
+                        let leadCount = max(0, preRoll.count - resampled.count)
+                        let keepLead = min(leadCount, TurnChunker.inputRate / 3)
+                        if keepLead > 0 {
+                            let startIdx = leadCount - keepLead
+                            preRoll[startIdx..<leadCount].withUnsafeBufferPointer {
+                                turnChunker.append48k($0, emit: emitChunk)
+                            }
+                        }
+                    }
+                    resampled.withUnsafeBufferPointer {
+                        turnChunker.append48k($0, emit: emitChunk)
+                    }
+                }
+            case .atdNano:
+                if turn != .model || effectiveAEC {
+                    resampled.withUnsafeBufferPointer {
+                        turnChunker.append48k($0, emit: emitChunk)
+                    }
+                }
+            }
+        }
+        if !gated && !halfDuplex && !turnDetector.streamsTurnChunks && allowsCurrentInput {
             let start = sent
             sent += resampled.count
             var k = start / frameSamples
@@ -915,6 +1316,7 @@ final class DuplexAudio {
         userCaptureCommit(manual: true)
         onsetVoice = 0
         preRoll.removeAll(keepingCapacity: true)
+        if turnDetector == .smartTurnV3 { turnChunker.reset() }
     }
 
     private func finishAutomaticCapture() {
@@ -922,6 +1324,7 @@ final class DuplexAudio {
         userCaptureCommit()
         onsetVoice = 0
         if halfDuplex { preRoll.removeAll(keepingCapacity: true) }
+        if turnDetector == .smartTurnV3 { turnChunker.reset() }
     }
 
     private func handleOutput(_ ts: UnsafePointer<AudioTimeStamp>, _ frames: UInt32,
@@ -930,10 +1333,18 @@ final class DuplexAudio {
         let out = UnsafeMutableBufferPointer(start: list[0].mData!.assumingMemoryBound(to: Float.self),
                                              count: Int(frames))
         let dac = hostSeconds(ts.pointee.mHostTime) + outLatency
+        processOutput(out, dac: dac)
+        return noErr
+    }
+
+    /// Pull one playback block from `player` and drive the `.model` turn state.
+    /// Separated from the Core Audio callback so playback and barge-in tests can
+    /// exercise the same path without opening hardware devices.
+    func processOutput(_ out: UnsafeMutableBufferPointer<Float>, dac: Double, at timestamp: Double? = nil) {
         player.pull(out, dac: dac)
         outputTap?(UnsafeBufferPointer(out), dac)
         if halfDuplex {
-            let t = now()
+            let t = timestamp ?? now()
             let loud = rms(UnsafeBufferPointer(out)) > halfDuplexThreshold
             if loud {
                 if turn != .model {
@@ -953,8 +1364,7 @@ final class DuplexAudio {
                 floorHoldUntil = t + floorHold  // room still carries the last words
             }
         }
-        outputLevel = max(rms(UnsafeBufferPointer(out)), outputLevel * levelDecay(frames))
-        return noErr
+        outputLevel = max(rms(UnsafeBufferPointer(out)), outputLevel * levelDecay(UInt32(out.count)))
     }
 
     /// Peak-hold with a ~80 ms release, so readers sampling at screen rate see

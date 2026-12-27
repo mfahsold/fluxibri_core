@@ -13,7 +13,7 @@ test:  ## voice tests, no model weights needed
 verify: test import client-test  ## the gate before a commit on macOS
 
 import:  ## the active runtime imports and carries no Haru package
-	cd $(ROOT) && $(PY) -c "import voice.fluxibri_voice as v, voice.asr_worker_process, voice.gate; assert v.__file__.startswith('$(ROOT)/voice'); print('voice import ok')"
+	cd $(ROOT) && $(PY) -c "import voice.fluxibri_voice as v, voice.asr_worker_process, voice.turn_worker_process, voice.gate; assert v.__file__.startswith('$(ROOT)/voice'); print('voice import ok')"
 
 client-build:  ## rebuild the Swift CLI client
 	mkdir -p $(HERE)client/.build
@@ -21,9 +21,17 @@ client-build:  ## rebuild the Swift CLI client
 		Shared/*.swift CLI/main.swift -o .build/fluxibri-voice-client \
 		-framework AudioToolbox -framework CoreAudio
 
-client-test:  ## test native microphone channel selection without opening a device
+client-test:  ## test native microphone, protocol and turn-detection audio paths without opening a device
 	mkdir -p $(HERE)client/.build
 	cd $(HERE)client && xcrun swiftc -O -target arm64-apple-macos13.0 \
 		Shared/*.swift Tests/microphone.swift -o .build/fluxibri-microphone-test \
 		-framework AudioToolbox -framework CoreAudio
 	$(HERE)client/.build/fluxibri-microphone-test
+	cd $(HERE)client && xcrun swiftc -O -target arm64-apple-macos13.0 \
+		Shared/*.swift Tests/protocol.swift -o .build/fluxibri-protocol-test \
+		-framework AudioToolbox -framework CoreAudio
+	$(HERE)client/.build/fluxibri-protocol-test
+	cd $(HERE)client && xcrun swiftc -O -target arm64-apple-macos13.0 \
+		Shared/*.swift Tests/turn_audio.swift -o .build/fluxibri-turn-audio-test \
+		-framework AudioToolbox -framework CoreAudio
+	$(HERE)client/.build/fluxibri-turn-audio-test

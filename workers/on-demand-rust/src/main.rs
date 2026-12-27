@@ -1179,12 +1179,8 @@ fn proxy_to_backend<F>(
 where
     F: Fn(u16),
 {
-    let connect_and_read_headers = || -> io::Result<(
-        ConnReader,
-        u16,
-        String,
-        Vec<(String, String)>,
-    )> {
+    type UpstreamHead = (ConnReader, u16, String, Vec<(String, String)>);
+    let connect_and_read_headers = || -> io::Result<UpstreamHead> {
         let addr = backend.resolve_backend().ok_or_else(|| {
             io::Error::new(io::ErrorKind::AddrNotAvailable, "invalid backend address")
         })?;

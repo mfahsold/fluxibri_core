@@ -28,6 +28,13 @@ fn default_timeout(capability: &str) -> f64 {
         .unwrap_or(600.0)
 }
 
+fn deserialize_present_string<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    String::deserialize(deserializer).map(Some)
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Channel {
@@ -49,6 +56,24 @@ pub struct Channel {
     pub on_demand: Option<bool>,
     pub text_only: Option<bool>,
     pub host_group: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub family: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub accelerator: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub size_class: Option<String>,
 }
 
 impl Channel {
@@ -399,6 +424,17 @@ fn valid_host_group(value: &str) -> bool {
     chars.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || matches!(ch, '.' | '_' | '-'))
 }
 
+fn valid_channel_family(value: &str) -> bool {
+    !value.is_empty()
+        && value
+            .bytes()
+            .all(|byte| {
+                byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || matches!(byte, b'.' | b'_' | b'-')
+            })
+}
+
 /// Parse KEY=VALUE pairs from an env-file style text.
 pub fn parse_env_text(text: &str) -> std::io::Result<Vec<(String, String)>> {
     let mut pairs = Vec::new();
@@ -493,7 +529,7 @@ fn validate_channel(name: &str, channel: &Channel) -> Result<(), String> {
             || channel
                 .forced_tool_params
                 .as_ref()
-                .map_or(false, |params| !params.is_empty()))
+                .is_some_and(|params| !params.is_empty()))
     {
         return Err("invalid CHANNELS_JSON".into());
     }
@@ -507,6 +543,21 @@ fn validate_channel(name: &str, channel: &Channel) -> Result<(), String> {
     }
     if let Some(group) = &channel.host_group {
         if !valid_host_group(group) {
+            return Err("invalid CHANNELS_JSON".into());
+        }
+    }
+    if let Some(family) = &channel.family {
+        if !valid_channel_family(family) {
+            return Err("invalid CHANNELS_JSON".into());
+        }
+    }
+    if let Some(accelerator) = &channel.accelerator {
+        if !matches!(accelerator.as_str(), "gpu" | "npu" | "cpu" | "apple") {
+            return Err("invalid CHANNELS_JSON".into());
+        }
+    }
+    if let Some(size_class) = &channel.size_class {
+        if !matches!(size_class.as_str(), "small" | "medium" | "large") {
             return Err("invalid CHANNELS_JSON".into());
         }
     }
@@ -671,7 +722,7 @@ fn load_model_pools(
             let valid = match (&target, &primary) {
                 (Some(target), Some(_)) if !seen.contains(target) => {
                     let channel = channels.get(&target.0);
-                    channel.map_or(false, |channel| {
+                    channel.is_some_and(|channel| {
                         channel.capability == "text"
                             && !(channel.text_only() && !member.tools.is_empty())
                             && channel.draw_w > 0.0
@@ -725,10 +776,11 @@ fn load_model_pools(
             let mut configured = Vec::new();
             for member in members {
                 let target = member_target(&member);
-                let valid = target.as_ref().map_or(false, |target| {
+                let valid = target.as_ref().is_some_and(|target| {
                     !seen.contains(target)
-                        && channels.get(&target.0).map_or(false, |channel| {
-                            channel.capability == "text" && channel.draw_w > 0.0
+                        && channels.get(&target.0).is_some_and(|channel| {
+                            channel.capability == "text"
+                                && channel.draw_w > 0.0
                                 && channel.max_inflight.unwrap_or(0) > 0
                         })
                 });
@@ -847,16 +899,14 @@ pub fn apply_pairs(cfg: &mut GateConfig, pairs: &[(String, String)]) -> Result<(
                     cfg.raw_pools = value.to_string();
                 }
             }
-            "POLICY_JSON" => {
-                if !value.trim().is_empty() {
-                    let policy =
-                        serde_json::from_str::<Policy>(value).map_err(|_| "invalid POLICY_JSON")?;
-                    let problems = policy.validate();
-                    if let Some(problem) = problems.first() {
-                        return Err(format!("invalid POLICY_JSON: {problem}"));
-                    }
-                    cfg.policy = policy;
+            "POLICY_JSON" if !value.trim().is_empty() => {
+                let policy =
+                    serde_json::from_str::<Policy>(value).map_err(|_| "invalid POLICY_JSON")?;
+                let problems = policy.validate();
+                if let Some(problem) = problems.first() {
+                    return Err(format!("invalid POLICY_JSON: {problem}"));
                 }
+                cfg.policy = policy;
             }
             _ => {}
         }
@@ -1023,7 +1073,7 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
     let default_text = if cfg
         .channels
         .get("text")
-        .map_or(false, |channel| channel.capability == "text")
+        .is_some_and(|channel| channel.capability == "text")
     {
         Some("text".to_string())
     } else if text_channels.len() == 1 {
@@ -1057,7 +1107,7 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
                         .channels
                         .get(&existing.0)
                         .zip(cfg.channels.get(&channel))
-                        .map_or(false, |(old, new)| {
+                        .is_some_and(|(old, new)| {
                             old.base == new.base && old.capability != new.capability
                         });
                     if !same_base {
@@ -1128,8 +1178,10 @@ pub fn config_from_pairs_with_env_file(
     pairs: &[(String, String)],
     env_file: Option<&Path>,
 ) -> Result<GateConfig, String> {
-    let mut cfg = GateConfig::default();
-    cfg.env_file_path = env_file.map(|path| path.to_path_buf());
+    let mut cfg = GateConfig {
+        env_file_path: env_file.map(Path::to_path_buf),
+        ..Default::default()
+    };
     apply_pairs(&mut cfg, pairs)?;
     finalize(&mut cfg)?;
     Ok(cfg)
@@ -1459,5 +1511,62 @@ mod tests {
         assert_eq!(cfg.energy_endpoint, "http://example.test/other-energy");
         assert!(cfg.channels.contains_key("test"));
         assert_eq!(cfg.policy.reserve_w, 55.0);
+    }
+
+    #[test]
+    fn channel_declarative_metadata_parses_and_validates() {
+        let valid = r#"{
+            "text":{"base":"http://127.0.0.1:8090/v1","capability":"text","family":"gemma","accelerator":"apple","size_class":"large"},
+            "gpu":{"base":"http://192.0.2.10:8080/v1","capability":"text","family":"qwen3.5","accelerator":"gpu","size_class":"small"},
+            "npu":{"base":"http://192.0.2.11:8080/v1","capability":"text","family":"bailing_v1-a","accelerator":"npu","size_class":"medium"},
+            "cpu":{"base":"http://192.0.2.12:8080/v1","capability":"text","family":"lfm","accelerator":"cpu"},
+            "bare":{"base":"http://192.0.2.13:8080/v1","capability":"text"}
+        }"#;
+        let cfg = config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), valid.into()),
+        ])
+        .unwrap();
+        assert_eq!(cfg.channels["text"].family.as_deref(), Some("gemma"));
+        assert_eq!(cfg.channels["text"].accelerator.as_deref(), Some("apple"));
+        assert_eq!(cfg.channels["text"].size_class.as_deref(), Some("large"));
+        assert_eq!(cfg.channels["cpu"].family.as_deref(), Some("lfm"));
+        assert_eq!(cfg.channels["cpu"].accelerator.as_deref(), Some("cpu"));
+        assert_eq!(cfg.channels["cpu"].size_class, None);
+        assert_eq!(cfg.channels["bare"].family, None);
+        assert_eq!(cfg.channels["bare"].accelerator, None);
+        assert_eq!(cfg.channels["bare"].size_class, None);
+
+        for invalid in [
+            r#"{"base":"http://example.test","capability":"text","family":""}"#,
+            r#"{"base":"http://example.test","capability":"text","family":" qwen"}"#,
+            r#"{"base":"http://example.test","capability":"text","family":"qwen "}"#,
+            r#"{"base":"http://example.test","capability":"text","family":"Qwen"}"#,
+            r#"{"base":"http://example.test","capability":"text","family":"qwen/3"}"#,
+            r#"{"base":"http://example.test","capability":"text","family":"qwén"}"#,
+            r#"{"base":"http://example.test","capability":"text","family":null}"#,
+            r#"{"base":"http://example.test","capability":"text","family":123}"#,
+            r#"{"base":"http://example.test","capability":"text","family":true}"#,
+            r#"{"base":"http://example.test","capability":"text","accelerator":""}"#,
+            r#"{"base":"http://example.test","capability":"text","accelerator":"GPU"}"#,
+            r#"{"base":"http://example.test","capability":"text","accelerator":"tpu"}"#,
+            r#"{"base":"http://example.test","capability":"text","accelerator":null}"#,
+            r#"{"base":"http://example.test","capability":"text","accelerator":1}"#,
+            r#"{"base":"http://example.test","capability":"text","size_class":""}"#,
+            r#"{"base":"http://example.test","capability":"text","size_class":"Large"}"#,
+            r#"{"base":"http://example.test","capability":"text","size_class":"xl"}"#,
+            r#"{"base":"http://example.test","capability":"text","size_class":null}"#,
+            r#"{"base":"http://example.test","capability":"text","size_class":false}"#,
+        ] {
+            let input = format!(r#"{{"text":{invalid}}}"#);
+            assert!(
+                config_from_pairs(&[
+                    ("POWERGATE_MODE".into(), "off".into()),
+                    ("CHANNELS_JSON".into(), input),
+                ])
+                .is_err(),
+                "{invalid}"
+            );
+        }
     }
 }

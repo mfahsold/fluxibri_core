@@ -729,8 +729,8 @@ class TaskProfileTest(unittest.TestCase):
         self.assertEqual(plan2.tools, ("web_search",))
         self.assertEqual(plan2.floor, "large")
 
-        turn4 = ("jetzt einma lzusammengefasst mit quellen und gerne auch bildenr der webseite "
-                 "und kartneausschnitten anreichern, du müsstest dafür die tools haben")
+        turn4 = ("jetzt einmal zusammengefasst mit quellen und gerne auch bildern der webseite "
+                 "und kartenausschnitten anreichern, du müsstest dafür die tools haben")
         self.assertFalse(rich_answer_requested("Bitte mit Bildern anreichern.", has_context=False))
         self.assertTrue(rich_answer_requested(turn4, has_context=False))
         req4 = intent._tool_for_turn(turn4.lower(), has_context=True)
@@ -745,6 +745,33 @@ class TaskProfileTest(unittest.TestCase):
         req = required_tier(words)
         self.assertEqual(req.tier, "large")
         self.assertIn("long_prompt", req.features)
+
+    def test_task_profile_has_no_circular_import_on_tool_intent(self):
+        import ast
+        source = (Path(__file__).resolve().parents[1] / "fluxibri" / "task_profile.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        imported = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                imported.append(node.module)
+            elif isinstance(node, ast.Import):
+                imported.extend(alias.name for alias in node.names)
+        self.assertFalse(any("tool_intent" in name for name in imported), imported)
+
+    def test_structural_place_rules_work_without_venue_wordlists(self):
+        intent = ToolIntent()
+        for request in (
+            "Welche Bibliotheken in Köln würdest du empfehlen?",
+            "Wo kann ich in Kiel segeln?",
+            "Wann öffnet die Kunsthalle Bremen?",
+            "How do I get to Central Station?",
+        ):
+            with self.subTest(request=request):
+                self.assertTrue(rich_answer_requested(request))
+                self.assertEqual(intent._tool_for_turn(request), "web_search")
+        # Bare unqualified single-noun opening question stays plain chat.
+        self.assertFalse(rich_answer_requested("Wann öffnet die Werkstatt?"))
+        self.assertEqual(intent._tool_for_turn("Wann öffnet die Werkstatt?"), "")
 
 if __name__ == "__main__":
     unittest.main()

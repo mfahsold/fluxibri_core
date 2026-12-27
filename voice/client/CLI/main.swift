@@ -15,6 +15,8 @@ struct Options {
     var voice: String? = nil
     var listDevices = false
     var halfDuplex = true
+    var turnDetector: TurnDetectorMode = .dsp
+    var useAEC = false
     var guidance: Double? = nil
     var debug = ProcessInfo.processInfo.environment["FLUXIBRI_DEBUG"] == "1"
     var configError: String? = nil
@@ -39,6 +41,8 @@ struct Options {
 
     static func parse() -> Options {
         var o = Options()
+        var cliTurnDetector: String? = nil
+        var cliAEC: Bool? = nil
         var args = CommandLine.arguments.dropFirst().makeIterator()
         while let a = args.next() {
             switch a {
@@ -59,19 +63,39 @@ struct Options {
             case "--list-devices": o.listDevices = true
             case "--half-duplex": o.halfDuplex = true
             case "--full-duplex": o.halfDuplex = false
+            case "--turn-detector":
+                if let value = o.needValue("--turn-detector", from: &args) { cliTurnDetector = value }
+            case "--aec": cliAEC = true
+            case "--no-aec": cliAEC = false
             case "--guidance":
                 if let value = o.needNumber("--guidance", from: &args) { o.guidance = value }
             case "--debug": o.debug = true
             case "--help", "-h":
                 print("fluxibri-voice-client [--socket PATH] [--input NAME] [--output NAME] "
                     + "[--buffer-ms 2] [--margin-ms 15] [--seconds N] [--list-devices] "
-                    + "[--half-duplex|--full-duplex] [--guidance 1.5] [--debug]")
+                    + "[--half-duplex|--full-duplex] [--turn-detector dsp|smart_turn_v3|atd_nano] "
+                    + "[--aec] [--guidance 1.5] [--debug]")
                 exit(0)
             default:
                 print("fluxibri-voice-client [--socket PATH] [--input NAME] [--output NAME] "
                     + "[--buffer-ms 2] [--margin-ms 15] [--seconds N] [--list-devices] "
-                    + "[--half-duplex|--full-duplex] [--guidance 1.5] [--debug]")
+                    + "[--half-duplex|--full-duplex] [--turn-detector dsp|smart_turn_v3|atd_nano] "
+                    + "[--aec] [--guidance 1.5] [--debug]")
                 exit(2)
+            }
+        }
+        if o.configError == nil {
+            let voiceOverride: [String: Any]? = cliTurnDetector.map { ["turn_detector": $0] }
+            let audioOverride: [String: Any]? = cliAEC.map { ["aec": $0] }
+            do {
+                let resolved = try TurnAudioConfig.resolve(
+                    voiceProfile: voiceOverride,
+                    audioProfile: audioOverride
+                )
+                o.turnDetector = resolved.turnDetector
+                o.useAEC = resolved.useAEC
+            } catch {
+                o.configError = String(describing: error)
             }
         }
         return o
@@ -331,6 +355,7 @@ diagnostics.event("client.options", [
     "socket": options.socket, "input": options.input ?? "default",
     "output": options.output ?? "default", "seconds": options.seconds ?? 0,
     "debug": options.debug, "half_duplex": options.halfDuplex,
+    "turn_detector": options.turnDetector.rawValue, "aec": options.useAEC,
 ])
 if options.listDevices {
     for d in audioDevices() {
@@ -370,7 +395,9 @@ Thread.detachNewThread {
     }
 }
 var preferences = voiceStartPreferences(halfDuplex: options.halfDuplex,
-                                        answerPreviews: false)
+                                        answerPreviews: false,
+                                        turnDetector: options.turnDetector,
+                                        useAEC: options.useAEC)
 if let voice = options.voice { preferences["reference_path"] = URL(fileURLWithPath: voice).path }
 if let guidance = options.guidance { preferences["guidance_scale"] = guidance }
 let hello: [String: Any]
@@ -422,11 +449,22 @@ do {
          hint: "Restart the client and server from the same checkout.")
 }
 
+let activeTurnDetector = effectiveTurnDetector(hello: hello, requested: options.turnDetector)
+if activeTurnDetector != options.turnDetector {
+    diagnostics.warn("turn.detector_fallback", [
+        "requested": options.turnDetector.rawValue,
+        "active": activeTurnDetector.rawValue,
+    ])
+}
+
 let audio = DuplexAudio(input: inDevice, output: outDevice, bufferMs: options.bufferMs,
                         marginMs: options.marginMs, frameSamples: timing.frameSamples,
                         stepMs: timing.stepMs,
                         onAudio: { conn.sendAudio($0) })
 audio.halfDuplex = options.halfDuplex
+audio.turnDetector = activeTurnDetector
+audio.useAEC = options.useAEC
+audio.onTurnChunk = activeTurnDetector.streamsTurnChunks ? { conn.sendAudioChunk($0) } : nil
 
 final class SessionExit {
     private let lock = NSLock()
@@ -455,6 +493,22 @@ final class SessionExit {
 
 let ending = SessionExit()
 let view = LiveView()
+conn.onInterrupt = { interrupt in
+    audio.handleInterrupt(reason: interrupt.reason)
+    diagnostics.event("turn.interrupted", ["reason": interrupt.reason ?? "interrupt"])
+    if options.debug {
+        view.log("barge-in: interrupted (\(interrupt.reason ?? "interrupt"))")
+    }
+    view.expectNewTurn()
+}
+conn.onTurnCommit = { status in
+    audio.handleTurnCommit()
+    diagnostics.event("turn.commit", status.body.filter { $0.key != "source_text" })
+    view.setStage("Transcribing speech")
+}
+conn.onInterrupted = { status in
+    audio.handleInterrupt(reason: status.body["reason"] as? String ?? "interrupted")
+}
 func readVoiceUpdates() throws {
     while let incoming = try voiceNext(conn) {
         switch incoming {
@@ -474,10 +528,14 @@ func readVoiceUpdates() throws {
             if let finding = body["finding"] as? String, !finding.isEmpty {
                 view.setNotice(finding)
             }
+        case .interrupt:
+            break  // handled via conn.onInterrupt
         case .status(let status):
             diagnostics.event("turn.status", status.body.filter { $0.key != "source_text" })
             if let voice = SpeechVoice(status: status.body) { view.setSpeechVoice(voice) }
-            if status.done {
+            if status.turnCommit {
+                break  // handled via conn.onTurnCommit
+            } else if status.done {
                 audio.finishReply()
                 view.expectNewTurn(sources: status.sourceText ?? "")
             } else {
@@ -578,6 +636,8 @@ do {
         "input": inDevice.name, "output": outDevice.name,
         "input_rate": inDevice.rate, "output_rate": outDevice.rate,
         "buffer_ms": options.bufferMs, "half_duplex": options.halfDuplex,
+        "turn_detector": activeTurnDetector.rawValue,
+        "aec_requested": options.useAEC, "aec_active": audio.aecActive,
     ])
 } catch {
     fail("Could not start the audio device.",

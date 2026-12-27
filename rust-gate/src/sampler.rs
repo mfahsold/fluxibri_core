@@ -140,7 +140,8 @@ impl SamplerState {
         ttl: f64,
         stale_max: f64,
     ) {
-        let parsed = (|| -> Result<(Signals, Option<f64>, f64, bool, String, f64), String> {
+        type ParsedSample = (Signals, Option<f64>, f64, bool, String, f64);
+        let parsed = (|| -> Result<ParsedSample, String> {
             let payload: Value = serde_json::from_slice(body).map_err(|error| error.to_string())?;
             let signals = signals_from(&payload)?;
             let source_time = sample_timestamp(&payload)?;
@@ -172,7 +173,7 @@ impl SamplerState {
                 .and_then(|map| map.get("source"))
                 .and_then(Value::as_str)
                 == Some("simulated")
-                || object.map_or(false, |map| map.contains_key("sim_clock_s"));
+                || object.is_some_and(|map| map.contains_key("sim_clock_s"));
             let source = if simulated { "simulated" } else { "exporter" }.to_string();
             let sample_at = now - source_age.max(0.0);
             Ok((
@@ -196,7 +197,7 @@ impl SamplerState {
                     && self
                         .samples
                         .back()
-                        .map_or(true, |(stamp, _)| sample_at > *stamp);
+                        .is_none_or(|(stamp, _)| sample_at > *stamp);
                 if should_record {
                     self.record(sample_at, surplus);
                 }
@@ -217,7 +218,7 @@ impl SamplerState {
         while self
             .samples
             .front()
-            .map_or(false, |(stamp, _)| *stamp < cutoff)
+            .is_some_and(|(stamp, _)| *stamp < cutoff)
         {
             self.samples.pop_front();
         }
@@ -225,7 +226,7 @@ impl SamplerState {
 
     fn reading(&self, now: f64, stale_max: f64) -> PowerReading {
         let age = self.sample_at.map(|stamp| now - stamp);
-        let stale = self.invalid_sample || age.map_or(true, |value| value > stale_max);
+        let stale = self.invalid_sample || age.is_none_or(|value| value > stale_max);
         let mut error = self.last_error.clone();
         if stale && error.is_empty() {
             error = "exporter sample is older than ENERGY_STALE_MAX".into();
@@ -286,7 +287,7 @@ impl Sampler {
         let now = mono_now();
         let due = state
             .checked_at
-            .map_or(true, |checked| now - checked >= self.ttl);
+            .is_none_or(|checked| now - checked >= self.ttl);
         if due {
             let fetched = self.fetcher.fetch(&self.endpoint, self.timeout).await;
             let after = mono_now();

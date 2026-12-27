@@ -63,7 +63,7 @@ impl Window {
         root.addSubview(&intro);
 
         let swarm_y = top + 46.0;
-        let swarm_card = NeonSurface::new(NeonStyle::UserBubble, 16.0, mtm);
+        let swarm_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
         swarm_card.setFrame(rect(MARGIN, swarm_y, width, 92.0));
         swarm_card.enable_hover();
         root.addSubview(&swarm_card);
@@ -142,7 +142,7 @@ impl Window {
 
         let status_y = limits_y + 222.0;
         let status_label = label("Active profile", 13.0, true, mtm);
-        status_label.setTextColor(Some(&crate::views::link_color()));
+        status_label.setTextColor(Some(&NSColor::secondaryLabelColor()));
         status_label.setFrame(rect(MARGIN, status_y, width, 18.0));
         root.addSubview(&status_label);
         let status_card_y = status_y + 24.0;
@@ -161,7 +161,7 @@ impl Window {
 
         let reset = button("Reset defaults", None, RESET, target, mtm);
         let save = button("Save", None, SAVE, target, mtm);
-        crate::system_overview::apply_primary_neon_button(&save, "Save", crate::theme::PINK, true);
+        crate::system_overview::apply_primary_neon_button(&save, "Save", crate::theme::VIOLET, true);
         let mut actions = ControlRow::new(MARGIN, WIDTH - MARGIN, HEIGHT - MARGIN - CONTROL_HEIGHT);
         actions.leading(&reset);
         actions.trailing(&save);
@@ -356,7 +356,7 @@ impl Window {
         crate::system_overview::apply_primary_neon_button(
             &self.controls[1],
             "Save",
-            crate::theme::PINK,
+            crate::theme::VIOLET,
             enabled,
         );
     }

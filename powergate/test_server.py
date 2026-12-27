@@ -2891,6 +2891,118 @@ class GateParityHTTPTest(unittest.TestCase):
         self.assertEqual(count_body["enable_thinking"], False)
         self.assertEqual(count_body["chat_template_kwargs"], {"enable_thinking": False})
 
+    def test_channels_emits_declarative_metadata_only_when_configured(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        upstream = Stub(Upstream)
+        for stub in (plant, upstream):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {
+                "base": upstream.url + "/v1", "capability": "text",
+                "draw_w": 35.0, "max_inflight": 1, "models": ["gemma-12b"],
+                "family": "gemma", "accelerator": "apple", "size_class": "large",
+            },
+            "partial": {
+                "base": "http://192.0.2.21:8080/v1", "capability": "text",
+                "draw_w": 20.0, "max_inflight": 1, "models": ["qwen-9b"],
+                "family": "qwen", "accelerator": "npu",
+            },
+            "bare": {
+                "base": "http://192.0.2.22:8080/v1", "capability": "text",
+                "draw_w": 15.0, "max_inflight": 1, "models": ["plain"],
+            },
+        }
+        gate = Gate(plant.url, upstream.url, {
+            "POWERGATE_MODE": "off",
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_SMALL": "bare:plain",
+            "MODEL_LARGE": "text:gemma-12b",
+        })
+        self.addCleanup(gate.close)
+        status, body = gate.get("/channels")
+        self.assertEqual(status, 200)
+        by_name = {row["name"]: row for row in body["channels"]}
+        self.assertEqual(by_name["text"]["family"], "gemma")
+        self.assertEqual(by_name["text"]["accelerator"], "apple")
+        self.assertEqual(by_name["text"]["size_class"], "large")
+        self.assertEqual(by_name["partial"]["family"], "qwen")
+        self.assertEqual(by_name["partial"]["accelerator"], "npu")
+        self.assertNotIn("size_class", by_name["partial"])
+        for field in ("family", "accelerator", "size_class"):
+            self.assertNotIn(field, by_name["bare"])
+
+    def test_power_emits_burst_verdict_across_surplus_stale_and_mode_off(self):
+        STATE.update(snapshot={"pv_w": 700.0, "load_w": 100.0, "battery_soc": 50.0},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        upstream = Stub(Upstream)
+        for stub in (plant, upstream):
+            self.addCleanup(stub.close)
+
+        # Sufficient surplus at exact default boundary (700 - 100 - 100 reserve = 500 W).
+        gate = Gate(plant.url, upstream.url, {"ENERGY_TTL": "0", "POLICY_JSON": ""})
+        self.addCleanup(gate.close)
+        status, body = gate.get("/power")
+        self.assertEqual(status, 200)
+        self.assertTrue(body["decision"]["allowed"])
+        self.assertEqual(body["burst"], {"allowed": True, "min_surplus_w": 500.0})
+        self.assertIsInstance(body["burst"]["min_surplus_w"], float)
+
+        # Below burst_min_surplus_w even while interactive large text is allowed (499.9 >= 450).
+        STATE["snapshot"] = {"pv_w": 699.9, "load_w": 100.0, "battery_soc": 50.0}
+        status, body = gate.get("/power")
+        self.assertEqual(status, 200)
+        self.assertTrue(body["decision"]["allowed"])
+        self.assertEqual(body["decision"]["tier"], "large")
+        self.assertEqual(body["burst"], {"allowed": False, "min_surplus_w": 500.0})
+
+        # Battery buffer allows small text at night, but burst requires live surplus.
+        STATE["snapshot"] = {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 85.0}
+        status, body = gate.get("/power")
+        self.assertEqual(status, 200)
+        self.assertTrue(body["decision"]["allowed"])
+        self.assertEqual(body["burst"], {"allowed": False, "min_surplus_w": 500.0})
+
+        # Background class refused below batch threshold -> burst must also be false.
+        STATE["snapshot"] = {"pv_w": 800.0, "load_w": 100.0, "battery_soc": 50.0}
+        status, body = gate.get("/power?class=background")
+        self.assertEqual(status, 200)
+        self.assertFalse(body["decision"]["allowed"])
+        self.assertEqual(body["burst"], {"allowed": False, "min_surplus_w": 500.0})
+
+        # Custom zero burst_min_surplus_w still fails closed when decision.allowed is False.
+        STATE["snapshot"] = {"pv_w": 200.0, "load_w": 100.0, "battery_soc": 0.0}
+        zero_gate = Gate(plant.url, upstream.url, {
+            "ENERGY_TTL": "0",
+            "POLICY_JSON": '{"burst_min_surplus_w": 0}',
+        })
+        self.addCleanup(zero_gate.close)
+        status, body = zero_gate.get("/power")
+        self.assertEqual(status, 200)
+        self.assertFalse(body["decision"]["allowed"])
+        self.assertEqual(body["burst"], {"allowed": False, "min_surplus_w": 0.0})
+        self.assertIsInstance(body["burst"]["min_surplus_w"], float)
+
+        # Stale / unreachable exporter must fail closed on burst.
+        stale_gate = Gate("http://127.0.0.1:1", upstream.url, {"ENERGY_TTL": "0", "POLICY_JSON": ""})
+        self.addCleanup(stale_gate.close)
+        status, body = stale_gate.get("/power")
+        self.assertEqual(status, 200)
+        self.assertFalse(body["decision"]["allowed"])
+        self.assertEqual(body["burst"], {"allowed": False, "min_surplus_w": 500.0})
+
+        # Mode off always allows burst regardless of configured threshold.
+        off_gate = Gate(plant.url, upstream.url, {
+            "POWERGATE_MODE": "off",
+            "POLICY_JSON": '{"burst_min_surplus_w": 20000}',
+        })
+        self.addCleanup(off_gate.close)
+        status, body = off_gate.get("/power")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["burst"], {"allowed": True, "min_surplus_w": 20000.0})
+
 
 if __name__ == "__main__":
     unittest.main()

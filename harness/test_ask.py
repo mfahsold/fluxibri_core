@@ -425,7 +425,6 @@ class RoutingTest(unittest.TestCase):
         self.assertNotIn("nur Informationen, die in der Anfrage", ask.SYSTEM_PROMPT)
 
     def test_pi_runner_uses_the_interactive_gate_profile(self):
-        from pi_adapter import PiRpcSession
         with mock.patch("pi_adapter.PiRpcSession") as session_type, \
                 mock.patch.object(ask, "FluxibriToolbox") as toolbox_type:
             session = session_type.return_value.__enter__.return_value

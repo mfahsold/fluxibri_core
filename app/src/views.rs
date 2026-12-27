@@ -320,14 +320,14 @@ define_class!(
             }
             if state.drag_active {
                 NSGraphicsContext::saveGraphicsState_class();
-                if let Some(grad) = spectrum_gradient(0.12, 0.95) {
+                if let Some(grad) = pearlescent_gradient(0.08, 0.78) {
                     let inset_bounds = rect(
                         4.0,
                         6.0,
                         (bounds.size.width - 8.0).max(0.0),
                         (bounds.size.height - 10.0).max(0.0),
                     );
-                    draw_gradient_ring(inset_bounds, 12.0, 3.0, &grad, 18.0);
+                    draw_gradient_ring(inset_bounds, 12.0, 2.5, &grad, 18.0);
                 }
                 NSGraphicsContext::restoreGraphicsState_class();
             }
@@ -412,58 +412,59 @@ impl Canvas {
     }
 }
 
-fn draw_neon_backdrop(view: &NSView, bounds: NSRect) {
+pub(crate) fn draw_neon_backdrop(view: &NSView, bounds: NSRect) {
     use crate::theme::*;
     NSGraphicsContext::saveGraphicsState_class();
     let dark = is_dark(view);
     let flat = reduce_transparency() || increase_contrast();
     let w = bounds.size.width;
     let h = bounds.size.height;
+    let white = Rgb(1.0, 1.0, 1.0);
 
     if flat {
         themed(if dark { INK } else { PAPER }, 1.0).setFill();
         NSBezierPath::bezierPathWithRect(bounds).fill();
     } else if dark {
-        if let Some(base) = gradient(&[(INK, 1.0), (INK_2, 1.0)]) {
-            base.drawInRect_angle(bounds, 35.0);
+        // Deep obsidian-graphite vertical studio canvas (#0C0F16 -> #121622).
+        let bottom = mix_rgb(INK, INK_2, 0.78);
+        if let Some(base) = gradient(&[(INK, 1.0), (bottom, 1.0)]) {
+            base.drawInRect_angle(bounds, 90.0);
         } else {
             themed(INK, 1.0).setFill();
             NSBezierPath::bezierPathWithRect(bounds).fill();
         }
-        let span = w.max(h);
-        // Blended full-spectrum radial glow fields echoing docs/assets/social-card.png.
-        let fields: [(Rgb, f64, f64, f64, f64); 6] = [
-            (CYAN, 0.24, 0.10, 0.08, 0.58),
-            (PINK, 0.30, 0.88, 0.12, 0.62),
-            (ORANGE, 0.20, 0.92, 0.54, 0.52),
-            (VIOLET, 0.28, 0.14, 0.88, 0.62),
-            (LIME, 0.18, 0.80, 0.90, 0.50),
-            (VIOLET, 0.14, 0.48, 0.44, 0.56),
-        ];
-        for (color, alpha, cx, cy, rad) in fields {
-            draw_radial_field(color, alpha, NSPoint::new(w * cx, h * cy), span * rad);
-        }
+        // Single ultra-subtle cool studio top ambient sheen (<= 6%).
+        let sheen = mix_rgb(CYAN, VIOLET, 0.50);
+        draw_radial_field(sheen, 0.055, NSPoint::new(w * 0.50, 0.0), w.max(h) * 0.58);
     } else {
-        themed(PAPER, 1.0).setFill();
-        NSBezierPath::bezierPathWithRect(bounds).fill();
-        let span = w.max(h);
-        // Soft pastel-rainbow aura over paper keeping >= 12:1 AA contrast for body text.
-        let fields: [(Rgb, f64, f64, f64, f64); 6] = [
-            (CYAN, 0.14, 0.10, 0.08, 0.56),
-            (PINK, 0.15, 0.88, 0.10, 0.58),
-            (YELLOW, 0.14, 0.86, 0.50, 0.52),
-            (VIOLET, 0.12, 0.14, 0.88, 0.56),
-            (LIME, 0.13, 0.80, 0.90, 0.50),
-            (ORANGE, 0.10, 0.12, 0.46, 0.48),
-        ];
-        for (color, alpha, cx, cy, rad) in fields {
-            draw_radial_field(color, alpha, NSPoint::new(w * cx, h * cy), span * rad);
+        // Clean pearl-alabaster vertical studio canvas (#F8F9FC -> #F1F3F9).
+        let top = mix_rgb(PAPER, white, 0.35);
+        let bottom = mix_rgb(PAPER, INK, 0.032);
+        if let Some(base) = gradient(&[(top, 1.0), (bottom, 1.0)]) {
+            base.drawInRect_angle(bounds, 90.0);
+        } else {
+            themed(PAPER, 1.0).setFill();
+            NSBezierPath::bezierPathWithRect(bounds).fill();
         }
+        // Single ultra-subtle cool top ambient light bloom (<= 4%).
+        let sheen = mix_rgb(CYAN, VIOLET, 0.45);
+        draw_radial_field(sheen, 0.035, NSPoint::new(w * 0.50, 0.0), w.max(h) * 0.60);
     }
 
-    // Crisp 3 pt full-width rainbow spectrum bar along the top edge.
-    if let Some(bar) = spectrum_gradient(0.0, 1.0) {
-        bar.drawInRect_angle(rect(0.0, 0.0, w, 3.0), 0.0);
+    // Ultra-delicate pearlescent glass specular hairline along the top window edge.
+    let edge_alpha = if dark { 0.30 } else { 0.26 };
+    if let Some(bar) = gradient(&[
+        (white, if dark { 0.03 } else { 0.0 }),
+        (CYAN, edge_alpha * 0.85),
+        (VIOLET, edge_alpha),
+        (CYAN, edge_alpha * 0.80),
+        (white, if dark { 0.03 } else { 0.0 }),
+    ]) {
+        bar.drawInRect_angle(rect(0.0, 0.0, w, 1.5), 0.0);
+    }
+    if !flat {
+        themed(white, if dark { 0.08 } else { 0.42 }).setFill();
+        NSBezierPath::bezierPathWithRect(rect(0.0, 1.5, w, 0.5)).fill();
     }
     NSGraphicsContext::restoreGraphicsState_class();
 }
@@ -483,24 +484,24 @@ fn draw_radial_field(color: crate::theme::Rgb, alpha: f64, center: NSPoint, radi
     }
 }
 
-/// Visual preset for glossy rainbow-bordered `NeonSurface` cards.
+/// Visual preset for minimalist 3D glossy `NeonSurface` cards.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum NeonStyle {
-    /// Warm pink -> orange -> violet gradient border + glossy neon tint.
+    /// Calm glacier-indigo studio glass for user chat bubbles.
     UserBubble,
-    /// Cyan -> violet -> pink hairline border + crisp readable fill.
+    /// Sleek porcelain (Light) / smoked obsidian (Dark) glossy glass card with neutral rim.
     AssistantBubble,
-    /// Full-spectrum rainbow border rotating with `phase` (activity card, drop/active highlights).
+    /// Refined iridescent studio glaze rotating gently with `phase` (active live tasks & voice).
     Rainbow,
-    /// Cyan -> lime -> yellow solar-available glow.
+    /// Calm emerald-teal glass glaze (solar ready / healthy active banner).
     Solar,
-    /// Yellow -> orange -> pink warm waiting glow.
+    /// Warm champagne-amber glass glaze (waiting / memory caution banner).
     Waiting,
-    /// Pink -> orange -> violet refusal/unavailable glow.
+    /// Refined coral-rose glass glaze (refusal / offline / error banner).
     Refusal,
-    /// Cool cyan -> violet -> pink glass chrome (energy neutral, voice idle, composer pill).
+    /// Neutral monochrome porcelain / smoked obsidian glass pill (composer, dropdowns, idle rows).
     Chrome,
-    /// Sculpted floating 3D active tab pill with bright lacquer dome and rainbow hairline rim.
+    /// Sculpted floating 3D active tab pill with bright lacquer dome and subtle accent edge.
     TabPill,
 }
 
@@ -592,7 +593,7 @@ impl NeonSurface {
             glow: 0.55,
             focused: false,
             hovered: false,
-            border_width: 1.5,
+            border_width: 1.0,
             meter: None,
         });
         let view: Retained<Self> =
@@ -688,26 +689,24 @@ fn sync_surface_shadow(view: &NSView, state: &NeonSurfaceState) {
     let shadow = NSShadow::new();
     match state.style {
         NeonStyle::TabPill => {
-            shadow.setShadowOffset(NSSize::new(0.0, -2.0));
-            shadow.setShadowBlurRadius(if lifted { 9.0 } else { 6.0 });
+            shadow.setShadowOffset(NSSize::new(0.0, -1.5));
+            shadow.setShadowBlurRadius(if lifted { 7.5 } else { 5.0 });
             let color = if dark {
-                themed(INK, 0.72)
+                themed(INK, 0.68)
             } else {
-                themed(mix_rgb(VIOLET, INK, 0.38), 0.24)
+                themed(INK, 0.11)
             };
             shadow.setShadowColor(Some(&color));
         }
         _ => {
-            shadow.setShadowOffset(NSSize::new(0.0, if lifted { -4.5 } else { -3.0 }));
-            shadow.setShadowBlurRadius(if lifted { 14.0 } else { 9.0 });
+            shadow.setShadowOffset(NSSize::new(0.0, if lifted { -3.5 } else { -2.5 }));
+            shadow.setShadowBlurRadius(if lifted { 12.0 } else { 8.0 });
             let color = if state.focused {
-                themed(if dark { CYAN } else { VIOLET }, if dark { 0.32 } else { 0.24 })
-            } else if lifted {
-                themed(if dark { PINK } else { VIOLET }, if dark { 0.26 } else { 0.20 })
+                themed(if dark { CYAN } else { VIOLET }, if dark { 0.24 } else { 0.16 })
             } else if dark {
-                themed(INK, 0.56)
+                themed(INK, if lifted { 0.62 } else { 0.46 })
             } else {
-                themed(mix_rgb(VIOLET, INK, 0.42), 0.15)
+                themed(INK, if lifted { 0.11 } else { 0.065 })
             };
             shadow.setShadowColor(Some(&color));
         }
@@ -715,7 +714,7 @@ fn sync_surface_shadow(view: &NSView, state: &NeonSurfaceState) {
     view.setShadow(Some(&shadow));
 }
 
-/// Smooth curved upper glass lacquer dome + 1 pt specular top rim + 1 pt bottom bevel (no drips).
+/// Smooth curved upper porcelain/obsidian glass dome + 1 pt top specular rim + subtle bottom bevel.
 fn draw_gloss_lacquer(card_rect: NSRect, radius: f64, bw: f64, dark: bool, boost: f64) {
     use crate::theme::*;
     let x0 = card_rect.origin.x;
@@ -726,9 +725,17 @@ fn draw_gloss_lacquer(card_rect: NSRect, radius: f64, bw: f64, dark: bool, boost
         return;
     }
 
-    // Curved upper candy-lacquer dome across the top ~45% of the surface.
-    let edge_y = y0 + (h * 0.44).clamp(10.0, 30.0);
-    let sag = (h * 0.085).clamp(2.2, 6.0);
+    let white = Rgb(1.0, 1.0, 1.0);
+    // Subtle studio curvature shading across the lower half so porcelain glass reads as 3D.
+    if !dark
+        && let Some(depth) = gradient(&[(INK, 0.0), (INK, 0.026)])
+    {
+        depth.drawInRect_angle(card_rect, 90.0);
+    }
+
+    // Curved upper glass lacquer dome across the top ~44% of the surface.
+    let edge_y = y0 + (h * 0.44).clamp(10.0, 28.0);
+    let sag = (h * 0.08).clamp(2.0, 5.5);
     let dome = NSBezierPath::bezierPath();
     dome.moveToPoint(NSPoint::new(x0, y0));
     dome.lineToPoint(NSPoint::new(x0 + w, y0));
@@ -740,11 +747,10 @@ fn draw_gloss_lacquer(card_rect: NSRect, radius: f64, bw: f64, dark: bool, boost
     );
     dome.closePath();
 
-    let white = Rgb(1.0, 1.0, 1.0);
     let (top_a, mid_a) = if dark {
-        ((0.15 + boost).min(0.32), (0.045 + boost * 0.35).min(0.14))
+        ((0.11 + boost).min(0.24), (0.032 + boost * 0.30).min(0.10))
     } else {
-        ((0.84 + boost * 0.3).min(0.95), (0.34 + boost * 0.2).min(0.55))
+        ((0.88 + boost * 0.25).min(0.96), (0.34 + boost * 0.18).min(0.52))
     };
     if let Some(dome_grad) = gradient(&[(white, top_a), (white, mid_a), (white, 0.0)]) {
         dome_grad.drawInBezierPath_angle(&dome, 90.0);
@@ -752,29 +758,25 @@ fn draw_gloss_lacquer(card_rect: NSRect, radius: f64, bw: f64, dark: bool, boost
 
     let inset_x = (radius * 0.55).max(7.0);
     if w > 2.0 * inset_x + 4.0 {
-        // Bright 1 pt inner top specular rim highlight.
+        // Crisp 1 pt inner top specular glass rim highlight.
         let top_rim = NSBezierPath::bezierPath();
         top_rim.moveToPoint(NSPoint::new(x0 + inset_x, y0 + bw + 0.5));
         top_rim.lineToPoint(NSPoint::new(x0 + w - inset_x, y0 + bw + 0.5));
         top_rim.setLineWidth(1.0);
-        themed(white, if dark { 0.38 } else { 0.94 }).setStroke();
+        themed(white, if dark { (0.24 + boost).min(0.38) } else { 0.96 }).setStroke();
         top_rim.stroke();
 
-        // Subtle 1.25 pt inner bottom bevel shadow for tactile 3D thickness.
+        // Subtle 1 pt inner bottom bevel shadow for tactile 3D thickness.
         let bottom_bevel = NSBezierPath::bezierPath();
-        bottom_bevel.moveToPoint(NSPoint::new(x0 + inset_x, y0 + h - bw - 0.6));
-        bottom_bevel.lineToPoint(NSPoint::new(x0 + w - inset_x, y0 + h - bw - 0.6));
-        bottom_bevel.setLineWidth(1.25);
-        themed(
-            if dark { INK } else { mix_rgb(VIOLET, INK, 0.45) },
-            if dark { 0.48 } else { 0.14 },
-        )
-        .setStroke();
+        bottom_bevel.moveToPoint(NSPoint::new(x0 + inset_x, y0 + h - bw - 0.55));
+        bottom_bevel.lineToPoint(NSPoint::new(x0 + w - inset_x, y0 + h - bw - 0.55));
+        bottom_bevel.setLineWidth(1.0);
+        themed(INK, if dark { 0.50 } else { 0.085 }).setStroke();
         bottom_bevel.stroke();
     }
 }
 
-/// Glossy 3D cylindrical glass rainbow spectrum bar (recessed track, radiant fill, specular streak).
+/// Glossy 3D cylindrical glass meter (recessed neutral track, refined cyan->indigo->rose fill, specular streak).
 pub(crate) fn draw_3d_spectrum_bar(bounds: NSRect, fraction: f64, dark: bool) {
     use crate::theme::*;
     let w = bounds.size.width;
@@ -786,12 +788,12 @@ pub(crate) fn draw_3d_spectrum_bar(bounds: NSRect, fraction: f64, dark: bool) {
     let r = h / 2.0;
     let track_path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(bounds, r, r);
 
-    // 1. Recessed 3D channel track.
+    // 1. Recessed neutral 3D glass channel track.
     NSGraphicsContext::saveGraphicsState_class();
     track_path.addClip();
     themed(
-        if dark { INK } else { mix_rgb(VIOLET, INK, 0.5) },
-        if dark { 0.56 } else { 0.12 },
+        if dark { INK } else { mix_rgb(INK, PAPER, 0.45) },
+        if dark { 0.54 } else { 0.14 },
     )
     .setFill();
     track_path.fill();
@@ -800,14 +802,14 @@ pub(crate) fn draw_3d_spectrum_bar(bounds: NSRect, fraction: f64, dark: bool) {
         top_shadow.moveToPoint(NSPoint::new(bounds.origin.x + r, bounds.origin.y + 0.6));
         top_shadow.lineToPoint(NSPoint::new(bounds.origin.x + w - r, bounds.origin.y + 0.6));
         top_shadow.setLineWidth(1.0);
-        themed(INK, if dark { 0.50 } else { 0.16 }).setStroke();
+        themed(INK, if dark { 0.52 } else { 0.16 }).setStroke();
         top_shadow.stroke();
 
         let bottom_lip = NSBezierPath::bezierPath();
         bottom_lip.moveToPoint(NSPoint::new(bounds.origin.x + r, bounds.origin.y + h - 0.5));
         bottom_lip.lineToPoint(NSPoint::new(bounds.origin.x + w - r, bounds.origin.y + h - 0.5));
         bottom_lip.setLineWidth(0.75);
-        themed(Rgb(1.0, 1.0, 1.0), if dark { 0.16 } else { 0.72 }).setStroke();
+        themed(Rgb(1.0, 1.0, 1.0), if dark { 0.14 } else { 0.78 }).setStroke();
         bottom_lip.stroke();
     }
     NSGraphicsContext::restoreGraphicsState_class();
@@ -817,26 +819,20 @@ pub(crate) fn draw_3d_spectrum_bar(bounds: NSRect, fraction: f64, dark: bool) {
         return;
     }
 
-    // 2. Radiant glossy 3D rainbow glass fill cylinder.
+    // 2. Refined 3D cylindrical studio glass cylinder (cool cyan -> studio indigo -> soft rose).
     let fill_w = (w * share).clamp(h.max(8.0), w);
     let fill_rect = rect(bounds.origin.x, bounds.origin.y, fill_w, h);
     let fill_path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(fill_rect, r, r);
     NSGraphicsContext::saveGraphicsState_class();
     fill_path.addClip();
-    if let Some(meter_grad) = gradient(&[
-        (CYAN, 1.0),
-        (LIME, 1.0),
-        (YELLOW, 1.0),
-        (ORANGE, 1.0),
-        (PINK, 1.0),
-    ]) {
+    if let Some(meter_grad) = gradient(&[(CYAN, 1.0), (VIOLET, 1.0), (PINK, 0.96)]) {
         meter_grad.drawInRect_angle(bounds, 0.0);
     }
     if !flat {
         // Curved cylindrical top specular glass reflection.
         let gloss_h = (h * 0.50).max(2.0);
         if let Some(gloss) =
-            gradient(&[(Rgb(1.0, 1.0, 1.0), 0.68), (Rgb(1.0, 1.0, 1.0), 0.0)])
+            gradient(&[(Rgb(1.0, 1.0, 1.0), 0.56), (Rgb(1.0, 1.0, 1.0), 0.0)])
         {
             gloss.drawInRect_angle(
                 rect(fill_rect.origin.x, fill_rect.origin.y, fill_w, gloss_h),
@@ -845,7 +841,7 @@ pub(crate) fn draw_3d_spectrum_bar(bounds: NSRect, fraction: f64, dark: bool) {
         }
         // Subtle cylindrical bottom curvature shade.
         let shade_h = (h * 0.34).max(1.5);
-        if let Some(shade) = gradient(&[(INK, 0.0), (INK, 0.24)]) {
+        if let Some(shade) = gradient(&[(INK, 0.0), (INK, 0.26)]) {
             shade.drawInRect_angle(
                 rect(
                     fill_rect.origin.x,
@@ -865,7 +861,7 @@ pub(crate) fn draw_3d_spectrum_bar(bounds: NSRect, fraction: f64, dark: bool) {
                 fill_rect.origin.y + 1.1,
             ));
             streak.setLineWidth(0.75);
-            themed(Rgb(1.0, 1.0, 1.0), 0.78).setStroke();
+            themed(Rgb(1.0, 1.0, 1.0), 0.72).setStroke();
             streak.stroke();
         }
     }
@@ -923,14 +919,19 @@ fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {
     let dark = is_dark(view);
     let flat = reduce_transparency();
     let contrast = increase_contrast();
+    let white = Rgb(1.0, 1.0, 1.0);
+    let slate_light = mix_rgb(INK, PAPER, 0.52);
+    let glacier = mix_rgb(VIOLET, CYAN, 0.40);
     let r = state
         .radius
         .min(bounds.size.width / 2.0)
         .min(bounds.size.height / 2.0);
     let bw = if contrast {
-        2.0
+        1.8
     } else if state.focused {
-        2.2
+        1.75
+    } else if matches!(state.style, NeonStyle::TabPill | NeonStyle::Rainbow) {
+        1.2
     } else {
         state.border_width
     };
@@ -942,144 +943,126 @@ fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {
     );
     let card_path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(card_rect, r, r);
 
-    // 1. Crisp readable base fill + glossy neon tint gradient clipped to rounded card.
+    // 1. Sleek porcelain (Light) / smoked obsidian (Dark) glass base + calm semantic tint.
     NSGraphicsContext::saveGraphicsState_class();
     card_path.addClip();
     let base_rgb = if dark {
         match state.style {
-            NeonStyle::TabPill => mix_rgb(INK, INK_2, 0.92),
-            _ => mix_rgb(INK, INK_2, 0.76),
+            NeonStyle::TabPill => mix_rgb(INK_2, white, 0.065),
+            NeonStyle::UserBubble => mix_rgb(INK_2, glacier, 0.14),
+            _ => mix_rgb(INK, INK_2, 0.88),
         }
     } else {
         match state.style {
-            NeonStyle::TabPill => Rgb(1.0, 1.0, 1.0),
-            _ => mix_rgb(PAPER, Rgb(1.0, 1.0, 1.0), 0.78),
+            NeonStyle::TabPill => white,
+            NeonStyle::UserBubble => mix_rgb(PAPER, white, 0.82),
+            _ => mix_rgb(PAPER, white, 0.88),
         }
     };
     let base_alpha = if flat {
         0.99
     } else if dark {
         match state.style {
-            NeonStyle::TabPill => 0.94,
-            _ => 0.87,
+            NeonStyle::TabPill => 0.96,
+            _ => 0.91,
         }
     } else {
         match state.style {
-            NeonStyle::TabPill => 0.96,
-            _ => 0.92,
+            NeonStyle::TabPill => 0.98,
+            _ => 0.95,
         }
     };
     themed(base_rgb, base_alpha).setFill();
     card_path.fill();
 
     if !flat {
-        let boost = if state.hovered { 0.04 } else { 0.0 } + if state.focused { 0.05 } else { 0.0 };
+        let boost = if state.hovered { 0.02 } else { 0.0 } + if state.focused { 0.025 } else { 0.0 };
         let p = state.phase;
-        let (stops, angle): (Vec<(Rgb, f64)>, f64) = match (state.style, dark) {
-            (NeonStyle::UserBubble, true) => (
+        let tint: Option<(Vec<(Rgb, f64)>, f64)> = match (state.style, dark) {
+            (NeonStyle::UserBubble, true) => Some((
+                vec![(VIOLET, 0.11 + boost), (CYAN, 0.06 + boost)],
+                90.0,
+            )),
+            (NeonStyle::UserBubble, false) => Some((
+                vec![(glacier, 0.075 + boost), (CYAN, 0.035 + boost)],
+                90.0,
+            )),
+            // Resting porcelain / smoked obsidian glass cards stay pure & calm without loud washes.
+            (NeonStyle::AssistantBubble | NeonStyle::Chrome, true) => {
+                if boost > 0.0 {
+                    Some((vec![(white, boost), (white, 0.0)], 90.0))
+                } else {
+                    None
+                }
+            }
+            (NeonStyle::AssistantBubble | NeonStyle::Chrome, false) => None,
+            (NeonStyle::TabPill, true) => Some((
+                vec![(CYAN, 0.07 + boost), (VIOLET, 0.08 + boost)],
+                16.0,
+            )),
+            (NeonStyle::TabPill, false) => Some((
+                vec![(glacier, 0.03 + boost), (white, 0.0)],
+                90.0,
+            )),
+            (NeonStyle::Rainbow, true) => Some((
                 vec![
-                    (PINK, 0.24 + boost),
-                    (VIOLET, 0.20 + boost),
-                    (ORANGE, 0.14 + boost),
-                ],
-                24.0,
-            ),
-            (NeonStyle::UserBubble, false) => (
-                vec![
-                    (PINK, 0.13 + boost),
-                    (ORANGE, 0.08 + boost),
-                    (VIOLET, 0.11 + boost),
-                ],
-                24.0,
-            ),
-            (NeonStyle::AssistantBubble, true) => (
-                vec![
-                    (CYAN, 0.11 + boost),
-                    (VIOLET, 0.13 + boost),
-                    (PINK, 0.09 + boost),
-                ],
-                142.0,
-            ),
-            (NeonStyle::AssistantBubble, false) => (
-                vec![
-                    (CYAN, 0.07 + boost),
-                    (PAPER, 0.0),
-                    (VIOLET, 0.06 + boost),
-                ],
-                142.0,
-            ),
-            (NeonStyle::Rainbow, true) => (
-                vec![
-                    (spectrum(p), 0.15 + 0.08 * state.glow + boost),
-                    (spectrum(p + 0.35), 0.11 + 0.05 * state.glow),
-                    (spectrum(p + 0.70), 0.14 + 0.06 * state.glow),
+                    (CYAN, 0.08 + 0.03 * state.glow + boost),
+                    (VIOLET, 0.09 + 0.03 * state.glow),
+                    (PINK, 0.06 + 0.02 * state.glow),
                 ],
                 20.0 + p * 360.0,
-            ),
-            (NeonStyle::Rainbow, false) => (
+            )),
+            (NeonStyle::Rainbow, false) => Some((
                 vec![
-                    (spectrum(p), 0.10 + 0.05 * state.glow + boost),
-                    (spectrum(p + 0.45), 0.07 + 0.04 * state.glow),
+                    (CYAN, 0.045 + 0.02 * state.glow + boost),
+                    (VIOLET, 0.05 + 0.02 * state.glow),
+                    (PINK, 0.035 + 0.015 * state.glow),
                 ],
                 20.0 + p * 360.0,
-            ),
-            (NeonStyle::Solar, true) => (
-                vec![(CYAN, 0.18 + boost), (LIME, 0.13), (VIOLET, 0.10)],
+            )),
+            (NeonStyle::Solar, true) => Some((
+                vec![(LIME, 0.11 + boost), (CYAN, 0.06)],
                 12.0,
-            ),
-            (NeonStyle::Solar, false) => (
-                vec![(CYAN, 0.13 + boost), (LIME, 0.10), (PAPER, 0.02)],
+            )),
+            (NeonStyle::Solar, false) => Some((
+                vec![(LIME, 0.065 + boost), (CYAN, 0.03), (white, 0.0)],
                 12.0,
-            ),
-            (NeonStyle::Waiting, true) => (
-                vec![(YELLOW, 0.14 + boost), (ORANGE, 0.20), (PINK, 0.12)],
-                15.0,
-            ),
-            (NeonStyle::Waiting, false) => (
-                vec![(YELLOW, 0.14 + boost), (ORANGE, 0.10), (PAPER, 0.02)],
-                15.0,
-            ),
-            (NeonStyle::Refusal, true) => (
-                vec![(PINK, 0.22 + boost), (ORANGE, 0.12), (VIOLET, 0.14)],
-                15.0,
-            ),
-            (NeonStyle::Refusal, false) => (
-                vec![(PINK, 0.13 + boost), (ORANGE, 0.08), (PAPER, 0.02)],
-                15.0,
-            ),
-            (NeonStyle::Chrome, true) => (
-                vec![(CYAN, 0.10 + boost), (VIOLET, 0.13 + boost), (PINK, 0.10 + boost)],
-                12.0,
-            ),
-            (NeonStyle::Chrome, false) => (
-                vec![(CYAN, 0.08 + boost), (PAPER, 0.02), (PINK, 0.08 + boost)],
-                12.0,
-            ),
-            (NeonStyle::TabPill, true) => (
-                vec![(CYAN, 0.18 + boost), (VIOLET, 0.24 + boost), (PINK, 0.20 + boost)],
+            )),
+            (NeonStyle::Waiting, true) => Some((
+                vec![(YELLOW, 0.11 + boost), (ORANGE, 0.07)],
                 14.0,
-            ),
-            (NeonStyle::TabPill, false) => (
-                vec![(CYAN, 0.11 + boost), (PAPER, 0.0), (PINK, 0.12 + boost)],
+            )),
+            (NeonStyle::Waiting, false) => Some((
+                vec![(YELLOW, 0.075 + boost), (ORANGE, 0.035), (white, 0.0)],
                 14.0,
-            ),
+            )),
+            (NeonStyle::Refusal, true) => Some((
+                vec![(PINK, 0.12 + boost), (VIOLET, 0.05)],
+                14.0,
+            )),
+            (NeonStyle::Refusal, false) => Some((
+                vec![(PINK, 0.07 + boost), (ORANGE, 0.025), (white, 0.0)],
+                14.0,
+            )),
         };
-        if let Some(fill_grad) = gradient(&stops) {
+        if let Some((stops, angle)) = tint
+            && let Some(fill_grad) = gradient(&stops)
+        {
             fill_grad.drawInBezierPath_angle(&card_path, angle);
         }
 
-        // Tactile 3D curved candy-lacquer upper dome + top specular rim + bottom bevel.
+        // Tactile 3D curved porcelain/obsidian glass upper dome + top specular rim + bottom bevel.
         draw_gloss_lacquer(
             card_rect,
             r,
             bw,
             dark,
-            if state.hovered { 0.06 } else { 0.0 }
+            if state.hovered { 0.04 } else { 0.0 }
                 + if state.style == NeonStyle::TabPill { 0.05 } else { 0.0 },
         );
     }
 
-    // 2. Optional 6 pt glossy 3D cylindrical rainbow spectrum bar along the bottom edge.
+    // 2. Optional 6 pt glossy 3D cylindrical glass meter along the bottom edge.
     if let Some(share) = state.meter {
         let track_x = card_rect.origin.x + 10.0;
         let track_w = (card_rect.size.width - 20.0).max(0.0);
@@ -1091,105 +1074,79 @@ fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {
     }
     NSGraphicsContext::restoreGraphicsState_class();
 
-    // 3. True multi-stop gradient hairline border (even-odd ring clip).
-    let border_alpha = if contrast || state.focused {
-        1.0
-    } else {
-        let base: f64 = match (state.style, dark) {
-            (NeonStyle::Chrome, true) => 0.72,
-            (NeonStyle::Chrome, false) => 0.62,
-            (NeonStyle::AssistantBubble, false) => 0.80,
-            (NeonStyle::TabPill, _) => 0.96,
-            (_, true) => 0.94,
-            (_, false) => 0.88,
-        };
-        (base + if state.hovered { 0.12 } else { 0.0 }).min(1.0)
-    };
+    // 3. Crisp glass hairline border (neutral on resting cards, subtle semantic/accent on high-signal).
+    let hover_bump: f64 = if state.hovered { 0.10 } else { 0.0 };
     let p = state.phase;
     let (border_grad, angle) = if state.focused {
-        (
-            gradient(&[
-                (CYAN, border_alpha),
-                (PINK, border_alpha),
-                (YELLOW, border_alpha),
-                (LIME, border_alpha),
-                (CYAN, border_alpha),
-            ]),
-            16.0,
-        )
+        let a = if contrast { 0.96 } else { 0.78 };
+        (gradient(&[(CYAN, a), (VIOLET, a), (CYAN, a * 0.92)]), 14.0)
     } else {
         match state.style {
-            NeonStyle::UserBubble => (
-                gradient(&[
-                    (PINK, border_alpha),
-                    (ORANGE, border_alpha),
-                    (VIOLET, border_alpha),
-                    (PINK, border_alpha),
-                ]),
-                24.0 + p * 360.0,
-            ),
-            NeonStyle::AssistantBubble => (
-                gradient(&[
-                    (CYAN, border_alpha),
-                    (VIOLET, border_alpha),
-                    (PINK, border_alpha),
-                    (CYAN, border_alpha),
-                ]),
-                135.0 + p * 360.0,
-            ),
-            NeonStyle::Rainbow => (
-                spectrum_gradient(p, (border_alpha * (0.72 + 0.28 * state.glow)).min(1.0)),
-                20.0 + p * 360.0,
-            ),
-            NeonStyle::Solar => (
-                gradient(&[
-                    (CYAN, border_alpha),
-                    (LIME, border_alpha),
-                    (YELLOW, border_alpha),
-                    (CYAN, border_alpha),
-                ]),
-                12.0,
-            ),
-            NeonStyle::Waiting => (
-                gradient(&[
-                    (YELLOW, border_alpha),
-                    (ORANGE, border_alpha),
-                    (PINK, border_alpha),
-                ]),
-                14.0,
-            ),
-            NeonStyle::Refusal => (
-                gradient(&[
-                    (PINK, border_alpha),
-                    (ORANGE, border_alpha),
-                    (VIOLET, border_alpha),
-                ]),
-                14.0,
-            ),
-            NeonStyle::Chrome => (
-                gradient(&[
-                    (CYAN, border_alpha),
-                    (VIOLET, border_alpha),
-                    (PINK, border_alpha),
-                ]),
-                14.0,
-            ),
-            NeonStyle::TabPill => (
-                gradient(&[
-                    (CYAN, border_alpha),
-                    (PINK, border_alpha),
-                    (YELLOW, border_alpha),
-                    (LIME, border_alpha),
-                    (CYAN, border_alpha),
-                ]),
-                14.0,
-            ),
+            NeonStyle::AssistantBubble | NeonStyle::Chrome => {
+                if contrast {
+                    let c = if dark { PAPER } else { INK };
+                    (gradient(&[(c, 0.80), (c, 0.80)]), 90.0)
+                } else if dark {
+                    // Top-lit frosted smoked-glass bevel hairline.
+                    let top_a = (0.19 + hover_bump).min(0.40);
+                    let bot_a = (0.09 + hover_bump * 0.5).min(0.24);
+                    (gradient(&[(white, top_a), (white, bot_a)]), 90.0)
+                } else {
+                    // Clean cool-slate studio glass hairline.
+                    let top_a = (0.22 + hover_bump).min(0.44);
+                    let bot_a = (0.32 + hover_bump).min(0.52);
+                    (gradient(&[(slate_light, top_a), (slate_light, bot_a)]), 90.0)
+                }
+            }
+            NeonStyle::UserBubble => {
+                let a = if contrast {
+                    0.90
+                } else if dark {
+                    (0.42 + hover_bump).min(0.62)
+                } else {
+                    (0.34 + hover_bump).min(0.54)
+                };
+                (gradient(&[(glacier, a), (VIOLET, a * 0.85)]), 90.0)
+            }
+            NeonStyle::TabPill => {
+                let a = if contrast {
+                    0.94
+                } else if dark {
+                    (0.50 + hover_bump).min(0.72)
+                } else {
+                    (0.42 + hover_bump).min(0.62)
+                };
+                (gradient(&[(CYAN, a * 0.9), (VIOLET, a), (CYAN, a * 0.85)]), 14.0)
+            }
+            NeonStyle::Rainbow => {
+                let a = if contrast {
+                    0.95
+                } else if dark {
+                    (0.58 + 0.16 * state.glow + hover_bump).min(0.84)
+                } else {
+                    (0.48 + 0.14 * state.glow + hover_bump).min(0.74)
+                };
+                (pearlescent_gradient(p, a), 18.0 + p * 360.0)
+            }
+            NeonStyle::Solar => {
+                let a = if contrast { 0.92 } else if dark { 0.52 + hover_bump } else { 0.46 + hover_bump };
+                (gradient(&[(LIME, a.min(1.0)), (CYAN, (a * 0.82).min(1.0))]), 14.0)
+            }
+            NeonStyle::Waiting => {
+                let a = if contrast { 0.92 } else if dark { 0.54 + hover_bump } else { 0.48 + hover_bump };
+                (gradient(&[(YELLOW, a.min(1.0)), (ORANGE, (a * 0.85).min(1.0))]), 14.0)
+            }
+            NeonStyle::Refusal => {
+                let a = if contrast { 0.92 } else if dark { 0.56 + hover_bump } else { 0.48 + hover_bump };
+                (gradient(&[(PINK, a.min(1.0)), (ORANGE, (a * 0.78).min(1.0))]), 14.0)
+            }
         }
     };
-    if state.focused && !flat {
-        if let Some(halo) = gradient(&[(CYAN, 0.30), (PINK, 0.30), (VIOLET, 0.30)]) {
-            draw_gradient_ring(bounds, r + 0.5, bw + 2.0, &halo, 16.0);
-        }
+    if state.focused
+        && !flat
+        && let Some(halo) = gradient(&[(CYAN, 0.16), (VIOLET, 0.18)])
+    {
+        draw_gradient_ring(bounds, r + 0.5, bw + 1.8, &halo, 14.0);
     }
     if let Some(grad) = border_grad {
         draw_gradient_ring(card_rect, r, bw, &grad, angle);
@@ -1555,13 +1512,13 @@ fn draw_neon_tab_track(bar: &NeonTabBar, state: &NeonTabBarState) {
     let r = (track_rect.size.height / 2.0).min(16.0);
     let track_path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(track_rect, r, r);
 
-    // 1. Recessed glossy pill channel.
+    // 1. Recessed glossy neutral pill channel.
     NSGraphicsContext::saveGraphicsState_class();
     track_path.addClip();
     let fill = if dark {
-        themed(mix_rgb(INK, INK_2, 0.36), if flat { 0.96 } else { 0.78 })
+        themed(mix_rgb(INK, INK_2, 0.30), if flat { 0.96 } else { 0.82 })
     } else {
-        themed(mix_rgb(PAPER, VIOLET, 0.08), if flat { 0.96 } else { 0.80 })
+        themed(mix_rgb(PAPER, INK, 0.055), if flat { 0.96 } else { 0.88 })
     };
     fill.setFill();
     track_path.fill();
@@ -1574,12 +1531,8 @@ fn draw_neon_tab_track(bar: &NeonTabBar, state: &NeonTabBarState) {
             track_rect.origin.x + track_rect.size.width - r,
             track_rect.origin.y + 1.0,
         ));
-        top_recess.setLineWidth(1.5);
-        themed(
-            if dark { INK } else { mix_rgb(VIOLET, INK, 0.5) },
-            if dark { 0.58 } else { 0.14 },
-        )
-        .setStroke();
+        top_recess.setLineWidth(1.25);
+        themed(INK, if dark { 0.60 } else { 0.09 }).setStroke();
         top_recess.stroke();
 
         let bottom_lip = NSBezierPath::bezierPath();
@@ -1592,7 +1545,7 @@ fn draw_neon_tab_track(bar: &NeonTabBar, state: &NeonTabBarState) {
             track_rect.origin.y + track_rect.size.height - 1.0,
         ));
         bottom_lip.setLineWidth(1.0);
-        themed(Rgb(1.0, 1.0, 1.0), if dark { 0.16 } else { 0.84 }).setStroke();
+        themed(Rgb(1.0, 1.0, 1.0), if dark { 0.13 } else { 0.88 }).setStroke();
         bottom_lip.stroke();
 
         // Subtle hover highlight pill on inactive hovered segment.
@@ -1606,7 +1559,7 @@ fn draw_neon_tab_track(bar: &NeonTabBar, state: &NeonTabBarState) {
                 let hp = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(seg, sr, sr);
                 themed(
                     Rgb(1.0, 1.0, 1.0),
-                    if dark { 0.09 } else { 0.52 },
+                    if dark { 0.07 } else { 0.50 },
                 )
                 .setFill();
                 hp.fill();
@@ -1615,21 +1568,22 @@ fn draw_neon_tab_track(bar: &NeonTabBar, state: &NeonTabBarState) {
     }
     NSGraphicsContext::restoreGraphicsState_class();
 
-    // 2. Refined rainbow hairline rim around the recessed channel.
-    let bw = if contrast { 1.8 } else { 1.0 };
-    let border_alpha = if contrast {
-        0.95
-    } else if dark {
-        0.44
+    // 2. Crisp neutral glass hairline rim around the recessed channel.
+    let bw = if contrast { 1.6 } else { 1.0 };
+    let rim_color = if dark {
+        Rgb(1.0, 1.0, 1.0)
     } else {
-        0.46
+        mix_rgb(INK, PAPER, 0.52)
     };
-    if let Some(grad) = gradient(&[
-        (CYAN, border_alpha),
-        (VIOLET, border_alpha),
-        (PINK, border_alpha),
-    ]) {
-        draw_gradient_ring(track_rect, r, bw, &grad, 10.0);
+    let border_alpha = if contrast {
+        0.78
+    } else if dark {
+        0.13
+    } else {
+        0.22
+    };
+    if let Some(grad) = gradient(&[(rim_color, border_alpha), (rim_color, border_alpha * 0.85)]) {
+        draw_gradient_ring(track_rect, r, bw, &grad, 90.0);
     }
     NSGraphicsContext::restoreGraphicsState_class();
 }
@@ -1773,11 +1727,29 @@ fn inline_font(style: &crate::markdown::InlineStyle, block: &crate::markdown::Bl
     base
 }
 
-/// Deep violet on light (>= 5.7:1 even on pastel-tinted cards), electric cyan on dark (>= 11:1).
+/// Deep studio indigo on light (>= 6.8:1), luminous glacier cyan on dark (>= 7.3:1).
 pub(crate) fn link_color() -> Retained<NSColor> {
     dynamic_color(
-        mix_rgb(crate::theme::VIOLET, crate::theme::INK, 0.22),
-        crate::theme::CYAN,
+        mix_rgb(crate::theme::VIOLET, crate::theme::INK, 0.34),
+        mix_rgb(crate::theme::CYAN, crate::theme::PAPER, 0.24),
+        1.0,
+    )
+}
+
+/// Calm emerald-teal status color meeting WCAG AA in both Light and Dark.
+pub(crate) fn status_ok_color() -> Retained<NSColor> {
+    dynamic_color(
+        mix_rgb(crate::theme::LIME, crate::theme::INK, 0.38),
+        mix_rgb(crate::theme::LIME, crate::theme::PAPER, 0.22),
+        1.0,
+    )
+}
+
+/// Refined coral-rose error/offline status color meeting WCAG AA in both Light and Dark.
+pub(crate) fn status_error_color() -> Retained<NSColor> {
+    dynamic_color(
+        mix_rgb(crate::theme::PINK, crate::theme::INK, 0.30),
+        mix_rgb(crate::theme::PINK, crate::theme::PAPER, 0.24),
         1.0,
     )
 }
@@ -1934,8 +1906,8 @@ fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
         );
         if piece.style.code {
             let background = dynamic_color_alpha(
-                (crate::theme::VIOLET, 0.11),
-                (crate::theme::CYAN, 0.16),
+                (mix_rgb(crate::theme::INK, crate::theme::VIOLET, 0.35), 0.08),
+                (mix_rgb(crate::theme::PAPER, crate::theme::CYAN, 0.35), 0.13),
             );
             add_attribute(
                 &attributed,
@@ -1945,8 +1917,8 @@ fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
             );
         } else if piece.style.math {
             let background = dynamic_color_alpha(
-                (crate::theme::PINK, 0.08),
-                (crate::theme::VIOLET, 0.22),
+                (crate::theme::VIOLET, 0.06),
+                (crate::theme::VIOLET, 0.15),
             );
             add_attribute(
                 &attributed,
@@ -2375,11 +2347,9 @@ impl ActivityCard {
                     self.finding = text.trim().to_owned();
                 }
             }
-            "draft" => {
-                if self.stage_code != "writing" {
-                    self.stage_code = "streaming".into();
-                    self.stage_label = "Streaming answer".into();
-                }
+            "draft" if self.stage_code != "writing" => {
+                self.stage_code = "streaming".into();
+                self.stage_label = "Streaming answer".into();
             }
             _ => {}
         }
@@ -2632,26 +2602,29 @@ fn sync_button_shadow(button: &NSButton, hovered: bool) {
     let lifted = hovered && !reduce_motion();
     let shadow = NSShadow::new();
     if let Some(bezel) = button.bezelColor() {
-        shadow.setShadowOffset(NSSize::new(0.0, if lifted { -3.5 } else { -2.0 }));
-        shadow.setShadowBlurRadius(if lifted { 11.0 } else { 7.0 });
-        shadow.setShadowColor(Some(&bezel.colorWithAlphaComponent(if lifted { 0.62 } else { 0.42 })));
-    } else {
-        shadow.setShadowOffset(NSSize::new(0.0, if lifted { -2.5 } else { -1.5 }));
-        shadow.setShadowBlurRadius(if lifted { 7.0 } else { 4.5 });
-        let color = if lifted {
-            themed(if dark { CYAN } else { VIOLET }, if dark { 0.34 } else { 0.22 })
-        } else if dark {
-            themed(INK, 0.52)
+        shadow.setShadowOffset(NSSize::new(0.0, if lifted { -3.0 } else { -2.0 }));
+        shadow.setShadowBlurRadius(if lifted { 10.0 } else { 6.5 });
+        let color = if dark {
+            themed(INK, if lifted { 0.68 } else { 0.52 })
         } else {
-            themed(mix_rgb(VIOLET, INK, 0.4), 0.14)
+            bezel.colorWithAlphaComponent(if lifted { 0.32 } else { 0.20 })
+        };
+        shadow.setShadowColor(Some(&color));
+    } else {
+        shadow.setShadowOffset(NSSize::new(0.0, if lifted { -2.0 } else { -1.25 }));
+        shadow.setShadowBlurRadius(if lifted { 6.0 } else { 3.5 });
+        let color = if dark {
+            themed(INK, if lifted { 0.56 } else { 0.42 })
+        } else {
+            themed(INK, if lifted { 0.12 } else { 0.07 })
         };
         shadow.setShadowColor(Some(&color));
     }
     button.setShadow(Some(&shadow));
 }
 
-/// Luscious 3D glossy candy-lacquer primary capsule (`PINK->ORANGE` or `CYAN->LIME`) with
-/// guaranteed >= 6.1:1 AA ink label & SF Symbol icon in Light, Dark, active & inactive windows.
+/// Cohesive 3D studio-glossy primary capsule (deep sapphire-indigo/cerulean, or refined coral-rose
+/// for active-voice stop) with crisp pure-white label & SF Symbol (>= 6.5:1 AA/AAA in Light & Dark).
 fn draw_neon_primary_button(button: &NSButton, hovered: bool) {
     use crate::theme::*;
     let bounds = button.bounds();
@@ -2669,28 +2642,40 @@ fn draw_neon_primary_button(button: &NSButton, hovered: bool) {
     let path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(pill_rect, r, r);
 
     let pressed = button.isHighlighted();
+    let rose = button
+        .bezelColor()
+        .is_some_and(|c| c.redComponent() > 0.72 && c.blueComponent() < 0.65);
     let cool = button
         .bezelColor()
-        .is_some_and(|c| c.blueComponent() > 0.8 && c.redComponent() < 0.2);
-    let (a, b) = if cool { (CYAN, LIME) } else { (PINK, ORANGE) };
-    let start = if pressed { mix_rgb(a, INK, 0.12) } else { a };
-    let mid = mix_rgb(start, b, 0.45);
-    let end = if pressed { mix_rgb(b, INK, 0.12) } else { b };
+        .is_some_and(|c| c.blueComponent() > 0.60 && c.redComponent() < 0.30);
+    let (a, b) = if rose {
+        (
+            mix_rgb(PINK, INK, 0.28),
+            mix_rgb(mix_rgb(PINK, ORANGE, 0.28), INK, 0.32),
+        )
+    } else if cool {
+        (mix_rgb(CYAN, INK, 0.42), mix_rgb(VIOLET, INK, 0.36))
+    } else {
+        (mix_rgb(VIOLET, INK, 0.36), mix_rgb(CYAN, INK, 0.42))
+    };
+    let start = if pressed { mix_rgb(a, INK, 0.14) } else { a };
+    let end = if pressed { mix_rgb(b, INK, 0.14) } else { b };
+    let mid = mix_rgb(start, end, 0.45);
 
     NSGraphicsContext::saveGraphicsState_class();
     path.addClip();
     if let Some(fill) = gradient(&[(start, 1.0), (mid, 1.0), (end, 1.0)]) {
-        fill.drawInBezierPath_angle(&path, 12.0);
+        fill.drawInBezierPath_angle(&path, 16.0);
     }
 
     if !reduce_transparency() {
-        // Curved upper candy-lacquer dome across the top half of the capsule.
+        // Curved upper studio-glass dome across the top half of the capsule.
         let x0 = pill_rect.origin.x;
         let y0 = pill_rect.origin.y;
         let w = pill_rect.size.width;
         let h = pill_rect.size.height;
-        let edge_y = y0 + h * 0.46;
-        let sag = (h * 0.12).clamp(2.0, 4.0);
+        let edge_y = y0 + h * 0.48;
+        let sag = (h * 0.11).clamp(1.8, 3.6);
         let dome = NSBezierPath::bezierPath();
         dome.moveToPoint(NSPoint::new(x0, y0));
         dome.lineToPoint(NSPoint::new(x0 + w, y0));
@@ -2701,61 +2686,61 @@ fn draw_neon_primary_button(button: &NSButton, hovered: bool) {
             NSPoint::new(x0 + w * 0.32, edge_y + sag),
         );
         dome.closePath();
-        let boost: f64 = if hovered { 0.10 } else { 0.0 };
+        let boost: f64 = if hovered { 0.08 } else { 0.0 };
         if let Some(sheen) = gradient(&[
-            (Rgb(1.0, 1.0, 1.0), (0.50 + boost).min(0.68)),
-            (Rgb(1.0, 1.0, 1.0), 0.12),
+            (Rgb(1.0, 1.0, 1.0), (0.34 + boost).min(0.46)),
+            (Rgb(1.0, 1.0, 1.0), 0.08),
             (Rgb(1.0, 1.0, 1.0), 0.0),
         ]) {
             sheen.drawInBezierPath_angle(&dome, 90.0);
         }
 
-        // Crisp 1 pt top rim highlight + subtle bottom bevel shadow.
+        // Crisp 1 pt top specular rim + subtle bottom bevel shadow.
         let inset_x = (r * 0.65).max(5.0);
         if w > 2.0 * inset_x + 2.0 {
             let rim = NSBezierPath::bezierPath();
             rim.moveToPoint(NSPoint::new(x0 + inset_x, y0 + 1.0));
             rim.lineToPoint(NSPoint::new(x0 + w - inset_x, y0 + 1.0));
             rim.setLineWidth(1.0);
-            themed(Rgb(1.0, 1.0, 1.0), 0.78).setStroke();
+            themed(Rgb(1.0, 1.0, 1.0), 0.54).setStroke();
             rim.stroke();
 
             let bevel = NSBezierPath::bezierPath();
-            bevel.moveToPoint(NSPoint::new(x0 + inset_x, y0 + h - 1.1));
-            bevel.lineToPoint(NSPoint::new(x0 + w - inset_x, y0 + h - 1.1));
-            bevel.setLineWidth(1.25);
-            themed(INK, 0.28).setStroke();
+            bevel.moveToPoint(NSPoint::new(x0 + inset_x, y0 + h - 1.0));
+            bevel.lineToPoint(NSPoint::new(x0 + w - inset_x, y0 + h - 1.0));
+            bevel.setLineWidth(1.1);
+            themed(INK, 0.30).setStroke();
             bevel.stroke();
         }
     }
     NSGraphicsContext::restoreGraphicsState_class();
 
-    let border_alpha = if increase_contrast() { 0.94 } else { 0.36 };
-    let border_rgb = if increase_contrast() || !is_dark(button) {
-        INK
+    let border_alpha = if increase_contrast() { 0.90 } else if is_dark(button) { 0.24 } else { 0.20 };
+    let border_rgb = if increase_contrast() || is_dark(button) {
+        Rgb(1.0, 1.0, 1.0)
     } else {
-        PAPER
+        INK
     };
-    path.setLineWidth(if increase_contrast() { 1.6 } else { 0.85 });
+    path.setLineWidth(if increase_contrast() { 1.5 } else { 0.85 });
     themed(border_rgb, border_alpha).setStroke();
     path.stroke();
     NSGraphicsContext::restoreGraphicsState_class();
 
-    // Render title and template SF Symbol under Aqua appearance so icons always draw in dark ink.
+    // Render title and template SF Symbol under DarkAqua appearance so labels/icons draw crisp white.
     if let Some(cell) = button.cell() {
         let draw_interior = || {
             cell.drawInteriorWithFrame_inView(bounds, button);
         };
-        if let Some(aqua) = NSAppearance::appearanceNamed(unsafe { NSAppearanceNameAqua }) {
+        if let Some(dark_aqua) = NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua }) {
             let block = block2::StackBlock::new(draw_interior);
-            aqua.performAsCurrentDrawingAppearance(&block);
+            dark_aqua.performAsCurrentDrawingAppearance(&block);
         } else {
             draw_interior();
         }
     }
 }
 
-/// Glossy 3D glass pill for secondary action buttons (replaces flat grey stock push buttons).
+/// Sleek monochrome porcelain (Light) / smoked obsidian (Dark) glossy 3D pill for secondary actions.
 fn draw_neon_secondary_button(button: &NSButton, hovered: bool) {
     use crate::theme::*;
     let bounds = button.bounds();
@@ -2768,6 +2753,8 @@ fn draw_neon_secondary_button(button: &NSButton, hovered: bool) {
     let dark = is_dark(button);
     let flat = reduce_transparency();
     let contrast = increase_contrast();
+    let white = Rgb(1.0, 1.0, 1.0);
+    let slate_light = mix_rgb(INK, PAPER, 0.50);
 
     NSGraphicsContext::saveGraphicsState_class();
     let pill_rect = rect(
@@ -2783,74 +2770,71 @@ fn draw_neon_secondary_button(button: &NSButton, hovered: bool) {
     path.addClip();
     let base_rgb = if dark {
         if pressed {
-            mix_rgb(INK, INK_2, 0.55)
+            mix_rgb(INK, INK_2, 0.60)
         } else {
-            mix_rgb(INK, INK_2, 0.86)
+            mix_rgb(INK_2, white, if hovered { 0.075 } else { 0.045 })
         }
     } else if pressed {
-        mix_rgb(PAPER, VIOLET, 0.10)
+        mix_rgb(PAPER, INK, 0.06)
     } else {
-        mix_rgb(PAPER, Rgb(1.0, 1.0, 1.0), 0.84)
+        mix_rgb(PAPER, white, if hovered { 0.96 } else { 0.90 })
     };
     let base_alpha = if !enabled {
-        if dark { 0.44 } else { 0.52 }
+        if dark { 0.42 } else { 0.54 }
     } else if flat {
-        0.98
+        0.99
     } else if dark {
-        0.84
-    } else {
         0.90
+    } else {
+        0.95
     };
     themed(base_rgb, base_alpha).setFill();
     path.fill();
 
     if enabled && !flat {
-        let tint_a = if active_toggle {
-            if dark { 0.24 } else { 0.16 }
-        } else if hovered {
-            if dark { 0.16 } else { 0.11 }
-        } else if dark {
-            0.09
-        } else {
-            0.06
-        };
-        if let Some(tint) = gradient(&[(CYAN, tint_a), (VIOLET, tint_a), (PINK, tint_a)]) {
-            tint.drawInBezierPath_angle(&path, 14.0);
+        if active_toggle {
+            let tint_a = if dark { 0.16 } else { 0.10 };
+            if let Some(tint) = gradient(&[(CYAN, tint_a), (VIOLET, tint_a)]) {
+                tint.drawInBezierPath_angle(&path, 16.0);
+            }
         }
         draw_gloss_lacquer(
             pill_rect,
             r,
             1.0,
             dark,
-            if hovered { 0.08 } else { 0.02 },
+            if hovered { 0.05 } else { 0.015 },
         );
     }
     NSGraphicsContext::restoreGraphicsState_class();
 
     let bw = if contrast {
-        1.7
+        1.6
     } else if active_toggle {
-        1.5
+        1.35
     } else {
-        1.1
+        1.0
     };
-    let border_alpha = if !enabled {
-        if dark { 0.22 } else { 0.24 }
+    let border_grad = if active_toggle && enabled {
+        let a = if contrast { 0.92 } else if dark { 0.68 } else { 0.62 };
+        gradient(&[(CYAN, a), (VIOLET, a)])
+    } else if !enabled {
+        let c = if dark { white } else { slate_light };
+        gradient(&[(c, if dark { 0.10 } else { 0.16 }), (c, if dark { 0.08 } else { 0.18 })])
     } else if contrast {
-        0.94
-    } else if active_toggle || hovered {
-        0.92
+        let c = if dark { PAPER } else { INK };
+        gradient(&[(c, 0.85), (c, 0.85)])
     } else if dark {
-        0.58
+        let top_a = if hovered { 0.30 } else { 0.19 };
+        let bot_a = if hovered { 0.18 } else { 0.10 };
+        gradient(&[(white, top_a), (white, bot_a)])
     } else {
-        0.52
+        let top_a = if hovered { 0.34 } else { 0.24 };
+        let bot_a = if hovered { 0.44 } else { 0.34 };
+        gradient(&[(slate_light, top_a), (slate_light, bot_a)])
     };
-    if let Some(border_grad) = gradient(&[
-        (CYAN, border_alpha),
-        (VIOLET, border_alpha),
-        (PINK, border_alpha),
-    ]) {
-        draw_gradient_ring(pill_rect, r, bw, &border_grad, 14.0);
+    if let Some(grad) = border_grad {
+        draw_gradient_ring(pill_rect, r, bw, &grad, 90.0);
     }
     NSGraphicsContext::restoreGraphicsState_class();
 
@@ -2867,6 +2851,7 @@ pub fn button(
     mtm: MainThreadMarker,
 ) -> Retained<NSButton> {
     let button: Retained<NSButton> = Retained::into_super(NeonButton::new(mtm));
+    button.setButtonType(NSButtonType::MomentaryPushIn);
     button.setTitle(&string(title));
     button.setBezelStyle(NSBezelStyle::Push);
     button.setTag(tag);
@@ -2880,16 +2865,16 @@ pub fn button(
     button
 }
 
-/// High-contrast ink label + icon on a neon bezel (6.6:1 on pink), preserving native font metrics.
-pub fn set_ink_title(button: &NSButton, title: &str) {
+/// High-contrast crisp white label + icon on a rich studio-glossy primary pill (>= 6.5:1 AA/AAA).
+pub fn set_primary_title(button: &NSButton, title: &str) {
     button.setTitle(&string(title));
     let attributed = NSMutableAttributedString::from_nsstring(&string(title));
     let length = attributed.length();
     let range = NSRange::new(0, length);
-    let ink = themed(crate::theme::INK, 1.0);
+    let white = themed(crate::theme::Rgb(1.0, 1.0, 1.0), 1.0);
     let font = button
         .font()
-        .unwrap_or_else(|| NSFont::systemFontOfSize(13.0));
+        .unwrap_or_else(|| NSFont::systemFontOfSize_weight(13.0, unsafe { NSFontWeightMedium }));
     let paragraph = NSMutableParagraphStyle::new();
     paragraph.setAlignment(NSTextAlignment::Center);
     add_attribute(
@@ -2907,12 +2892,14 @@ pub fn set_ink_title(button: &NSButton, title: &str) {
     add_attribute(
         &attributed,
         unsafe { NSForegroundColorAttributeName },
-        ink.as_ref(),
+        white.as_ref(),
         range,
     );
     button.setAttributedTitle(&attributed);
-    button.setContentTintColor(Some(&ink));
-    button.setAppearance(NSAppearance::appearanceNamed(unsafe { NSAppearanceNameAqua }).as_deref());
+    button.setContentTintColor(Some(&white));
+    button.setAppearance(
+        NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua }).as_deref(),
+    );
 }
 
 /// Restore standard native button chrome (e.g. when a primary neon button becomes disabled).
@@ -3317,11 +3304,7 @@ define_class!(
                             Some(&string("Copied")),
                         );
                         self.setImage(check.as_deref());
-                        self.setContentTintColor(Some(&dynamic_color(
-                            mix_rgb(crate::theme::VIOLET, crate::theme::INK, 0.22),
-                            crate::theme::LIME,
-                            1.0,
-                        )));
+                        self.setContentTintColor(Some(&status_ok_color()));
                         unsafe {
                             let _: () = msg_send![
                                 self,
@@ -4108,144 +4091,6 @@ impl Bubble {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::os::unix::fs::PermissionsExt;
-
-    #[test]
-    fn attachments_copy_from_allowed_roots_into_private_storage() {
-        let original = Attachment::stage("receipt.txt", &b"EUR 42"[..]).unwrap();
-        let path = original.path.canonicalize().unwrap();
-        assert!(Attachment::open(path.clone(), &[]).is_err());
-        let root = path.parent().unwrap().to_path_buf();
-        let copy = Attachment::open(path.clone(), &[root]).unwrap();
-        assert_ne!(copy.path.canonicalize().unwrap(), path);
-        assert_eq!(fs::read(&copy.path).unwrap(), b"EUR 42");
-        assert_eq!(
-            copy.path.metadata().unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-        let staged = copy.path.clone();
-        drop(copy);
-        assert!(!staged.exists());
-        assert!(path.exists());
-    }
-    #[test]
-    fn theme_text_pairs_meet_wcag_aa_contrast() {
-        use crate::theme::*;
-        let white = Rgb(1.0, 1.0, 1.0);
-        let dark_card = mix_rgb(INK, INK_2, 0.76);
-        let light_card = mix_rgb(PAPER, white, 0.74);
-
-        // Primary warm (pink->orange) and cool (cyan->lime) button pills (rest & pressed).
-        for stop in [
-            PINK,
-            mix_rgb(PINK, ORANGE, 0.45),
-            ORANGE,
-            mix_rgb(PINK, INK, 0.12),
-            mix_rgb(ORANGE, INK, 0.12),
-            CYAN,
-            mix_rgb(CYAN, LIME, 0.45),
-            LIME,
-            mix_rgb(CYAN, INK, 0.12),
-            mix_rgb(LIME, INK, 0.12),
-        ] {
-            assert!(
-                contrast_ratio(INK, stop) >= 4.5,
-                "ink on primary neon button gradient must meet WCAG AA"
-            );
-        }
-
-        // Copy-confirmation checkmark tint (deep violet light, electric lime dark).
-        let light_check = mix_rgb(VIOLET, INK, 0.22);
-        let light_user_bg = composite_over(PINK, 0.14, light_card);
-        let dark_user_bg = composite_over(PINK, 0.24, dark_card);
-        assert!(
-            contrast_ratio(light_check, light_user_bg) >= 4.5,
-            "light copy checkmark on light bubble must meet WCAG AA"
-        );
-        assert!(
-            contrast_ratio(LIME, dark_user_bg) >= 4.5,
-            "dark copy checkmark on dark bubble must meet WCAG AA"
-        );
-
-        // Light-mode link colour on paper, light card, and worst-case tinted assistant bubble.
-        let light_link = mix_rgb(VIOLET, INK, 0.22);
-        let light_assistant = composite_over(CYAN, 0.07, light_card);
-        assert!(
-            contrast_ratio(light_link, PAPER) >= 4.5,
-            "light link on paper must meet WCAG AA"
-        );
-        assert!(
-            contrast_ratio(light_link, light_assistant) >= 4.5,
-            "light link on assistant bubble must meet WCAG AA"
-        );
-
-        // Dark-mode link colour on ink, dark card, and tinted assistant bubble.
-        let dark_assistant = composite_over(VIOLET, 0.13, dark_card);
-        assert!(
-            contrast_ratio(CYAN, INK) >= 4.5,
-            "dark link on ink must meet WCAG AA"
-        );
-        assert!(
-            contrast_ratio(CYAN, dark_assistant) >= 4.5,
-            "dark link on assistant bubble must meet WCAG AA"
-        );
-
-        // Body text on worst-case pastel-neon light canvas and light user bubble.
-        for tint in [PINK, CYAN, ORANGE, YELLOW, LIME, VIOLET] {
-            let tinted_canvas = composite_over(tint, 0.15, PAPER);
-            assert!(
-                contrast_ratio(INK, tinted_canvas) >= 4.5,
-                "ink text on pastel-tinted light canvas must meet WCAG AA"
-            );
-        }
-        let light_user = composite_over(PINK, 0.14, light_card);
-        assert!(
-            contrast_ratio(INK, light_user) >= 4.5,
-            "ink text on light user bubble must meet WCAG AA"
-        );
-
-        // Body text on dark user/assistant/energy cards and neon-tinted dark canvas.
-        let dark_user = composite_over(PINK, 0.24, dark_card);
-        assert!(
-            contrast_ratio(PAPER, dark_user) >= 4.5,
-            "paper text on dark user bubble must meet WCAG AA"
-        );
-        assert!(
-            contrast_ratio(PAPER, dark_assistant) >= 4.5,
-            "paper text on dark assistant bubble must meet WCAG AA"
-        );
-
-        // Inline code pills in Light and Dark.
-        let light_code = composite_over(VIOLET, 0.11, light_assistant);
-        let dark_code = composite_over(CYAN, 0.16, dark_assistant);
-        assert!(
-            contrast_ratio(INK, light_code) >= 4.5,
-            "ink text on light inline code pill must meet WCAG AA"
-        );
-        assert!(
-            contrast_ratio(PAPER, dark_code) >= 4.5,
-            "paper text on dark inline code pill must meet WCAG AA"
-        );
-
-        // NeonTabBar inactive & active labels on recessed track in Light & Dark.
-        let light_track = mix_rgb(PAPER, VIOLET, 0.08);
-        let dark_track = mix_rgb(INK, INK_2, 0.36);
-        let light_tab_idle = composite_over(INK, 0.74, light_track);
-        let dark_tab_idle = composite_over(PAPER, 0.80, dark_track);
-        assert!(
-            contrast_ratio(light_tab_idle, light_track) >= 4.5,
-            "light inactive tab label on recessed track must meet WCAG AA"
-        );
-        assert!(
-            contrast_ratio(dark_tab_idle, dark_track) >= 4.5,
-            "dark inactive tab label on recessed track must meet WCAG AA"
-        );
-    }
-}
-
 /// Theme colour from the shared tokens (`design/tokens.json`) at a given alpha.
 pub fn themed(color: crate::theme::Rgb, alpha: f64) -> Retained<NSColor> {
     NSColor::colorWithSRGBRed_green_blue_alpha(color.0, color.1, color.2, alpha)
@@ -4315,7 +4160,7 @@ pub(crate) fn dynamic_color_alpha(
         };
         unsafe { std::ptr::NonNull::new_unchecked(Retained::autorelease_ptr(themed(color, alpha))) }
     });
-    unsafe { NSColor::colorWithName_dynamicProvider(None, &*provider) }
+    unsafe { NSColor::colorWithName_dynamicProvider(None, &provider) }
 }
 
 pub(crate) fn gradient(stops: &[(crate::theme::Rgb, f64)]) -> Option<Retained<NSGradient>> {
@@ -4325,6 +4170,25 @@ pub(crate) fn gradient(stops: &[(crate::theme::Rgb, f64)]) -> Option<Retained<NS
     NSGradient::initWithColors(NSGradient::alloc(), &array)
 }
 
+/// Refined cool pearlescent studio gradient (cyan -> studio indigo -> soft rose -> cyan).
+pub(crate) fn pearlescent_gradient(phase: f64, alpha: f64) -> Option<Retained<NSGradient>> {
+    use crate::theme::*;
+    let p = phase.rem_euclid(1.0);
+    let ring = [CYAN, VIOLET, PINK, CYAN];
+    let sample = |t: f64| {
+        let u = t.rem_euclid(1.0) * 3.0;
+        let i = (u.floor() as usize).min(2);
+        mix_rgb(ring[i], ring[i + 1], u - i as f64)
+    };
+    gradient(&[
+        (sample(p), alpha),
+        (sample(p + 0.33), alpha),
+        (sample(p + 0.66), alpha),
+        (sample(p), alpha),
+    ])
+}
+
+#[allow(dead_code)]
 pub(crate) fn spectrum_gradient(phase: f64, alpha: f64) -> Option<Retained<NSGradient>> {
     let stops = [
         (spectrum(phase), alpha),
@@ -4336,38 +4200,6 @@ pub(crate) fn spectrum_gradient(phase: f64, alpha: f64) -> Option<Retained<NSGra
         (spectrum(phase), alpha),
     ];
     gradient(&stops)
-}
-
-#[cfg(test)]
-fn linearize_srgb(channel: f64) -> f64 {
-    if channel <= 0.04045 {
-        channel / 12.92
-    } else {
-        ((channel + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-#[cfg(test)]
-fn relative_luminance(c: crate::theme::Rgb) -> f64 {
-    0.2126 * linearize_srgb(c.0) + 0.7152 * linearize_srgb(c.1) + 0.0722 * linearize_srgb(c.2)
-}
-
-#[cfg(test)]
-fn contrast_ratio(a: crate::theme::Rgb, b: crate::theme::Rgb) -> f64 {
-    let la = relative_luminance(a);
-    let lb = relative_luminance(b);
-    let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
-    (hi + 0.05) / (lo + 0.05)
-}
-
-#[cfg(test)]
-fn composite_over(fg: crate::theme::Rgb, alpha: f64, bg: crate::theme::Rgb) -> crate::theme::Rgb {
-    let a = alpha.clamp(0.0, 1.0);
-    crate::theme::Rgb(
-        fg.0 * a + bg.0 * (1.0 - a),
-        fg.1 * a + bg.1 * (1.0 - a),
-        fg.2 * a + bg.2 * (1.0 - a),
-    )
 }
 
 /// Rainbow stop at `phase` (wraps every 1.0): pink, orange, yellow, lime, cyan, violet, pink.
@@ -4388,4 +4220,184 @@ pub fn pulse(elapsed: std::time::Duration) -> f64 {
     }
     let phase = elapsed.as_secs_f64() / crate::theme::PULSE_SECONDS * std::f64::consts::TAU;
     0.5 + 0.5 * phase.sin()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn linearize_srgb(channel: f64) -> f64 {
+        if channel <= 0.04045 {
+            channel / 12.92
+        } else {
+            ((channel + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    fn relative_luminance(c: crate::theme::Rgb) -> f64 {
+        0.2126 * linearize_srgb(c.0)
+            + 0.7152 * linearize_srgb(c.1)
+            + 0.0722 * linearize_srgb(c.2)
+    }
+
+    fn contrast_ratio(a: crate::theme::Rgb, b: crate::theme::Rgb) -> f64 {
+        let la = relative_luminance(a);
+        let lb = relative_luminance(b);
+        let (hi, lo) = if la >= lb { (la, lb) } else { (lb, la) };
+        (hi + 0.05) / (lo + 0.05)
+    }
+
+    fn composite_over(
+        fg: crate::theme::Rgb,
+        alpha: f64,
+        bg: crate::theme::Rgb,
+    ) -> crate::theme::Rgb {
+        let a = alpha.clamp(0.0, 1.0);
+        crate::theme::Rgb(
+            fg.0 * a + bg.0 * (1.0 - a),
+            fg.1 * a + bg.1 * (1.0 - a),
+            fg.2 * a + bg.2 * (1.0 - a),
+        )
+    }
+
+    #[test]
+    fn attachments_copy_from_allowed_roots_into_private_storage() {
+        let original = Attachment::stage("receipt.txt", &b"EUR 42"[..]).unwrap();
+        let path = original.path.canonicalize().unwrap();
+        assert!(Attachment::open(path.clone(), &[]).is_err());
+        let root = path.parent().unwrap().to_path_buf();
+        let copy = Attachment::open(path.clone(), &[root]).unwrap();
+        assert_ne!(copy.path.canonicalize().unwrap(), path);
+        assert_eq!(fs::read(&copy.path).unwrap(), b"EUR 42");
+        assert_eq!(
+            copy.path.metadata().unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        let staged = copy.path.clone();
+        drop(copy);
+        assert!(!staged.exists());
+        assert!(path.exists());
+    }
+
+    #[test]
+    fn theme_text_pairs_meet_wcag_aa_contrast() {
+        use crate::theme::*;
+        let white = Rgb(1.0, 1.0, 1.0);
+        let dark_card = mix_rgb(INK, INK_2, 0.88);
+        let light_card = mix_rgb(PAPER, white, 0.88);
+        let glacier = mix_rgb(VIOLET, CYAN, 0.40);
+
+        // Primary studio-glossy CTA pills (sapphire-indigo/cerulean & coral-rose stop, rest & pressed).
+        let indigo_a = mix_rgb(VIOLET, INK, 0.36);
+        let indigo_b = mix_rgb(CYAN, INK, 0.42);
+        let rose_a = mix_rgb(PINK, INK, 0.28);
+        let rose_b = mix_rgb(mix_rgb(PINK, ORANGE, 0.28), INK, 0.32);
+        for stop in [
+            indigo_a,
+            mix_rgb(indigo_a, indigo_b, 0.45),
+            indigo_b,
+            mix_rgb(indigo_a, INK, 0.14),
+            mix_rgb(indigo_b, INK, 0.14),
+            rose_a,
+            mix_rgb(rose_a, rose_b, 0.45),
+            rose_b,
+            mix_rgb(rose_a, INK, 0.14),
+            mix_rgb(rose_b, INK, 0.14),
+        ] {
+            assert!(
+                contrast_ratio(white, stop) >= 4.5,
+                "white label on primary studio-glossy button gradient must meet WCAG AA"
+            );
+        }
+
+        // Calm emerald copy/ready checkmark & coral-rose error status badges.
+        let light_ok = mix_rgb(LIME, INK, 0.38);
+        let dark_ok = mix_rgb(LIME, PAPER, 0.22);
+        let light_err = mix_rgb(PINK, INK, 0.30);
+        let dark_err = mix_rgb(PINK, PAPER, 0.24);
+        let light_user_bg = composite_over(glacier, 0.08, mix_rgb(PAPER, white, 0.82));
+        let dark_user_bg = composite_over(VIOLET, 0.11, mix_rgb(INK_2, glacier, 0.14));
+        assert!(
+            contrast_ratio(light_ok, light_user_bg) >= 4.5,
+            "light status-ok checkmark on light bubble must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(dark_ok, dark_user_bg) >= 4.5,
+            "dark status-ok checkmark on dark bubble must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(light_err, light_card) >= 4.5,
+            "light error badge on light card must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(dark_err, dark_card) >= 4.5,
+            "dark error badge on dark card must meet WCAG AA"
+        );
+
+        // Link color on light & dark cards.
+        let light_link = mix_rgb(VIOLET, INK, 0.34);
+        let dark_link = mix_rgb(CYAN, PAPER, 0.24);
+        assert!(
+            contrast_ratio(light_link, PAPER) >= 4.5,
+            "light link on paper must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(light_link, light_card) >= 4.5,
+            "light link on porcelain card must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(dark_link, INK) >= 4.5,
+            "dark link on ink must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(dark_link, dark_card) >= 4.5,
+            "dark link on smoked obsidian card must meet WCAG AA"
+        );
+
+        // Body text on calm light/dark studio canvas & user/assistant cards.
+        let light_canvas_tint = composite_over(mix_rgb(CYAN, VIOLET, 0.45), 0.04, PAPER);
+        assert!(
+            contrast_ratio(INK, light_canvas_tint) >= 4.5,
+            "ink text on studio light canvas must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(INK, light_user_bg) >= 4.5,
+            "ink text on light glacier user bubble must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(PAPER, dark_user_bg) >= 4.5,
+            "paper text on dark obsidian user bubble must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(PAPER, dark_card) >= 4.5,
+            "paper text on dark obsidian assistant bubble must meet WCAG AA"
+        );
+
+        // Inline code pills in Light and Dark.
+        let light_code = composite_over(mix_rgb(INK, VIOLET, 0.35), 0.08, light_card);
+        let dark_code = composite_over(mix_rgb(PAPER, CYAN, 0.35), 0.13, dark_card);
+        assert!(
+            contrast_ratio(INK, light_code) >= 4.5,
+            "ink text on light inline code pill must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(PAPER, dark_code) >= 4.5,
+            "paper text on dark inline code pill must meet WCAG AA"
+        );
+
+        // NeonTabBar inactive & active labels on recessed track in Light & Dark.
+        let light_track = mix_rgb(PAPER, INK, 0.055);
+        let dark_track = mix_rgb(INK, INK_2, 0.30);
+        let light_tab_idle = composite_over(INK, 0.74, light_track);
+        let dark_tab_idle = composite_over(PAPER, 0.80, dark_track);
+        assert!(
+            contrast_ratio(light_tab_idle, light_track) >= 4.5,
+            "light inactive tab label on recessed track must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(dark_tab_idle, dark_track) >= 4.5,
+            "dark inactive tab label on recessed track must meet WCAG AA"
+        );
+    }
 }

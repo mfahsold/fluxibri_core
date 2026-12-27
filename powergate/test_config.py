@@ -549,3 +549,113 @@ class ChannelTest(unittest.TestCase):
             settings.route_for(settings.vision_model),
             ("vision", "mlx-community/gemma-4-12B-it-4bit"),
         )
+
+    def test_channel_declarative_metadata_valid_partial_and_omitted(self):
+        channels = {
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text",
+                     "family": "gemma", "accelerator": "apple", "size_class": "large"},
+            "gpu-worker": {"base": "http://192.0.2.10:8080/v1", "capability": "text",
+                           "family": "qwen3.5", "accelerator": "gpu", "size_class": "small"},
+            "npu-worker": {"base": "http://192.0.2.11:8080/v1", "capability": "text",
+                           "family": "bailing_v1-a", "accelerator": "npu", "size_class": "medium"},
+            "cpu-worker": {"base": "http://192.0.2.12:8080/v1", "capability": "text",
+                           "family": "lfm", "accelerator": "cpu"},
+            "bare": {"base": "http://192.0.2.13:8080/v1", "capability": "text"},
+        }
+        settings = self.load({"CHANNELS_JSON": json.dumps(channels)})
+        self.assertEqual(
+            (settings.channels["text"].family,
+             settings.channels["text"].accelerator,
+             settings.channels["text"].size_class),
+            ("gemma", "apple", "large"),
+        )
+        self.assertEqual(
+            (settings.channels["gpu-worker"].family,
+             settings.channels["gpu-worker"].accelerator,
+             settings.channels["gpu-worker"].size_class),
+            ("qwen3.5", "gpu", "small"),
+        )
+        self.assertEqual(
+            (settings.channels["npu-worker"].family,
+             settings.channels["npu-worker"].accelerator,
+             settings.channels["npu-worker"].size_class),
+            ("bailing_v1-a", "npu", "medium"),
+        )
+        self.assertEqual(
+            (settings.channels["cpu-worker"].family,
+             settings.channels["cpu-worker"].accelerator,
+             settings.channels["cpu-worker"].size_class),
+            ("lfm", "cpu", ""),
+        )
+        self.assertEqual(
+            (settings.channels["bare"].family,
+             settings.channels["bare"].accelerator,
+             settings.channels["bare"].size_class),
+            ("", "", ""),
+        )
+
+    def test_channel_declarative_metadata_rejects_empty_null_and_invalid_values(self):
+        base_ch = {"base": "http://127.0.0.1:8090/v1", "capability": "text"}
+        invalid_cases = [
+            ("family", ""),
+            ("family", "   "),
+            ("family", " qwen"),
+            ("family", "qwen "),
+            ("family", "qwen\n"),
+            ("family", "Qwen"),
+            ("family", "GEMMA"),
+            ("family", "qwen/3"),
+            ("family", "qwen:4b"),
+            ("family", "qw\u00e9n"),
+            ("family", None),
+            ("family", 123),
+            ("family", True),
+            ("family", ["qwen"]),
+            ("accelerator", ""),
+            ("accelerator", "   "),
+            ("accelerator", " gpu"),
+            ("accelerator", "GPU"),
+            ("accelerator", "tpu"),
+            ("accelerator", "metal"),
+            ("accelerator", None),
+            ("accelerator", 1),
+            ("accelerator", False),
+            ("accelerator", ["gpu"]),
+            ("size_class", ""),
+            ("size_class", "   "),
+            ("size_class", " small"),
+            ("size_class", "Large"),
+            ("size_class", "xl"),
+            ("size_class", "tiny"),
+            ("size_class", None),
+            ("size_class", 2),
+            ("size_class", True),
+            ("size_class", {}),
+        ]
+        for key, bad_value in invalid_cases:
+            with self.subTest(key=key, value=bad_value):
+                entry = dict(base_ch)
+                entry[key] = bad_value
+                with self.assertRaisesRegex(config.ConfigError, key):
+                    self.load({"CHANNELS_JSON": json.dumps({"text": entry})})
+
+    def test_burst_min_surplus_w_validated_in_policy_json(self):
+        self.assertEqual(self.load({}).policy.burst_min_surplus_w, 500.0)
+        for valid, expected in ((0, 0), (0.0, 0.0), (650, 650), (725.5, 725.5)):
+            with self.subTest(valid=valid):
+                settings = self.load({"POLICY_JSON": json.dumps({"burst_min_surplus_w": valid})})
+                self.assertEqual(settings.policy.burst_min_surplus_w, expected)
+        for raw_json in (
+            '{"burst_min_surplus_w": -0.1}',
+            '{"burst_min_surplus_w": -500}',
+            '{"burst_min_surplus_w": null}',
+            '{"burst_min_surplus_w": "500"}',
+            '{"burst_min_surplus_w": true}',
+            '{"burst_min_surplus_w": false}',
+            '{"burst_min_surplus_w": NaN}',
+            '{"burst_min_surplus_w": Infinity}',
+            '{"burst_min_surplus_w": -Infinity}',
+        ):
+            with self.subTest(raw_json=raw_json):
+                with self.assertRaisesRegex(config.ConfigError, "burst_min_surplus_w"):
+                    self.load({"POLICY_JSON": raw_json})

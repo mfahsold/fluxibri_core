@@ -72,6 +72,83 @@ class BurstSwarmTest(unittest.TestCase):
         self.assertIsNone(select_burst_plan(_sunny_power(surplus_w=120.0), _live_channels()))
         self.assertIsNone(select_burst_plan(_sunny_power(surplus_w=9900.0, allowed=False), _live_channels()))
 
+    def test_select_plan_honors_power_burst_contract_and_fails_closed(self):
+        # Gate /power["burst"].allowed=False refuses even when surplus looks huge.
+        refused = {
+            "mode": "on",
+            "decision": {"allowed": True, "surplus_w": 9900.0, "tier": "large"},
+            "burst": {"allowed": False, "min_surplus_w": 500.0},
+        }
+        self.assertIsNone(select_burst_plan(refused, _live_channels()))
+        # Malformed burst object fails closed.
+        for bad in (None, "yes", {}, {"allowed": "true"}):
+            with self.subTest(burst=bad):
+                payload = {"mode": "on", "decision": {"allowed": True, "surplus_w": 9900.0}, "burst": bad}
+                self.assertIsNone(select_burst_plan(payload, _live_channels()))
+        # Custom lower Policy.burst_min_surplus_w is respected when gate grants burst.
+        low_bar = {
+            "mode": "on",
+            "decision": {"allowed": True, "surplus_w": 300.0, "tier": "large"},
+            "burst": {"allowed": True, "min_surplus_w": 200.0},
+        }
+        plan = select_burst_plan(low_bar, _live_channels())
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan.surplus_w, 300.0)
+        # Bypass mode (mode=off) with burst.allowed=True succeeds even at 0 W surplus.
+        bypass = {
+            "mode": "off",
+            "decision": {"allowed": True, "surplus_w": 0.0, "tier": "large"},
+            "burst": {"allowed": True, "min_surplus_w": 500.0},
+        }
+        self.assertIsNotNone(select_burst_plan(bypass, _live_channels()))
+
+    def test_select_plan_prefers_declarative_channel_metadata_over_name_and_watt_heuristics(self):
+        channels = {
+            "channels": [
+                # Small size_class is skipped even with no "4b" in the model name.
+                {"name": "tiny-edge", "capability": "text", "circuit_open": False,
+                 "draw_w": 15.0, "context_window": 16384, "max_inflight": 2, "backend_running": True,
+                 "models": ["ling-mini-2.0"], "family": "bailing", "accelerator": "gpu", "size_class": "small"},
+                # Low-watt GPU (65 W < 100 W) beats a 180 W CPU box thanks to declarative accelerator="gpu",
+                # and "npu" in the channel name does NOT misclassify it when accelerator="gpu" is explicit.
+                {"name": "npu-gpu-card", "host_group": "gpu-box", "capability": "text", "circuit_open": False,
+                 "draw_w": 65.0, "context_window": 16384, "max_inflight": 2, "backend_running": False,
+                 "models": ["ling-omni-pro"], "family": "bailing", "accelerator": "gpu", "size_class": "large"},
+                # High-watt CPU server (180 W >= 100 W) is NOT misclassified as a fast GPU.
+                {"name": "big-cpu-box", "host_group": "cpu-box", "capability": "text", "circuit_open": False,
+                 "draw_w": 180.0, "context_window": 32768, "max_inflight": 2, "backend_running": False,
+                 "models": ["custom-moe-4b-a1b"], "family": "llama", "accelerator": "cpu", "size_class": "large"},
+                # Apple silicon ranks ahead of CPU/NPU for cross-family verifier.
+                {"name": "mac-studio", "host_group": "local", "capability": "text", "circuit_open": False,
+                 "draw_w": 35.0, "context_window": 16384, "max_inflight": 1, "backend_running": False,
+                 "models": ["custom-verifier"], "family": "gemma", "accelerator": "apple", "size_class": "large"},
+                # Unmarked channel name with declarative accelerator="npu" is deprioritized as NPU.
+                {"name": "fast-edge", "host_group": "laptop", "capability": "text", "circuit_open": False,
+                 "draw_w": 20.0, "context_window": 16384, "max_inflight": 1, "backend_running": True,
+                 "models": ["custom-edge"], "family": "qwen", "accelerator": "npu", "size_class": "medium"},
+            ]
+        }
+        power = {
+            "mode": "on",
+            "decision": {"allowed": True, "surplus_w": 1500.0, "tier": "large"},
+            "burst": {"allowed": True, "min_surplus_w": 500.0},
+        }
+        plan = select_burst_plan(power, channels)
+        self.assertIsNotNone(plan)
+        self.assertNotIn("tiny-edge", {w.channel for w in plan.candidates})
+        # "custom-moe-4b-a1b" was kept because size_class="large" overrides legacy _SMALL_MODEL_RE!
+        self.assertIn("big-cpu-box", {w.channel for w in plan.candidates})
+        self.assertEqual(plan.draft.channel, "npu-gpu-card")
+        self.assertEqual(plan.draft.family, "bailing")
+        self.assertTrue(plan.draft.is_fast_gpu)
+        self.assertFalse(plan.draft.is_npu)
+        self.assertEqual(plan.verifier.channel, "mac-studio")
+        self.assertEqual(plan.verifier.family, "gemma")
+        self.assertEqual(plan.synth.channel, "npu-gpu-card")
+        npu_worker = next(w for w in plan.candidates if w.channel == "fast-edge")
+        self.assertTrue(npu_worker.is_npu)
+        self.assertEqual(npu_worker.size_score, 2)
+
     def test_model_family_distinguishes_major_families(self):
         self.assertEqual(model_family("mlx-community/gemma-4-12B-it-4bit"), "gemma")
         self.assertEqual(model_family("qwen3.5-9b-unimerge"), "qwen")
@@ -99,7 +176,7 @@ class BurstSwarmTest(unittest.TestCase):
         question = (
             'Wir wollen im August mit unserem T4 Camper "Bo" nach Südwestschweden fahren. '
             "Bitte erzeuge eine gute Reiseroute für 2 Wochen. "
-            "Grerne mit Bildenr aus deiner Recherche und Kartneausschnitten."
+            "Gerne mit Bildern aus deiner Recherche und Kartenausschnitten."
         )
         self.assertNotIn("web_search", tool_prohibitions(question))
         req = ToolIntent()._tool_for_turn(question.lower(), has_context=False)

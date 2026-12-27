@@ -47,7 +47,7 @@ fn signal_value(
     for key in keys {
         if let Some(raw) = payload.get(*key) {
             let value = finite_number(raw).map_err(|error| format!("{key}: {error}"))?;
-            if minimum.map_or(false, |min| value < min) || maximum.map_or(false, |max| value > max)
+            if minimum.is_some_and(|min| value < min) || maximum.is_some_and(|max| value > max)
             {
                 return Err(format!("{key}: outside the supported range"));
             }

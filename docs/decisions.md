@@ -13,6 +13,188 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
+## 2026-12-27 — Opt-in local neural turn detection (Smart Turn v3 and ATD-Nano) and INTERRUPT (0x05) barge-in boundary
+
+- **Shape.**
+  1. **Local voice socket protocol (`voice/client/Shared/VoiceProtocol.swift`, `Connection.swift`, `voice/fluxibri_voice.py`):**
+     - Adds bidirectional opcode `INTERRUPT = 0x05` (UTF-8 JSON or empty
+       payload) alongside client opcodes `AUDIO (0x01)`, `START (0x02)`,
+       `PREPARE (0x03)`, and `UTTERANCE (0x04)` and server opcodes including
+       `HELLO (0x10)`, `FRAME (0x11)`, and `STATUS (0x18)`.
+     - Extends `STATUS (0x18)` JSON payloads with
+       `{"stage": "turn_commit", "state": "turn_commit"}` (server-side
+       end-of-turn commit suppressing duplicate late client `UTTERANCE (0x04)`
+       frames) and `{"stage": "done", "state": "done", "interrupted": true}`
+       on barge-in cancellation, and exposes the server's effective
+       `turn_detector` in `HELLO (0x10)` so clients automatically align on
+       `"dsp"` fallback.
+     - Splits socket frame reading from turn execution in
+       `voice/fluxibri_voice.py` so `AUDIO (0x01)` chunks (exact 5,120-sample /
+       10,240-byte 16 kHz mono Int16 LE frames, while `UTTERANCE (0x04)` keeps
+       48 kHz float32 LE unchanged) and `INTERRUPT (0x05)` are still received
+       during active TTS playback or brain generation. Native Swift
+       `voice/client/Shared/Audio.swift` adds thread-safe `Player.clear()` for
+       immediate queued-TTS flushing and the `TurnChunker` shared by both the
+       CLI client and `Fluxibri.app`.
+  2. **Isolated workstation CPU sidecar (`voice/turn_worker_process.py`):**
+     - Runs as a separate CPU subprocess (mirroring
+       `voice/asr_worker_process.py`) with `QOS_CLASS_UTILITY` on macOS,
+       `HF_HUB_OFFLINE=1`, explicit offline SHA-256 weight verification under
+       `~/.fluxibri/models/turn/<backend>/` (never auto-downloading weights),
+       bounded stdin/stdout IPC (`health`, `reset`, `step`, `check_eot`), a
+       strict `<200 ms` per-step deadline, and automatic fail-closed fallback
+       to `"dsp"` on missing/corrupt weights, spawn failure, crash, or
+       repeated timeouts.
+  3. **Two opt-in adapters behind `profile.voice.turn_detector` (`fluxibri/config.py`, `fluxibri/voice_runtime.py`, `fluxibri/voice_client.py`):**
+     - `"dsp"` (default): unchanged half-duplex `HALOutput` DSP VAD and 2.0 s
+       tail behavior.
+     - `"smart_turn_v3"`: pause-triggered multilingual (including German)
+       INT8 ONNX end-of-turn check (`pipecat-ai/smart-turn-v3`, BSD-2-Clause,
+       ~8–11 MB) over trailing up to 8 s of 16 kHz audio — no continuous
+       320 ms inference burn and **no AEC required**; falls back cleanly to the
+       client's 2.0 s `UTTERANCE (0x04)` if `turn_commit` does not arrive.
+     - `"atd_nano"`: continuous 320 ms (5,120-sample) acoustic turn and
+       barge-in classifier (`anandh8x/ATD-Nano`, Apache-2.0, 34.71 MB FP32
+       ONNX, 8 classes plus `assistant_playing` state machine with
+       `stop_playback` and `commit_turn`). Live playback barge-in is guarded
+       behind opt-in `profile.audio.aec: true`, which selects Core Audio
+       `kAudioUnitSubType_VoiceProcessingIO` (keeping
+       `kAudioUnitSubType_HALOutput` as default for multi-channel USB
+       microphones and falling back safely to muted playback / `HALOutput` when
+       `aec` is `false` or `VoiceProcessingIO` cannot initialize).
+     - Optional `profile.voice.turn_model_dir` overrides the default model
+       staging directory; unknown `turn_detector` values are rejected
+       fail-closed.
+  4. **Safe cancellation boundary (`voice/fluxibri_voice.py`, `harness/pi_adapter.py`):**
+     - `INTERRUPT (0x05)` may abort queued/paced TTS playback (`Player.clear()`
+       and stopping server frame pacing) or active brain generation
+       (`PiRpcSession.abort()`), but **never** aborts mid-write during durable
+       tool execution (`note_write`, `work_checkpoint`, or active tool calls).
+       An explicit tool-write guard lets the active tool finish and confirm its
+       write before honoring cancellation, then emits
+       `STATUS {"state": "done", "interrupted": true}` and persists the
+       interrupted turn honestly (AGENTS.md Rule 10).
+  5. **Idempotent setup and German qualification gate:**
+     - `scripts/setup_voice.py --with-turn-detector` idempotently installs
+       pinned `onnxruntime` into `voice/.venv` without downloading weights;
+       `--verify-turn-models` checks staged local files offline.
+     - `scripts/bench_turn_detection.py` establishes the offline German
+       qualification gates (`false_stop_side_talk < 10%`,
+       `false_stop_backchannel < 15%`, `premature_eot < 5%`, and
+       `step_p95_ms < 200 ms`) required before graduating either adapter from
+       opt-in experiment to default.
+- **Why.** Fixed 2.0 s silence tails add wait after complete German utterances
+  and cannot hold the floor across mid-sentence pauses or interrupt long TTS
+  replies, yet upstream English *Full-Duplex-Bench v1.5* results for `ATD-Nano`
+  show severe household false-stop rates (77% side-talk, 36% background speech,
+  32% backchannel), unmeasured `commit_turn`, zero German benchmarks, and a
+  hard external AEC requirement. Isolating turn detection in an opt-in
+  workstation CPU sidecar with fail-closed `"dsp"` fallback allows evidence-based
+  German qualification of `smart_turn_v3` and `atd_nano` without risking
+  living-room self-interruption regressions, GPU/MLX contention on 16 GB
+  workstations, or Pi 5 CPU starvation.
+- **Boundary and explicit non-changes.** Powergate (`rust-gate/` and
+  `powergate/` on `:8091`), Pi 5 ASR/TTS (`:8085`, `:8086`, `:8185`, `:8186`),
+  and existing `~/.fluxibri/config.json` defaults are **unchanged**; **zero
+  new network ports** are added (`scripts/check_ports.py` stays clean). All
+  local Apple M2 Pro latency, RSS, CPU %, watt draw, and German household
+  accuracy figures remain **OPEN (unmeasured)** until collected with
+  `scripts/bench_turn_detection.py`.
+- **Tests.** `voice/tests/test_turn_worker.py`, `tests/session/test_config.py`,
+  `scripts/test_bench_turn_detection.py`,
+  `voice/client/Tests/{protocol,turn_audio,microphone}.swift`, and
+  `make verify-voice strings links ports`.
+
+## 2026-12-27 — Wave 2 KISS/DRY/SoC contracts, single-source host profiles, and Minimalist Studio Glossy refinement
+
+- **Shape.**
+  1. **Declarative channel metadata & Powergate burst admission (`powergate/`, `rust-gate/`, `harness/burst_swarm.py`):**
+     - `Channel` in `CHANNELS_JSON` accepts three optional declarative tags
+       validated identically in Python and Rust: `family` (trimmed ASCII
+       lowercase `[a-z0-9._-]`), `accelerator` (`gpu|npu|cpu|apple`), and
+       `size_class` (`small|medium|large`). Explicit null, empty, untrimmed, or
+       unknown values are rejected fail-closed; `GET /channels` emits the keys
+       only when configured so unannotated channel contracts stay unchanged.
+     - `Policy` (`POLICY_JSON`) adds `burst_min_surplus_w` (default `500.0`,
+       finite `>= 0.0`), and `GET /power` emits
+       `"burst": {"allowed": bool, "min_surplus_w": float}` identically in both
+       gates (`true` when `mode == "off"`, otherwise fail-closed
+       `(not stale) and decision.allowed and surplus_w >= burst_min_surplus_w`).
+     - `harness/burst_swarm.py` honors `/power["burst"]` as the admission
+       authority (falling back to `500.0` only when talking to an older gate
+       omitting `"burst"`) and drives draft, cross-family verifier, and
+       synthesis candidate selection from declarative `family`, `accelerator`,
+       and `size_class` first, keeping only a minimal fallback for unannotated
+       legacy channels.
+  2. **Single-source T14s worker profiles, canonical runtime IDs & declarative host manifests (`deploy/hosts/`, `scripts/`, `fluxibri/artifact_promotion.py`):**
+     - Retires duplicate per-model T14s units
+       (`deploy/hosts/t14s/fluxibri-{lfm3,npu-8b,qwen4,dust}.service`) and
+       redundant `npu_env_flags` from `deploy/hosts/t14s/install.json`.
+       `deploy/hosts/t14s/workers/*.json` executed through
+       `deploy/templates/fluxibri-worker@.service` is now the single source of
+       truth, audited directly by `scripts/test_release_audit.py` and
+       `scripts/check_ports.py`.
+     - Standardizes runtime IDs to `("llama-cpp", "unsloth-mlx", "tarkh")` via
+       `fluxibri.artifact_promotion.normalize_runtime()`, accepting legacy
+       spellings (`llama.cpp`, `unsloth-core-mlx`, `dust`) without breaking
+       existing callers across `scripts/worker_profile.py`,
+       `scripts/check_worker_contract.py`, `scripts/check_ports.py`, and
+       `fluxibri/artifact_promotion.py`.
+     - Moves hardcoded host metadata into `deploy/hosts/*/install.json`:
+       `role` (replacing `ROLE_HINTS` in `scripts/onboard_node.py`),
+       `edgeever_priority` (replacing `PREFERRED_DEVICES` in
+       `scripts/install_edgeever.py`), `worker_channels` (driving
+       `scripts/channel_lease.py` unit/channel whitelists directly from
+       `deploy/hosts/*/workers/*.json` and dropping the stale
+       `fluxibri-qwen4.service` default), and `on_demand_policy` (removing
+       hardcoded host-name branches in `scripts/check_ports.py`).
+     - Adds missing loopback `:8099` unload target to
+       `deploy/hosts/workstation/start-image.sh` so image renders evict an
+       idle Unsloth pilot alongside `:8090`, `:8095`, and `:8096`.
+  3. **One-way intent imports, `HARU_*` env deprecation & English CLI strings (`fluxibri/`, `voice/`, `scripts/`):**
+     - Breaks the `fluxibri/task_profile.py` ↔ `fluxibri/tool_intent.py`
+       circular import into a strict one-way dependency
+       (`tool_intent.py` → `task_profile.py`); `select_tools()` delegates
+       purely to `plan_turn()` and accepts an optional `required_tool`.
+     - Replaces overly specific German venue, outing, and typo wordlists with
+       concise domain-agnostic structural place/location/media rules.
+     - Adopts `FLUXIBRI_ASR_*` (`BACKEND`, `REPO`, `LANG`, `CPU`) in
+       `voice/asr_worker_process.py` (moving MLX CPU device selection into
+       `transcriber()` so module import stays headless-safe) and
+       `FLUXIBRI_GATE_MODEL` in `voice/gate.py` as primary environment
+       variables with silent fallback to `GATE_MODEL` and legacy `HARU_*`.
+     - Normalizes remaining German CLI output in
+       `scripts/{onboard_node,uninstall_fluxibri,routing_report,stats}.py` to
+       English per `AGENTS.md`.
+  4. **Minimalist Studio Glossy visual refinement (`design/tokens.json`, `app/src/`, `docs/assets/`):**
+     - Dials back saturated rainbow backgrounds and neon resting card outlines
+       in `design/tokens.json` (regenerated via `make theme` with backward-compatible
+       Rust/Swift/CSS token names), `Fluxibri.app`, and GitHub Pages into a
+       calmer **Minimalist Studio Glossy** palette: pearl-alabaster Light and
+       obsidian-graphite Dark canvases, studio jewel accents, monochrome
+       porcelain/smoked-glass resting cards and secondary pills, and restrained
+       high-signal accent colour reserved for primary CTAs, active tabs,
+       semantic energy states, and 3D cylindrical meters. Preserves curved
+       glass lacquer domes, 1 px specular rims, layered physical shadows, zero
+       `backdrop-filter`/blur, WCAG AA contrast, and full accessibility gating.
+- **Why.** Keeping burst admission and channel capability tags inside Powergate
+  restores *One Authority* and removes fragile model-name/watt guessing from
+  clients. Eliminating duplicate host service units, divergent runtime
+  spellings, circular imports, legacy `HARU_*` names, and mixed-language CLI
+  prose cuts drift across deployment and verification. Calming the visual
+  chrome preserves Fluxibri's signature glossy tactile identity while improving
+  long-session readability and hierarchy.
+- **Boundary.** Powergate stays loopback-only, fail-closed, stdlib-only in
+  Python, and `--locked` in Rust with full parity tests. Legacy runtime
+  aliases and `HARU_*` environment variables continue working silently so
+  deployed operator hosts do not break on upgrade.
+- **Tests.** Python and Rust Powergate parity suites (`powergate/test_*.py`,
+  `make verify-rust`), `harness/test_burst_swarm.py`,
+  `harness/test_task_profile.py`, `tests/session/test_artifact_promotion.py`,
+  `scripts/test_*.py`, `make verify-voice`, `make theme-check strings links ports`,
+  AppKit `cargo test` and `--check-layout` Light/Dark snapshots, and headless
+  browser Light/Dark GitHub Pages QA.
+
 ## 2026-12-27 — Model benchmark & hot-swap control contract, Wave 1 KISS/DRY helpers, and Powergate parity
 
 - **Shape.**

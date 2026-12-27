@@ -10,7 +10,7 @@ import time
 import unittest
 from unittest import mock
 
-from pi_adapter import PiError, PiProfile, PiProtocolError, PiRpcSession, PiTimeout
+from pi_adapter import PiAborted, PiError, PiProfile, PiProtocolError, PiRpcSession, PiTimeout
 from pi_tool_bridge import MAX_UNIX_SOCKET_BYTES, PiToolBridge, make_socket_dir
 
 
@@ -99,6 +99,9 @@ class PiRpcSessionTests(unittest.TestCase):
                     emit({"type": "response", "id": request["id"], "success": True,
                           "data": {"provider": request["provider"],
                                    "id": request["modelId"]}})
+                elif request["type"] == "abort":
+                    emit({"type": "response", "id": request["id"], "success": True})
+                    emit({"type": "agent_settled", "aborted": True})
                 elif request["type"] == "prompt":
                     message = request["message"]
                     if message.startswith("[fluxibri-tool-budget:"):
@@ -115,6 +118,10 @@ class PiRpcSessionTests(unittest.TestCase):
                               "statusText": json.dumps(receipt)})
                     if message == "accept without settling":
                         emit({"type": "response", "id": request["id"], "success": True})
+                        continue
+                    if message == "wait for abort":
+                        emit({"type": "response", "id": request["id"], "success": True})
+                        emit({"type": "turn_started"})
                         continue
                     if message == "bad event":
                         emit(["not an RPC record"])
@@ -198,6 +205,28 @@ class PiRpcSessionTests(unittest.TestCase):
             result = session.prompt("partial")
         self.assertEqual(result["text"], "local answer")
         self.assertEqual(result["stop_reason"], "length")
+
+    def test_abort_sends_rpc_command_while_prompt_is_running(self):
+        import threading
+
+        started = threading.Event()
+        with self.session() as session:
+            def on_event(ev):
+                if ev.get("type") == "turn_started":
+                    started.set()
+
+            def trigger_abort():
+                self.assertTrue(started.wait(timeout=2.0))
+                self.assertTrue(session.abort())
+
+            aborter = threading.Thread(target=trigger_abort, daemon=True)
+            aborter.start()
+            with self.assertRaises(PiAborted):
+                session.prompt("wait for abort", on_event=on_event)
+            aborter.join(timeout=2.0)
+        self.assertFalse(session.abort())
+        requests = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertTrue(any(r["type"] == "abort" for r in requests))
 
     def test_limit_with_only_thinking_reports_an_output_limit(self):
         with self.session() as session:

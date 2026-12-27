@@ -1,5 +1,7 @@
 {
   "device": "t14s",
+  "role": "Laptop Hexagon NPU worker",
+  "edgeever_priority": 40,
   "root": "$HOME/fluxibri_core",
   "owner": "",
   "scope": "user",
@@ -21,38 +23,17 @@
       "service": "fluxibri-worker@npu-8b.service"
     }
   },
-  "_comment_npu_env_flags": "Declarative NPU environment flags baked directly into fluxibri-lfm3.service (:8087, Qwen3.5-4B 3-HTP) and fluxibri-npu-8b.service (:8098, Qwen3.5-9B 4-HTP), eliminating untracked abmod/*.sh scripts.",
-  "npu_env_flags": {
-    "qwen3.5-4b": {
-      "GGML_HEXAGON_BACKEND": "1",
-      "GGML_HEXAGON_HTP_ARCH": "v73",
-      "GGML_HEXAGON_OPPOLL": "1",
-      "GGML_HEXAGON_OPBATCH": "512",
-      "GGML_HEXAGON_POWER_MODE": "sustained_high_performance",
-      "GGML_HEXAGON_FA_SELECT": "3",
-      "GGML_HEXAGON_MBUF": ",256M",
-      "GGML_HEXAGON_HOSTBUF": "0",
-      "GGML_HEXAGON_DEVICES": "3",
-      "ADSP_LIBRARY_PATH": "$HOME/llama.cpp/lib"
-    },
-    "qwen3.5-9b": {
-      "GGML_HEXAGON_BACKEND": "1",
-      "GGML_HEXAGON_HTP_ARCH": "v73",
-      "GGML_HEXAGON_OPPOLL": "1",
-      "GGML_HEXAGON_OPBATCH": "512",
-      "GGML_HEXAGON_POWER_MODE": "sustained_high_performance",
-      "GGML_HEXAGON_FA_SELECT": "3",
-      "GGML_HEXAGON_MBUF": ",256M",
-      "GGML_HEXAGON_HOSTBUF": "0",
-      "GGML_HEXAGON_DEVICES": "4",
-      "ADSP_LIBRARY_PATH": "$HOME/llama.cpp/lib"
-    }
-  },
   "worker_profiles_dir": "deploy/hosts/t14s/workers",
   "worker_instances": [
     "lfm3",
     "npu-8b",
     "qwen4",
     "dust"
-  ]
+  ],
+  "worker_channels": {
+    "lfm3": "t14s-lfm3",
+    "npu-8b": "t14s-npu",
+    "qwen4": "t14s-cpu",
+    "dust": "t14s-dust"
+  }
 }

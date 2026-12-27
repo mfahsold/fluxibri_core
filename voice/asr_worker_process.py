@@ -29,19 +29,29 @@ SAMPLE_RATE = 48_000
 TARGET_RATE = 16_000
 import os
 
+def _asr_env(suffix: str, default: str = "") -> str:
+    """Read FLUXIBRI_ASR_<suffix>, falling back silently to legacy HARU_ASR_<suffix>."""
+    primary = os.environ.get(f"FLUXIBRI_ASR_{suffix}")
+    if primary is not None and primary.strip():
+        return primary.strip()
+    legacy = os.environ.get(f"HARU_ASR_{suffix}")
+    if legacy is not None and legacy.strip():
+        return legacy.strip()
+    return default
+
+
 # Backend selection lives in the environment, not in a dependency tree:
 # parakeet (default) is the English-tuned 0.6B this repo shipped with;
 # qwen3 is the multilingual 1.7B (30+ languages, "de" included) reached
-# through mlx-audio -- any interpreter that has mlx_audio installed,
-# pointed at with HARU_ASR_PYTHON on the spawn side.
-BACKEND = os.environ.get("HARU_ASR_BACKEND", "parakeet")
+# through mlx-audio inside the spawned voice Python environment (sys.executable).
+BACKEND = _asr_env("BACKEND", "parakeet")
 DEFAULT_REPOS = {
     "parakeet": "mlx-community/parakeet-tdt-0.6b-v3",
     "qwen3": "mlx-community/Qwen3-ASR-1.7B-8bit",
 }
-REPO = os.environ.get("HARU_ASR_REPO") or DEFAULT_REPOS.get(
+REPO = _asr_env("REPO") or DEFAULT_REPOS.get(
     BACKEND, DEFAULT_REPOS["parakeet"])
-LANGUAGE = os.environ.get("HARU_ASR_LANG", "").strip()
+LANGUAGE = _asr_env("LANG")
 
 
 def read_exactly(stream, count):
@@ -76,18 +86,15 @@ def set_qos(cls=0x19):  # QOS_CLASS_UTILITY: the voice frame loop outranks us
         pass
 
 
-import mlx.core as _mx
-
-if os.environ.get("HARU_ASR_CPU", "") == "1":
-    # Opt-in only: Parakeet on CPU returns empty text (measured 2026-12-01),
-    # and the qwen3 backend on CPU needs minutes per utterance. On the GPU the
-    # transcription costs the realtime model a bounded slice per turn —
-    # bounded because the upstream server trims utterances to UTTERANCE_MAX_SECONDS.
-    _mx.set_default_device(_mx.cpu)
-
-
 def transcriber():
-    """One callable float32-48k -> text, chosen by HARU_ASR_BACKEND."""
+    """One callable float32-48k -> text, chosen by FLUXIBRI_ASR_BACKEND."""
+    if _asr_env("CPU") == "1":
+        # Opt-in only: Parakeet on CPU returns empty text (measured 2026-12-01),
+        # and the qwen3 backend on CPU needs minutes per utterance. On the GPU the
+        # transcription costs the realtime model a bounded slice per turn —
+        # bounded because the upstream server trims utterances to UTTERANCE_MAX_SECONDS.
+        import mlx.core as _mx
+        _mx.set_default_device(_mx.cpu)
     if BACKEND == "qwen3":
         from mlx_audio.stt import load
         model = load(REPO)

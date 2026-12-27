@@ -6,15 +6,15 @@
 #[derive(Clone, Copy)]
 pub struct Rgb(pub f64, pub f64, pub f64);
 
-pub const PINK: Rgb = Rgb(255.0 / 255.0, 43.0 / 255.0, 214.0 / 255.0);
-pub const CYAN: Rgb = Rgb(0.0 / 255.0, 240.0 / 255.0, 255.0 / 255.0);
-pub const LIME: Rgb = Rgb(198.0 / 255.0, 255.0 / 255.0, 0.0 / 255.0);
-pub const YELLOW: Rgb = Rgb(255.0 / 255.0, 242.0 / 255.0, 0.0 / 255.0);
-pub const ORANGE: Rgb = Rgb(255.0 / 255.0, 106.0 / 255.0, 0.0 / 255.0);
-pub const VIOLET: Rgb = Rgb(138.0 / 255.0, 43.0 / 255.0, 255.0 / 255.0);
-pub const INK: Rgb = Rgb(10.0 / 255.0, 5.0 / 255.0, 24.0 / 255.0);
-pub const INK_2: Rgb = Rgb(26.0 / 255.0, 11.0 / 255.0, 52.0 / 255.0);
-pub const PAPER: Rgb = Rgb(255.0 / 255.0, 246.0 / 255.0, 254.0 / 255.0);
+pub const PINK: Rgb = Rgb(216.0 / 255.0, 72.0 / 255.0, 127.0 / 255.0);
+pub const CYAN: Rgb = Rgb(30.0 / 255.0, 155.0 / 255.0, 194.0 / 255.0);
+pub const LIME: Rgb = Rgb(36.0 / 255.0, 166.0 / 255.0, 118.0 / 255.0);
+pub const YELLOW: Rgb = Rgb(212.0 / 255.0, 154.0 / 255.0, 42.0 / 255.0);
+pub const ORANGE: Rgb = Rgb(217.0 / 255.0, 108.0 / 255.0, 54.0 / 255.0);
+pub const VIOLET: Rgb = Rgb(123.0 / 255.0, 108.0 / 255.0, 216.0 / 255.0);
+pub const INK: Rgb = Rgb(12.0 / 255.0, 15.0 / 255.0, 22.0 / 255.0);
+pub const INK_2: Rgb = Rgb(20.0 / 255.0, 24.0 / 255.0, 35.0 / 255.0);
+pub const PAPER: Rgb = Rgb(247.0 / 255.0, 248.0 / 255.0, 251.0 / 255.0);
 
 pub const PULSE_SECONDS: f64 = 1.6;
 pub const FADE_SECONDS: f64 = 0.22;

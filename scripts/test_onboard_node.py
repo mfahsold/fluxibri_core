@@ -14,12 +14,14 @@ import onboard_node as ob
 
 
 class OnboardNodeTest(unittest.TestCase):
-    def test_discover_profiles_finds_repo_hosts(self):
-        profiles = ob.discover_profiles()
-        devices = {p.device for p in profiles}
-        self.assertIn("fluxibri-server", devices)
-        self.assertIn("pi", devices)
-        self.assertIn("jetson", devices)
+    def test_discover_profiles_finds_repo_hosts_and_declarative_roles(self):
+        profiles = {p.device: p for p in ob.discover_profiles()}
+        self.assertIn("fluxibri-server", profiles)
+        self.assertIn("pi", profiles)
+        self.assertIn("jetson", profiles)
+        self.assertIn("ROCm", profiles["fluxibri-server"].role)
+        self.assertIn("Hexagon", profiles["t14s"].role)
+        self.assertFalse(hasattr(ob, "ROLE_HINTS"))
 
     def test_register_host_validates_and_writes_0600(self):
         with tempfile.TemporaryDirectory() as tmp:

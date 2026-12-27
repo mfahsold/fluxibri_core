@@ -190,9 +190,9 @@ class StatsTest(unittest.TestCase):
 
     def test_render_names_what_it_knows(self):
         text = stats.render(self.report())
-        self.assertIn("Gate-Anfragen", text)
+        self.assertIn("Gate requests", text)
         self.assertIn("Turns", text)
-        self.assertIn("Gespräche", text)
+        self.assertIn("Conversations", text)
         self.assertNotIn("surplus covers a batch run", text)  # only refusals
 
     def test_an_unreachable_gate_is_named_not_invented(self):
@@ -224,7 +224,7 @@ class StatsTest(unittest.TestCase):
             self.assertIn("worker 2", stats.render(self.report(url="http://gate")))
         with mock.patch.object(stats, "live_gate", return_value={
                 "reachable": False, "reason": "invalid_response"}):
-            self.assertIn("Gate-Antwort ungültig", stats.render(self.report(url="http://gate")))
+            self.assertIn("gate reply invalid", stats.render(self.report(url="http://gate")))
 
     def test_energy_is_estimated_from_serving_time_and_live_draw(self):
         from unittest import mock
@@ -236,13 +236,13 @@ class StatsTest(unittest.TestCase):
         # 15 W over the logged 1.2 s of serving = 0.005 Wh
         self.assertEqual(report["upstream"]["estimated_wh"], {"t14s-lfm3": 0.005})
         text = stats.render(report)
-        self.assertIn("Energie (geschätzt)", text)
+        self.assertIn("energy (estimated)", text)
         self.assertIn("0.005 Wh", text)
 
     def test_without_a_live_gate_no_energy_is_invented(self):
         report = self.report()
         self.assertEqual(report["upstream"]["estimated_wh"], {})
-        self.assertNotIn("Energie (geschätzt)", stats.render(report))
+        self.assertNotIn("energy (estimated)", stats.render(report))
 
     def test_sampling_uses_configured_gate_and_plain_reports_stay_offline(self):
         state = Path(self.tmp.name)
@@ -419,10 +419,10 @@ class StatsTest(unittest.TestCase):
         report = stats.summarize([self.gate], [self.voice], RECORDS, ask_paths=[ask_log])
         self.assertEqual(report["sources"]["ask_log"], [str(ask_log)])
         text = stats.render(report)
-        self.assertIn("Swarm-Burst", text)
-        self.assertIn("Unverifizierte URL", text)
-        self.assertIn("Workspace-Notes", text)
-        self.assertIn("Ask-Log 1", text)
+        self.assertIn("swarm burst", text)
+        self.assertIn("unverified URLs", text)
+        self.assertIn("workspace notes", text)
+        self.assertIn("ask log 1", text)
 
 
 
@@ -447,10 +447,10 @@ class StatsTest(unittest.TestCase):
         }) + "\n", encoding="utf-8")
         report = stats.summarize([self.gate], [self.voice], RECORDS, ask_paths=[ask_log])
         text = stats.render(report)
-        self.assertIn("Swarm-Stufen", text)
+        self.assertIn("swarm stages", text)
         self.assertIn("verify p50 3400 ms (rocm)", text)
-        self.assertIn("Phantom-Zitate     1 Turns · 1 Nummern", text)
-        self.assertIn("Ask-Werkzeuge      web_search 1", text)
+        self.assertIn("phantom citations  1 turns · 1 numbers", text)
+        self.assertIn("ask tools          web_search 1", text)
 
 
     def test_edgeever_telemetry_summarized_and_rendered(self):
@@ -480,7 +480,7 @@ class StatsTest(unittest.TestCase):
         self.assertIn("EdgeEver", rendered)
         self.assertIn("Export 1/2", rendered)
         self.assertIn("http_403 1", rendered)
-        self.assertIn("EdgeEver-Log 1", rendered)
+        self.assertIn("EdgeEver log 1", rendered)
 
 
 if __name__ == "__main__":

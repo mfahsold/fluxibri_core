@@ -21,19 +21,19 @@ help: ## Show this list
 	@grep -hE '^[a-z0-9-]+:.*?## ' $(MAKEFILE_LIST) \
 	  | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
 
-demo-hold: ## Stabile Testsonne: PV 1430 W, eingefroren (BIND=0.0.0.0 macht sie auch den Nachbarn sichtbar)
+demo-hold: ## Steady test sun: PV 1430 W, frozen (BIND=0.0.0.0 exposes it to LAN peers too)
 	@mkdir -p $(RUN)
 	@pkill -f "plant_sim.py --port 9123" 2>/dev/null || true; sleep 1
 	@$(PY) scripts/plant_sim.py --port 9123 --bind $(or $(BIND),127.0.0.1) --speed 0 --seed 7 --start-hour 12 --start-soc 92 --peak-pv 1500 > $(RUN)/plant.log 2>&1 & echo $$! > $(RUN)/plant.pid
-	@sleep 2; curl -s http://127.0.0.1:9123/energy | $(PY) -c "import json,sys; d=json.load(sys.stdin); print('Anlage: PV %.0f W, Last %.0f W, Batterie %.0f %%' % (d['pv_w'], d['load_w'], d['battery_soc']))"
-	@curl -s -m 2 http://127.0.0.1:8091/power | $(PY) -c "import json,sys; d=json.load(sys.stdin); v=d.get('voice') or {}; print('Tor: voice', 'FREI' if v.get('allowed') else 'zu (' + str(v.get('reason')) + ')')"
+	@sleep 2; curl -s http://127.0.0.1:9123/energy | $(PY) -c "import json,sys; d=json.load(sys.stdin); print('Plant: PV %.0f W, load %.0f W, battery %.0f %%' % (d['pv_w'], d['load_w'], d['battery_soc']))"
+	@curl -s -m 2 http://127.0.0.1:8091/power | $(PY) -c "import json,sys; d=json.load(sys.stdin); v=d.get('voice') or {}; print('Gate: voice', 'OPEN' if v.get('allowed') else 'closed (' + str(v.get('reason')) + ')')"
 
-demo-window: ## Wandernder Testtag: 11 Uhr, volle Batterie, Tag in 30 min (zeigt auch die Verweigerung am Abend)
+demo-window: ## Moving test day: 11:00, full battery, full day in 30 min (shows evening refusal too)
 	@mkdir -p $(RUN)
 	@pkill -f "plant_sim.py --port 9123" 2>/dev/null || true; sleep 1
 	@$(PY) scripts/plant_sim.py --port 9123 --speed 48 --seed 7 --start-hour 11 --start-soc 92 --peak-pv 1500 > $(RUN)/plant.log 2>&1 & echo $$! > $(RUN)/plant.pid
-	@sleep 2; curl -s http://127.0.0.1:9123/energy | $(PY) -c "import json,sys; d=json.load(sys.stdin); print('Anlage: PV %.0f W, Last %.0f W, Batterie %.0f %%' % (d['pv_w'], d['load_w'], d['battery_soc']))"
-	@curl -s -m 2 http://127.0.0.1:8091/power | $(PY) -c "import json,sys; d=json.load(sys.stdin); v=d.get('voice') or {}; print('Tor: voice', 'FREI' if v.get('allowed') else 'zu (' + str(v.get('reason')) + ')')"
+	@sleep 2; curl -s http://127.0.0.1:9123/energy | $(PY) -c "import json,sys; d=json.load(sys.stdin); print('Plant: PV %.0f W, load %.0f W, battery %.0f %%' % (d['pv_w'], d['load_w'], d['battery_soc']))"
+	@curl -s -m 2 http://127.0.0.1:8091/power | $(PY) -c "import json,sys; d=json.load(sys.stdin); v=d.get('voice') or {}; print('Gate: voice', 'OPEN' if v.get('allowed') else 'closed (' + str(v.get('reason')) + ')')"
 
 up: ## Plant simulator + Rust workstation gate, backgrounded (logs in .run/)
 	@mkdir -p $(RUN)
@@ -108,7 +108,7 @@ fleet: ## Live hardware & service inventory across all configured nodes
 build-hexagon: ## Cross-build llama.cpp Hexagon backend; push (HOST=user@host) or build only (PUSH=0)
 	$(if $(HOST),HOST="$(HOST)",) $(if $(PUSH),PUSH="$(PUSH)",) bash scripts/build_hexagon.sh
 
-ask: ## Frage stellen: make ask Q="Was ist der Plan?" (MOD=… erzwingt ein Modell, URL=… das Tor)
+ask: ## Ask a question: make ask Q="What is the plan?" (MOD=... forces a model, URL=... sets the gate)
 	@$(PY) harness/ask.py $(if $(URL),--url $(URL)) $(if $(MOD),--model "$(MOD)") $(if $(T),--timeout $(T)) "$(Q)"
 
 test: ## Gate tests: policy, configuration, HTTP (standard library only)
@@ -154,7 +154,7 @@ voice-client: ## Build the native Fluxibri Voice CLI
 setup-voice: ## Python environment for Fluxibri Voice (no model download)
 	$(PY) scripts/setup_voice.py
 
-theme: ## Regenerate the shared Neon Pop-Melt theme (site CSS tokens + Rust constants)
+theme: ## Regenerate the shared Minimalist Studio Glossy theme (site CSS tokens + Rust/Swift constants)
 	$(PY) scripts/gen_theme.py
 
 theme-check: ## Fail when the generated theme is stale

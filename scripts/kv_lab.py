@@ -33,7 +33,6 @@ import argparse
 import json
 import math
 import random
-import sys
 from typing import List, Optional, Tuple
 
 CHECKPOINTS = (8, 24, 64, 128, 256, 512, 1024, 2048)

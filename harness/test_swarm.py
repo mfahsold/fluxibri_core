@@ -9,10 +9,10 @@ import unittest
 from unittest import mock
 from pathlib import Path
 
-from harness.swarm import (SwarmError, SwarmPost, ProbeResult, HarnessAdjustment,
+from harness.swarm import (SwarmError, SwarmPost, ProbeResult,
                            harness_adjust, apply_adjustments, harness_lessons,
                            is_team_task, load_plan, named_files, plan_from_packets,
-                           plan_pieces, probe, read_run, record_reflection,
+                           plan_pieces, read_run, record_reflection,
                            reflect, run_folder)
 
 PLAN = {
@@ -149,8 +149,6 @@ class BoardTest(unittest.TestCase):
 
     def test_an_earlier_run_is_not_the_result_of_a_new_one(self):
         """A finished run from earlier must not answer for the new one."""
-        import time
-
         stamp = self.run.stat().st_mtime
         with self.assertRaises(SwarmError):
             read_run(self.folder, after=stamp + 60)

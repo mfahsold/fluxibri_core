@@ -244,7 +244,7 @@ fn confirmed(mtm: MainThreadMarker) -> bool {
 fn read_commands(mut stream: UnixStream) {
     loop {
         let mut command = [0];
-        if stream.read_exact(&mut command).is_err() || command != [b'c'] {
+        if stream.read_exact(&mut command).is_err() || command != *b"c" {
             // This process exists only for this terminal connection. Exit even
             // if AppKit or the system permission alert is in a modal loop.
             std::process::exit(0);

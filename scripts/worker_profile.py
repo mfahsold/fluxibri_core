@@ -26,7 +26,13 @@ import time
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 from urllib.parse import urlsplit
 
-ALLOWED_RUNTIMES = frozenset({"llama-cpp", "tarkh", "dust"})
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from fluxibri.artifact_promotion import CANONICAL_RUNTIMES, normalize_runtime  # noqa: E402
+
+ALLOWED_RUNTIMES = frozenset(CANONICAL_RUNTIMES)
 ALLOWED_KEYS = frozenset({
     "name",
     "runtime",
@@ -142,10 +148,11 @@ def validate_profile(raw: Mapping[str, Any]) -> Dict[str, Any]:
     if not _NAME_RE.match(name):
         raise ProfileError(f"invalid profile name: {name!r}")
 
-    runtime = _require_str(raw, "runtime")
+    raw_runtime = _require_str(raw, "runtime")
+    runtime = normalize_runtime(raw_runtime)
     if runtime not in ALLOWED_RUNTIMES:
         raise ProfileError(
-            f"runtime must be one of {', '.join(sorted(ALLOWED_RUNTIMES))} (got {runtime!r})"
+            f"runtime must be one of {', '.join(sorted(ALLOWED_RUNTIMES))} (got {raw_runtime!r})"
         )
 
     proxy_bin = _require_abs_path(_require_str(raw, "proxy_bin"), "proxy_bin")
@@ -227,7 +234,7 @@ def build_backend_argv(profile: Mapping[str, Any]) -> List[str]:
             "--alias", profile["alias"],
         ])
     else:
-        # llama-cpp and dust accept standard llama-server style flags.
+        # llama-cpp (including legacy "dust" alias) and unsloth-mlx accept standard server flags.
         argv.extend([
             "--model", profile["model"],
             "--alias", profile["alias"],

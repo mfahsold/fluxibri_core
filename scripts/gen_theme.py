@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the shared Neon Pop-Melt theme from design/tokens.json.
+"""Generate the shared Minimalist Studio Glossy theme from design/tokens.json.
 
 Writes the CSS custom properties for the GitHub Pages site and the Rust
 constants for the macOS app so both surfaces share one palette.

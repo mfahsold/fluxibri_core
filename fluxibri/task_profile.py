@@ -116,7 +116,7 @@ _WITHOUT_RESEARCH = re.compile(
     r"without (?:a )?(?:web search|internet(?: access)?|browsing)|no (?:internet|web search|browsing)|"
     r"(?:do not|don't) (?:search|browse)(?: the (?:web|internet))?)\b")
 _LOCAL_LOOKUP = re.compile(
-    r"(?:^|[.!?;]\s*)(?=[^.!?;]*\b(?:such\w*|find\w*|schau\w*|lies|nachschlag\w*)\b)[^.!?;]*?"
+    r"(?:^|[.!?;]\s*)(?=[^.!?;]*\b(?:such\w*|find\w*|schau\w*|lies|nachschlag\w*|steh(?:t|en))\b)[^.!?;]*?"
     r"\bin\s+(?:(?:mein\w*|unser\w*|dein\w*|den|dem|der)\s+)?"
     r"(?P<scope>notizen|gedaechtnis|erinnerungen)\b")
 _PRIVATE_EVIDENCE = re.compile(
@@ -125,19 +125,14 @@ _PRIVATE_EVIDENCE = re.compile(
     r"buchung\w*|reservierung\w*|einladung\w*|reiseplan\w*|adresse\w*|wohnung\w*|"
     r"hotel\w*|unterkunft\w*|"
     r"(?:chat)?verlauf|foto\w*|bilder\w*|video\w*|notes|memories|files|photos|booking\w*)\b")
-_VENUE = (r"(?:(?:weihnachts|floh|wochen)ma(?:rkt|erkt)\w*|muse(?:um|en)|"
-          r"sehenswuerdig\w*|restaurants?|caf[eé]s?|konzert\w*|festivals?|"
-          r"veranstaltung\w*|ausflugsziel\w*|christmas markets?|museums?|attractions?|events?)")
-_PUBLIC_VENUE = re.compile(rf"\b{_VENUE}\b")
 _VISIT_CHOICE = re.compile(
-    _ACTION_PREFIX + rf"(?:(?:welche[rsn]?|was fuer|which)\s+"
-    rf"(?:(?:besonders|schoen\w*|best\w*|beliebt\w*|traditionell\w*)\s+){{0,3}}{_VENUE}|"
-    r"(?:wo (?:gibt es|finde ich)|where are)|"
-    r"(?:empfiehl|empfehl(?:e)?|zeig(?:e)?|nenn(?:e)?|gib|recommend|show|give|"
-    r"tipps?|ich suche)|"
-    rf"(?:{_MODAL}|(?:can|could) you|wohin|was|what|where|hast du)"
-    r"(?=[^.!?;]*\b(?:empf(?:iehl|ehl)\w*|besuch\w*|tipps?|schoenst\w*|"
-    r"best(?:e[nrms]?)?|recommend\w*|visit|things to do)\b))\b")
+    _ACTION_PREFIX + r"(?:"
+    r"(?:welche[rsn]?|was fuer|which)\b[^.!?;]{0,80}\b"
+    r"(?:empf(?:iehl|ehl)\w*|besuch\w*|schoenst\w*|best(?:e[nrms]?)?|recommend\w*|visit)\b|"
+    r"what are the (?:best|top)\b|"
+    r"(?:wo (?:gibt es|finde ich)|where (?:are|can i find))\b|"
+    r"(?:empfiehl|empfehl(?:e)?|recommend)\b|"
+    r"(?:hast du|gibt es)\s+(?:tipps?|ideen?)\s+fuer\b)")
 _PLACE_DETAIL = re.compile(
     r"\b(?:in|am|beim|auf dem|rund um|near|around)\s+"
     r"(?:(?:der|dem|den|die|the)\s+)?"
@@ -151,27 +146,29 @@ _VISIT_AREA = re.compile(
     r"film|buch|roman|text|gespraech|internet|netz|web|my|our)\b)[\w-]{3,}\b")
 _OUTING_REQUEST = re.compile(
     _ACTION_PREFIX
-    + r"(?:(?:was (?:kann|koennte|soll) (?:ich|man|wir))"
-      r"\b[^.!?;]{0,80}\b(?:machen|unternehmen|besichtigen|ansehen|do|visit)\s*(?=[.!?;]|$)|"
+    + r"(?:was (?:kann|koennte|soll) (?:ich|man|wir)"
+      r"\b[^.!?;]{0,80}\b(?:machen|unternehmen|besichtigen|ansehen)\s*(?=[.!?;]|$)|"
       r"what (?:can|should) (?:i|we) (?:do|visit)\b[^.!?;]{0,80}|"
-      r"(?:wo (?:kann|koennte|soll) (?:ich|man|wir)|where (?:can|should) (?:i|we))"
-      r"\b[^.!?;]{0,80}\b(?:fruehstuecken|essen gehen|kaffee trinken|eat|have breakfast)\b[^.!?;]{0,50}|"
-      r"(?:hast du|gibt es)\s+(?:tipps?|ideen?)\s+fuer\s+(?:ein\w*\s+)?"
-      r"(?:ausflug|besuch|tagesausflug|wochenende)\b[^.!?;]{0,80})")
+      r"(?:wo (?:kann|koennte|soll) (?:ich|man|wir)|where (?:can|should) (?:i|we))\b[^.!?;]{1,80})")
 _VISIT_CONTEXT = re.compile(
     r"\b(?:ich bin|wir sind|i am|we are)\s+(?:\w+\s+){0,4}(?:in|near)\s+")
-_NAMED_SITE = (r"(?:[\w-]{3,}(?:markt|platz|stieg|ufer|bahnhof|park|kai|museum)|"
-               r"[\w-]{3,}\s+(?:wunderland|museum|bahnhof|aussichtsturm|stadttheater))")
 _LOCATION_QUESTION = (r"(?:wo (?:ist|liegt|befindet sich)|wann (?:oeffnet|schliesst)|"
                       r"wie (?:komme ich|kommen wir)|where (?:is|are)|how (?:can i|do i) get to)")
 _POSSESSIVE_TARGET = r"(?:mein\w*|unser\w*|dein\w*|my|our)\b"
 _LOCATION_REQUEST = re.compile(
-    _ACTION_PREFIX + rf"{_LOCATION_QUESTION}\s+(?!{_POSSESSIVE_TARGET})[^.!?;]{{0,80}}\b{_NAMED_SITE}\b")
+    _ACTION_PREFIX + rf"(?:"
+    rf"wann (?:oeffnet|schliesst)\s+(?!{_POSSESSIVE_TARGET})"
+    rf"(?:(?:(?:das|der|die|the)\s+)?(?!das\b|der\b|die\b|den\b|dem\b|the\b|ein\w*\b)[a-z][\w-]{{2,}}\s+[a-z][\w-]{{2,}}|"
+    rf"[^.!?;]{{0,60}}{_PLACE_DETAIL.pattern})|"
+    rf"wie (?:komme ich|kommen wir)\s+(?!{_POSSESSIVE_TARGET})[^.!?;]{{0,80}}\b(?:zum|zur|nach)\s+[\w-]{{3,}}|"
+    rf"how (?:can i|do i) get to\s+(?!{_POSSESSIVE_TARGET})[\w-]{{3,}}|"
+    rf"(?:wo (?:ist|liegt|befindet sich)|where (?:is|are))\s+(?!{_POSSESSIVE_TARGET})"
+    rf"[^.!?;]{{0,80}}{_PLACE_DETAIL.pattern})")
 _PRIVATE_LOCATION = re.compile(_ACTION_PREFIX + rf"{_LOCATION_QUESTION}\s+{_POSSESSIVE_TARGET}")
 _WORDING_REQUEST = re.compile(
     _REQUEST_PREFIX + r"(?:uebersetz\w*|formulier\w*|paraphrasier\w*|translate|rephrase)\b")
 _EVIDENCE_ACTION = r"(?:zeig\w*|nenn\w*|verlink\w*|find\w*|such\w*|show|find|give|link)"
-_EVIDENCE_MEDIA = r"(?:foto\w*|webseitenbild\w*|bilder?|bildenr|biler|video\w*|links?|quellen?|quellne|quelen|photos?|images?|sources?)"
+_EVIDENCE_MEDIA = r"(?:foto\w*|webseitenbild\w*|bilder?|video\w*|links?|quellen?|photos?|images?|sources?)"
 _EVIDENCE_SUBJECT = (
     r"\b(?:von|vom|zu(?:m|r)?|ueber|fuer|in|of|about|for)\s+"
     r"(?:(?:den|dem|der|die|das|the)\s+)?"
@@ -191,17 +188,17 @@ _PERSONAL_MEDIA = re.compile(
     r"antwort\w*|ergaenzung\w*|research|search|sources?)\b)")
 _FICTIONAL_VISIT = re.compile(r"\b(?:fiktiv\w*|erfundene?\w*|ausgedacht\w*|fictional|imaginary)\b")
 _TEXT_OR_LINKS_ONLY = re.compile(r"\b(?:nur (?:links?|quellen?|text)|(?:text|links?|sources?) only)\b")
-_MAP_MEDIA = r"(?:(?:3d[- ]?)?karten?|kart(?:en|ne)ausschnit\w*|katenauschnitt\w*|maps?)"
+_MAP_MEDIA = r"(?:(?:3d[- ]?)?karten?|kartenausschnit\w*|maps?)"
 # Context follow-ups like "jetzt einmal zusammengefasst mit quellen und bildern
 # und kartenausschnitten anreichern" omit the subject because it is already in
 # the conversation history.
 _RICH_ENRICH_VERBS = r"(?:anreichern|bereichern|ergaenz\w*|zusammenfass\w*|aufbereit\w*|beleg\w*|zeigen|zeig\w*|verlink\w*|nachweis\w*)"
 _RICH_FOLLOWUP = re.compile(
     rf"(?=[^.!?]*\b(?:mit|inkl\.?|inklusive|samt|plus|und|sowie|with|including)\b[^.!?]*\b(?:{_EVIDENCE_MEDIA}|{_MAP_MEDIA})\b)"
-    rf"(?=[^.!?]*\b(?:{_RICH_ENRICH_VERBS}|quellen?|quellne|quelen|webseitenbild\w*|{_MAP_MEDIA})\b)"
+    rf"(?=[^.!?]*\b(?:{_RICH_ENRICH_VERBS}|quellen?|webseitenbild\w*|{_MAP_MEDIA})\b)"
     rf"[^.!?]*\b(?:{_EVIDENCE_MEDIA}|{_MAP_MEDIA})\b"
 )
-_OTHER_MEDIA = r"(?:medien|webseitenbild\w*|bilder?|bildenr|biler|foto\w*|video\w*|media|images?|photos?)"
+_OTHER_MEDIA = r"(?:medien|webseitenbild\w*|bilder?|foto\w*|video\w*|media|images?|photos?)"
 _NO_ANSWER_MEDIA = re.compile(
     r"\b(?:ohne|kein\w*|without|no)\s+(?:(?:zusaetzlich\w*|extern\w*|eingebettet\w*|embedded)\s+)?"
     rf"(?:{_MAP_MEDIA}\s+(?:und|oder|and|or)\s+)?{_OTHER_MEDIA}\b")
@@ -317,13 +314,12 @@ def _public_evidence_candidate(folded: str, *, has_context: bool = False) -> boo
     if _EXPLICIT_EVIDENCE.match(folded) or _LOCATION_REQUEST.search(folded):
         return True
     if _RICH_FOLLOWUP.search(folded) and (has_context or re.search(
-            r"\b(?:recherche\w*|web[- ]?suche\w*|quellen?\b|quellne\b|quelen\b|"
-            r"kart(?:en|ne)ausschnit\w*|katenauschnitt\w*)", folded)):
+            r"\b(?:recherche\w*|web[- ]?suche\w*|quellen?\b|kartenausschnit\w*)", folded)):
         return True
-    if _VISIT_CHOICE.search(folded) and _PUBLIC_VENUE.search(folded) and _PLACE_DETAIL.search(folded):
+    if _VISIT_CHOICE.search(folded) and _PLACE_DETAIL.search(folded):
         return True
     outing = _OUTING_REQUEST.search(folded)
-    if not outing:
+    if not outing or _CODE.search(folded):
         return False
     if _VISIT_AREA.search(outing.group()):
         return True
@@ -1158,11 +1154,11 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
                     public_lookup=public_lookup)
 
 def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=False,
-                 browser_url="", memory_available=True):
+                 browser_url="", memory_available=True, required_tool=""):
     """Select relevant tools from the existing catalog for a turn.
 
     Pure function: delegates permission and intent gating to :func:`plan_turn`
-    so tool-denial rules live in one place.
+    so tool-denial rules live in one place without importing ``tool_intent``.
     """
     del lessons
     available_names = [name for name in (available or FLUXIBRI_TOOL_NAMES)
@@ -1170,26 +1166,29 @@ def select_tools(text, *, available=FLUXIBRI_TOOL_NAMES, lessons=(), no_memory=F
     if not available_names:
         available_names = [name for name in FLUXIBRI_TOOL_NAMES]
     raw = text or ""
+    folded = intent_text(raw)
     eligible = [
         name for name in available_names
         if not ((no_memory or not memory_available) and name in ("memory_search", "memory_save"))
         and not (not browser_url and name == "browser_open")
         and not (not document_path(raw) and name == "document_read")
     ]
-    forced = _forced_tool(raw)
+    forced = required_tool
+    if not forced:
+        scope = local_lookup_scope(folded)
+        if scope == "memory":
+            forced = "memory_search"
+        elif scope == "notes":
+            forced = "note_list"
+        elif document_path(raw):
+            forced = "document_read"
+        elif browser_target(raw):
+            forced = "browser_open"
     plan = plan_turn(raw, tools=tuple(eligible), required_tool=forced)
     selected_set = set(plan.access.available - set(plan.denied_tools))
     if forced in eligible and forced not in plan.denied_tools:
         selected_set.add(forced)
     return tuple(name for name in FLUXIBRI_TOOL_NAMES if name in selected_set)
-
-
-def _forced_tool(text):
-    try:
-        from .tool_intent import ToolIntent
-        return ToolIntent()._tool_for_turn(text)
-    except Exception:
-        return ""
 
 
 strategic_tools = select_tools

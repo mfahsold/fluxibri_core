@@ -514,94 +514,94 @@ def render(report) -> str:
     tools = report["tools"]
     sessions = report["voice_sessions"]
     conversations = report["conversations"]
-    lines = ["Fluxibri Statistik · %s · Fenster: %s" % (
+    lines = ["Fluxibri stats · %s · window: %s" % (
         time.strftime("%Y-%m-%d %H:%M"),
-        "alles" if report["window_cutoff"] is None
-        else "seit %s" % time.strftime("%Y-%m-%d %H:%M",
-                                       time.localtime(report["window_cutoff"])))]
-    lines.append("  Gate-Anfragen        %d (%d erlaubt, %d verweigert, %d unbekannt, %d Bypass)"
+        "all" if report["window_cutoff"] is None
+        else "since %s" % time.strftime("%Y-%m-%d %H:%M",
+                                        time.localtime(report["window_cutoff"])))]
+    lines.append("  Gate requests        %d (%d allowed, %d refused, %d unknown, %d bypass)"
                  % (requests["total"], requests["allowed"], requests["refused"], requests["unknown"],
                     requests["bypass"]))
     if requests["by_capability"]:
-        lines.append("    nach Fähigkeit     " + " · ".join(
+        lines.append("    by capability      " + " · ".join(
             "%s %d" % item for item in sorted(requests["by_capability"].items())))
     if requests["by_channel"]:
-        lines.append("    nach Kanal         " + " · ".join(
+        lines.append("    by channel         " + " · ".join(
             "%s %d" % item for item in sorted(requests["by_channel"].items())))
     if requests["by_model"]:
-        lines.append("    nach Modell        " + " · ".join(
+        lines.append("    by model           " + " · ".join(
             "%s %d" % item for item in sorted(requests["by_model"].items())))
     route_request = requests["by_route_request"]
     if route_request:
-        lines.append("    Modellwahl         %d automatisch · %d vorgegeben"
+        lines.append("    model selection    %d automatic · %d named"
                      % (route_request.get("automatic", 0), route_request.get("named", 0)))
     if requests["by_mode"]:
-        lines.append("    Gate-Modus         %d normal · %d Testmodus"
+        lines.append("    gate mode          %d normal · %d bypass"
                      % (requests["by_mode"].get("on", 0), requests["by_mode"].get("off", 0)))
     if requests["pool_peers"]:
-        lines.append("    Pool-Ausweichroute " + " · ".join(
+        lines.append("    pool overflow      " + " · ".join(
             "%s %d" % item for item in sorted(requests["pool_peers"].items())))
     if requests["refused_reasons"]:
-        lines.append("    verweigert         " + " · ".join(
+        lines.append("    refused            " + " · ".join(
             "%s (%d)" % item for item in sorted(
                 requests["refused_reasons"].items(), key=lambda i: -i[1])[:5]))
-    lines.append("    benanntes Modell   %d behalten · %d verworfen"
+    lines.append("    named model        %d kept · %d rejected"
                  % (requests["named_kept"], requests["named_rejected"]))
-    lines.append("  Upstream             %d Antworten · %s"
+    lines.append("  Upstream             %d replies · %s"
                  % (upstream["count"], " · ".join(
                      "%s: %d" % item for item in sorted(upstream["statuses"].items()))
                     or "-"))
     if upstream["outcomes"]:
-        names = {"complete": "vollständig", "upstream_error": "Workerfehler",
-                 "upstream_truncated": "Stream unvollständig", "client_closed": "Client getrennt"}
-        lines.append("    Transport          " + " · ".join(
+        names = {"complete": "complete", "upstream_error": "worker error",
+                 "upstream_truncated": "stream truncated", "client_closed": "client closed"}
+        lines.append("    transport          " + " · ".join(
             "%s %d" % (names.get(outcome, outcome), count)
             for outcome, count in sorted(upstream["outcomes"].items())))
     for channel, values in sorted(upstream["latency_ms"].items()):
-        lines.append("    Latenz             %-12s p50 %s · p95 %s" % (
+        lines.append("    latency            %-12s p50 %s · p95 %s" % (
             channel, _ms(percentile(values, 50)), _ms(percentile(values, 95))))
     for channel, values in sorted(upstream["first_data_ms"].items()):
-        lines.append("    Erste Streamdaten  %-12s p50 %s · p95 %s"
+        lines.append("    first stream data  %-12s p50 %s · p95 %s"
                      % (channel, _ms(percentile(values, 50)), _ms(percentile(values, 95))))
     if upstream["estimated_wh"]:
-        lines.append("    Energie (geschätzt) " + " · ".join(
-            "%s %.3f Wh / %d Anfragen" % (
+        lines.append("    energy (estimated) " + " · ".join(
+            "%s %.3f Wh / %d req" % (
                 channel, wh, upstream["by_channel"].get(channel, 0))
             for channel, wh in sorted(upstream["estimated_wh"].items())))
-    lines.append("  Sprache              %d Grants · %d verlängert · %d beendet · %d verweigert · %d unbestätigt"
+    lines.append("  Voice                %d grants · %d renewed · %d ended · %d refused · %d unconfirmed"
                  % (sessions["started"], sessions["renewed"], sessions["ended"],
                     sessions["refused"], sessions["unconfirmed"]))
-    lines.append("  Turns                %d · ASR p50 %s · Gehirn p50 %s · gesamt p50 %s · erstes Audio p50 %s"
+    lines.append("  Turns                %d · ASR p50 %s · brain p50 %s · total p50 %s · first audio p50 %s"
                  % (turns["count"], _ms(percentile(turns["asr_ms"], 50)),
                     _ms(percentile(turns["brain_ms"], 50)),
                     _ms(percentile(turns["total_ms"], 50)),
                     _ms(percentile(turns["first_audio_ms"], 50))))
     if turns["brain_ms"]:
-        lines.append("    Gehirn p95         %s" % _ms(percentile(turns["brain_ms"], 95)))
-    lines.append("  Werkzeuge            %d · %s · Dauer p50 %s · %d Fehler"
+        lines.append("    brain p95          %s" % _ms(percentile(turns["brain_ms"], 95)))
+    lines.append("  Tools                %d · %s · duration p50 %s · %d errors"
                  % (tools["count"], " · ".join(
                      "%s %d" % item for item in sorted(tools["by_name"].items())) or "-",
                     _ms(percentile(tools["duration_ms"], 50)), tools["errors"]))
     routing = report.get("routing") or {}
     if routing.get("turns"):
-        lines.append("  Routing              %d Turns · %d gewechselt · %d begrenzt"
+        lines.append("  Routing              %d turns · %d switched · %d limited"
                      % (routing["turns"], routing["switched"], routing["limited"]))
         if routing.get("served_models"):
-            lines.append("    Modell             " + " · ".join(
+            lines.append("    model              " + " · ".join(
                 "%s %d" % item for item in sorted(routing["served_models"].items())))
         if routing.get("served_channels"):
-            lines.append("    Kanal              " + " · ".join(
+            lines.append("    channel            " + " · ".join(
                 "%s %d" % item for item in sorted(routing["served_channels"].items())))
         if routing.get("elapsed_ms_p50") is not None:
-            lines.append("    Dauer p50          %s" % _ms(routing["elapsed_ms_p50"]))
+            lines.append("    duration p50       %s" % _ms(routing["elapsed_ms_p50"]))
         burst = routing.get("swarm_burst") or {}
         if burst.get("runs"):
-            lines.append("    Swarm-Burst        %d Läufe · %d verifiziert · %d ohne Verifier · %d Quellen"
+            lines.append("    swarm burst        %d runs · %d verified · %d verifier skipped · %d sources"
                          % (burst.get("runs", 0), burst.get("verified", 0),
                             burst.get("verifier_skipped", 0), burst.get("evidence_total", 0)))
         stages = routing.get("swarm_stages") or {}
         if stages:
-            lines.append("    Swarm-Stufen       " + " · ".join(
+            lines.append("    swarm stages       " + " · ".join(
                 "%s p50 %s (%s)" % (
                     stage,
                     _ms(info.get("p50_ms")),
@@ -611,73 +611,73 @@ def render(report) -> str:
             ))
         unverified = routing.get("unverified_urls") or {}
         if unverified.get("turns"):
-            lines.append("    Unverifizierte URL %d Turns · %d Links markiert"
+            lines.append("    unverified URLs    %d turns · %d links flagged"
                          % (unverified.get("turns", 0), unverified.get("total", 0)))
         oor = routing.get("out_of_range_citations") or {}
         if oor.get("turns"):
-            lines.append("    Phantom-Zitate     %d Turns · %d Nummern"
+            lines.append("    phantom citations  %d turns · %d numbers"
                          % (oor.get("turns", 0), oor.get("total", 0)))
         ask_tools = routing.get("tools_ran") or {}
         if ask_tools:
-            lines.append("    Ask-Werkzeuge      " + " · ".join(
+            lines.append("    ask tools          " + " · ".join(
                 "%s %d" % item for item in sorted(ask_tools.items())))
         if routing.get("workspace_notes"):
-            lines.append("    Workspace-Notes    %d" % routing["workspace_notes"])
+            lines.append("    workspace notes    %d" % routing["workspace_notes"])
         if routing.get("required"):
-            lines.append("    angefordert        " + " · ".join(
+            lines.append("    required           " + " · ".join(
                 "%s %d" % item for item in sorted(routing["required"].items())))
         feedback = routing.get("feedback") or {}
         if feedback.get("good") or feedback.get("bad"):
-            lines.append("    Feedback           gut %d · schlecht %d"
+            lines.append("    feedback           good %d · bad %d"
                          % (feedback.get("good", 0), feedback.get("bad", 0)))
             if feedback.get("by_bucket"):
-                lines.append("      nach Bucket      " + " · ".join(
+                lines.append("      by bucket        " + " · ".join(
                     "%s %d/%d" % (name, counts["good"], counts["bad"])
                     for name, counts in sorted(feedback["by_bucket"].items())))
     ee = report.get("edgeever") or {}
     if ee.get("events"):
         parts = [
             "Export %d/%d" % (ee.get("exports_ok", 0), ee.get("exports_ok", 0) + ee.get("exports_err", 0)),
-            "Resolve %d/%d (%d Komm.)" % (ee.get("resolves_ok", 0), ee.get("resolves_ok", 0) + ee.get("resolves_err", 0), ee.get("comments_handled", 0)),
+            "Resolve %d/%d (%d comments)" % (ee.get("resolves_ok", 0), ee.get("resolves_ok", 0) + ee.get("resolves_err", 0), ee.get("comments_handled", 0)),
         ]
         if ee.get("lists") or ee.get("reads"):
-            parts.append("Suche %d · Lesen %d" % (ee.get("lists", 0), ee.get("reads", 0)))
+            parts.append("Search %d · Read %d" % (ee.get("lists", 0), ee.get("reads", 0)))
         parts.append("Health %d (%d offline)" % (ee.get("status_checks", 0), ee.get("status_unreachable", 0)))
         if ee.get("duration_ms_p50") is not None:
             parts.append("p50 %s" % _ms(ee["duration_ms_p50"]))
         lines.append("  EdgeEver             " + " · ".join(parts))
         if ee.get("errors"):
-            lines.append("    EdgeEver-Fehler    " + " · ".join(
+            lines.append("    EdgeEver errors    " + " · ".join(
                 "%s %d" % item for item in sorted(ee["errors"].items())))
     if report["failures"]:
-        lines.append("  Fehler               " + " · ".join(
+        lines.append("  Failures             " + " · ".join(
             "%s %d" % item for item in sorted(report["failures"].items())))
-    lines.append("  Gespräche            %d · %s · Runden p50 %s"
+    lines.append("  Conversations        %d · %s · turns p50 %s"
                  % (conversations["count"], " · ".join(
                      "%s %d" % item for item in sorted(conversations["by_lifecycle"].items())),
                     "%.0f" % percentile(conversations["turns"], 50)
                     if conversations["turns"] else "-"))
     live = (report["sources"].get("live") or {})
     if live.get("reachable"):
-        lines.append("  Live-Ledger          " + " · ".join(
+        lines.append("  Live ledger          " + " · ".join(
             "%s %s" % (row["name"], json.dumps(row["energy"], ensure_ascii=False))
             for row in live["channels"] if row.get("energy")))
         lines.append("    wanted             " + " · ".join(
             "%s %d" % (row["name"], row["wanted"]) for row in live["channels"]
             if row.get("wanted")))
     elif live:
-        lines.append("  Live-Ledger          " + (
-            "Gate-Antwort ungültig" if live.get("reason") == "invalid_response"
-            else "Gate nicht erreichbar"))
+        lines.append("  Live ledger          " + (
+            "gate reply invalid" if live.get("reason") == "invalid_response"
+            else "gate unreachable"))
     power = report.get("power", {})
     if power.get("samples"):
-        lines.append("  Stromstichproben     " + " · ".join(
+        lines.append("  Power samples        " + " · ".join(
             "%s %d" % item for item in sorted(power["samples"].items())))
         if power["available"]:
-            lines.append("    Verfügbarkeit     " + " · ".join(
+            lines.append("    availability       " + " · ".join(
                 "%s %d/%d" % (key, power["allowed"][key], count)
                 for key, count in sorted(power["available"].items())))
-    lines.append("  Quellen              Gate-Log %d · Voice-Log %d · Ask-Log %d · EdgeEver-Log %d · Records %d"
+    lines.append("  Sources              gate log %d · voice log %d · ask log %d · EdgeEver log %d · records %d"
                  % (len(report["sources"]["gate_log"]),
                     len(report["sources"]["voice_log"]),
                     len(report["sources"].get("ask_log") or ()),

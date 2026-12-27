@@ -1,183 +1,152 @@
 ---
-title: Media pipelines (images, pixel-art and 3D)
-description: Composable local pipelines and HTTP worker contracts for image generation, editing, pixel-art with cutout layers, and isolated Sand3D/Blender 3D export.
-updated: 2026-12-25
+title: Media and 3D worker contracts
+description: Generic Powergate-gated HTTP contracts for local image generation, pixel-art cutout pipelines, and isolated 3D rendering, with MFLUX, XPixel, and Sand3D as reference backends.
+updated: 2026-12-27
 ---
 
 <div class="fx-page-hero" markdown>
-<div class="fx-eyebrow">Media</div>
+<div class="fx-eyebrow">Contracts</div>
 
-# Media pipelines (images, pixel-art and 3D)
+# Media and 3D worker contracts
 
-Composable local pipelines and HTTP worker contracts for image generation, editing, pixel-art with cutout layers, and isolated Sand3D/Blender 3D export.
+Generic Powergate-gated HTTP contracts for local image generation, pixel-art cutout pipelines, and isolated 3D rendering, with MFLUX, XPixel, and Sand3D as reference backends.
 
 </div>
 
-Fluxibri separates **admission** (Powergate), **pipeline composition**
-(`fluxibri/pipeline.py`), and **replaceable workers** (`workers/`). Clients
-name logical models or operations; Powergate enforces the household energy
-budget and routes to the matching local worker.
+Fluxibri separates **energy admission** (Powergate), **pipeline composition**
+(`fluxibri/pipeline.py` and `fluxibri/image_runtime.py`), and **replaceable
+local workers** (`workers/`). Clients address logical capability channels
+through Powergate; the concrete runtimes below — **MFLUX** (Stage-1 images),
+**XPixel** (semantic pixel-art edits), and **Sand3D/Blender** (3D rendering) —
+are the current reference backends behind those open HTTP seams.
 
-## 1. Image and vision consumer contract (through Powergate)
+## 1. Generic media and vision contract (through Powergate)
 
-External local consumers send requests to Powergate (`http://127.0.0.1:8091`)
-instead of talking directly to workers:
+External local consumers send media requests to Powergate
+(`http://127.0.0.1:8091`), never directly to a worker port:
 
 | Endpoint | Capability | Purpose |
 |---|---|---|
-| `POST /v1/chat/completions` | `vision` / `text` | Multimodal image analysis or text generation (`model: vision:<name>`) |
+| `POST /v1/chat/completions` | `vision` / `text` | Multimodal image analysis (`model: vision:<name>`) |
 | `POST /v1/images/generations` | `image` | Text-to-image rendering (`model: image:<name>`) |
-| `POST /v1/images/edits` | `image` | Image-to-image rendering with base64 reference `image` |
+| `POST /v1/images/edits` | `image` | Image-to-image editing with base64 reference `image` |
 | `POST /v1/images/sprite-sheet` | `image` | Sprite-sheet tiling and palette locking |
-| `GET /power`, `GET /channels` | gate | Live energy verdict and advertised models per channel |
+| `GET /power`, `GET /channels` | gate | Live energy verdicts and advertised models per channel |
 
-- **Admission & retries:** Powergate returns `503` (energy unavailable) or
-  `429` (worker busy) with a `Retry-After` header. Consumers should defer and
-  retry rather than falling back to a hosted API.
-- **Core vs. extension fields:** `fluxibri/image_runtime.py` validates core
-  fields (`prompt`, `model`, `width`, `height`, `seed`, `image`), Stage-1
-  controls (`negative_prompt`, `steps` 1–50, `guidance` 0.0–30.0, `background`
-  presets or `#RRGGBB`, `isolate_reference`), and pixel-art controls (`palette`
-  0 for lossless or 2–256, `target` up to 5120, `cutout`, `cutout_strategy`,
-  `dehalo`, `dehalo_width`, `include_soft_matte`, `native_size` 12–2048,
-  `target_native_grid` 12–2048, `max_native_grid` 12–2048, `outline`,
-  `pixel_perfect`, `variation`, `quantizer`, `dither` including
-  `smooth-gradients`, `palette_foreground`, `binary_alpha`,
-  `include_legacy_cutout_alias`, `require_cutout`, `dpi`, `pixel_cleanup`,
-  `min_island_pixels`, `min_hole_pixels`, and
-  `preset: "pxltshirt-print"`). Bounded worker-specific extension fields
-  (`mask`, `frames`, `cols`, `rows`, `padding`) pass through unchanged.
-- **Pixel-art outline semantics:** `outline=1` is lineless, `2` is natural
-  thin, and `3` is a crisp 1px dark outline. Values outside 1–3 return HTTP
-  400 (`invalid_outline`).
-- **Image dimensions:** use `width` and `height` (or `target` for the
-  pixel-art delivery canvas) — **not** the OpenAI `size` string
-  (e.g. `"256x256"`), which the worker rejects with HTTP 400.
+- **Admission & retries:** Powergate reserves the worker's physical
+  `host_group` against concurrent inference and returns `503` (energy
+  unavailable or `model_loading`) or `429` (slot busy) with `Retry-After`.
+  Consumers defer and retry instead of falling back to hosted APIs.
+- **Request validation (`fluxibri/image_runtime.py`):** Validates core fields
+  (`prompt`, `model`, `width`, `height`, `seed`, `image`), Stage-1 controls
+  (`negative_prompt`, `steps` 1–50, `guidance` 0.0–30.0, `background` presets
+  or `#RRGGBB`, `isolate_reference`), and pixel-art controls (`palette` 0 or
+  2–256, `target` up to 5120, `cutout`, `cutout_strategy`, `dehalo`,
+  `dehalo_width`, `include_soft_matte`, `native_size` / `target_native_grid` /
+  `max_native_grid` 12–2048, `outline`, `pixel_perfect`, `variation`,
+  `quantizer`, `dither` incl. `smooth-gradients`, `palette_foreground`,
+  `binary_alpha`, `include_legacy_cutout_alias`, `require_cutout`, `dpi`,
+  `pixel_cleanup`, `min_island_pixels`, `min_hole_pixels`, and
+  `preset: "pxltshirt-print"`). Bounded worker extensions (`mask`, `frames`,
+  `cols`, `rows`, `padding`) pass through unchanged.
+- **Dimensions & outline rules:** Use `width` and `height` (or `target` for
+  pixel-art delivery canvases) — never OpenAI's `size` string (rejected with
+  HTTP `400`). `outline` accepts `1` (lineless), `2` (natural thin), or `3`
+  (crisp 1 px dark); other values return `400 invalid_outline`.
 
-### Stage-1 MFLUX worker (`workers/apple-image/server.py`, `:8094`)
+### Reference Stage-1 image backend: MFLUX (`:8094`)
 
-`workers/apple-image/server.py` wraps local MFLUX (`flux2-klein-4b`, Q4 MLX)
-behind an on-demand proxy so MLX weights unload cleanly after each idle window:
+`workers/apple-image/server.py` is the current Apple Silicon reference backend
+wrapping MFLUX (`flux2-klein-4b`, Q4 MLX) behind `fluxibri-on-demand` so weights
+unload after each idle window:
 
-- **Per-request generation controls:** `steps` (`1–50`), `guidance`
-  (`0.0–30.0`), and `negative_prompt` map directly to MFLUX `--steps`,
-  `--guidance`, and `--negative-prompt` (CFG models only; FLUX.2 is
-  positive-only).
-- **Print preset (`preset: "pxltshirt-print"`):** appends the shared
-  positive-only print art direction once, defaults `background` to `#E0B400`
-  and `dehalo` to `true`, and returns additive `prompt_direction_added` /
-  `prompt_warnings` plus `print_prompt_lettering`, `print_prompt_frame` and
-  `print_negative_prompt_ignored` warnings. Capabilities advertise
-  `presets`, `supports_print_preset` and `print_profile_defaults`.
-- **Reference isolation & studio background keying (`fluxibri/matting.py`):**
-  on `POST /v1/images/edits`, `isolate_reference: true` (enabled automatically
-  when `background` is set) strips the input photo's sky/background via uniform
-  border flood-fill or macOS 14+ Apple Vision GPU matting
-  (`workers/vision_matte.swift`, `VNGenerateForegroundInstanceMaskRequest`)
-  before MFLUX conditioning so background colours do not leak into the render.
-  When `background` (`"chroma"` / `"#E0B400"`, `"transparent"`, `"white"`,
-  `"neutral"`, or `"#RRGGBB"`) is specified, the outer background is keyed to
-  the exact target colour (or transparent RGBA) after rendering, with optional
-  `dehalo: true` to peel thin white sticker outlines.
+- Maps `steps` (`1–50`), `guidance` (`0.0–30.0`), and `negative_prompt`
+  directly to MFLUX flags (CFG models only; FLUX.2 is positive-only).
+- Supports `preset: "pxltshirt-print"` (positive-only print direction,
+  `background: "#E0B400"`, `dehalo: true`, additive `prompt_warnings` for
+  lettering/frame terms, and capability flags on `/healthz`).
+- Performs reference isolation (`isolate_reference: true`, automatic when
+  `background` is set) and post-render background keying (`chroma`,
+  `transparent`, `white`, `neutral`, or `#RRGGBB`, plus optional `dehalo`) via
+  `fluxibri/matting.py` (border flood-fill or macOS 14+ Apple Vision GPU
+  matting via `workers/vision_matte.swift`).
 
 See [Run the optional Mac image worker](operations.md#run-the-optional-mac-image-worker).
 
 ## 2. Pixel-art worker and cutout-layer contract
 
-`workers/pixelart/server.py` (`pixelart-xpixel`, `:8096`) pairs a local semantic
-pixel-art edit backend (XPixel MLX 4-bit on FLUX.2-klein-4B via
-`workers/pixelart/start.sh`, or any `--renderer` command) with the named
-`pixelart` pipeline from `fluxibri/pixelart.py`:
+`workers/pixelart/server.py` (`:8096`) implements the pixel-art HTTP seam by
+pairing any pluggable `--renderer` edit command (currently **XPixel** MLX 4-bit
+on FLUX.2-klein-4B via `workers/pixelart/start.sh`) with the deterministic
+`pixelart` post-processing pipeline in `fluxibri/pixelart.py`:
 
 ```text
-XPixel MLX edit / base renderer  ──►  server matting / dehalo  ──►  optional mask cleanup + explicit outline  ──►  palette_lock  ──►  nearest_upscale(_to_canvas)  ──►  cutout + soft_matte layers + print quality report
+Base / XPixel renderer ──► server matting & dehalo ──► mask cleanup + outline ──► palette_lock ──► nearest_upscale(_to_canvas) ──► cutout + soft_matte layers + quality report
 ```
 
-- **XPixel MLX edit renderer (`--xpixel`):** installed via
-  `workers/pixelart/start.sh prepare` and started with
-  `workers/pixelart/start.sh`. At `native_size` 12–96 it converts a reference
-  image on `/v1/images/edits` into a native 1× pixel-art sprite (supporting
-  `variation` 0–11, `outline` 1=lineless / 2=natural thin / 3=crisp 1px dark
-  and optional `pixel_perfect`).
-- **Print preset (`preset: "pxltshirt-print"`):** the production recipe for
-  PxlTshirt. It requires `/v1/images/edits` with a reference image, defaults to
-  `target: "4000x4000"`, `palette: 32`, `binary_alpha: true`, `dpi: 300`,
-  `outline: 1` (lineless), `dehalo: true`, `pixel_cleanup: true` and
-  `include_legacy_cutout_alias: false`. By default it chooses the largest exact
-  native grid between 500 and 2048; callers can pass `target_native_grid`
-  (`128–2048`, e.g. `512` on `4096x4096` for chunky `8×` DTF clusters from a
-  `1536` or `2048` Stage-1 image) or `max_native_grid` (`128–2048`) to decouple
-  Stage-1 composition resolution from final pixel cluster size. Raw
-  `native_size` overrides remain rejected (`invalid_preset`). Explicit
-  `outline: 2|3` draws a native-grid silhouette rim; `pixel_cleanup` removes
-  isolated mask lint and fills pinholes (`min_island_pixels` /
-  `min_hole_pixels`, `1–64`). The preset returns `render_settings.quality`
-  (bbox, margins, coverage, palette count, DTF minimum feature, island/hole
-  counts, edge clipping) and additive `small_dtf_feature` /
-  `motif_touches_edge` warnings. See
-  [PxlTshirt print workflow](pxltshirt-integration.md).
-- **High-detail grids (`native_size` 128–2048):** above XPixel's 96-px limit,
-  the worker snaps a high-resolution reference/renderer output to the requested
-  native grid, applies palette lock, and enlarges with exact integer
-  nearest-neighbour scaling. Presets include `128`, `192`, `256`, `320`, `512`,
-  `640`, `768`, `1000`, `1024`, `1536`, `2000`, and `2048`.
-- **Palette lock & gradient-scoped dithering:** reduces to 2–256 colours with
-  client-selected `quantizer` (`mediancut`, `fastoctree`, `maxcoverage`,
-  `libimagequant`), `dither` (`none`, `ordered`, `smooth-gradients`,
-  `rasterize`, `floyd-steinberg`), and foreground-aware sampling
-  (`palette_foreground`, default true). `dither: "smooth-gradients"` (aliases
-  `gradient-ordered`, `gradient-bayer`) applies ordered Bayer dithering strictly
-  inside smooth continuous-tone gradient regions with a 2-cell hard-edge guard
-  band, keeping flat fills, badge rims, and hard silhouettes noise-free.
-- **Built-in server-side matting (`--auto-matting`) & multi-layer output:**
-  enabled by default in `workers/pixelart/start.sh` and the workstation
-  LaunchAgent. When `cutout: true` and no explicit `mask` or RGBA reference
-  alpha is provided, the worker runs:
-  1. **4-connected uniform-border flood-fill (`border_flood`)** when outer
-     perimeter uniformity is `>= 0.92`, preserving water bases and white badge
-     frames without semantic holes;
-  2. **External `--segmenter {input} {output}`** if configured; or
-  3. **Apple Vision ANE/GPU foreground matting (`vision`)** via
-     `workers/vision_matte.swift` (`VNGenerateForegroundInstanceMaskRequest`) on
-     macOS 14+.
-  Optional `dehalo: true` (`dehalo_width` 1–6) peels thin white die-cut sticker
-  outlines around non-white motifs. `data[0].layers.cutout` carries the 4-channel
-  RGBA PNG (`0/255` when `binary_alpha: true`), and `include_soft_matte: true`
-  adds `data[0].layers.soft_matte` (1-channel 8-bit continuous matte PNG).
-  `render_settings.cutout_source` reports which source produced the cutout.
-- **Memory pressure & capability discovery:** before each render, the worker
-  posts `/_fluxibri/unload` to idle proxies on `:8090` and `:8094`. `GET /healthz`
-  and `GET /v1/models` advertise `auto_matting`, `vision_matting`,
-  `cutout_sources`, `cutout_strategies`, `dither_modes`, `decoupled_native_grid`,
-  `print_profile_defaults`, `pixel_cleanup`, `quality_report`,
-  `outline_modes`, and `layers` (`["cutout", "soft_matte"]`).
+- **Reference edit renderer (XPixel MLX, `--xpixel`):** Prepared with
+  `workers/pixelart/start.sh prepare`; at `native_size` 12–96 it edits a
+  reference image on `/v1/images/edits` into a 1× native sprite (`variation`
+  0–11, `outline` 1–3, optional `pixel_perfect`).
+- **High-detail grids (`native_size` 128–2048):** Above 96 px, the worker snaps
+  a high-resolution reference/render to the target native grid (`128`–`2048`
+  presets), locks the palette, and enlarges with exact integer nearest-neighbour
+  scaling.
+- **Print preset (`preset: "pxltshirt-print"`):** Requires `/v1/images/edits`
+  with a reference image and defaults to `target: "4000x4000"`, `palette: 32`,
+  `binary_alpha: true`, `dpi: 300`, `outline: 1`, `dehalo: true`,
+  `pixel_cleanup: true`, and `include_legacy_cutout_alias: false`. Callers may
+  pass `target_native_grid` or `max_native_grid` (`128–2048`) to decouple
+  Stage-1 resolution from print cluster size (raw `native_size` returns
+  `invalid_preset`). Returns `render_settings.quality` (bbox, margins,
+  coverage, palette count, DTF min feature, island/hole counts, edge clipping)
+  and additive `small_dtf_feature` / `motif_touches_edge` warnings. See
+  [PxlTshirt print brief](pxltshirt-integration.md).
+- **Palette lock & dithering:** Reduces to 2–256 colours (`quantizer`:
+  `mediancut`, `fastoctree`, `maxcoverage`, `libimagequant`; `dither`: `none`,
+  `ordered`, `smooth-gradients`, `rasterize`, `floyd-steinberg`;
+  `palette_foreground` default true). `smooth-gradients` (aliases
+  `gradient-ordered`, `gradient-bayer`) applies ordered Bayer dithering only in
+  smooth gradients with a 2-cell hard-edge guard band.
+- **Server-side matting (`--auto-matting`) & layers:** Enabled by default when
+  `cutout: true` and no explicit mask or alpha is supplied: (1) 4-connected
+  uniform-border flood-fill (`border_flood`, uniformity `>= 0.92`), (2) optional
+  external `--segmenter {input} {output}`, or (3) macOS 14+ Apple Vision ANE/GPU
+  matting (`vision`). Optional `dehalo: true` (`dehalo_width` 1–6) peels sticker
+  halos. Responses return `data[0].layers.cutout` (RGBA PNG, `0/255` alpha when
+  `binary_alpha: true`), optional `data[0].layers.soft_matte` (`include_soft_matte: true`),
+  and `render_settings.cutout_source`.
+- **Memory hygiene & discovery:** Before heavy renders, the worker posts
+  `/_fluxibri/unload` to idle proxies (`:8090`, `:8094`). `/healthz` and
+  `/v1/models` advertise `auto_matting`, `vision_matting`, `cutout_sources`,
+  `cutout_strategies`, `dither_modes`, `decoupled_native_grid`,
+  `print_profile_defaults`, `pixel_cleanup`, `quality_report`, `outline_modes`,
+  and `layers` (`["cutout", "soft_matte"]`).
 
-## 3. 3D pipeline and Sand3D HTTP render worker (`:8097`)
+## 3. 3D render contract and reference Sand3D backend (`:8097`)
 
-3D designs follow the same split between gated inference and a replaceable,
-inspectable render worker (`harness/model3d.py` + `workers/sand3d/server.py`):
+3D generation splits gated code synthesis (`harness/model3d.py`) from an
+isolated HTTP render worker (currently **Sand3D/Blender**,
+`workers/sand3d/server.py`, `:8097`):
 
 ```text
-model3d source (Powergate)  ──►  render (Sand3D HTTP worker)  ──►  validate  ──►  publish
+model3d source (Powergate) ──► render (HTTP 3D worker) ──► validate ──► publish
 ```
 
-1. **Source generation:** the scheduler sends `X-Fluxibri-Task: model3d` with
-   `X-Job-Class: background` through Powergate to the configured `model3d`
-   channel and persists validated Sand3D Python source (`source.py`).
-2. **Isolated rendering (`workers/sand3d/server.py`, `:8097`):**
-   - Endpoints: `GET /healthz`, `GET /v1/models` (`capability: "render3d"`),
-     and `POST /v1/renders` (`{"source": "..."}` or `{"source_b64": "..."}` up
-     to 256 KiB → `artifacts.glb_b64` + `artifacts.png_b64`).
-   - Enforces concurrency (`--max-inflight`, default `1`, returning `429` +
-     `Retry-After` when busy) and runs every job inside the locked-down,
-     offline Blender/Sand3D Docker container (`--network none`, `--read-only`,
-     UID/GID `65532`, `--cap-drop ALL`, 2 CPUs, 1.5 GiB RAM, 96 PIDs).
-   - Validates GLB and PNG framing, rejects external GLB resource URIs, and
-     caps outputs at 4 MiB (GLB) and 2 MiB (PNG).
-3. **Configuration:** set `model3d.renderer_url` in `~/.fluxibri/config.json`
-   to the private HTTP worker URL (or keep the legacy `model3d.renderer`
-   CLI/SSH command list; do not set both). Failed or deferred renders preserve
-   `source.py` for retry without repeating inference.
+1. **Source generation:** The scheduler sends `X-Fluxibri-Task: model3d` and
+   `X-Job-Class: background` through Powergate to the `model3d` channel and
+   persists validated `source.py`.
+2. **HTTP render contract (`:8097`):** Exposes `GET /healthz`,
+   `GET /v1/models` (`capability: "render3d"`), and `POST /v1/renders`
+   (`{"source": "..."}` or `{"source_b64": "..."}` up to 256 KiB →
+   `artifacts.glb_b64` + `artifacts.png_b64`). Enforces `--max-inflight`
+   (default `1`, `429` + `Retry-After` when busy), executes inside an offline
+   read-only Docker sandbox (`--network none`, `--read-only`, UID/GID `65532`,
+   `--cap-drop ALL`, 2 CPUs, 1.5 GiB RAM, 96 PIDs), rejects external GLB URIs,
+   and caps outputs at 4 MiB (GLB) and 2 MiB (PNG).
+3. **Configuration:** Set `model3d.renderer_url` in `~/.fluxibri/config.json`
+   (or keep legacy `model3d.renderer` CLI/SSH list; never both). Failed or
+   deferred renders keep `source.py` for retry without repeating inference.
 
 See [Run the optional 3D worker](operations.md#run-the-optional-3d-worker).
 

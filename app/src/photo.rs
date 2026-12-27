@@ -316,10 +316,10 @@ impl Booth {
             mtm,
         );
         root.enable_drop();
-        let card = NeonSurface::new(NeonStyle::Rainbow, 16.0, mtm);
+        let card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
         card.enable_hover();
         root.addSubview(&card);
-        let rainbow = RainbowBar::new(rect(16.0, 1.5, (width - 32.0).max(0.0), 3.0), mtm);
+        let rainbow = RainbowBar::new(rect(16.0, 1.5, (width - 32.0).max(0.0), 2.0), mtm);
         root.addSubview(&rainbow);
 
         let add_button = |text, icon, tag| {
@@ -391,9 +391,9 @@ impl Booth {
             (
                 &**source,
                 "Original photo. Click a subject to select it.",
-                NeonStyle::AssistantBubble,
+                NeonStyle::Chrome,
             ),
-            (&*result, "Cutout or generated design", NeonStyle::UserBubble),
+            (&*result, "Cutout or generated design", NeonStyle::Chrome),
         ]
         .map(|(image, name, style)| {
             let well = NeonSurface::new(style, 12.0, mtm);
@@ -405,10 +405,10 @@ impl Booth {
             well
         });
         let source_label = label("Original", 12.0, true, mtm);
-        source_label.setTextColor(Some(&crate::views::link_color()));
+        source_label.setTextColor(Some(&NSColor::secondaryLabelColor()));
         root.addSubview(&source_label);
         let result_label = label("Cutout", 12.0, true, mtm);
-        result_label.setTextColor(Some(&crate::views::link_color()));
+        result_label.setTextColor(Some(&NSColor::secondaryLabelColor()));
         root.addSubview(&result_label);
         let style = NSTextField::new(mtm);
         style.setBezeled(true);
@@ -495,7 +495,7 @@ impl Booth {
     fn place_rows(&self) {
         let right = self.width - INSET;
         self.rainbow
-            .setFrame(rect(16.0, 1.5, (self.width - 32.0).max(0.0), 3.0));
+            .setFrame(rect(16.0, 1.5, (self.width - 32.0).max(0.0), 2.0));
         let close_x = trailing_button(&self.close, right, HEADER_Y);
         let format_width = self.format.fittingSize().width.ceil().max(168.0);
         let format_x = close_x - GAP - format_width;
@@ -883,7 +883,7 @@ impl Booth {
         crate::system_overview::apply_primary_neon_button(
             &self.render,
             render_title,
-            crate::theme::PINK,
+            crate::theme::VIOLET,
             render_active,
         );
         self.render.setHidden(!design);

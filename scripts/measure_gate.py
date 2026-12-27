@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import http.client
 import subprocess
-import sys
 import time
 
 

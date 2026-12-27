@@ -37,6 +37,8 @@ DEFAULT_TTS_URL = "http://127.0.0.1:8085/tts"
 DEFAULT_CHAT_URL = DEFAULT_GATE_URL + "/v1/chat/completions"
 AUTO_TEXT_MODEL = "agent"
 DEFAULT_VOICE_MODEL = AUTO_TEXT_MODEL
+TURN_DETECTORS = ("dsp", "smart_turn_v3", "atd_nano")
+DEFAULT_TURN_DETECTOR = "dsp"
 DEFAULT_MODEL3D_MAX_TOKENS = 3072
 DEFAULT_MODEL3D_INFERENCE_TIMEOUT_S = 540
 
@@ -70,12 +72,15 @@ DEFAULTS: Dict[str, Any] = {
                 "name": "DE-F",
                 "mode": "half_duplex",
                 "asr": "local",
+                "turn_detector": DEFAULT_TURN_DETECTOR,
+                "turn_model_dir": "",
             },
             "audio": {
                 "input": "",
                 "output": "",
                 "buffer_ms": 2.0,
                 "margin_ms": 15.0,
+                "aec": False,
             },
         }
     },
@@ -185,6 +190,13 @@ def default_prompts_dir() -> Path:
 
 def default_locales_dir() -> Path:
     return Path.home() / ".fluxibri" / "locales"
+
+
+def default_turn_model_dir(backend: str) -> Path:
+    """Default operator-staged turn-detector weights directory."""
+    if not isinstance(backend, str) or backend not in TURN_DETECTORS or backend == DEFAULT_TURN_DETECTOR:
+        raise ConfigError("turn model directory requires a neural turn_detector backend (smart_turn_v3 or atd_nano)")
+    return Path.home() / ".fluxibri" / "models" / "turn" / backend
 
 
 def validate_locale_tag(value: Any, label: str) -> str:
@@ -623,7 +635,8 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
         if "language" in profile:
             validate_locale_tag(profile["language"], "profile %s: language" % name)
         voice = _mapping(profile.get("voice", {}), "profile %s.voice" % name)
-        _unknown_keys(voice, {"name", "mode", "asr", "brain", "tts"},
+        _unknown_keys(voice, {"name", "mode", "asr", "brain", "tts",
+                              "turn_detector", "turn_model_dir"},
                       "profile %s.voice" % name)
         if voice.get("name", "DE-F") not in ("DE-F", "DE-M"):
             raise ConfigError("profile %s: voice.name must be DE-F or DE-M" % name)
@@ -635,8 +648,17 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
             raise ConfigError("profile %s: voice.mode must be half_duplex or full_duplex" % name)
         if voice.get("asr") not in ("auto", "local", "pi"):
             raise ConfigError("profile %s: voice.asr must be auto, local or pi" % name)
+        turn_detector = voice.get("turn_detector", DEFAULT_TURN_DETECTOR)
+        if not isinstance(turn_detector, str) or turn_detector not in TURN_DETECTORS:
+            raise ConfigError(
+                "profile %s: voice.turn_detector must be dsp, smart_turn_v3 or atd_nano" % name
+            )
+        turn_model_dir = voice.get("turn_model_dir", "")
+        if (not isinstance(turn_model_dir, str) or "\0" in turn_model_dir
+                or (turn_model_dir and not turn_model_dir.isprintable())):
+            raise ConfigError("profile %s: voice.turn_model_dir must be a printable path string" % name)
         audio = _mapping(profile.get("audio", {}), "profile %s.audio" % name)
-        _unknown_keys(audio, {"input", "output", "buffer_ms", "margin_ms"},
+        _unknown_keys(audio, {"input", "output", "buffer_ms", "margin_ms", "aec"},
                       "profile %s.audio" % name)
         for key in ("input", "output"):
             if key in audio and not isinstance(audio[key], str):
@@ -646,6 +668,8 @@ def validate(config: Mapping[str, Any], *, allow_service_fields: bool = False) -
             if (isinstance(value, bool) or not isinstance(value, (int, float))
                     or not math.isfinite(value) or not 0 <= value <= 1000):
                 raise ConfigError("profile %s: audio.%s must be a finite number in 0..1000" % (name, key))
+        if "aec" in audio and type(audio["aec"]) is not bool:
+            raise ConfigError("profile %s: audio.aec must be a boolean" % name)
 
     runtime = _mapping(config.get("runtime", {}), "runtime")
     _unknown_keys(runtime, {"gate_url", "asr_url", "tts_url", "tts_profiles", "chat_url", "model",
@@ -780,6 +804,8 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
             "name": profiles[name].get("voice", {}).get("name", "DE-F"),
             "mode": profiles[name].get("voice", {}).get("mode", "half_duplex"),
             "asr": profiles[name].get("voice", {}).get("asr", "local"),
+            "turn_detector": profiles[name].get("voice", {}).get("turn_detector", DEFAULT_TURN_DETECTOR),
+            "turn_model_dir": profiles[name].get("voice", {}).get("turn_model_dir", ""),
         },
         "audio": _merge(
             copy.deepcopy(DEFAULTS["profiles"][DEFAULT_PROFILE]["audio"]),
@@ -795,8 +821,8 @@ def resolve(config: Mapping[str, Any], profile_name: Optional[str] = None,
     if "location" in config:
         snapshot["location"] = validate_location_config(config["location"])
     allowed = {
-        "voice.name", "voice.mode", "voice.asr",
-        "audio.input", "audio.output", "audio.buffer_ms", "audio.margin_ms",
+        "voice.name", "voice.mode", "voice.asr", "voice.turn_detector",
+        "audio.input", "audio.output", "audio.buffer_ms", "audio.margin_ms", "audio.aec",
         "i18n.ui", "i18n.household",
     }
     if snapshot["voice"].get("asr") == "auto":

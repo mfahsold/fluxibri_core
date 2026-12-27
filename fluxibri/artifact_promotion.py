@@ -13,8 +13,26 @@ from typing import Any, Dict, List, Mapping, Sequence
 
 SCHEMA = 1
 KIND = "fluxibri-unsloth-artifact"
-RUNTIMES = ("unsloth-core-mlx", "llama.cpp")
+CANONICAL_RUNTIMES = ("llama-cpp", "unsloth-mlx", "tarkh")
+PROMOTION_RUNTIMES = ("unsloth-mlx", "llama-cpp")
+RUNTIME_ALIASES = {
+    "llama-cpp": "llama-cpp",
+    "llama.cpp": "llama-cpp",
+    "dust": "llama-cpp",
+    "unsloth-mlx": "unsloth-mlx",
+    "unsloth-core-mlx": "unsloth-mlx",
+    "tarkh": "tarkh",
+}
+# Accept canonical and legacy spellings so existing targets keep working.
+RUNTIMES = ("unsloth-mlx", "llama-cpp", "unsloth-core-mlx", "llama.cpp")
 _SHA256_CHARS = set("0123456789abcdef")
+
+
+def normalize_runtime(runtime: Any) -> str:
+    """Return the canonical runtime ID (llama-cpp, unsloth-mlx, tarkh), or ''."""
+    if not isinstance(runtime, str):
+        return ""
+    return RUNTIME_ALIASES.get(runtime.strip().lower(), "")
 
 
 class ArtifactError(ValueError):
@@ -107,21 +125,22 @@ def _entry_dict(entry: Mapping[str, Any]) -> Dict[str, Any]:
 def select_artifact(manifest: Mapping[str, Any], runtime: str,
                     requested: str = "") -> Dict[str, Any]:
     """Select the runtime artifact or fail closed with a stable code."""
-    if runtime not in RUNTIMES:
+    canonical = normalize_runtime(runtime)
+    if canonical not in PROMOTION_RUNTIMES:
         return {"status": "refused", "code": "unsupported_runtime"}
     errors = validate_manifest(manifest)
     if errors:
         return {"status": "refused", "code": "invalid_manifest", "errors": errors}
     artifacts = manifest["artifacts"]
-    if runtime == "unsloth-core-mlx":
-        if manifest.get("backend") != "unsloth-core-mlx":
+    if canonical == "unsloth-mlx":
+        if normalize_runtime(manifest.get("backend")) != "unsloth-mlx":
             return {"status": "refused", "code": "runtime_mismatch"}
         entries = [entry for entry in artifact_entries(manifest)
                    if entry["group"] == "adapter"]
         names = {entry["name"] for entry in entries}
         if "adapters.safetensors" not in names or "adapter_config.json" not in names:
             return {"status": "refused", "code": "artifact_incomplete"}
-        return {"status": "ok", "code": "selected", "runtime": runtime,
+        return {"status": "ok", "code": "selected", "runtime": canonical,
                 "primary": "adapters.safetensors",
                 "files": [_entry_dict(entry) for entry in entries]}
     gguf = artifacts.get("gguf")
@@ -143,7 +162,7 @@ def select_artifact(manifest: Mapping[str, Any], runtime: str,
         if len(entries) != 1:
             return {"status": "refused", "code": "artifact_ambiguous"}
         chosen = entries[0]
-    return {"status": "ok", "code": "selected", "runtime": runtime,
+    return {"status": "ok", "code": "selected", "runtime": canonical,
             "primary": chosen["name"], "files": [chosen]}
 
 

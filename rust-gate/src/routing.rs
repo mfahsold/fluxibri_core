@@ -183,7 +183,7 @@ pub fn image_parts(payload: Option<&Value>) -> usize {
         .map(|message| match message.get("content") {
             Some(Value::Array(parts)) => parts
                 .iter()
-                .filter(|part| part.as_object().map_or(false, |part| part.contains_key("image_url")))
+                .filter(|part| part.as_object().is_some_and(|part| part.contains_key("image_url")))
                 .count(),
             _ => 0,
         })
@@ -269,7 +269,7 @@ fn member_supports_request(
         return false;
     }
     let tool = forced_single_tool(payload);
-    if !member.tools.is_empty() && !tool.as_ref().map_or(false, |value| member.tools.contains(value)) {
+    if !member.tools.is_empty() && !tool.as_ref().is_some_and(|value| member.tools.contains(value)) {
         return false;
     }
     let Some((name, served)) = settings.route_for(&member.model) else {
@@ -417,9 +417,9 @@ fn plain_chat(payload: &Map<String, Value>) -> bool {
             Some(Value::String(_)) => {}
             Some(Value::Array(parts)) => {
                 if !parts.iter().all(|part| {
-                    part.as_object().map_or(false, |part| {
+                    part.as_object().is_some_and(|part| {
                         part.get("type").and_then(Value::as_str) == Some("text")
-                            && part.get("text").map_or(false, Value::is_string)
+                            && part.get("text").is_some_and(Value::is_string)
                     })
                 }) {
                     return false;
@@ -481,8 +481,8 @@ fn unsupported_chat(capability: &str, requested: &str) -> Route {
     }
 }
 
-pub fn eligible_peers<'a>(
-    settings: &'a GateConfig,
+pub fn eligible_peers(
+    settings: &GateConfig,
     pool: &str,
     payload: Option<&Value>,
     path: &str,
@@ -492,8 +492,8 @@ pub fn eligible_peers<'a>(
     eligible_peers_for_tier(settings, pool, payload, path, exclude_channel, max_draw_w, "")
 }
 
-pub fn eligible_peers_for_tier<'a>(
-    settings: &'a GateConfig,
+pub fn eligible_peers_for_tier(
+    settings: &GateConfig,
     pool: &str,
     payload: Option<&Value>,
     path: &str,
@@ -711,7 +711,7 @@ pub fn select_route(
             && settings
                 .route_for(&model)
                 .and_then(|(name, _)| settings.channels.get(&name))
-                .map_or(true, |channel| channel.capability != "vision")
+                .is_none_or(|channel| channel.capability != "vision")
         {
             model = settings.vision_model.clone();
         } else if (requested == AUTO_ROUTE || requested == SMALL_ROUTE) && capability == "text" {
@@ -810,7 +810,7 @@ pub fn select_route(
             }
             let named_route = settings.route_for(&requested);
             if settings.routes_model(&requested)
-                && named_route.as_ref().map_or(false, |named| {
+                && named_route.as_ref().is_some_and(|named| {
                     qualified.iter().all(|model| model != named)
                 })
             {
@@ -1144,6 +1144,7 @@ mod tests {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn route(
         payload: &Value,
         metered: bool,

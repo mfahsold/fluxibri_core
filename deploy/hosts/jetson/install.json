@@ -1,5 +1,7 @@
 {
   "device": "jetson",
+  "role": "Low-power CUDA edge worker",
+  "edgeever_priority": 50,
   "root": "/opt/fluxibri/src",
   "owner": "fluxibri:fluxibri",
   "scope": "system",

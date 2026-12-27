@@ -1,185 +1,128 @@
 ---
-title: "Vision & Product Thesis"
-description: "Why Fluxibri makes household solar energy and mixed local devices first-class inputs to private AI."
-updated: 2026-12-25
+title: "Vision & Principles"
+description: "Why Fluxibri treats household solar energy and mixed local devices as first-class inputs behind one fail-closed gateway and open contracts."
+updated: 2026-12-27
 ---
 
 <div class="fx-page-hero">
-  <div class="fx-eyebrow">Vision &amp; Product Thesis</div>
+  <div class="fx-eyebrow">Vision &amp; Principles</div>
   <h1>AI built around <span>your roof's sun</span> — not a data center.</h1>
-  <p><strong>Fluxibri</strong> turns uneven solar power and mixed personal computers into one private, honest AI system — agile on low-watt devices when clouds pass, and unlocking full creative studio power when the roof is bathed in sunlight.</p>
+  <p>Fluxibri turns fluctuating local energy and heterogeneous personal computers into one calm, private AI system — governed by a single authority and decoupled from any one model, runtime, or client.</p>
   <div class="fx-actions">
-    <a class="fx-btn fx-btn-primary" href="#core-commitments">Core Commitments</a>
+    <a class="fx-btn fx-btn-primary" href="#design-principles">Design Principles</a>
+    <a class="fx-btn fx-btn-tech" href="../architecture/">Architecture</a>
     <a class="fx-btn fx-btn-secondary" href="../guide/">Household Guide</a>
-    <a class="fx-btn fx-btn-tech" href="#engineering-direction">Engineering Direction</a>
   </div>
 </div>
 
-Most AI software rests on two data-center illusions: **infinite electricity** and **identical server racks**. Neither holds inside a real home or independent studio.
+## The thesis
+
+Most AI software inherits two data-center assumptions: **infinite flat-rate electricity** and **uniform server racks**. Neither holds in a real home or independent studio.
 
 <div class="fx-solar-grid">
   <div class="fx-solar-card fx-clouds">
     <div class="fx-solar-title">1. Energy rises and falls all day</div>
-    <p>Rooftop panels, household appliances, and battery reserve shift continuously from morning coffee to midday surplus to overnight backup.</p>
+    <p>Solar generation, household appliances, battery reserve, and electricity tariffs shift continuously from morning to midday surplus to overnight backup.</p>
   </div>
   <div class="fx-solar-card fx-sunny">
     <div class="fx-solar-title">2. Home hardware is naturally mixed</div>
-    <p>A Mac on your desk, a compact edge computer on a shelf, a quiet laptop, and a 5-watt Raspberry Pi in the living room each shine at different tasks and wattages.</p>
+    <p>A workstation on a desk, a compact edge board on a shelf, a quiet laptop, and a low-wattage audio node each excel at different workloads and power envelopes.</p>
   </div>
 </div>
 
-Instead of pretending your house is a cloud rack, **Fluxibri treats both realities as first-class inputs**. You ask once; the system checks available energy, privacy, and sleeping hardware to decide *whether* and *where* the work runs right now.
+Instead of pretending a home is a cloud rack — or forcing every machine through one lowest-common-denominator stack — **Fluxibri treats energy and hardware diversity as first-class scheduling inputs**. A caller asks once for a capability; the system checks live energy, privacy boundaries, and active capacity to decide *whether* and *where* work runs right now, or when it should wait.
 
-## Core Commitments
-
-<div class="grid cards" markdown>
-
--   :material-solar-power-variant-outline:{ .lg .middle } **Energy Shapes Every Turn**
-
-    The same question can use your strongest workstation at midday, shift to a quiet low-watt device in late afternoon, or wait cleanly for sunshine if it is background work.
-
--   :material-devices:{ .lg .middle } **Mixed Hardware Works Together**
-
-    Every computer runs its own native engine instead of being forced into one generic setup — so small devices stay fast and cool, and big machines wake only when needed.
-
--   :material-shield-lock-outline:{ .lg .middle } **Private &amp; Honest by Default**
-
-    Chats, photos, files, voice audio, and notes stay at home with **zero silent cloud fallback**. When power is low, Fluxibri tells you plainly why it is waiting.
-
--   :material-check-decagram-outline:{ .lg .middle } **Measured &amp; Verified**
-
-    Key safety rules are mathematically checked before release, and every AI model has to earn its place on repeatable tests — never on hype alone.
-
-</div>
-
-## A Solar Home as One Assistant
-
-<div class="fx-solar-grid">
-  <div class="fx-solar-card fx-sunny">
-    <div class="fx-solar-title">☀ Sunny Hours</div>
-    <p>Full creative and research power unlocks: deep answers, photo understanding, local image and 3D creation, and queued multi-step reports run on surplus electricity.</p>
-  </div>
-  <div class="fx-solar-card fx-clouds">
-    <div class="fx-solar-title">⛅ Passing Clouds &amp; Evening</div>
-    <p>Quick everyday questions flow seamlessly to quiet 5–20 W helpers while heavy background jobs pause safely and resume automatically when sunlight returns.</p>
-  </div>
-  <div class="fx-solar-card fx-night">
-    <div class="fx-solar-title">🌙 Living Room &amp; Studio</div>
-    <p>Voice listening, quick answers, print-ready pixel art, 3D objects, and offline maps share one calm Mac menu-bar app and one household energy budget.</p>
-  </div>
-</div>
-
-![How Fluxibri schedules AI across a 24-hour solar day](assets/blog/fluxibri-solar-day-decisions.png)
-
-## Seven Principles
+## Design principles
 
 <div class="fx-principle-grid">
   <div class="fx-principle-card">
     <span class="fx-principle-num">1</span>
     <div>
-      <div class="fx-principle-title">One clear decision maker</div>
-      <p>A single local energy gate decides what runs right now — every app, voice session, and background job respects its answer.</p>
+      <div class="fx-principle-title">One decision authority</div>
+      <p>A single local energy gateway owns admission, capacity, and routing. Every app, voice session, editor bridge, and background queue respects its verdict — never inventing a second policy.</p>
     </div>
   </div>
   <div class="fx-principle-card">
     <span class="fx-principle-num">2</span>
     <div>
-      <div class="fx-principle-title">No silent shortcuts</div>
-      <p>Never secretly switch to the cloud, hide a slow queue behind a frozen screen, or silently downgrade a demanding task.</p>
+      <div class="fx-principle-title">Fail closed, degrade explicitly</div>
+      <p>Missing telemetry, low reserves, or busy slots return a clear reason and bounded retry window — never a silent cloud route, hidden queue, or unannounced model downgrade.</p>
     </div>
   </div>
   <div class="fx-principle-card">
     <span class="fx-principle-num">3</span>
     <div>
-      <div class="fx-principle-title">Clean, open boundaries</div>
-      <p>Apps, devices, and AI models connect through standard local seams so you can swap or upgrade parts independently.</p>
+      <div class="fx-principle-title">Open seams, zero lock-in</div>
+      <p>Models, accelerators, speech stages, tools, notebooks, and UIs connect across standard local contracts. Any worker or client can be replaced independently as hardware and models evolve.</p>
     </div>
   </div>
   <div class="fx-principle-card">
     <span class="fx-principle-num">4</span>
     <div>
-      <div class="fx-principle-title">Near-zero standby cost</div>
-      <p>Heavy models sleep automatically when idle and wake only on demand — keeping fans quiet and standby electricity tiny.</p>
+      <div class="fx-principle-title">Sleep by default, wake on demand</div>
+      <p>Heavy runtimes rest near zero when idle behind lightweight standby proxies and wake only when admitted — keeping fans quiet, RAM free, and standby draw tiny.</p>
     </div>
   </div>
   <div class="fx-principle-card">
     <span class="fx-principle-num">5</span>
     <div>
       <div class="fx-principle-title">Work that survives pauses</div>
-      <p>Conversations, dossiers, receipt checks, and 3D builds save confirmed progress locally and pick up cleanly after a cloud passes.</p>
+      <p>Interactive requests use available surplus, battery buffers, or opted-in tariffs; batch work waits strictly for surplus. Long tasks checkpoint confirmed local state and resume cleanly after clouds pass.</p>
     </div>
   </div>
   <div class="fx-principle-card">
     <span class="fx-principle-num">6</span>
     <div>
-      <div class="fx-principle-title">Measured, never guessed</div>
-      <p>Published speeds, quality scores, and energy use name the exact hardware and conditions behind them — unmeasured paths stay labeled.</p>
+      <div class="fx-principle-title">Private, measured, and verified</div>
+      <p>Conversations, documents, voice audio, and memory remain on your hardware unless you explicitly request web lookup. Core invariants carry formal proofs, and published numbers always state host, workload, and power source.</p>
     </div>
-  </div>
-  <div class="fx-principle-card">
-    <span class="fx-principle-num">7</span>
-    <div>
-      <div class="fx-principle-title">Simple to live with</div>
-      <p>Small, reliable system services and clear health checks beat fragile cluster machinery that demands constant babysitting.</p>
-    </div>
-  </div>
-</div>
-
-## Built For
-
-<div class="fx-audience-grid">
-  <div class="fx-audience-card fx-aud-home">
-    <div class="fx-track-kicker">Homes &amp; Studios</div>
-    <div class="fx-track-title">Solar Households</div>
-    <p>A private assistant for voice, documents, receipts, research, photos, and 3D on computers you already own.</p>
-    <div class="fx-track-links"><a href="../guide/">Household guide</a> · <a href="../user-journey/">Everyday examples</a></div>
-  </div>
-  <div class="fx-audience-card fx-aud-ops">
-    <div class="fx-track-kicker">Home Fleets</div>
-    <div class="fx-track-title">Local Systems Operators</div>
-    <p>Deterministic energy rules, near-zero standby memory, and clear diagnostics across mixed Apple, Linux, and Pi devices.</p>
-    <div class="fx-track-links"><a href="../install/">Install</a> · <a href="../operations/">Operations</a></div>
-  </div>
-  <div class="fx-audience-card fx-aud-tech">
-    <div class="fx-track-kicker">Integrations</div>
-    <div class="fx-track-title">Tool &amp; Agent Developers</div>
-    <p>OpenAI-compatible local HTTP, live energy verdicts, editor bridges, and read-only status tools behind one stable port.</p>
-    <div class="fx-track-links"><a href="../harness-contract/">API contract</a> · <a href="../integration-guide/">Integration guide</a></div>
   </div>
 </div>
 
 <a id="where-fluxibri-fits"></a>
 
-## Where Fluxibri Fits
+## Where Fluxibri fits
 
 | Ecosystem / Need | Role Compared to Fluxibri |
 |---|---|
-| **[Ollama](https://docs.ollama.com/faq) / [LocalAI](https://localai.io/docs/start/overview/index.html) / `llama.cpp` / MLX** | Great model servers for a single always-powered machine. Fluxibri sits *in front of* native workers when solar budgets, sleep/wake memory, and multi-device routing matter. |
-| **[Home Assistant Energy](https://www.home-assistant.io/docs/energy/solar-panels/) &amp; [Assist](https://www.home-assistant.io/voice_control)** | Home Assistant visualizes meters and switches physical relays, heaters, or wallboxes. Fluxibri consumes energy readings to govern *AI compute* — never physical appliances. |
-| **24/7 SLA APIs &amp; multi-tenant cloud** | Out of scope by design. Workloads that cannot pause during a power deficit belong on continuously powered server infrastructure. |
-| **Cluster orchestrators &amp; runtime web dashboards** | Deliberately excluded. Fluxibri ships a native Mac menu-bar app, a fast terminal menu, and clean local contracts with minimal attack surface. |
+| **[Ollama](https://docs.ollama.com/faq) / [LocalAI](https://localai.io/docs/start/overview/index.html) / `llama.cpp` / MLX** | Strong runtimes for serving weights on a single always-powered machine. Fluxibri sits *in front of* native workers when solar budgets, lazy wake/sleep, and multi-device routing matter. |
+| **[Home Assistant Energy](https://www.home-assistant.io/docs/energy/solar-panels/) &amp; [Assist](https://www.home-assistant.io/voice_control)** | Home Assistant visualizes meters and actuates physical relays, heaters, or wallboxes. Fluxibri consumes energy readings to govern *AI compute* — never physical electrical loads. |
+| **24/7 SLA APIs &amp; multi-tenant cloud** | Out of scope by design. Workloads that cannot pause during an energy deficit belong on continuously powered server infrastructure. |
+| **Cluster orchestrators &amp; web control planes** | Deliberately excluded. Small native system services, calm local clients, and inspectable loopback contracts beat fragile orchestration layers. |
 
-You can try the full solar policy on any laptop before connecting a physical smart meter: [Try the simulated solar day](index.md#try-the-energy-policy-without-models).
+You can test the full solar policy on any laptop before connecting a physical inverter: [Try the simulated solar day](index.md#try-the-energy-policy-without-models).
 
-## What Working Well Means
+## Built for
 
-- **Clear provenance:** Every reply shows which local device and model answered and how long it took.
-- **Helpful refusals:** Missing or low power readings return a plain explanation and when to try again.
-- **Interactive vs. batch separation:** Quick questions can use solar surplus, a battery buffer, or a cheap tariff; heavy background jobs wait strictly for surplus sun.
-- **Confirmed durability:** Saved notes, dossiers, and tasks are marked done only after local writes succeed.
-- **Same contract everywhere:** Mac app, terminal, scripts, editors, and local tools share one consistent set of rules.
+<div class="fx-audience-grid">
+  <div class="fx-audience-card fx-aud-home">
+    <div class="fx-track-kicker">Homes &amp; Studios</div>
+    <div class="fx-track-title">Solar Households</div>
+    <p>A private voice, text, document, and creative assistant that explains its energy state honestly and keeps files at home.</p>
+    <div class="fx-track-links"><a href="../guide/">Household guide</a> · <a href="../user-journey/">Scenarios</a></div>
+  </div>
+  <div class="fx-audience-card fx-aud-ops">
+    <div class="fx-track-kicker">Home Fleets</div>
+    <div class="fx-track-title">Local Operators</div>
+    <p>Deterministic energy rules, near-zero standby footprint, native runtimes per board, and repeatable diagnostics.</p>
+    <div class="fx-track-links"><a href="../install/">Install</a> · <a href="../operations/">Operations</a></div>
+  </div>
+  <div class="fx-audience-card fx-aud-tech">
+    <div class="fx-track-kicker">Integrations</div>
+    <div class="fx-track-title">Client &amp; Tool Builders</div>
+    <p>OpenAI-compatible HTTP, live energy verdicts, editor bridges, and local socket/MCP contracts behind one stable authority.</p>
+    <div class="fx-track-links"><a href="../harness-contract/">API contract</a> · <a href="../integration-guide/">Integration guide</a></div>
+  </div>
+</div>
 
-<div class="fx-section-break"></div>
+## Engineering direction
 
-## Engineering Direction
+Fluxibri evolves by strengthening its seams and evidence rather than chasing model churn:
 
-1. **Live plant &amp; physical room-audio calibration:** Expand recorded traces on physical inverter telemetry alongside simulated solar baselines, including end-to-end microphone-to-speaker refusal/recovery drills and hardware rail power calibration across shared hosts.
-2. **Sustained native-silicon profiling:** Characterize long-context KV envelopes, multi-cycle NPU stability, and concurrent thermal behavior across `fluxibri-server` ROCm (`Uni-Merge-9B-DomainMix-16in1-Q8_0`), Apple MLX (`Gemma 4 12B`), Jetson CUDA (`Uni-Merge-2B-DomainMix-16in1-Q8_0`), Snapdragon Hexagon HTP v73 (`Qwen 3.5 4B` / `9B`) + Oryon CPU (`Qwen4-35B-A3B AD-IQ2-Quality-v3`), and Raspberry Pi 5 (`fluxibri-ax-vision` + Tarkh v2.4.1 DFlash2).
-3. **Evidence-driven model selection:** Expand `fluxibri/model_selector.py` from compact smoke suites toward adequately powered paired benchmarks with fixed global reference scales (avoiding relative min-max rank reversal), keeping deterministic code-level guards for destructive tool calls.
-4. **Calm native client craft:** Keep saved artifacts, live routing stages, energy state, and recovery actions legible in both the Rust/AppKit macOS workspace and terminal TUI.
+1. **Live-plant and real-room calibration:** Broaden recorded evidence on physical inverter telemetry alongside simulated solar baselines, pairing hardware rail power checks with end-to-end microphone-to-speaker drills and strict offline qualification gates for optional acoustic experiments.
+2. **Sustained heterogeneous profiling:** Characterize long-context memory bounds, accelerator stability, cold-start latency, and energy per completed request (`Wh/req`) across mixed GPU, NPU, CPU, and edge nodes as local packs and runtimes mature.
+3. **Evidence-driven routing and selection:** Replace guesswork with paired quality, latency, and energy evaluations on fixed reference scales, while keeping safety and destructive-action guards deterministic in code rather than in prompts.
+4. **Calm native craft:** Keep provenance, live routing state, energy verdicts, and recovery actions immediately legible across terminal, desktop, and open API clients.
 
-## What We Measure
-
-Every published evaluation tracks requests completed within the household solar budget alongside refusal reasons, time to first token, end-to-end latency, quality on fixed rubrics, and **watt-hours per completed request** (`Wh/req`) — always naming host, model pack, context window, concurrency, warm/cold state, and power source.
-
-[Benchmarks &amp; model selection](benchmarks.md) · [Architecture &amp; routing](architecture.md) · [Models &amp; hardware](models.md) · [Formal proofs (Lean 4)](invariants.md) · [Status &amp; roadmap](prd.md) · [Decisions (ADR)](decisions.md)
+Current hardware measurements, evaluated packs, and formal verification suites live separately from this thesis so the core design stays timeless:
+[Benchmarks &amp; model selection](benchmarks.md) · [Models &amp; hardware](models.md) · [Formal proofs (Lean 4)](invariants.md) · [Status &amp; roadmap](prd.md) · [Decisions (ADR)](decisions.md)

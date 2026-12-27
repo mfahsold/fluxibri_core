@@ -1,49 +1,31 @@
 ---
-title: Capabilities
-description: Current, stable Fluxibri capabilities on main — from everyday home use to Powergate routing, 17 harmonized tools, EdgeEver living notebooks, native silicon workers, Lean 4 proofs, and protocols.
+title: Capabilities (Archived Snapshot)
+description: Archived 2026-12 snapshot of concrete capabilities on main, superseded by the streamlined Overview, Guide, Architecture, and Models docs.
 updated: 2026-12-27
 ---
 
-<div class="fx-page-hero">
-  <div class="fx-eyebrow">Capabilities</div>
-  <h1>What Fluxibri <span>does today</span>.</h1>
-  <p>Production-verified capabilities on <code>main</code> — everyday features first, followed by the underlying control plane, 17 harmonized tools, native workers, and protocols.</p>
-  <div class="fx-actions">
-    <a class="fx-btn fx-btn-primary" href="#everyday-capabilities">Everyday Capabilities</a>
-    <a class="fx-btn fx-btn-tech" href="#system-reference">System Reference</a>
-    <a class="fx-btn fx-btn-secondary" href="../guide/">Household Guide</a>
-  </div>
-</div>
+> **Archived working snapshot (2026-12-27).** This monolithic capabilities
+> overview duplicated content across the front door, guide, architecture, and
+> benchmark docs and is retained for historical context only. Current
+> documentation lives in [Home](../../docs/index.md),
+> [Household guide](../../docs/guide.md),
+> [Architecture](../../docs/architecture.md), and
+> [Models &amp; hardware](../../docs/models.md).
+
+# Capabilities (Archived Snapshot)
 
 ## Everyday Capabilities
 
 Fluxibri turns one or more personal computers in your home into a private AI assistant and creative studio that follows your household's live solar power and battery reserve.
 
-<div class="fx-solar-grid">
-  <div class="fx-solar-card fx-sunny">
-    <div class="fx-solar-title">Private by architecture</div>
-    <p>Prompts, photos, documents, household notes, exports, and voice recordings stay on your own machines. There is no silent cloud fallback.</p>
-  </div>
-  <div class="fx-solar-card fx-clouds">
-    <div class="fx-solar-title">Governed by live sunshine</div>
-    <p>Everyday questions stay fast on low-watt hardware while heavy research, creative, and batch tasks run when surplus solar power covers them.</p>
-  </div>
-  <div class="fx-solar-card fx-night">
-    <div class="fx-solar-title">Two calm ways to use it</div>
-    <p>Use the native macOS menu-bar app (live solar indicator, side-by-side EdgeEver notebooks, Markdown/LaTeX answers, Copy/Share) or the voice-first <code>fluxibri</code> terminal menu.</p>
-  </div>
-</div>
-
 | Capability Area | What It Does | Where to Go |
 |---|---|---|
-| **Ask, Photos &amp; Documents** | Ask everyday questions, describe or OCR photos, inspect local PDFs, Markdown, and Office files, or compare two receipts side by side. | [Household guide](guide.md) |
-| **Memory, Dossiers &amp; Exports** | Keep reviewable household facts and past episodes, compile multi-section cited web research dossiers (up to 200,000 words / 256 sections), and export locally to **9 formats** (`docx`, `odt`, `rtf`, `html`, `pdf`, `xlsx`, `csv`, `svg`, `drawio`). | [Everyday examples](user-journey.md) |
+| **Ask, Photos &amp; Documents** | Ask everyday questions, describe or OCR photos, inspect local PDFs, Markdown, and Office files, or compare two receipts side by side. | [Household guide](../../docs/guide.md) |
+| **Memory, Dossiers &amp; Exports** | Keep reviewable household facts and past episodes, compile multi-section cited web research dossiers (up to 200,000 words / 256 sections), and export locally to **9 formats** (`docx`, `odt`, `rtf`, `html`, `pdf`, `xlsx`, `csv`, `svg`, `drawio`). | [Everyday examples](../../docs/user-journey.md) |
 | **Living EdgeEver Notebooks** | Optional external `AGPL-3.0` Docker workspace docked side by side (`⇄ Fluxibri`) with Light/Dark theme sync, Keychain login copy, SPA-safe `@fluxibri:` comment resolution, and dossier/image/3D mirroring. | [EdgeEver setup](https://github.com/mfahsold/fluxibri_core/blob/main/deploy/optional/edgeever/README.md) |
-| **Fluxibri Voice** | Converse naturally across rooms (`fluxibri voice`); speech recognition, language reasoning, and German speech synthesis run locally across your devices with shared workspace awareness. | [Talk to the house](guide.md#talk-to-the-house) |
-| **Tasks for Sunny Hours** | Queue long reports, receipt comparisons, memory reviews, or 3D builds to run automatically during solar surplus with crash-safe resume. | [Tasks for later](guide.md#tasks-for-later) |
-| **Images, Pixel-Art, 3D &amp; Maps** | Create and edit local images, snap stylized Photo Booth portraits (`/cheese`), render print-ready 2048 px pixel-art with transparent cutouts, export `.glb` 3D objects, and explore offline 3D maps. | [Media pipelines](pixelart-pipeline.md) |
-
-<div class="fx-section-break"></div>
+| **Fluxibri Voice** | Converse naturally across rooms (`fluxibri voice`); speech recognition, language reasoning, and German speech synthesis run locally across your devices with shared workspace awareness. | [Talk to the house](../../docs/guide.md#talk-to-the-house) |
+| **Tasks for Sunny Hours** | Queue long reports, receipt comparisons, memory reviews, or 3D builds to run automatically during solar surplus with crash-safe resume. | [Tasks for later](../../docs/guide.md#tasks-for-later) |
+| **Images, Pixel-Art, 3D &amp; Maps** | Create and edit local images, snap stylized Photo Booth portraits (`/cheese`), render print-ready 2048 px pixel-art with transparent cutouts, export `.glb` 3D objects, and explore offline 3D maps. | [Media pipelines](../../docs/pixelart-pipeline.md) |
 
 ## System Reference
 
@@ -55,7 +37,7 @@ Fluxibri turns one or more personal computers in your home into a private AI ass
 - **Dynamic model-pool selection &amp; non-waking `WarmProbe`:** `MODEL_POOLS_JSON` candidates support `quality_rank`, tier `floor` (`X-Required-Tier: large` never downgrades to a `floor: "small"` member), and `role`. Routing enforces immediate failover on `HTTP 503 model_loading`, sibling-host contention avoidance (`host_rank = sibling_busy + cold_flag`), exact `chat`/`responses` context token counts (with automatic peer overflow recounting), EWMA latency, circuit breakers, Voice I/O yield, and a cached read-only `/healthz` `WarmProbe` (**1.4 ms median**, 0 false wakes).
 - **Explainable, prompt-free diagnostics:** `GET /power`, `GET /channels`, `GET /network`, `GET /healthz`, and bounded `gate.request` / `gate.forward` / `gate.session` logs (`candidate_count`, `rejected`, `warm`, `score`, zero prompt text).
 
-See [Energy signals and policy](power-signals.md), [Architecture and routing](architecture.md), and [Benchmarks &amp; model selection](benchmarks.md).
+See [Energy signals and policy](../../docs/power-signals.md), [Architecture and routing](../../docs/architecture.md), and [Benchmarks &amp; model selection](../../docs/benchmarks.md).
 
 ### 2. Rust On-Demand Standby Proxy &amp; Native Silicon Workers (`workers/`)
 
@@ -67,7 +49,7 @@ See [Energy signals and policy](power-signals.md), [Architecture and routing](ar
   - **Snapdragon ThinkPad T14s Hexagon HTP v73 NPU &amp; Oryon CPU:** Supervised by `fluxibri-cdsprpcd.service` with patched `fastrpc3.ko`, serving `qwen3.5-4b` across 3 HTP sessions (`:8087`, **148.5 tok/s** prefill / **11.0 tok/s** decode at ~15 W), on-demand `qwen3.5-9b` across 4 HTP sessions (`:8098`, **93.1 / 6.8 tok/s**, 4-cycle zero-leak verified), and on-demand `Qwen4-35B-A3B` (`AD-IQ2-Quality-v3`) CPU MoE (`:8089`, **12.9 tok/s** warm baseline).
   - **Raspberry Pi 5 AX8850 Vision &amp; Tarkh v2.4.1 DFlash2 MoE:** Native Rust `fluxibri-ax-vision` (`528 KiB` RSS) driving AX8850 PCIe NPU binaries directly (`:8082` `ax-vision` in **0.75 s** at **5 W**, with `workers/pi-vision/npu_server.py` stdlib parity), plus dedicated 16 GB Pi 5 `Qwen4-35B-A3B` on Tarkh v2.4.1 with DFlash2 adaptive speculative decoding (`:8191`, **9.7 tok/s** warm / **19.2 tok/s** burst).
 
-See [Models &amp; hardware](models.md), [Benchmarks &amp; model selection](benchmarks.md), and [Resource footprint](resource-hotspots.md).
+See [Models &amp; hardware](../../docs/models.md) and [Benchmarks &amp; model selection](../../docs/benchmarks.md).
 
 ### 3. Text, Vision, Documents, Research Dossiers and Two-Tier Memory
 
@@ -82,7 +64,7 @@ See [Models &amp; hardware](models.md), [Benchmarks &amp; model selection](bench
 - **Split local ASR → LLM → TTS pipeline:** Combines low-watt room audio (Pi 5 Vosk German ASR `:8086` + `sanoTTS` `:8186` in **0.524 s** or Phonon `:8185` / `tiny-voca-de` `:8085`) with Powergate-routed LLM brains (`qwen3.5-2b-unimerge` on Jetson, `qwen3.5-9b-unimerge` on ROCm, or `Gemma 4 12B` on Mac).
 - **Time-bounded energy grants (`/v1/session`) &amp; workspace awareness:** Powergate grants, renews, and cleanly terminates voice leases according to live solar headroom and image-render exclusivity; adaptive speech tiers select economy vs. quality synthesis automatically. Voice shares live EdgeEver workspace status (`workspace_system_note()`) without leaking secrets.
 
-See [Architecture — The voice path](architecture.md#the-voice-path).
+See [Architecture — The voice path](../../docs/architecture.md#the-voice-path).
 
 ### 5. Local Media, Pixel-Art, 3D &amp; Offline Maps (`workers/`, `fluxibri/pipeline.py`)
 
@@ -91,7 +73,7 @@ See [Architecture — The voice path](architecture.md#the-voice-path).
 - **Sand3D isolated 3D pipeline (`:8097`, `fluxibri 3d`):** Two-stage `source -> render -> validate -> publish` workflow executing Blender inside a networkless Docker container to produce verified `model.glb` and `preview.png` artifacts (**3.6 s** isolated render), with automatic EdgeEver mirroring (preview + `.glb` + `source.py`) when configured.
 - **Offline 3D maps (`fluxibri map`):** Local place lookup (`:8789`) and offline 3D geometry rendering.
 
-See [Media pipelines](pixelart-pipeline.md) and [PxlTshirt print workflow](pxltshirt-integration.md).
+See [Media pipelines](../../docs/pixelart-pipeline.md) and [PxlTshirt print workflow](../../docs/pxltshirt-integration.md).
 
 ### 6. Solar Scheduler, Multi-Agent Swarm &amp; Verified Unsloth Promotion
 
@@ -105,8 +87,8 @@ See [Media pipelines](pixelart-pipeline.md) and [PxlTshirt print workflow](pxlts
 | Surface | Path | Stable Contract |
 |---|---|---|
 | **Powergate HTTP API** | `rust-gate/` (`:8091`) | OpenAI-compatible `/v1/chat/completions`, `/v1/images/*`, `/v1/models`, `/v1/session*`, plus `/power`, `/channels`, `/network`, `/healthz` |
-| **macOS Menu-Bar App** | `app/`, `clients/control/` | Native Rust + AppKit workspace over `~/.fluxibri/session.sock` with live solar indicator, streaming progress, Markdown/LaTeX answers, Copy/Share, and side-by-side **EdgeEver Workspace** (`app/EdgeEverPanel.swift`) |
-| **Terminal TUI &amp; CLI** | `bin/fluxibri.py`, `fluxibri/tui.py` | Voice-first terminal menu and direct subcommands (`ask`, `voice`, `task`, `3d`, `photo`, `map`, `workspace`, `nodes`, `fleet`, `doctor`) |
+| **macOS Menu-Bar App** | `app/`, `clients/control/` | Native Rust + AppKit workspace over `~/.fluxibri/session.sock` with live solar indicator, streaming progress, Markdown/LaTeX answers, Copy/Share, **Models &amp; Benchmarks…** Settings, and side-by-side **EdgeEver Workspace** (`app/EdgeEverPanel.swift`) |
+| **Terminal TUI &amp; CLI** | `bin/fluxibri.py`, `fluxibri/tui.py` | Voice-first terminal menu and direct subcommands (`ask`, `voice`, `task`, `models`, `3d`, `photo`, `map`, `workspace`, `nodes`, `fleet`, `doctor`) |
 | **Read-Only MCP Server** | `clients/control/` | Native Rust MCP stdio server (`fluxibri mcp`) exposing `fluxibri_status`, `fluxibri_queue`, `fluxibri_desktop_status`, and `fluxibri_3d_status` |
 | **ACP Editor Bridge** | `bridges/acp/` | Connects ACP-compatible code editors directly to Powergate (`fluxibri acp`) |
 | **DeskDive Desktop Bridge** | `fluxibri/desktop.py` | Configures DeskDive with a Powergate-routed Brain and exposes desktop tools over MCP (`fluxibri desktop`) |
@@ -124,6 +106,6 @@ See [Media pipelines](pixelart-pipeline.md) and [PxlTshirt print workflow](pxlts
   - Built-in `.agents/skills/`: `dossier-note`, `household-research`, `llm-wiki`, `solar-status`.
 - **Live cold-start tracking &amp; chat controls:** `GET /channels` exposes active in-flight requests (`active`), rendered honestly in `Fluxibri.app` and the CLI alongside `/clear`, `/new`, and `/reset`.
 - **Typo-tolerant intent, confirmation flow &amp; honesty guards (`fluxibri/task_profile.py`, `fluxibri/answer_sources.py`):** Distinguishes public research phrases from private gallery access, preserves `floor="large"` across continuations, matches modal EdgeEver note requests (*"kannst du … eine Notiz anlegen?"*), resolves short follow-up confirmations (`"ja gerne"`) when the assistant offered a note tool (`is_short_confirmation()` + `assistant_offered_note_tool()`), flags unverified links with `find_unverified_urls()`, and uses a shared `find_unbacked_work_claims()` guard in Ask, Voice and `skill_eval` to reject claimed note, EdgeEver, or export actions that never ran successfully.
-- **3-stage solar-burst swarm (`harness/burst_swarm.py`):** Activates when `surplus_w >= 500 W`, `>= 2` healthy text workers `> 4B` are available, `floor="large"`, and public `web_search` is allowed (never on private contexts, writes, or local documents; opt-out `FLUXIBRI_BURST_SWARM=0`). Uses thread-safe parallel `SourceCollector` searches and `host_group`-aware ordering (`rocm` draft → cross-family `text:gemma-4-12B` verifier → `rocm` synth, avoiding Mac Metal sibling eviction).
+- **3-stage solar-burst swarm (`harness/burst_swarm.py`):** Activates when Powergate grants `GET /power["burst"]` (`Policy.burst_min_surplus_w`, default `500 W`, fail-closed on stale/refused signals), `>= 2` healthy large-tier text workers are available (selected from declarative `CHANNELS_JSON` `family`/`accelerator`/`size_class` tags), `floor="large"`, and public `web_search` is allowed (never on private contexts, writes, or local documents; opt-out `FLUXIBRI_BURST_SWARM=0`). Uses thread-safe parallel `SourceCollector` searches and `host_group`-aware ordering (fast burst draft → cross-family verifier on a distinct model family/host → synthesis, avoiding Mac Metal sibling eviction).
 - **Optional external EdgeEver MCP workspace (`deploy/optional/edgeever/`, `fluxibri/edgeever_bridge.py`):** Stdlib Streamable-HTTP MCP client (`Mcp-Session-Id`, `expectedRevision`, v2.43+ `contentMarkdown`, notebook ID cache, whitelist, tolerant `@fluxibri` comment parser/resolver, self-loop stripping, `upload_image()` / `upload_attachment()`) keeping the `AGPL-3.0` Docker stack strictly outside MIT-licensed `fluxibri_core` (`EDGE_EVER_LOCAL_DEMO_SEED=false` by default). In `Fluxibri.app`, **More → Workspace (EdgeEver)…** opens a native `WKWebView` window (`app/EdgeEverPanel.swift` + `app/src/workspace_panel.rs`) that **docks side by side** beside `Fluxibri`, follows macOS **Light/Dark** contrast, offers **`⇄ Fluxibri`**, **`↻`**, **`Login`** (Keychain one-click copy), **`URL`**, **`↗`**, and **`Kommentare`** (`⌘⇧R`), scanning the full notebook (`process_notebook_comments()`) whenever EdgeEver's SPA URL stays at `/`.
 - **Prompt-free 4-log telemetry &amp; upgraded skill eval (`fluxibri/routing_evidence.py`, `harness/skill_eval.py`, `scripts/stats.py`):** `scripts/stats.py` merges Gate logs, Voice logs, Ask `ask.done` events (`~/.fluxibri/state/ask-events.jsonl`, opt-out `FLUXIBRI_ASK_LOG=0`), and redacted EdgeEver events (`~/.fluxibri/state/edgeever-events.jsonl`, mode `0600`, zero secrets or note content: `export`, `resolve`, `search`, `read`, `health`, `login_copy`). `skill_eval.py` rejects hallucinated URLs via `find_unverified_urls()`, adds best-effort `estimated_energy_wh` (separate from metered `energy_wh: null`), summarizes `with_skill` vs. `without_skill` pass-rate deltas, and exports via `--out` / `--pretty`.

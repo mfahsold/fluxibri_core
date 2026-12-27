@@ -38,6 +38,11 @@ DEFAULT_VERIFIER_TIMEOUT_S = 90.0
 DEFAULT_VERIFIER_EVIDENCE_CHARS = 8000
 
 _BURST_FEATURES = frozenset(("analysis", "long_prompt"))
+_VALID_ACCELERATORS = frozenset(("gpu", "npu", "cpu", "apple"))
+_VALID_SIZE_CLASSES = frozenset(("small", "medium", "large"))
+_SIZE_CLASS_SCORE = {"small": 1, "medium": 2, "large": 3}
+_ACCELERATOR_RANK = {"gpu": 0, "apple": 1, "cpu": 2, "npu": 3}
+# Minimal legacy fallbacks for older gates that omit declarative /channels metadata.
 _SMALL_MODEL_RE = re.compile(r"(?:^|[-_/:])(?:0\.5|1|1\.5|2|3|4)b(?:$|[-_/:])", re.IGNORECASE)
 _MOE_OR_LARGE_RE = re.compile(r"(?:35b|32b|30b|27b|24b|14b|12b)", re.IGNORECASE)
 _FAMILY_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
@@ -76,7 +81,8 @@ class BurstWorker:
     context_window: int
     max_inflight: int
     warm: bool
-    is_npu: bool
+    accelerator: str = ""
+    size_class: str = ""
     host_group: str = ""
     latency_ms: float = 0.0
 
@@ -85,7 +91,29 @@ class BurstWorker:
         return qualify_model(self.channel, self.model)
 
     @property
+    def is_npu(self) -> bool:
+        if self.accelerator:
+            return self.accelerator == "npu"
+        return "npu" in self.channel.lower()
+
+    @property
+    def is_fast_gpu(self) -> bool:
+        if self.accelerator:
+            return self.accelerator == "gpu"
+        return (not self.is_npu) and self.draw_w >= 100.0
+
+    @property
+    def accelerator_rank(self) -> int:
+        if self.accelerator in _ACCELERATOR_RANK:
+            return _ACCELERATOR_RANK[self.accelerator]
+        if self.is_fast_gpu:
+            return 0
+        return 3 if self.is_npu else 2
+
+    @property
     def size_score(self) -> int:
+        if self.size_class in _SIZE_CLASS_SCORE:
+            return _SIZE_CLASS_SCORE[self.size_class]
         if _MOE_OR_LARGE_RE.search(self.model):
             return 3
         if "9b" in self.model.lower() or "8b" in self.model.lower() or "7b" in self.model.lower():
@@ -144,18 +172,36 @@ def _parse_workers(channels_payload: Dict[str, Any]) -> List[BurstWorker]:
         if not channel or not models:
             continue
         model = models[0]
-        if _SMALL_MODEL_RE.search(model):
+        raw_size = item.get("size_class")
+        size_class = str(raw_size).strip().lower() if isinstance(raw_size, str) else ""
+        if size_class not in _VALID_SIZE_CLASSES:
+            size_class = ""
+        if size_class:
+            if size_class == "small":
+                continue
+        elif _SMALL_MODEL_RE.search(model):
             continue
+        raw_family = item.get("family")
+        family = (
+            str(raw_family).strip().lower()
+            if isinstance(raw_family, str) and raw_family.strip()
+            else model_family(model)
+        )
+        raw_accel = item.get("accelerator")
+        accelerator = str(raw_accel).strip().lower() if isinstance(raw_accel, str) else ""
+        if accelerator not in _VALID_ACCELERATORS:
+            accelerator = ""
         workers.append(
             BurstWorker(
                 channel=channel,
                 model=model,
-                family=model_family(model),
+                family=family,
                 draw_w=float(item.get("draw_w") or 0.0),
                 context_window=int(item.get("context_window") or 0),
                 max_inflight=int(item.get("max_inflight") or 1),
                 warm=bool(item.get("backend_running")),
-                is_npu=("npu" in channel.lower()),
+                accelerator=accelerator,
+                size_class=size_class,
                 host_group=str(item.get("host_group") or ""),
                 latency_ms=float(item.get("latency_ms") or 0.0),
             )
@@ -167,27 +213,38 @@ def select_burst_plan(
     power_payload: Dict[str, Any],
     channels_payload: Dict[str, Any],
     *,
-    min_surplus_w: float = DEFAULT_MIN_SURPLUS_W,
+    min_surplus_w: Optional[float] = None,
     prefer_fast_verifier: Optional[bool] = None,
 ) -> Optional[BurstPlan]:
     """Choose heterogeneous draft, cross-family verifier, and synthesis workers."""
     decision = power_payload.get("decision") or {}
-    if not decision.get("allowed"):
-        return None
     surplus_w = float(decision.get("surplus_w") or 0.0)
-    if surplus_w < min_surplus_w:
-        return None
+    bypass_mode = power_payload.get("mode") == "off"
+    if "burst" in power_payload:
+        burst = power_payload.get("burst")
+        if not isinstance(burst, dict) or burst.get("allowed") is not True:
+            return None
+        if not bypass_mode and not decision.get("allowed"):
+            return None
+        if min_surplus_w is not None and not bypass_mode and surplus_w < min_surplus_w:
+            return None
+    else:
+        # Legacy fallback for older gates that omit /power["burst"].
+        if not decision.get("allowed"):
+            return None
+        effective_min = DEFAULT_MIN_SURPLUS_W if min_surplus_w is None else min_surplus_w
+        if surplus_w < effective_min:
+            return None
     candidates = _parse_workers(channels_payload)
     if len(candidates) < 2:
         return None
 
-    # Stage 1 draft: prefer fast GPU/burst servers (high draw_w covered by sun)
-    # and large MoE nodes; avoid slow NPU workers when alternatives exist.
+    # Stage 1 draft: prefer declarative GPU -> Apple -> CPU -> NPU tiers
+    # (falling back to draw/name only when /channels omits accelerator).
     draft_order = sorted(
         candidates,
         key=lambda w: (
-            0 if not w.is_npu else 1,
-            0 if w.draw_w >= 100.0 else 1,
+            w.accelerator_rank,
             0 if w.warm else 1,
             w.latency_ms if w.latency_ms > 0.0 else 1_000_000.0,
             -w.size_score,
@@ -204,11 +261,9 @@ def select_burst_plan(
         else bool(prefer_fast_verifier)
     )
     # Stage 2 verifier: default prefers a *different* model family to break
-    # blind spots (e.g. Gemma 4 12B verifying a Qwen draft). When
-    # ``FLUXIBRI_BURST_FAST_VERIFIER=1`` is set, a multi-slot burst GPU
-    # (e.g. ROCm ``--parallel 2``) may verify at ~3-5 s instead of waiting
-    # ~32-38 s on a slower local MLX host.
-    if fast_verify and draft.draw_w >= 100.0 and not draft.is_npu:
+    # blind spots. When ``FLUXIBRI_BURST_FAST_VERIFIER=1`` is set, a fast GPU
+    # worker may verify directly instead of waiting on a slower peer host.
+    if fast_verify and draft.is_fast_gpu and not draft.is_npu:
         verifier = draft
     else:
         other_workers = [w for w in candidates if w.channel != draft.channel]
@@ -216,8 +271,7 @@ def select_burst_plan(
             other_workers,
             key=lambda w: (
                 0 if w.family != draft.family else 1,
-                0 if w.draw_w >= 100.0 else 1,
-                0 if not w.is_npu else 1,
+                w.accelerator_rank,
                 w.latency_ms if w.latency_ms > 0.0 else 1_000_000.0,
                 -w.size_score,
                 -w.context_window,
@@ -226,12 +280,9 @@ def select_burst_plan(
         )
         verifier = verifier_order[0] if verifier_order else None
 
-    # Stage 3 synthesis: avoid the verifier's host_group (prevents sibling
-    # Metal/GPU eviction, e.g. text:gemma vs smolswarm on the same Mac) and
-    # prefer fast burst GPUs with solid context windows and observed latency.
-    # Only dodge the verifier's host_group when it sits on a separate host
-    # from the fast draft GPU (prevents Mac Metal eviction like text vs
-    # smolswarm without bouncing fast same-GPU bursts off ROCm).
+    # Stage 3 synthesis: avoid the verifier's host_group when it sits on a
+    # separate host from the draft worker (prevents sibling Metal/GPU eviction)
+    # and prefer fast non-NPU workers with wide context windows.
     verifier_group = (
         verifier.host_group
         if verifier and verifier.host_group != draft.host_group
@@ -242,7 +293,7 @@ def select_burst_plan(
         key=lambda w: (
             0 if not w.is_npu else 1,
             0 if not verifier_group or w.host_group != verifier_group else 1,
-            0 if w.draw_w >= 100.0 else 1,
+            w.accelerator_rank,
             0 if w.warm else 1,
             w.latency_ms if w.latency_ms > 0.0 else 1_000_000.0,
             -w.context_window,
@@ -504,10 +555,9 @@ def run_burst_swarm(
     """Run the 3-stage burst swarm if solar surplus and >=2 large workers allow."""
     started = time.monotonic()
     emit = emit_live or (lambda **_kw: None)
-    threshold = (
-        float(os.environ.get("FLUXIBRI_BURST_MIN_SURPLUS_W") or DEFAULT_MIN_SURPLUS_W)
-        if min_surplus_w is None
-        else min_surplus_w
+    env_min = os.environ.get("FLUXIBRI_BURST_MIN_SURPLUS_W", "").strip()
+    threshold: Optional[float] = (
+        float(env_min) if min_surplus_w is None and env_min else min_surplus_w
     )
     base = normalize_gate_url(base_url)
     try:
@@ -630,7 +680,7 @@ def run_burst_swarm(
                     "stage": "draft",
                     "channel": d_chan,
                     "model": d_model,
-                    "family": model_family(d_model),
+                    "family": plan.draft.family if d_chan == plan.draft.channel else model_family(d_model),
                     "duration_ms": round((time.monotonic() - draft_started) * 1000),
                 })
         except Exception:
@@ -670,7 +720,7 @@ def run_burst_swarm(
                     "stage": "verify",
                     "channel": v_chan,
                     "model": v_model,
-                    "family": model_family(v_model),
+                    "family": plan.verifier.family if v_chan == plan.verifier.channel else model_family(v_model),
                     "duration_ms": round((time.monotonic() - v_started) * 1000),
                 })
             else:
@@ -716,7 +766,7 @@ def run_burst_swarm(
                 "stage": "synth",
                 "channel": s_chan,
                 "model": s_model,
-                "family": model_family(s_model),
+                "family": plan.synth.family if s_chan == plan.synth.channel else model_family(s_model),
                 "duration_ms": round((time.monotonic() - s_started) * 1000),
             })
     except Exception:

@@ -10,7 +10,7 @@ fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(flag) => *flag,
-        Value::Number(number) => number.as_f64().map_or(false, |value| value != 0.0),
+        Value::Number(number) => number.as_f64().is_some_and(|value| value != 0.0),
         Value::String(text) => !text.is_empty(),
         Value::Array(items) => !items.is_empty(),
         Value::Object(object) => !object.is_empty(),
@@ -24,7 +24,7 @@ pub fn count_request(mode: &str, payload: &Value) -> Option<(String, Value)> {
     if messages.is_empty() {
         return None;
     }
-    if object.get("tools").map_or(false, truthy) {
+    if object.get("tools").is_some_and(truthy) {
         return None;
     }
     let mut inputs = Vec::with_capacity(messages.len());
@@ -50,7 +50,7 @@ pub fn count_request(mode: &str, payload: &Value) -> Option<(String, Value)> {
             }
             _ => return None,
         };
-        if item.get("tool_calls").map_or(false, truthy) {
+        if item.get("tool_calls").is_some_and(truthy) {
             return None;
         }
         inputs.push(json!({"role": role, "content": content}));

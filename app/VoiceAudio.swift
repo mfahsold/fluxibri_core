@@ -92,9 +92,16 @@ private final class VoiceAudio {
         }
 
         let halfDuplex = voice["mode"] as? String != "full_duplex"
+        let turnConfig = try TurnAudioConfig.resolve(voiceProfile: voice, audioProfile: config)
         let hello = try voiceBegin(
-            conn, preferences: voiceStartPreferences(halfDuplex: halfDuplex, answerPreviews: true))
+            conn, preferences: voiceStartPreferences(
+                halfDuplex: halfDuplex, answerPreviews: true,
+                turnDetector: turnConfig.turnDetector, useAEC: turnConfig.useAEC))
         let timing = try audioTiming(hello)
+        let activeTurnDetector = effectiveTurnDetector(hello: hello, requested: turnConfig.turnDetector)
+        if activeTurnDetector != turnConfig.turnDetector {
+            captureLog.notice("Turn detector adjusted by server: requested \(turnConfig.turnDetector.rawValue, privacy: .public), active \(activeTurnDetector.rawValue, privacy: .public)")
+        }
         if isCancelled { return }
         conn.setReadTimeout(seconds: 0)
         let audio = DuplexAudio(input: input, output: output, bufferMs: buffer, marginMs: margin,
@@ -102,11 +109,14 @@ private final class VoiceAudio {
                                 onAudio: { conn.sendAudio($0) })
         engine = audio
         audio.halfDuplex = halfDuplex
+        audio.turnDetector = activeTurnDetector
+        audio.useAEC = turnConfig.useAEC
+        audio.onTurnChunk = activeTurnDetector.streamsTurnChunks ? { conn.sendAudioChunk($0) } : nil
         try audio.start()
         lock.lock()
         if !cancelled { capture = audio }
         lock.unlock()
-        captureLog.info("Opened input \(input.name, privacy: .private), channels: \(input.inputs, privacy: .public)")
+        captureLog.info("Opened input \(input.name, privacy: .private), channels: \(input.inputs, privacy: .public), turn_detector: \(activeTurnDetector.rawValue, privacy: .public), aec_active: \(audio.aecActive, privacy: .public)")
         emit(.input(input.name))
         emit(.manualCapture(halfDuplex))
         emit(.local("ready"))
@@ -148,6 +158,24 @@ private final class VoiceAudio {
                 Thread.sleep(forTimeInterval: 0.05)
             }
         }
+        conn.onInterrupt = { interrupt in
+            audio.handleInterrupt(reason: interrupt.reason)
+            captureLog.info("Turn interrupted: \(interrupt.reason ?? "interrupt", privacy: .public)")
+            emit(.stage("done"))
+        }
+        conn.onTurnCommit = { _ in
+            audio.handleTurnCommit()
+            captureLog.info("Turn committed by server detector")
+            emit(.stage("transcribing"))
+        }
+        conn.onInterrupted = { status in
+            audio.handleInterrupt(reason: status.body["reason"] as? String ?? "interrupted")
+        }
+        defer {
+            conn.onInterrupt = nil
+            conn.onTurnCommit = nil
+            conn.onInterrupted = nil
+        }
         try receive(conn, audio: audio, emit: emit)
     }
 
@@ -170,12 +198,17 @@ private final class VoiceAudio {
                 if !audio.suppressesModel { emit(.reply(text)) }
             case .activity(_, let rawJSON):
                 emit(.activity(rawJSON))
+            case .interrupt:
+                break  // handled via conn.onInterrupt
             case .status(let status):
                 if status.body["tts_voice"] is [String: Any] {
                     emit(.speechVoice(status.rawJSON))
                 }
                 if status.body["sections_done"] != nil {
                     emit(.activity(status.rawJSON))
+                }
+                if status.turnCommit {
+                    break  // handled via conn.onTurnCommit
                 }
                 if let stage = status.stage {
                     if status.done {

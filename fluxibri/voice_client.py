@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, Optional
 from .api import ApiError, ControlClient
 from .config import default_socket
 from .ui_strings import t
+from .voice_runtime import voice_client_turn_args, voice_turn_env
 
 REPO = Path(__file__).resolve().parents[1]
 AUDIO_CLIENT = REPO / "voice" / "client" / ".build" / "fluxibri-voice-client"
@@ -39,6 +40,7 @@ def audio_arguments(session: Dict[str, Any], debug: bool = False):
         args += ["--output", str(audio["output"])]
     if voice.get("mode") == "full_duplex":
         args.append("--full-duplex")
+    args.extend(voice_client_turn_args(profile))
     if debug:
         args.append("--debug")
     return args
@@ -158,6 +160,7 @@ def run_session(client: Optional[ControlClient] = None,
             return 1
         environment = dict(os.environ)
         environment["FLUXIBRI_CLIENT_LOG"] = str(REPO / "voice" / "voice-client.jsonl")
+        environment.update(voice_turn_env(session.get("profile") or {}))
         with client.attach(session["id"]):
             command = [str(AUDIO_CLIENT), *audio_arguments(session, debug=debug)]
             process = subprocess.Popen(command, cwd=str(REPO), env=environment)

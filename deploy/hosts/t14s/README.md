@@ -37,23 +37,25 @@ This syncs the committed tree to `~/fluxibri_core`, streams the static
 `fluxibri-ax-vision`, `fluxibri-control`) into
 `~/fluxibri_core/build/cargo.noindex/release/` (falling back to native Cargo on
 the host if cross-compilation is skipped), writes `.fluxibri-release`, installs
-the user-level systemd units (`fluxibri-cdsprpcd.service`,
-`fluxibri-lfm3.service`, `fluxibri-npu-8b.service`, `fluxibri-qwen4.service`,
-and `fluxibri-dust.service`), reloads `systemctl --user`, and probes
-`http://127.0.0.1:8087/healthz`.
+the user-level systemd units (`fluxibri-cdsprpcd.service` and the shared
+`deploy/templates/fluxibri-worker@.service` template) plus the single-source
+declarative JSON worker profiles from `deploy/hosts/t14s/workers/*.json`
+(`fluxibri-worker@{lfm3,npu-8b,qwen4,dust}.service`), reloads
+`systemctl --user`, and probes `http://127.0.0.1:8087/healthz`.
 
-All four worker units invoke
-`%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand` directly as
-their primary process and execute `llama-server` declaratively without untracked
-`~/llama.cpp/abmod/*.sh` wrapper scripts — no Python interpreter or shell
-wrapper sits in front of the standby ports. Override paths or context limits via
-`~/.fluxibri/t14s.env` (`HEXAGON_BIN`, `HEXAGON_4B_MODEL`, `HEXAGON_9B_MODEL`,
-`QWEN4_BIN`, `QWEN4_MODEL`, etc.).
+All four worker instances run through `scripts/worker_profile.py exec`, which
+validates the JSON profile under `~/.config/fluxibri/workers/<name>.json` and
+directly `exec`s `%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand`
+and `llama-server` without untracked `~/llama.cpp/abmod/*.sh` wrapper scripts —
+no Python interpreter or shell wrapper stays in front of the standby ports.
+Per-instance environment overrides can be placed in
+`~/.config/fluxibri/workers/<name>.env` (and `~/.fluxibri/t14s.env` for
+`fluxibri-cdsprpcd.service`).
 
-Both NPU units (`fluxibri-lfm3.service` and `fluxibri-npu-8b.service`) declare
-`BindsTo=fluxibri-cdsprpcd.service`, `PartOf=fluxibri-cdsprpcd.service`, and `After=fluxibri-cdsprpcd.service`, so one
-dedicated user systemd unit (`fluxibri-cdsprpcd.service`) supervises the shared
-Qualcomm FastRPC CDSP daemon (`cdsprpcd`) cleanly under `journald`. Because the
+One dedicated user systemd unit (`fluxibri-cdsprpcd.service`) supervises the
+shared Qualcomm FastRPC CDSP daemon (`cdsprpcd`) cleanly under `journald` and
+declares `Wants=fluxibri-worker@lfm3.service fluxibri-worker@npu-8b.service`.
+Because the
 CDSP exposes 11 non-secure 32-bit SMMU context banks (`3,968 MiB` IOVA per
 bank), the 3-HTP 4B lane and 4-HTP 9B lane occupy 7 banks in total and run
 concurrently on Hexagon HTP v73 without IOVA collision.
@@ -129,16 +131,19 @@ echo start | sudo tee /sys/class/remoteproc/remoteproc1/state
 
 ## Declarative Multi-Session Hexagon NPU Lanes (`:8087` & `:8098`)
 
-Both Hexagon units (`fluxibri-lfm3.service` on `:8087` -> `:18087` and
-`fluxibri-npu-8b.service` on `:8098` -> `:18098`) pass all `GGML_HEXAGON_*`
-variables and `llama-server` flags declaratively in the systemd unit:
+Both Hexagon lanes (`fluxibri-worker@lfm3.service` on `:8087` -> `:18087` and
+`fluxibri-worker@npu-8b.service` on `:8098` -> `:18098`) declare all
+`GGML_HEXAGON_*` variables and `llama-server` flags in their single-source JSON
+profiles under `deploy/hosts/t14s/workers/`:
 
-- `fluxibri-lfm3.service`: `Qwen3.5-4B-Q4_0.gguf` (2.5 GiB) sharded across
-  3 HTP sessions (`GGML_HEXAGON_DEVICES=3`, `--device HTP0,HTP1,HTP2 -ts 3,3,2 -sm layer`)
-  with 16,384 context and `--reasoning-budget 0`.
-- `fluxibri-npu-8b.service`: `Qwen3.5-9B-Q4_K_M.gguf` (5.3 GiB) sharded across
-  4 HTP sessions (`GGML_HEXAGON_DEVICES=4`, `--device HTP0,HTP1,HTP2,HTP3 -ts 3,3,3,2 -sm layer`)
-  with 16,384 context and `--reasoning-budget 0`.
+- `fluxibri-worker@lfm3.service` (`workers/lfm3.json`): `Qwen3.5-4B-Q4_0.gguf`
+  (2.5 GiB) sharded across 3 HTP sessions (`GGML_HEXAGON_DEVICES=3`,
+  `--device HTP0,HTP1,HTP2 -ts 3,3,2 -sm layer`) with 16,384 context and
+  `--reasoning-budget 0`.
+- `fluxibri-worker@npu-8b.service` (`workers/npu-8b.json`): `Qwen3.5-9B-Q4_K_M.gguf`
+  (5.3 GiB) sharded across 4 HTP sessions (`GGML_HEXAGON_DEVICES=4`,
+  `--device HTP0,HTP1,HTP2,HTP3 -ts 3,3,3,2 -sm layer`) with 16,384 context and
+  `--reasoning-budget 0`.
 
 `--no-host` plus `GGML_HEXAGON_HOSTBUF=0` and `GGML_HEXAGON_MBUF=",256M"` keeps
 tensors within each 32-bit FastRPC SMMU context bank (`3,968 MiB` IOVA ceiling);
@@ -146,7 +151,7 @@ without multi-HTP layer sharding, 4B+ packs overflow a single bank once KV,
 repack, and compute buffers are mapped.
 
 ```bash
-systemctl --user status fluxibri-cdsprpcd fluxibri-lfm3 fluxibri-npu-8b
+systemctl --user status fluxibri-cdsprpcd fluxibri-worker@lfm3 fluxibri-worker@npu-8b
 curl -s http://127.0.0.1:8087/healthz
 curl -s http://127.0.0.1:8098/healthz
 ```
@@ -154,24 +159,24 @@ curl -s http://127.0.0.1:8098/healthz
 ## Health & Logs
 
 ```bash
-systemctl --user status fluxibri-cdsprpcd fluxibri-lfm3
-journalctl --user -u fluxibri-lfm3 -f
+systemctl --user status fluxibri-cdsprpcd fluxibri-worker@lfm3
+journalctl --user -u fluxibri-worker@lfm3 -f
 curl -s http://127.0.0.1:8087/healthz
 curl -s http://127.0.0.1:8087/v1/models
 ```
 
 ## On-demand CPU lane: `Qwen4-35B-A3B-AD-IQ2-Quality-v3` (`:8089`)
 
-`fluxibri-qwen4.service` runs the 35B MoE (`AtomicChat AD-IQ2-Quality-v3`,
-85.75 % top-1 agreement vs BF16) on the Oryon CPU with `--no-mmap` keeping
-experts lazy-paged. The unit invokes `fluxibri-on-demand` on `:8089` directly
-and launches `~/llama.cpp-vulkan/build-cpu/bin/llama-server` on loopback
-`:18089` (`QWEN4_BIN`, `QWEN4_MODEL`, `QWEN4_CONTEXT`, and `QWEN4_THREADS` can
-be overridden via `~/.fluxibri/t14s.env`) without an intermediate shell script.
-The backend wakes on the first admitted request and stops after 900 s idle.
+`fluxibri-worker@qwen4.service` (`deploy/hosts/t14s/workers/qwen4.json`) runs
+the 35B MoE (`AtomicChat AD-IQ2-Quality-v3`, 85.75 % top-1 agreement vs BF16)
+on the Oryon CPU with `--load-mode mmap --lazy-mode on` keeping experts
+lazy-paged. The profile execs `fluxibri-on-demand` on `:8089` directly and
+launches `llama-server` on loopback `:18089` without an intermediate shell
+script. The backend wakes on the first admitted request and stops after 900 s
+idle.
 
 ```bash
-systemctl --user start fluxibri-qwen4     # stop / status likewise
+systemctl --user start fluxibri-worker@qwen4     # stop / status likewise
 curl -s http://127.0.0.1:8089/healthz
 ```
 

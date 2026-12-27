@@ -4,7 +4,6 @@ import contextlib
 import io
 import os
 from pathlib import Path
-import shlex
 import shutil
 import subprocess
 import tempfile
@@ -126,61 +125,78 @@ class InstallReadinessTest(unittest.TestCase):
 
 
 class T14sDeploymentTest(unittest.TestCase):
-    def test_hexagon_unit_checks_and_executes_the_configured_path(self):
-        unit = (ROOT / "deploy/hosts/t14s/fluxibri-lfm3.service").read_text(encoding="utf-8")
-        self.assertIn("EnvironmentFile=-%h/.fluxibri/t14s.env", unit)
-        self.assertIn("FLUXIBRI_HEXAGON_BIN=%h/llama.cpp/bin/llama-server", unit)
-        self.assertIn("FLUXIBRI_HEXAGON_4B_MODEL=%h/models/qwen3.5-4b-q4_0/Qwen3.5-4B-Q4_0.gguf", unit)
-        self.assertNotIn("-npu-server.sh", unit)
-        self.assertIn("fluxibri-on-demand", unit)
-        self.assertIn("--port 8087", unit)
-        self.assertIn("--backend-port 18087", unit)
-        self.assertIn("--alias qwen3.5-4b", unit)
-        self.assertIn("--device HTP0,HTP1,HTP2", unit)
-        self.assertIn("-- ${FLUXIBRI_HEXAGON_BIN}", unit)
-        self.assertIn("RestartPreventExitStatus=78", unit)
-        pre = next(line.removeprefix("ExecStartPre=") for line in unit.replace("\\\n", " ").splitlines()
-                   if line.startswith("ExecStartPre="))
-        args = shlex.split(pre)
-        args[-1] = args[-1].replace("%%", "%").replace(r"\\n", r"\n")
-        with tempfile.TemporaryDirectory() as work:
-            binary = Path(work) / "llama-server 10% $local"
-            model = Path(work) / "Qwen3.5-4B-Q4_0.gguf"
-            env = {
-                "FLUXIBRI_HEXAGON_BIN": str(binary),
-                "FLUXIBRI_HEXAGON_4B_MODEL": str(model),
-                "PATH": os.defpath,
-            }
-            missing = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
-            self.assertEqual(missing.returncode, 78)
-            self.assertIn(str(binary), missing.stderr)
-            self.assertIn("~/.fluxibri/t14s.env", missing.stderr)
-            binary.write_text('#!/bin/sh\nprintf "worker started\\n"\n', encoding="utf-8")
-            binary.chmod(0o755)
-            missing_model = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
-            self.assertEqual(missing_model.returncode, 78)
-            self.assertIn(str(model), missing_model.stderr)
-            model.write_bytes(b"GGUF")
-            started = subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
-            self.assertEqual(started.returncode, 0)
+    def test_declarative_worker_profiles_replace_retired_service_units(self):
+        import json
+        import worker_profile as wp
 
-    def test_second_hexagon_unit_uses_an_on_demand_multi_session_lane(self):
-        unit = (ROOT / "deploy/hosts/t14s/fluxibri-npu-8b.service").read_text(encoding="utf-8")
-        self.assertIn("EnvironmentFile=-%h/.fluxibri/t14s.env", unit)
-        self.assertIn("FLUXIBRI_HEXAGON_BIN=%h/llama.cpp/bin/llama-server", unit)
-        self.assertIn("FLUXIBRI_HEXAGON_9B_MODEL=%h/models/qwen3.5-9b-q4_k_m/Qwen3.5-9B-Q4_K_M.gguf", unit)
-        self.assertNotIn("-npu-server.sh", unit)
-        self.assertIn("fluxibri-on-demand", unit)
-        self.assertIn("--port 8098", unit)
-        self.assertIn("--backend-port 18098", unit)
-        self.assertIn("--idle-seconds 180", unit)
-        self.assertIn("--alias qwen3.5-9b", unit)
-        self.assertIn("--device HTP0,HTP1,HTP2,HTP3", unit)
-        self.assertIn("--reasoning-budget 0", unit)
-        self.assertIn("-- ${FLUXIBRI_HEXAGON_BIN}", unit)
-        self.assertIn("RestartPreventExitStatus=78", unit)
-        profile = (ROOT / "deploy/hosts/t14s/install.json").read_text(encoding="utf-8")
-        self.assertIn("fluxibri-npu-8b.service", profile)
+        t14s_dir = ROOT / "deploy" / "hosts" / "t14s"
+        for retired in (
+            "fluxibri-lfm3.service",
+            "fluxibri-npu-8b.service",
+            "fluxibri-qwen4.service",
+            "fluxibri-dust.service",
+        ):
+            self.assertFalse((t14s_dir / retired).exists(), f"{retired} should be retired")
+
+        install = json.loads((t14s_dir / "install.json").read_text(encoding="utf-8"))
+        self.assertNotIn("npu_env_flags", install)
+        self.assertIn(
+            "deploy/templates/fluxibri-worker@.service:fluxibri-worker@.service",
+            install["units"],
+        )
+        self.assertEqual(install["worker_profiles_dir"], "deploy/hosts/t14s/workers")
+        self.assertEqual(sorted(install["worker_instances"]), ["dust", "lfm3", "npu-8b", "qwen4"])
+
+        workers_dir = ROOT / install["worker_profiles_dir"]
+        profiles = {
+            inst: wp.load_profile(workers_dir / f"{inst}.json")
+            for inst in install["worker_instances"]
+        }
+        self.assertEqual(wp.find_port_collisions(list(profiles.values())), [])
+        for inst, prof in profiles.items():
+            self.assertEqual(prof["runtime"], "llama-cpp", inst)
+
+        lfm3 = profiles["lfm3"]
+        lfm3_argv = wp.build_proxy_argv(lfm3)
+        self.assertEqual(lfm3["port"], 8087)
+        self.assertEqual(lfm3["backend_port"], 18087)
+        self.assertEqual(lfm3["alias"], "qwen3.5-4b")
+        self.assertEqual(lfm3["env"]["GGML_HEXAGON_DEVICES"], "3")
+        self.assertIn("--device", lfm3_argv)
+        self.assertIn("HTP0,HTP1,HTP2", lfm3_argv)
+        self.assertTrue(lfm3["proxy_bin"].endswith("fluxibri-on-demand"))
+        self.assertTrue(lfm3["model"].endswith("Qwen3.5-4B-Q4_0.gguf"))
+
+        npu8b = profiles["npu-8b"]
+        npu8b_argv = wp.build_proxy_argv(npu8b)
+        self.assertEqual(npu8b["port"], 8098)
+        self.assertEqual(npu8b["backend_port"], 18098)
+        self.assertEqual(npu8b["idle_seconds"], 180)
+        self.assertEqual(npu8b["alias"], "qwen3.5-9b")
+        self.assertEqual(npu8b["env"]["GGML_HEXAGON_DEVICES"], "4")
+        self.assertIn("HTP0,HTP1,HTP2,HTP3", npu8b_argv)
+        self.assertIn("--reasoning-budget", npu8b_argv)
+        self.assertTrue(npu8b["model"].endswith("Qwen3.5-9B-Q4_K_M.gguf"))
+
+        # Path checks fail closed (exit 78 via fluxibri-worker@.service) when binary or model is missing.
+        with tempfile.TemporaryDirectory() as work:
+            proxy = Path(work) / "fluxibri-on-demand"
+            binary = Path(work) / "llama-server"
+            model = Path(work) / "Qwen3.5-4B-Q4_0.gguf"
+            proxy.write_text("#!/bin/sh\n", encoding="utf-8")
+            proxy.chmod(0o755)
+            sample = dict(lfm3, proxy_bin=str(proxy), backend_bin=str(binary), model=str(model))
+            with self.assertRaises(wp.ProfileError):
+                wp.check_runtime_paths(sample)
+            binary.write_text("#!/bin/sh\n", encoding="utf-8")
+            binary.chmod(0o755)
+            with self.assertRaises(wp.ProfileError):
+                wp.check_runtime_paths(sample)
+            model.write_bytes(b"GGUF")
+            wp.check_runtime_paths(sample)
+
+        template = (ROOT / "deploy" / "templates" / "fluxibri-worker@.service").read_text(encoding="utf-8")
+        self.assertIn("RestartPreventExitStatus=78", template)
 
     @unittest.skipUnless(shutil.which("make") and shutil.which("bash"), "worker build needs Make and Bash")
     def test_make_and_shell_pass_linux_build_arguments_to_upstream(self):

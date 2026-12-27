@@ -38,8 +38,8 @@ pub(crate) fn add_window_title(
     field
 }
 
-/// Apply high-contrast ink-on-neon primary button styling when `active`, or
-/// revert cleanly to standard system chrome when inactive/disabled.
+/// Apply cohesive studio-glossy primary button styling when `active`, or
+/// revert cleanly to sleek secondary glass chrome when inactive/disabled.
 pub(crate) fn apply_primary_neon_button(
     control: &NSButton,
     title: &str,
@@ -48,7 +48,7 @@ pub(crate) fn apply_primary_neon_button(
 ) {
     if active {
         control.setBezelColor(Some(&crate::views::themed(bezel, 1.0)));
-        crate::views::set_ink_title(control, title);
+        crate::views::set_primary_title(control, title);
     } else {
         crate::views::clear_neon_bezel(control, title);
     }
@@ -74,7 +74,8 @@ define_class!(
             let bounds = self.bounds();
             let radius = (bounds.size.height / 2.0).min(1.5);
             let path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(bounds, radius, radius);
-            if let Some(grad) = crate::views::spectrum_gradient(0.0, 1.0) {
+            let alpha = if crate::views::is_dark(self) { 0.42 } else { 0.34 };
+            if let Some(grad) = crate::views::pearlescent_gradient(0.0, alpha) {
                 grad.drawInBezierPath_angle(&path, 0.0);
             }
         }
@@ -173,7 +174,7 @@ impl Window {
         root.addSubview(&headline);
 
         let energy_heading = label("Energy & Solar", 12.0, true, mtm);
-        energy_heading.setTextColor(Some(&crate::views::link_color()));
+        energy_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         energy_heading.setFrame(rect(MARGIN, top + 34.0, width, 16.0));
         root.addSubview(&energy_heading);
 
@@ -215,7 +216,7 @@ impl Window {
 
         let devices_heading_y = energy_y + 166.0;
         let devices_heading = label("Household Devices", 12.0, true, mtm);
-        devices_heading.setTextColor(Some(&crate::views::link_color()));
+        devices_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         devices_heading.setFrame(rect(MARGIN, devices_heading_y, width, 16.0));
         root.addSubview(&devices_heading);
 
@@ -237,12 +238,12 @@ impl Window {
 
         let activity_heading_y = devices_y + 188.0;
         let activity_heading = label("Activity & Notes", 12.0, true, mtm);
-        activity_heading.setTextColor(Some(&crate::views::link_color()));
+        activity_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         activity_heading.setFrame(rect(MARGIN, activity_heading_y, width, 16.0));
         root.addSubview(&activity_heading);
 
         let activity_y = activity_heading_y + 22.0;
-        let activity_card = NeonSurface::new(NeonStyle::UserBubble, 16.0, mtm);
+        let activity_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
         activity_card.setFrame(rect(MARGIN, activity_y, width, 50.0));
         activity_card.enable_hover();
         root.addSubview(&activity_card);
@@ -255,7 +256,6 @@ impl Window {
         root.addSubview(&activity_body);
 
         let refresh = button("Refresh", Some("arrow.clockwise"), REFRESH, target, mtm);
-        apply_primary_neon_button(&refresh, "Refresh", crate::theme::CYAN, true);
         let copy = button("Copy summary", None, COPY, target, mtm);
         let action_y = HEIGHT - MARGIN - CONTROL_HEIGHT;
         let mut actions = ControlRow::new(MARGIN, WIDTH - MARGIN, action_y);
@@ -300,7 +300,6 @@ impl Window {
         }
         self.busy = true;
         self.refresh.setEnabled(false);
-        apply_primary_neon_button(&self.refresh, "Refresh", crate::theme::CYAN, false);
         self.feedback_label.setStringValue(&string("Refreshing…"));
         std::thread::spawn(move || {
             let value = session::call(
@@ -339,7 +338,6 @@ impl Window {
     pub fn finish(&mut self, result: session::Result<Value>) {
         self.busy = false;
         self.refresh.setEnabled(true);
-        apply_primary_neon_button(&self.refresh, "Refresh", crate::theme::CYAN, true);
         match result {
             Ok(snapshot) => {
                 let view = render_overview(&snapshot);
@@ -567,7 +565,7 @@ fn format_devices(cluster: &Value) -> String {
         let name = device["name"].as_str().unwrap_or("device");
         let capability = capability_label(device["capability"].as_str().unwrap_or(""));
         let (dot, state_text) = state_badge(device["state"].as_str().unwrap_or("unknown"));
-        let mut details = vec![format!("{capability}"), state_text.to_owned()];
+        let mut details = vec![capability.to_string(), state_text.to_owned()];
         if let Some(model) = device["models"]
             .as_array()
             .and_then(|models| models.first())

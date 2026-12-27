@@ -215,14 +215,15 @@ pub fn parse(input: &str) -> Vec<Block> {
             continue;
         }
 
-        if last_was_list && leading >= 2 {
-            if let Some(block) = blocks.last_mut() {
-                let base = InlineStyle::default();
-                push_span(&mut block.spans, " ", &base);
-                parse_inline_into(leading_content.trim_end(), base, &mut block.spans);
-                i += 1;
-                continue;
-            }
+        if last_was_list
+            && leading >= 2
+            && let Some(block) = blocks.last_mut()
+        {
+            let base = InlineStyle::default();
+            push_span(&mut block.spans, " ", &base);
+            parse_inline_into(leading_content.trim_end(), base, &mut block.spans);
+            i += 1;
+            continue;
         }
 
         if trimmed.starts_with('|') && i + 1 < lines.len() && is_table_separator(lines[i + 1]) {
@@ -433,11 +434,11 @@ fn push_span(spans: &mut Vec<Span>, text: &str, style: &InlineStyle) {
     if text.is_empty() {
         return;
     }
-    if let Some(last) = spans.last_mut() {
-        if &last.style == style {
-            last.text.push_str(text);
-            return;
-        }
+    if let Some(last) = spans.last_mut()
+        && &last.style == style
+    {
+        last.text.push_str(text);
+        return;
     }
     spans.push(Span {
         text: text.to_owned(),
@@ -462,49 +463,49 @@ fn parse_inline_into(input: &str, style: InlineStyle, spans: &mut Vec<Span>) {
         };
 
         if character == '\\' {
-            if rest.starts_with("\\(") {
-                if let Some(end) = find_unescaped(&rest[2..], "\\)") {
-                    let inner = &rest[2..2 + end];
-                    flush(&mut buffer, &style, spans);
-                    let mut math_style = style.clone();
-                    math_style.math = true;
-                    math_style.code = false;
-                    push_span(spans, &latex::render(inner), &math_style);
-                    index += 2 + end + 2;
-                    continue;
-                }
+            if let Some(after_open) = rest.strip_prefix("\\(")
+                && let Some(end) = find_unescaped(after_open, "\\)")
+            {
+                let inner = &after_open[..end];
+                flush(&mut buffer, &style, spans);
+                let mut math_style = style.clone();
+                math_style.math = true;
+                math_style.code = false;
+                push_span(spans, &latex::render(inner), &math_style);
+                index += 2 + end + 2;
+                continue;
             }
-            if rest.starts_with("\\[") {
-                if let Some(end) = find_unescaped(&rest[2..], "\\]") {
-                    let inner = &rest[2..2 + end];
-                    flush(&mut buffer, &style, spans);
-                    let mut math_style = style.clone();
-                    math_style.math = true;
-                    math_style.code = false;
-                    push_span(spans, &latex::render(inner), &math_style);
-                    index += 2 + end + 2;
-                    continue;
-                }
+            if let Some(after_open) = rest.strip_prefix("\\[")
+                && let Some(end) = find_unescaped(after_open, "\\]")
+            {
+                let inner = &after_open[..end];
+                flush(&mut buffer, &style, spans);
+                let mut math_style = style.clone();
+                math_style.math = true;
+                math_style.code = false;
+                push_span(spans, &latex::render(inner), &math_style);
+                index += 2 + end + 2;
+                continue;
             }
-            if let Some(next) = rest[1..].chars().next() {
-                if matches!(
+            if let Some(next) = rest[1..].chars().next()
+                && matches!(
                     next,
                     '\\' | '`' | '*' | '_' | '{' | '}' | '[' | ']' | '(' | ')' | '#' | '+'
                         | '-' | '.' | '!' | '$' | '~' | '|' | '>'
-                ) {
-                    buffer.push(next);
-                    index += 1 + next.len_utf8();
-                    continue;
-                }
+                )
+            {
+                buffer.push(next);
+                index += 1 + next.len_utf8();
+                continue;
             }
             buffer.push('\\');
             index += 1;
             continue;
         }
 
-        if rest.starts_with("$$") {
-            if let Some(end) = find_unescaped(&rest[2..], "$$") {
-                let inner = &rest[2..2 + end];
+        if let Some(after_open) = rest.strip_prefix("$$") {
+            if let Some(end) = find_unescaped(after_open, "$$") {
+                let inner = &after_open[..end];
                 if !inner.trim().is_empty() {
                     flush(&mut buffer, &style, spans);
                     let mut math_style = style.clone();
@@ -563,55 +564,55 @@ fn parse_inline_into(input: &str, style: InlineStyle, spans: &mut Vec<Span>) {
             continue;
         }
 
-        if character == '!' && rest.starts_with("![") {
-            if let Some((label, url, consumed)) = parse_link(&rest[1..]) {
-                flush(&mut buffer, &style, spans);
-                let mut link_style = style.clone();
-                link_style.link = true;
-                let display = if label.trim().is_empty() { url } else { label };
-                parse_inline_into(display, link_style, spans);
-                index += 1 + consumed;
-                continue;
-            }
+        if character == '!'
+            && rest.starts_with("![")
+            && let Some((label, url, consumed)) = parse_link(&rest[1..])
+        {
+            flush(&mut buffer, &style, spans);
+            let mut link_style = style.clone();
+            link_style.link = true;
+            let display = if label.trim().is_empty() { url } else { label };
+            parse_inline_into(display, link_style, spans);
+            index += 1 + consumed;
+            continue;
         }
 
-        if character == '[' {
-            if let Some((label, url, consumed)) = parse_link(rest) {
-                flush(&mut buffer, &style, spans);
-                let mut link_style = style.clone();
-                link_style.link = true;
-                let display = if label.trim().is_empty() { url } else { label };
-                parse_inline_into(display, link_style, spans);
-                index += consumed;
-                continue;
-            }
+        if character == '['
+            && let Some((label, url, consumed)) = parse_link(rest)
+        {
+            flush(&mut buffer, &style, spans);
+            let mut link_style = style.clone();
+            link_style.link = true;
+            let display = if label.trim().is_empty() { url } else { label };
+            parse_inline_into(display, link_style, spans);
+            index += consumed;
+            continue;
         }
 
         if rest.starts_with("**") || rest.starts_with("__") {
             let delimiter = &rest[..2];
-            if let Some(end) = find_unescaped(&rest[2..], delimiter) {
-                if end > 0 {
-                    flush(&mut buffer, &style, spans);
-                    let mut bold_style = style.clone();
-                    bold_style.bold = true;
-                    parse_inline_into(&rest[2..2 + end], bold_style, spans);
-                    index += 2 + end + 2;
-                    continue;
-                }
+            if let Some(end) = find_unescaped(&rest[2..], delimiter)
+                && end > 0
+            {
+                flush(&mut buffer, &style, spans);
+                let mut bold_style = style.clone();
+                bold_style.bold = true;
+                parse_inline_into(&rest[2..2 + end], bold_style, spans);
+                index += 2 + end + 2;
+                continue;
             }
         }
 
-        if rest.starts_with("~~") {
-            if let Some(end) = find_unescaped(&rest[2..], "~~") {
-                if end > 0 {
-                    flush(&mut buffer, &style, spans);
-                    let mut strike_style = style.clone();
-                    strike_style.strike = true;
-                    parse_inline_into(&rest[2..2 + end], strike_style, spans);
-                    index += 2 + end + 2;
-                    continue;
-                }
-            }
+        if let Some(after_open) = rest.strip_prefix("~~")
+            && let Some(end) = find_unescaped(after_open, "~~")
+            && end > 0
+        {
+            flush(&mut buffer, &style, spans);
+            let mut strike_style = style.clone();
+            strike_style.strike = true;
+            parse_inline_into(&after_open[..end], strike_style, spans);
+            index += 2 + end + 2;
+            continue;
         }
 
         if character == '*' || character == '_' {

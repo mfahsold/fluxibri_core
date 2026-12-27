@@ -15,6 +15,7 @@ release_args=(
     --release-url "http://127.0.0.1:8090/_fluxibri/unload"
     --release-url "http://127.0.0.1:8095/_fluxibri/unload"
     --release-url "http://127.0.0.1:8096/_fluxibri/unload"
+    --release-url "http://127.0.0.1:8099/_fluxibri/unload"
 )
 worker_args=(
     --model "$model"

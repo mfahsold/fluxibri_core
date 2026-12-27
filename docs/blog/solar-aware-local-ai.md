@@ -145,5 +145,5 @@ Watch `decision.allowed`, `decision.tier`, `decision.reason`, and `voice.allowed
 
 If you want your AI to respect your hardware, your privacy, and the sun on your roof:
 
-- **Explore the docs & measurements:** [Start here](../index.md) · [Capabilities](../features.md) · [Vision](../vision.md) · [Fleet benchmarks](../benchmarks.md) · [Architecture](../architecture.md)
+- **Explore the docs & measurements:** [Start here](../index.md) · [Household guide](../guide.md) · [Vision](../vision.md) · [Fleet benchmarks](../benchmarks.md) · [Architecture](../architecture.md)
 - **Read or star the repository:** <https://github.com/mfahsold/fluxibri_core>

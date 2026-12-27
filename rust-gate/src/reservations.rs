@@ -78,7 +78,7 @@ impl ReservationState {
         if self
             .voice
             .as_ref()
-            .map_or(false, |voice| voice.deadline <= now)
+            .is_some_and(|voice| voice.deadline <= now)
         {
             self.voice = None;
         }
@@ -99,7 +99,7 @@ fn token_urlsafe(bytes: usize) -> String {
                 .map_or(0, |duration| duration.as_nanos() as u64)
             ^ (std::process::id() as u64) << 32;
         for (index, byte) in buffer.iter_mut().enumerate() {
-            *byte = seed.rotate_left((index as u32 % 64) as u32) as u8
+            *byte = seed.rotate_left(index as u32 % 64) as u8
                 ^ (index as u8).wrapping_mul(167);
         }
     }
@@ -172,6 +172,7 @@ impl Reservations {
         policy.voice_allocation(remaining, adaptive_tts)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn start_voice_at(
         &self,
         model: &str,
@@ -297,7 +298,7 @@ impl Reservations {
         let matches = state
             .voice
             .as_ref()
-            .map_or(false, |grant| grant.id == grant_id);
+            .is_some_and(|grant| grant.id == grant_id);
         if !matches {
             return false;
         }
@@ -407,7 +408,7 @@ impl Reservations {
         let is_image = candidates[0]
             .channel
             .as_ref()
-            .map_or(false, |channel| channel.capability == "image");
+            .is_some_and(|channel| channel.capability == "image");
         let request = DispatchRequest {
             is_image,
             metered,
@@ -438,12 +439,12 @@ impl Reservations {
             let host_image_busy = state.image_busy(&host_group);
             let host_any_busy = voice
                 .as_ref()
-                .map_or(false, |grant| grant.host_group == host_group)
+                .is_some_and(|grant| grant.host_group == host_group)
                 || state
                     .active
                     .values()
                     .any(|backend| backend.host_group == host_group);
-            let host_voice_yield = voice.as_ref().map_or(false, |grant| {
+            let host_voice_yield = voice.as_ref().is_some_and(|grant| {
                 !grant.io_host_group.is_empty() && grant.io_host_group == host_group
             });
             let wait = circuits.wait_seconds(&channel.name, now);
@@ -475,10 +476,7 @@ impl Reservations {
             });
         }
         let mut remaining = workers.clone();
-        loop {
-            let Some(chosen) = select(&request, &remaining) else {
-                break;
-            };
+        while let Some(chosen) = select(&request, &remaining) {
             let worker_id = remaining[chosen].id;
             let candidate = &candidates[worker_id as usize];
             let Some(channel) = candidate.channel.as_ref() else {
@@ -551,7 +549,7 @@ impl Reservations {
         let is_image = candidates
             .first()
             .and_then(|route| route.channel.as_ref())
-            .map_or(false, |channel| channel.capability == "image");
+            .is_some_and(|channel| channel.capability == "image");
         let any_active = !state.active.is_empty() || voice.is_some();
         let grant_prefix = voice
             .as_ref()
@@ -582,12 +580,12 @@ impl Reservations {
                 }
                 if voice
                     .as_ref()
-                    .map_or(false, |grant| grant.host_group == host_group)
+                    .is_some_and(|grant| grant.host_group == host_group)
                 {
                     blocker.get_or_insert(("voice_lease", grant_prefix.clone()));
                     continue;
                 }
-            } else if voice.as_ref().map_or(false, |grant| {
+            } else if voice.as_ref().is_some_and(|grant| {
                 !grant.io_host_group.is_empty() && grant.io_host_group == host_group
             }) {
                 blocker.get_or_insert(("voice_yield", grant_prefix.clone()));

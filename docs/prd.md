@@ -1,7 +1,7 @@
 ---
 title: Project status and release roadmap
 description: See which Fluxibri features are released, what is in development, and what needs testing before the next release.
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 <div class="fx-page-hero" markdown>
@@ -217,6 +217,18 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
     Voice sessions retain their endpoint. A worker change must be checked
     from a fresh session through recognized speech, the answer, and valid
     audio frames. The release check adds physical capture and playback.
+15. Optional local CPU neural turn detection (`profile.voice.turn_detector`:
+    `"dsp"` default, `"smart_turn_v3"`, `"atd_nano"`) runs inside an isolated
+    workstation sidecar (`voice/turn_worker_process.py`) with offline SHA-256
+    weight verification and fail-closed fallback to `"dsp"`. Barge-in
+    cancellation (`INTERRUPT 0x05`, guarded by opt-in `profile.audio.aec: true`
+    for `atd_nano`) may abort TTS playback or brain generation, never
+    mid-write during durable tool execution (`note_write`, `work_checkpoint`).
+    Graduating either adapter from opt-in experiment to default requires
+    passing the offline German qualification gate
+    (`scripts/bench_turn_detection.py`: `false_stop_side_talk < 10%`,
+    `false_stop_backchannel < 15%`, `premature_eot < 5%`,
+    `step_p95_ms < 200 ms`) on the target workstation.
 
 ### 4.5 Tasks and memory
 
@@ -249,14 +261,14 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
     preview and export controls fit in the chat and can be dismissed. An
     explicit local map request adds an excerpt to the same conversation.
     Processing requires a running scheduler and a background grant.
-11. A long dossier saves its plan and each completed section before starting
+13. A long dossier saves its plan and each completed section before starting
     the next. When a deadline, refusal or restart interrupts writing, status
     reports the confirmed progress. Resuming the same work in the same profile
     continues from that progress. The finished note meets the requested word
     range and is published once. Verify this by interrupting a 2,000–4,000 word
     dossier during writing, restarting, and checking the saved note and its
     receipts after resumption.
-12. An optional 3D design keeps its task ID, confirmed source and exported
+14. An optional 3D design keeps its task ID, confirmed source and exported
     artifacts across restarts. A retry of a failed export reuses the saved
     source. The UI shows the current phase and any refusal or failure. An
     operator can explicitly share a task's status and artifacts with a
@@ -379,17 +391,20 @@ gated POST inference with SSE streaming, model-slot reservations and
 `/v1/models`, `/network` and `/healthz`. The stdlib Python `powergate/` remains
 the reference and documented rollback gate; `--experimental` stays available
 for isolated non-8091 parity drills. The default-off Webxtract article
-extractor, the isolated Pokka TTS worker and the optional small Unsloth Core
-MLX text pilot remain optional experiments outside release acceptance; the
+extractor, the isolated Pokka TTS worker, the optional small Unsloth Core
+MLX text pilot, and the opt-in neural turn-detection sidecar (`smart_turn_v3`,
+`atd_nano`) remain optional experiments outside release acceptance; the
 unified Mac Gemma worker uses Unsloth Core MLX in production.
 
 | Area | Evidence | Status |
 |---|---|---|
-| Gate | `make verify-local`: policy, configuration, HTTP, and daily scenarios green | Automated gate/tool/bridge coverage exists; rerun on the release commit |
+| Gate | `make verify-local`: policy (incl. `burst_min_surplus_w` / `/power["burst"]`), configuration (incl. declarative `family`/`accelerator`/`size_class` tags), HTTP, and daily scenarios green in Python↔Rust parity | Automated gate/tool/bridge and Rust parity coverage green; rerun on the release commit |
+| Model benchmarks &amp; hot-swap | `fluxibri models` CLI, `models.*` sessiond RPCs (`models.inventory`, streaming `models.benchmark`, `models.routing.save_apply`, loopback `models.local.{unload,swap}`, `models.rollback`), and native **Models &amp; Benchmarks…** Settings window | Automated tests in `tests/session/test_models_ctl.py`, `test_api.py`, `clients/control/`, and AppKit layout snapshots; remote Linux updates stay behind SSH profiles |
 | Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the release commit |
 | Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Automated voice tests cover routing. The reference operator reports successful day-to-day Voice use. |
 | Speech recognition | Retry submitted audio on the Pi recognizer if the local one produces no words. Keep any nonempty local transcript | Automated fallback tests passed. A synthetic German replay went from an empty local transcript to a Pi transcript with recognition errors. Check device permissions and playback on a clean install. |
 | Speech synthesis | Switch workers through the existing TTS contract and verify both voice aliases | The Pi 5 served 12 valid 24 kHz WAV responses using both sanoTTS aliases. A managed Voice session recognized a German clock question through Vosk and returned 6.56 seconds of 48 kHz audio. The Phonon run also produced spoken German from injected audio. Physical microphone and speaker qualification remains open. [Measurements](models.md#pi-5-shared-voice-cpu-2026-12-10) |
+| Opt-in neural turn detection | Offline German qualification (`scripts/bench_turn_detection.py`): `false_stop_side_talk < 10%`, `false_stop_backchannel < 15%`, `premature_eot < 5%`, `step_p95_ms < 200 ms`, plus unit/failure tests (`test_turn_worker.py`, Swift `protocol`/`turn_audio` tests) and safe tool-boundary cancellation | Opt-in experiment (default `"dsp"`): unit, config, SHA-256 verification, and cancellation-guard tests covered; Mac M2 Pro latency, RSS, CPU %, draw, and German household qualification remain OPEN until measured ([Operations](operations.md#opt-in-neural-turn-detection), [Models](models.md#opt-in-local-neural-turn-detection-experimental-2026-12-27)) |
 | Mac app | Type in the workspace, hold a conversation, and review and copy its saved work | The reference Mac built and ran the Rust/AppKit app. Native layout and typed-character checks exercise Ask, Photo Booth and standard window behavior. Repeat installation and verify these interactions on the next release candidate. |
 | Terminal client / CLI | Open the menu and managed voice, resolve commands from outside the checkout, and read a confirmed note in the requesting conversation | In a local terminal run with simulated power, the original conversation displayed the note after resumption in a separate text turn. The release workflow checks command resolution from outside the checkout on clean macOS. Interactive audio and individual subcommands are checked separately |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Automated HTTP, harness, and ACP coverage. Verify no-TUI access on the target installation |
@@ -537,6 +552,12 @@ in strict mode, and its query tool found the approved fact.
 - Qualify the T14s Adreno Rusticl/Vulkan and Hexagon NPU paths under sustained
   load with hardware power telemetry, including the FastRPC fork patches and
   firmware/package baseline.
+- Qualify the opt-in local turn-detection adapters (`smart_turn_v3` pause EOT
+  and `atd_nano` AEC-guarded barge-in) on Apple M2 Pro with
+  `scripts/bench_turn_detection.py` against German household recordings
+  (`false_stop_side_talk < 10%`, `false_stop_backchannel < 15%`,
+  `premature_eot < 5%`, `step_p95_ms < 200 ms`) before considering any change
+  to the `"dsp"` default.
 
 Record further acceptance evidence in
 [Operations](operations.md#acceptance-evidence). Separate automated checks,

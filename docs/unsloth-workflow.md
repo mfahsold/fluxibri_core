@@ -1,32 +1,35 @@
 ---
-title: Unsloth Core MLX, GGUF training and artifact promotion
-description: The Fluxibri text-worker fleet path from opt-in household data export through LoRA/QLoRA training, MLX/GGUF artifacts and hash-verified node promotion with rollback.
-updated: 2026-12-24
+title: Local fine-tuning and hash-verified artifact promotion
+description: Generic local fine-tuning and hash-verified model promotion with rollback across Fluxibri workers — using Unsloth Core MLX and GGUF export as the current reference trainer.
+updated: 2026-12-27
 ---
 
 <div class="fx-page-hero" markdown>
-<div class="fx-eyebrow">Training</div>
+<div class="fx-eyebrow">Training &amp; Promotion</div>
 
-# Unsloth Core MLX, GGUF training and artifact promotion
+# Local fine-tuning and artifact promotion
 
-The Fluxibri text-worker fleet path from opt-in household data export through LoRA/QLoRA training, MLX/GGUF artifacts and hash-verified node promotion with rollback.
+Export opt-in household turns locally, train adapters or quantized GGUF artifacts offline, and promote them across fleet nodes with SHA-256 verification and automatic rollback — using Unsloth Core MLX as the current reference trainer.
 
 </div>
 
-This page collects the text-worker fleet workflow in one place: the unified Mac
-worker on Unsloth Core MLX, opt-in household fine-tuning data, MLX/GGUF
-artifacts, and hash-verified promotion with rollback. Powergate remains the
-sole admission and routing authority; Unsloth is a local training/inference
-library, never a telemetry backend or cloud fallback.
+Fluxibri separates the **artifact promotion and serving contract** (opt-in local
+dataset export, content-free manifests, SHA-256 verification, atomic remote swap,
+qualification probe, and sidecar-verified rollback) from any single training
+library. Any offline trainer that emits compatible MLX adapters or GGUF weights
+and an `artifact.json` manifest fits the same workflow; today's reference stack
+uses **Unsloth Core** (`Apache-2.0`, MLX runtime + LoRA/QLoRA + GGUF export).
+Powergate remains the sole admission and routing authority — never a telemetry
+backend or cloud fallback.
 
 ## Runtime map
 
 | Lane | Serving runtime | Artifact / model |
 |---|---|---|
-| Mac unified text + vision `:8090` | Unsloth Core MLX (`workers/unsloth-text/server.py`) behind `on_demand.py` | `mlx-community/gemma-4-12B-it-4bit` |
+| Mac unified text + vision `:8090` | Unsloth Core MLX (`workers/unsloth-text/server.py`) behind `fluxibri-on-demand` (`on_demand.py` rollback) | `mlx-community/gemma-4-12B-it-4bit` |
 | Mac optional text pilot `:8099` | Same Unsloth worker, separate channel | `mlx-community/gemma-4-12B-it-4bit` |
-| Jetson Orin Nano `:8080` | CUDA `llama-server` behind `on_demand.py` | Unsloth Dynamic QAT GGUF `gemma-4-E2B-it-qat-GGUF:UD-Q4_K_XL` |
-| T14s `:8098` / `:8089` | Hexagon NPU / ARM CPU `llama.cpp` behind `on_demand.py` | Unsloth GGUFs `qwen3.5-4b`, `qwen3.5-9b`, `qwen4-35b-a3b` |
+| Jetson Orin Nano `:8080` | CUDA `llama-server` behind `fluxibri-on-demand` (`on_demand.py` rollback) | `Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0.gguf` (plus rollback/promoted Unsloth GGUFs such as `qwen3.5-4b`) |
+| T14s `:8087` / `:8098` / `:8089` | Hexagon NPU / ARM CPU `llama.cpp` behind `fluxibri-on-demand` (`on_demand.py` rollback) | Unsloth GGUFs `qwen3.5-4b`, `qwen3.5-9b`, `qwen4-35b-a3b` |
 | Pi 5 vision / ASR / TTS | AX8850 NPU / Vosk / sanoTTS / Phonon / tiny-voca-de | hardware-specific packs; Unsloth has no runtime for these engines |
 
 The unified Mac worker is split into a stdlib-only Fluxibri contract

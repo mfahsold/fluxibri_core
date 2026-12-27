@@ -398,9 +398,6 @@ impl Card {
                 _ => "",
             };
             let control = button(title, Some(icon), tag, target, mtm);
-            if matches!(tag, EXPORT_MODEL | EXPORT_SOURCE | SHARE) {
-                control.setContentTintColor(Some(&crate::views::link_color()));
-            }
             describe_button(&control, name);
             root.addSubview(&control);
             control
@@ -427,6 +424,7 @@ impl Card {
         self.place_at(job, crate::views::INSET, y, enabled, width, detail_room, stale)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn place_at(
         &mut self,
         job: Option<&Job>,
@@ -541,7 +539,7 @@ impl Card {
             self.details.set_limited(
                 &detail,
                 inner_width,
-                (detail_room - extra - 2.0 * pad_y).max(20.0).min(48.0),
+                (detail_room - extra - 2.0 * pad_y).clamp(20.0, 48.0),
                 reset,
             );
             self.details
@@ -594,7 +592,6 @@ impl Workspace {
     pub fn new(root: &NSView, target: &AnyObject, mtm: MainThreadMarker) -> Self {
         let button = button("3D", Some("cube"), MODE, target, mtm);
         button.setButtonType(NSButtonType::PushOnPushOff);
-        button.setContentTintColor(Some(&crate::views::link_color()));
         describe_button(&button, "Describe a 3D design");
         root.addSubview(&button);
         Self {
@@ -718,7 +715,7 @@ pub fn preview_window(bytes: &[u8], mtm: MainThreadMarker) -> Result<Retained<NS
     let margin = 20.0;
     let well_y = TITLEBAR_INSET + 10.0;
     let well_h = frame.size.height - well_y - margin;
-    let well = NeonSurface::new(NeonStyle::Rainbow, 16.0, mtm);
+    let well = NeonSurface::new(NeonStyle::Chrome, 16.0, mtm);
     well.enable_hover();
     well.setFrame(rect(margin, well_y, frame.size.width - 2.0 * margin, well_h));
     well.setAutoresizingMask(

@@ -1,7 +1,7 @@
 ---
 title: "Invariants"
 description: "The energy, routing, session, and tool guarantees that Fluxibri enforces and how the project tests them."
-updated: 2026-12-11
+updated: 2026-12-27
 ---
 
 <div class="fx-page-hero" markdown>
@@ -27,26 +27,36 @@ over from; a paragraph cannot.
 
 | Part | State | Invariant | Evidence today | Gap |
 |---|---|---|---|---|
-| `policy.decide` | `(Signals, Policy)` input | At fixed battery and tariff eligibility, increasing surplus never lowers the selected text tier. Background text requires batch surplus. | `test_policy.py`, [Lean model](#lean-admission-check) | float boundaries, parsing and sample freshness are outside the model |
+| `policy.decide` | `(Signals, Policy)` input | At fixed battery and tariff eligibility, increasing surplus never lowers the selected text tier. Background text requires batch surplus. | `test_policy.py`, [Lean suites](#lean-formal-verification-suites) | float boundaries, parsing and sample freshness are outside the model |
 | `policy.decide_voice` | same | Grant implies `surplus ≥ max(voice_min_surplus_w, voice_draw_w)`; battery buffer and cheap tariff never fund it | `test_policy.py`, Lean model | separate runtime reservation check below |
 | `policy.decide_vision` | same | Grant implies `surplus ≥ vision_min_surplus_w` | `test_policy.py`, Lean model | channel eligibility and availability |
 | `forecast.estimate` | ordered measurements, threshold, evaluation time | The reported trend and projected window use one slope. Calculation uses at most 128 points, including the oldest and newest when downsampling. | `WindowFeasibilityTest` | forecast accuracy under changing weather |
 
-### Lean admission check
+<a id="lean-admission-check"></a>
+
+### Lean formal verification suites
 
 Run `make verify-lean` with [Lean installed](https://lean-lang.org/install/manual/).
-The verification directory pins Lean 4.28.0. The optional target checks five
-theorems and compares the executable specification with Python on 590
-deterministic cases. Each case checks interactive and background text,
-vision, and voice. The cases include equal thresholds, points immediately
-above and below the thresholds, the battery buffer, and tariff opt-in.
+The `verification/` directory pins Lean 4.28.0 and checks **7 formal proof
+suites** against executable Python parity tests (which are also parity-checked
+against the production Rust Powergate in `make verify-rust`):
 
-The theorems quantify over exact integer surplus and thresholds with fresh
-measurements, known battery and tariff eligibility, and metered requests.
-The comparison represents quarter watts exactly in Python. Its evidence is
-for those inputs. Timestamp handling, floating-point normalization, worker
-draw, concurrent reservations, and the HTTP adapters need their own checks.
-Lean runs separately from the deployed Python service.
+| Suite | Parity checker | Checked cases | Scope |
+|---|---|---:|---|
+| `verification/Powergate.lean` | `verification/check_powergate.py` | 1,130 | Interactive/background text, vision, voice admission, thresholds, battery buffer, tariff opt-in, and context fitting |
+| `verification/FleetDispatch.lean` | `verification/check_fleet_dispatch.py` | 528 | Dynamic multi-node slot arbitration, image exclusivity, voice I/O yield, and spillover |
+| `verification/Memory.lean` | `verification/check_memory.py` | 6,943 | Duplicate merging, journal compaction, archive-first crash safety, and recall byte budgets |
+| `verification/Swarm.lean` | `verification/check_swarm.py` | 3,456 | Multi-agent swarm state transitions and termination bounds |
+| `verification/ReceiptWork.lean` | `verification/check_receipt_work.py` | 256 | Receipt extraction checkpoints, immutable generations, and join semantics |
+| `verification/ToolAccess.lean` | `verification/check_tool_access.py` | 640 | Tool-grant intersection, private-result isolation, and forced-tool release |
+| `verification/ArtifactPromotion.lean` | `verification/check_artifact_promotion.py` | 144 | Manifest hash verification, canonical runtime selection, and sidecar rollback safety |
+
+The Powergate theorems quantify over exact integer quarter-watt surplus and
+thresholds with fresh measurements, known battery and tariff eligibility, and
+metered requests. Timestamp handling, floating-point normalization, concurrent
+HTTP locks, and network adapters are covered separately by the Python and Rust
+parity suites (`make verify-local`, `make verify-rust`). Lean runs offline at
+verification time, never inside the deployed runtime.
 
 ## Request routing (`powergate/routing.py`)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic generator for the four blog PNGs (Neon Pop-Melt look).
+"""Deterministic generator for the four blog PNGs (Minimalist Studio Glossy look).
 
 Reads colours and gradients from design/tokens.json. Requires Pillow and macOS
 system fonts (Helvetica Neue + Menlo; falls back to Helvetica if needed).
@@ -684,8 +684,8 @@ def bench():
     c.text((902, 173), "stream=true · warm steady state", "monob", 15.5, C["cyan"], "rs")
     c.d.line(c.box([54, 190, 902, 190]), fill=mix(C["ink-2"], C["violet"], 0.45) + (255,), width=S)
 
-    # Put brightest neon stops (yellow / lime / cyan) on the LEFT of bars so bold
-    # ink (#0a0518) in-bar annotations have >= 14:1 contrast at mobile widths.
+    # Put brightest studio-glossy stops (yellow / lime / cyan) on the LEFT of bars so bold
+    # ink (#0c0f16) in-bar annotations keep strong contrast at mobile widths.
     BAR_MINT = [C["lime"], C["cyan"], C["violet"]]
     BAR_COOL = [C["cyan"], C["pink"], C["violet"]]
     rows = [

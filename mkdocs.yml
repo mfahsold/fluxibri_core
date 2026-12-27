@@ -1,8 +1,7 @@
 site_name: Fluxibri
 site_description: >-
-  Solar-powered local AI across heterogeneous home devices — private everyday
-  assistant, creative studio, Rust Powergate, native silicon workers, and
-  Lean 4 formal verification.
+  Solar-powered local AI across your own devices — one fail-closed energy
+  gateway, open contracts, and replaceable local workers.
 site_url: https://mfahsold.github.io/fluxibri_core/
 repo_url: https://github.com/mfahsold/fluxibri_core
 repo_name: mfahsold/fluxibri_core
@@ -44,7 +43,7 @@ theme:
       accent: custom
       toggle:
         icon: material/weather-night
-        name: Switch to light mode
+        name: Switch to dark mode
 
 extra_css:
   - assets/stylesheets/fluxibri-tokens.css
@@ -56,32 +55,34 @@ extra_javascript:
 nav:
   - Overview:
       - Home: index.md
-      - Vision & thesis: vision.md
-      - Capabilities: features.md
+      - Vision & principles: vision.md
       - Household guide: guide.md
-      - Everyday examples: user-journey.md
-      - Essay — Solar-Aware Local AI: blog/solar-aware-local-ai.md
-  - Studio & Media:
-      - Images, pixel-art & 3D: pixelart-pipeline.md
-      - PxlTshirt print workflow: pxltshirt-integration.md
-      - Unsloth MLX & fine-tuning: unsloth-workflow.md
-  - Engineering:
-      - Architecture & routing: architecture.md
-      - Benchmarks & model selection: benchmarks.md
-      - Energy signals & policy: power-signals.md
-      - Models & hardware: models.md
-      - Resource footprint: resource-hotspots.md
-      - Formal proofs (Lean 4): invariants.md
-  - APIs:
-      - Integration guide: integration-guide.md
-      - Harness & API contract: harness-contract.md
-      - Editor bridge (ACP): harness-acp-bridge.md
-  - Install & Ops:
+      - Everyday scenarios: user-journey.md
+  - Architecture & Contracts:
+      - Core concepts:
+          - Architecture & routing: architecture.md
+          - Energy signals & policy: power-signals.md
+      - Client & worker seams:
+          - Integration guide: integration-guide.md
+          - API & harness contract: harness-contract.md
+          - Editor (ACP) & MCP bridges: harness-acp-bridge.md
+          - Media & 3D contracts: pixelart-pipeline.md
+  - Install & Operations:
       - Install: install.md
-      - Operations & troubleshooting: operations.md
-      - Status & roadmap: prd.md
-      - Decisions (ADR): decisions.md
-      - Licenses: licenses.md
+      - Operations & runbook: operations.md
+      - Fine-tuning & promotion (optional): unsloth-workflow.md
+  - Reference & Evidence:
+      - Measured evidence:
+          - Benchmarks & model selection: benchmarks.md
+          - Models & hardware: models.md
+          - Formal proofs (Lean 4): invariants.md
+      - Governance & notes:
+          - Status & roadmap (PRD): prd.md
+          - Architecture decisions (ADR): decisions.md
+          - Licenses: licenses.md
+      - Deep dives & briefs:
+          - Essay — Solar-Aware Local AI (2026): blog/solar-aware-local-ai.md
+          - Print workflow brief (PxlTshirt): pxltshirt-integration.md
 
 markdown_extensions:
   - admonition

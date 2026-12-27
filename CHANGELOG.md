@@ -12,6 +12,49 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Opt-in local neural turn detection (`smart_turn_v3` & `atd_nano`), `INTERRUPT (0x05)` barge-in flush, and opt-in Core Audio AEC.**
+  Added an isolated workstation CPU turn-detector sidecar
+  (`voice/turn_worker_process.py`, `QOS_CLASS_UTILITY`, `HF_HUB_OFFLINE=1`,
+  offline SHA-256 weight verification under `~/.fluxibri/models/turn/`,
+  `<200 ms` deadline, automatic fail-closed fallback to `"dsp"`) selectable via
+  `profile.voice.turn_detector` (`"dsp"` default | `"smart_turn_v3"`
+  pause-triggered German EOT | `"atd_nano"` continuous 320 ms barge-in) and
+  `profile.voice.turn_model_dir`, with zero new network ports and Powergate /
+  Pi 5 audio unchanged. Added bidirectional `INTERRUPT (0x05)` and `STATUS`
+  `turn_commit`/`interrupted` framing across `voice/fluxibri_voice.py` and the
+  shared native Swift client (`voice/client/Shared/`, `app/VoiceAudio.swift`),
+  immediate `Player.clear()` TTS flushing, safe cancellation protecting active
+  durable tool writes (`note_write`, `work_checkpoint`), opt-in Core Audio
+  `VoiceProcessingIO` AEC (`profile.audio.aec`, default `false` keeping
+  `HALOutput`), idempotent `scripts/setup_voice.py --with-turn-detector` /
+  `--verify-turn-models`, and the offline German qualification benchmark
+  `scripts/bench_turn_detection.py`.
+- **Wave 2 KISS/DRY/SoC contracts, single-source worker profiles, and Minimalist Studio Glossy refinement.**
+  Added optional declarative channel metadata (`family`, `accelerator`,
+  `size_class`) to Powergate `CHANNELS_JSON` / `GET /channels` and moved burst
+  surplus admission (`burst_min_surplus_w`, `GET /power["burst"]`) into
+  Powergate `Policy` with full Python↔Rust parity, updating
+  `harness/burst_swarm.py` to consume `/power["burst"]` (fail-closed) and
+  declarative channel tags first instead of guessing from channel names or watt
+  draw. Retired duplicate T14s `.service` units and `install.json:npu_env_flags`
+  in favour of single-source `deploy/hosts/t14s/workers/*.json` profiles behind
+  `fluxibri-worker@.service`; canonicalized runtime IDs to
+  `("llama-cpp", "unsloth-mlx", "tarkh")` with legacy alias compatibility;
+  moved host roles, EdgeEver priorities, worker channel mappings, and on-demand
+  proxy policies into `deploy/hosts/*/install.json`; derived
+  `scripts/channel_lease.py` whitelists from worker profiles; and added `:8099`
+  to `deploy/hosts/workstation/start-image.sh` unload targets. Broke the
+  `fluxibri/task_profile.py` ↔ `fluxibri/tool_intent.py` circular import,
+  replaced ad-hoc German venue/outing/typo wordlists with concise structural
+  rules, promoted `FLUXIBRI_ASR_*` / `FLUXIBRI_GATE_MODEL` over silent `HARU_*`
+  fallbacks, and normalized remaining German CLI copy in
+  `scripts/{onboard_node,uninstall_fluxibri,routing_report,stats}.py` to
+  English. Refined `design/tokens.json`, `Fluxibri.app`, and GitHub Pages to a
+  calmer **Minimalist Studio Glossy** aesthetic (pearl-alabaster Light /
+  obsidian-graphite Dark canvases, studio jewel accents, monochrome glass
+  resting cards/pills, high-signal glossy CTAs and meters) while retaining 3D
+  curved glass domes, crisp specular rims, WCAG AA contrast, and accessibility
+  gating.
 - **Model Benchmark & Hot-Swap workflow (`fluxibri models`, `models.*` sessiond RPCs, native macOS Settings window), Wave 1 KISS/DRY cleanups, and Powergate parity.**
   Added `fluxibri/models_ctl.py` and the `fluxibri models` CLI (`list`,
   `bench`, `rank`, `route`, `swap`, `unload`, `rollback`) backed by

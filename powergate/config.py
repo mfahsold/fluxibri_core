@@ -30,6 +30,8 @@ else:
 DEFAULT_TIMEOUTS = {"text": 600.0, "vision": 120.0, "voice": 30.0, "image": 600.0,
                     "model3d": 600.0}
 LOCAL_HOST_GROUP = "local"
+CHANNEL_ACCELERATORS = ("gpu", "npu", "cpu", "apple")
+CHANNEL_SIZE_CLASSES = ("small", "medium", "large")
 
 DEFAULTS = {
     "POWERGATE_BIND": "127.0.0.1",
@@ -88,6 +90,9 @@ class Channel:
     text_only     accept plain text chat without tool protocol
     context_window and context_counter  qualified per-slot window and counting API for text chat
     context_margin_tokens  space for generation-side tokens omitted by the counter
+    family        optional lowercase model-family tag ([a-z0-9._-])
+    accelerator   optional hardware class: gpu | npu | cpu | apple
+    size_class    optional parameter/footprint tier: small | medium | large
     """
 
     name: str
@@ -107,6 +112,9 @@ class Channel:
     context_window: int = 0
     context_counter: str = ""
     context_margin_tokens: int = 0
+    family: str = ""
+    accelerator: str = ""
+    size_class: str = ""
 
     @property
     def energy_class(self) -> str:
@@ -426,7 +434,7 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
                                         "models", "draw_w", "params", "headers",
                                         "max_inflight", "forced_tool_params", "host_group",
                                         "on_demand", "text_only", "context_window", "context_counter",
-                                        "context_margin_tokens"}
+                                        "context_margin_tokens", "family", "accelerator", "size_class"}
                 if unknown:
                     problems.append("channel %r has unknown keys: %s"
                                     % (name, ", ".join(sorted(unknown))))
@@ -518,6 +526,34 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
                     problems.append("channel %r: context_margin_tokens must be nonnegative and "
                                     "leave room in context_window" % name)
                     continue
+                family = ""
+                if "family" in entry:
+                    raw_family = entry["family"]
+                    if not isinstance(raw_family, str) or not re.fullmatch(
+                            r"[a-z0-9._-]+", raw_family):
+                        problems.append(
+                            "channel %r: family must be a non-empty lowercase ASCII tag ([a-z0-9._-])"
+                            % name)
+                        continue
+                    family = raw_family
+                accelerator = ""
+                if "accelerator" in entry:
+                    raw_accelerator = entry["accelerator"]
+                    if (not isinstance(raw_accelerator, str)
+                            or raw_accelerator not in CHANNEL_ACCELERATORS):
+                        problems.append("channel %r: accelerator must be one of %s"
+                                        % (name, ", ".join(CHANNEL_ACCELERATORS)))
+                        continue
+                    accelerator = raw_accelerator
+                size_class = ""
+                if "size_class" in entry:
+                    raw_size_class = entry["size_class"]
+                    if (not isinstance(raw_size_class, str)
+                            or raw_size_class not in CHANNEL_SIZE_CLASSES):
+                        problems.append("channel %r: size_class must be one of %s"
+                                        % (name, ", ".join(CHANNEL_SIZE_CLASSES)))
+                        continue
+                    size_class = raw_size_class
                 if capability == "image" and (parsed_base.hostname not in ("127.0.0.1", "::1")
                                               or parsed_base.username or not extra or draw <= 0 or capacity != 1):
                     problems.append("channel %r: image requires a loopback worker, model, positive draw_w and max_inflight 1" % name)
@@ -539,7 +575,8 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
                                          max_inflight=capacity, forced_tool_params=forced_params,
                                          host_group=host_group, on_demand=on_demand, text_only=text_only,
                                          context_window=window, context_counter=counter,
-                                         context_margin_tokens=margin)
+                                         context_margin_tokens=margin, family=family,
+                                         accelerator=accelerator, size_class=size_class)
                 # Extra names ride straight to this channel, unrenamed; a clash
                 # with an alias is caught where the alias binds.
                 if capability != "model3d":
