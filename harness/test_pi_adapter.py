@@ -153,6 +153,8 @@ class PiRpcSessionTests(unittest.TestCase):
                             "stopReason": "error", "errorMessage": "gate refused"}})
                     else:
                         provider({"status": 200, "model": "gate-served",
+                                  "channel": "edge-a", "tier": "small",
+                                  "warm": "false", "surplus_w": "845",
                                   "request_id": "r_live"})
                         content = ([{"type": "thinking", "thinking": "draft"}] if message == "only thinking"
                                    else [{"type": "text", "text": "local answer"}])
@@ -192,6 +194,10 @@ class PiRpcSessionTests(unittest.TestCase):
         # The return channel from the gate travels with the answer.
         self.assertEqual(result["served_model"], "gate-served")
         self.assertEqual(result["request_id"], "r_live")
+        route_ev = next(event for event in events if event.get("type") == "fluxibri_route")
+        self.assertEqual(route_ev["channel"], "edge-a")
+        self.assertIs(route_ev["warm"], False)
+        self.assertEqual(route_ev["surplus_w"], 845.0)
         self.assertTrue(any(event.get("type") == "agent_settled" for event in events))
         requests = [json.loads(line) for line in self.log.read_text().splitlines()]
         retry = next(request for request in requests if request["type"] == "set_auto_retry")
@@ -545,9 +551,10 @@ process.env.FLUXIBRI_PI_SEARCH_PREVIEWS_SEPARATOR = "\\n\\nSuchtreffer (nicht ve
 process.env.FLUXIBRI_PI_NO_READ_SOURCE = "werkzeug-fehler: kein text";
 process.env.FLUXIBRI_PI_WEB_READ_TOOLS = "web_search,web_fetch";
 fluxibriTools(pi);
+const statuses = [];
 const ctx = {
   sessionManager: { getBranch: () => [] },
-  ui: { setStatus() {} },
+  ui: { setStatus(k, v) { statuses.push([k, v]); } },
   getThinkingLevel: () => "off",
 };
 
@@ -603,6 +610,23 @@ const privateReq = handlers.get("before_provider_request")({
   },
 }, ctx);
 
+// 3) after_provider_response forwards X-Fluxibri-Warm and X-Power-Surplus-W.
+handlers.get("input")({
+  text: "[fluxibri-prompt-id:fluxibri-prompt-9-abcdef]\\n[fluxibri-end-plan]\\nHallo",
+}, ctx);
+handlers.get("after_provider_response")({
+  status: 200,
+  headers: {
+    "X-Power-Model": "demo-m",
+    "X-Fluxibri-Channel": "edge-1",
+    "X-Power-Tier": "small",
+    "X-Fluxibri-Warm": "false",
+    "X-Power-Surplus-W": "1120",
+    "X-Power-Tokens": "512",
+  },
+}, ctx);
+const providerStatus = JSON.parse(statuses[statuses.length - 1][1]);
+
 console.log(JSON.stringify({
   req1_reasoning: req1.reasoning_budget_tokens,
   req1_thinking: req1.chat_template_kwargs,
@@ -613,6 +637,8 @@ console.log(JSON.stringify({
   synth_thinking: synthReq.chat_template_kwargs,
   private_tools: (privateReq.tools || []).map((t) => t.function.name),
   private_thinking: privateReq.chat_template_kwargs,
+  provider_warm: providerStatus.warm,
+  provider_surplus_w: providerStatus.surplus_w,
 }));
 """
         proc = subprocess.run([node, "-e", driver, str(ts_path)],
@@ -629,6 +655,8 @@ console.log(JSON.stringify({
         self.assertEqual(data["synth_thinking"], {"enable_thinking": False})
         self.assertEqual(data["private_tools"], ["current_time"])
         self.assertEqual(data["private_thinking"], {"enable_thinking": False})
+        self.assertEqual(data["provider_warm"], "false")
+        self.assertEqual(data["provider_surplus_w"], "1120")
 
 
 if __name__ == "__main__":

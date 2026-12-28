@@ -13,6 +13,21 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
+## 2026-12-27 — Ubiquitous Renewable Surplus Signals & "Surplus Nap" Living Memory / Adaptation Roadmap (Proposed)
+
+- **Status:** `Proposed (clean-room roadmap)` — architectural target only; **not yet implemented**.
+- **Implemented today (current baseline).**
+  - **Energy & tariff gating:** Powergate (`rust-gate/` and `powergate/`) evaluates live PV, load, battery, `burst_min_surplus_w`, and optional `price_eur_kwh` + `allow_cheap_grid` rules with full Python↔Rust parity and fail-closed freshness checks.
+  - **Deterministic household memory:** `memory_facts` and `memory_dream` propose source-backed updates requiring explicit approval, preserve replacement history, and export strict OKF bundles.
+  - **Verified artifact promotion:** `fluxibri/artifact_promotion.py` (backed by Lean 4 proofs in `verification/ArtifactPromotion.lean`), `scripts/unsloth_dataset.py`, `scripts/unsloth_train.py`, and `scripts/promote_unsloth_artifact.py` already separate dataset export, offline training, and rollback-safe deployment.
+- **Proposed clean-room next slices (MIT clean-room design — zero code derived from unlicensed external repositories).**
+  1. **Ubiquitous Grid Surplus Signal Extension:** Add optional `grid_renewable_pct`, `grid_co2_g_kwh`, and `surplus_price_eur_kwh` fields to the `/energy` signal contract and Powergate `Policy` (implemented identically in Python and Rust with fail-closed validation and staleness bounds). Verified negative-price or low-CO₂ renewable grid windows will then unlock `batch` consolidation, benchmarks, and adaptation alongside rooftop or balcony solar — making Fluxibri a flexible renewable compute sink for renters and non-solar households too.
+  2. **Hybrid Verifiable + Associative Memory:** Pair immutable, hash-linked verbatim memory spans (exact quotes and provenance) with a compact local CPU/NPU associative index so warm semantic recall retrieves relevant household context while staying grounded in inspectable, uncorrupted primary records.
+  3. **Calibrated Confidence Escalation & Online Routing Calibration:** Replace remaining static intent regexes with calibrated uncertainty escalation across the composed hardware fleet (quiet edge silicon first, heavier local tiers only when uncertainty warrants it) paired with feedback-driven `routing-calibration.json`, while keeping `ToolAccess` authorization and Powergate admission strictly deterministic and fail-closed.
+  4. **Surplus-Nap Consolidation, Hot-Swappable LoRA Cartridges & Atomic Epoch Snapshots:** Keep a frozen base model spine across workers and run memory consolidation plus small household- or task-scoped adapters (`llama-server --lora`, `mlx-lm --adapter-path`) strictly inside verified renewable surplus ("surplus nap") windows. Adapters promote only after passing offline regression checks (`quality_gate.py`) and Lean-4-verified `artifact_promotion.py`, bound together with base pack digests, memory index versions, and routing calibration in atomic SHA-256 rollback snapshots under `~/.fluxibri/epochs/<id>.json`.
+- **Why.** Composing everyday affordable hardware with grounded memory, calibrated escalation, and surplus-window adaptation delivers durable personal intelligence without cloud rent or $5,000 monoliths, while ubiquitous green-grid signals extend clean local compute beyond homes with a private roof.
+- **Boundary & graduation gate.** Every slice must remain 100% MIT clean-room, preserve Powergate as the sole fail-closed admission authority, add zero cloud fallback or automatic weight downloads, and land only with Python↔Rust parity tests (for gate contract changes), offline regression gates, rollback drills, and host/workload evidence.
+
 ## 2026-12-27 — Opt-in local neural turn detection (Smart Turn v3 and ATD-Nano) and INTERRUPT (0x05) barge-in boundary
 
 - **Shape.**

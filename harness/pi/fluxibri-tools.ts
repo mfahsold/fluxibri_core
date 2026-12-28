@@ -188,6 +188,8 @@ export default function fluxibriTools(pi: ExtensionAPI) {
         model: header("x-power-model"),
         channel: header("x-fluxibri-channel"),
         tier: header("x-power-tier"),
+        warm: header("x-fluxibri-warm"),
+        surplus_w: header("x-power-surplus-w"),
         request_id: header("x-fluxibri-request"),
         // The grant this request was served under, for turn-sized decisions.
         tokens: grantedTokens,

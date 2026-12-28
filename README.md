@@ -5,10 +5,10 @@
 [![Formal Proofs](https://img.shields.io/badge/Verification-Lean%204%20Proofs-24a676?style=flat-square&labelColor=0c0f16)](verification/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7b6cd8?style=flat-square&labelColor=0c0f16)](LICENSE)
 
-# Fluxibri — Solar-Powered Local AI
+# Fluxibri — Renewable-Powered Local AI
 
-**Local AI at the rhythm of your sun — fast, private, and completely yours.**
-Fluxibri turns uneven solar power and the mixed computers you already own into one local AI layer. One fail-closed energy gateway sits in front of replaceable workers, speech stages, local tools, and open clients — scaling with live rooftop surplus and never silently falling back to the cloud.
+**Intelligence through composition, at the rhythm of renewable energy — fast, private, and yours.**
+Fluxibri composes everyday, affordable hardware — quiet edge silicon for daily tasks, stronger devices waking only when needed — into one living local AI system governed by any verified renewable surplus: rooftop or balcony solar, home battery, or green grid surplus and negative spot tariffs. One fail-closed gateway sits in front of replaceable workers, speech stages, local tools, and open clients — working with or without your own roof, and never silently falling back to the cloud.
 
 [Website & Docs](https://mfahsold.github.io/fluxibri_core/) ·
 [Vision](docs/vision.md) ·
@@ -19,34 +19,34 @@ Fluxibri turns uneven solar power and the mixed computers you already own into o
 
 ## The Core Idea
 
-Cloud AI hides both its electricity draw and your private files in remote data centers. Always-on self-hosted setups keep data local, yet pin heavy models in memory around the clock. **Fluxibri treats live energy and mixed local hardware as first-class inputs:**
+Cloud AI rents intelligence behind remote meters and takes your private files with it; monolithic self-hosted boxes demand expensive hardware pinned awake around the clock. **Fluxibri builds intelligence through composition — treating everyday mixed hardware and live renewable energy as first-class inputs:**
 
-- **Sunny hours:** Surplus generation wakes heavier local workers for deep answers, multimodal tasks, voice sessions, media renders, and queued research.
-- **Clouds or evening:** Interactive turns route to quiet, low-wattage hardware while heavy background jobs checkpoint and wait cleanly.
-- **Low battery or stale meter:** Fluxibri refuses explicitly with bounded `Retry-After` guidance — never silently calling an external API.
+- **Renewable surplus (solar, balcony PV, or green/negative-tariff grid windows):** Verified surplus wakes heavier local workers for deep answers, multimodal tasks, voice sessions, media renders, and queued background work.
+- **Clouds, evening, or standard tariffs:** Interactive turns route to quiet, low-wattage edge silicon while heavy jobs checkpoint progress and wait cleanly.
+- **Low battery, tight grid, or stale meter:** Fluxibri refuses explicitly with bounded `Retry-After` guidance — never silently calling an external API.
 
 ## Three Timeless Pillars
 
 | Pillar | What It Guarantees |
 |---|---|
-| **1. Energy-Governed Admission** | One loopback gateway (**Powergate**) evaluates live PV, load, battery, and tariff signals before every call, separating interactive turns from surplus-only background work and failing closed on uncertainty. |
-| **2. Open Seams, Replaceable Parts** | Clients, editors, voice stages, tools, notebooks, and model runtimes speak standard local contracts (OpenAI-compatible HTTP, JSON energy snapshots, session sockets, ACP, MCP). Swap any model or device without rewriting clients. |
-| **3. Private, Durable & Verified** | Conversations, files, voice audio, and reviewed household memory stay on your own machines. Long work checkpoints across solar pauses, core safety invariants carry Lean 4 proofs, and published numbers name host and workload. |
+| **1. Energy-Governed Admission** | One loopback gateway (**Powergate**) evaluates live PV, load, battery, and tariff/grid signals before every call, separating interactive turns from surplus-only background work and failing closed on uncertainty. |
+| **2. Composed Hardware, Open Seams** | Everyday devices cooperate behind standard local contracts (OpenAI-compatible HTTP, JSON energy snapshots, session sockets, ACP, MCP) — quiet edge nodes handle routine turns, stronger hardware wakes on demand, and any worker or model swaps without rewriting clients. |
+| **3. Private, Durable & Verified** | Conversations, files, voice audio, and reviewed household memory stay on your own machines. Long work checkpoints across energy pauses, core safety invariants carry Lean 4 proofs, and published numbers name host and workload. |
 
 ## How the Pieces Fit
 
 ```mermaid
 flowchart LR
-    Signal["Energy Signal\nPV · Load · Battery"] --> Gate["Powergate\nSingle Decision Authority"]
+    Signal["Energy Signal\nSolar · Battery · Green Grid"] --> Gate["Powergate\nSingle Decision Authority"]
     Clients["Open Clients\nMenu-Bar App · CLI · Voice · Editors"] --> Gate
     Gate -->|"Admit & Route\nOpenAI HTTP · Leases"| Workers["Replaceable Local Workers\nText · Vision · Speech · Media · 3D"]
-    Gate -.->|"Fail Closed\n503 / 429 + Retry-After"| Wait["Explicit Refusal\nor Solar Queue"]
+    Gate -.->|"Fail Closed\n503 / 429 + Retry-After"| Wait["Explicit Refusal\nor Surplus Queue"]
     Clients <-->|"Durable State"| Harness["Session & Harness Layer\nMemory · Tools · Checkpoints"]
 ```
 
 | Need | Best Tool |
 |---|---|
-| Private local AI across mixed devices governed by solar & battery power | **Fluxibri** |
+| Private local AI composing everyday devices around solar, battery, or green grid surplus | **Fluxibri** |
 | Switching physical relays, heaters, or wallboxes | **Home Assistant** / inverter EMS *(Fluxibri governs compute only)* |
 | Serving one always-on model on flat-rate grid power | **Local runtime directly** (MLX, `llama.cpp`, Ollama) |
 
@@ -61,7 +61,7 @@ make up
 curl -fsS http://localhost:8091/power
 ```
 
-Stop cleanly with `make down`. Next: [Install on your workstation](docs/install.md#workstation-macos-apple-silicon) or [connect a real solar meter](docs/power-signals.md).
+Stop cleanly with `make down`. Next: [Install on your workstation](docs/install.md#workstation-macos-apple-silicon) or [connect a solar meter or tariff signal](docs/power-signals.md).
 
 ## Documentation Map
 

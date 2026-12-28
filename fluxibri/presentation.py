@@ -153,6 +153,8 @@ def summarize_tool_finding(name: str, args: Optional[Mapping[str, Any]], output:
             except ValueError:
                 pass
         return t("ask.finding.power_status")
+    if name == "system_status":
+        return t("ask.finding.system_status")
     if name == "memory_search":
         lines = [line for line in body.splitlines() if line.strip().startswith(("[", "-", "1.", "•"))]
         count = len(lines) if lines else (0 if "keine" in body.lower() else 1)
@@ -170,6 +172,28 @@ def summarize_tool_finding(name: str, args: Optional[Mapping[str, Any]], output:
     if name == "note_list":
         count = len(re.findall(r"\.md\b", body))
         return t("ask.finding.note_list", count=count)
+    if name == "workspace_list":
+        match = re.search(r"\((\d+)\s+Treffer\)", body)
+        if match:
+            count = int(match.group(1))
+        else:
+            count = sum(1 for line in body.splitlines() if line.strip().startswith("- "))
+        return t("ask.finding.note_list", count=count)
+    if name == "workspace_read":
+        first_line = body.splitlines()[0].strip() if body.strip() else ""
+        match = re.match(r"^Notiz\s+\S+:\s*(.+?)\s+\(Rev\s+\d+\)", first_line)
+        label = (match.group(1).strip() if match else "") or str(params.get("memo_id") or "workspace")
+        return t("ask.finding.note_read", name=label[:80])
+    if name == "workspace_write":
+        from .edgeever_bridge import parse_workspace_receipt
+        receipt = parse_workspace_receipt(body)
+        label = (
+            str(params.get("title") or "").strip()
+            or (receipt["memo_id"] if receipt else "")
+            or str(params.get("memo_id") or "workspace")
+        )
+        words = len(str(params.get("content") or "").split())
+        return t("ask.finding.note_write", name=label[:80], words=words)
     if name == "current_time":
         return t("ask.finding.current_time")
     if name == "document_export":

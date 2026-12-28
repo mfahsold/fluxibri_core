@@ -352,6 +352,170 @@ struct PowerSummary {
     tone: EnergyTone,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ClusterSummary {
+    pub(crate) online: u64,
+    pub(crate) busy: u64,
+    pub(crate) standby: u64,
+    pub(crate) offline: u64,
+    pub(crate) inflight: u64,
+    pub(crate) total_slots: u64,
+    pub(crate) active_channels: Vec<String>,
+}
+
+impl ClusterSummary {
+    pub(crate) fn from_workspace_status(value: &Value) -> Option<Self> {
+        let cluster = &value["system"]["cluster"];
+        if cluster["ok"] != true {
+            return None;
+        }
+        let totals = cluster.get("totals")?.as_object()?;
+        let online = totals.get("online").and_then(Value::as_u64).unwrap_or(0);
+        let busy = totals.get("busy").and_then(Value::as_u64).unwrap_or(0);
+        let standby = totals.get("standby").and_then(Value::as_u64).unwrap_or(0);
+        let offline = totals.get("offline").and_then(Value::as_u64).unwrap_or(0);
+        let inflight = totals.get("inflight").and_then(Value::as_u64).unwrap_or(0);
+        let total_slots = totals
+            .get("total_slots")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let devices = totals.get("devices").and_then(Value::as_u64).unwrap_or(0);
+        if devices == 0 && online == 0 && standby == 0 && offline == 0 && busy == 0 {
+            return None;
+        }
+        let mut active_channels = Vec::new();
+        if let Some(active) = cluster["active"].as_array() {
+            for entry in active {
+                let name = entry
+                    .as_str()
+                    .or_else(|| entry["channel"].as_str())
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty());
+                if let Some(name) = name
+                    && !active_channels.iter().any(|existing| existing == name)
+                {
+                    active_channels.push(name.to_owned());
+                }
+            }
+        }
+        if active_channels.is_empty()
+            && let Some(rows) = cluster["devices"].as_array()
+        {
+            for device in rows {
+                if device["inflight"].as_u64().unwrap_or(0) > 0
+                    && let Some(name) = device["name"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    && !active_channels.iter().any(|existing| existing == name)
+                {
+                    active_channels.push(name.to_owned());
+                }
+            }
+        }
+        Some(Self {
+            online,
+            busy,
+            standby,
+            offline,
+            inflight,
+            total_slots,
+            active_channels,
+        })
+    }
+
+    pub(crate) fn from_activity(value: &Value) -> Option<Self> {
+        if value["kind"] != "cluster" {
+            return None;
+        }
+        let has_counts = [
+            "online",
+            "busy",
+            "standby",
+            "offline",
+            "inflight",
+            "total_slots",
+        ]
+        .iter()
+        .any(|key| value[key].is_u64());
+        if !has_counts {
+            return None;
+        }
+        let online = value["online"].as_u64().unwrap_or(0);
+        let busy = value["busy"].as_u64().unwrap_or(0);
+        let standby = value["standby"].as_u64().unwrap_or(0);
+        let offline = value["offline"].as_u64().unwrap_or(0);
+        let inflight = value["inflight"].as_u64().unwrap_or(0);
+        let total_slots = value["total_slots"].as_u64().unwrap_or(0);
+        if online == 0 && busy == 0 && standby == 0 && offline == 0 && total_slots == 0 {
+            return None;
+        }
+        let active_channels = value["active_channels"]
+            .as_array()
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default();
+        Some(Self {
+            online,
+            busy,
+            standby,
+            offline,
+            inflight,
+            total_slots,
+            active_channels,
+        })
+    }
+
+    pub(crate) fn compact_label(&self) -> String {
+        views::format_cluster_compact(
+            self.online,
+            self.busy,
+            self.standby,
+            self.offline,
+            self.inflight,
+        )
+    }
+
+    pub(crate) fn short_label(&self) -> String {
+        views::format_cluster_short(
+            self.online,
+            self.busy,
+            self.standby,
+            self.offline,
+            self.inflight,
+        )
+    }
+
+    pub(crate) fn tooltip_line(&self) -> String {
+        let mut parts = Vec::new();
+        let active = self.inflight.max(self.busy);
+        if active > 0 {
+            parts.push(format!("{active} active"));
+        }
+        parts.push(format!("{} online", self.online));
+        if self.standby > 0 {
+            parts.push(format!("{} standby", self.standby));
+        }
+        if self.offline > 0 {
+            parts.push(format!("{} offline", self.offline));
+        }
+        if self.total_slots > 0 {
+            parts.push(format!("{}/{} slots", self.inflight, self.total_slots));
+        }
+        if !self.active_channels.is_empty() {
+            parts.push(format!("active: {}", self.active_channels.join(", ")));
+        }
+        format!("Fleet: {}", parts.join(" · "))
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Ask,
@@ -482,10 +646,31 @@ struct VoicePhase {
     muted: bool,
     speech_voice: Option<SpeechVoice>,
     route: String,
+    route_model: String,
+    route_channel: String,
     finding: String,
+    grant_seconds: Option<u64>,
+    grant_tts_tier: String,
+    turn_started: Option<Instant>,
+    reply_appended: bool,
+    server_done: bool,
 }
 
 impl VoicePhase {
+    fn reset_turn(&mut self) {
+        self.route.clear();
+        self.route_model.clear();
+        self.route_channel.clear();
+        self.finding.clear();
+        self.turn_started = Some(Instant::now());
+        self.reply_appended = false;
+        self.server_done = false;
+    }
+
+    fn turn_elapsed(&self) -> Option<Duration> {
+        self.turn_started.map(|started| started.elapsed())
+    }
+
     fn can_capture(&self) -> bool {
         self.manual_enabled
             && !self.muted
@@ -500,27 +685,27 @@ impl VoicePhase {
         matches!(self.local.as_str(), "capture" | "pause" | "recording")
     }
 
-    fn title(&self) -> &'static str {
+    fn title(&self) -> std::borrow::Cow<'static, str> {
+        use std::borrow::Cow;
         match (self.stage.as_str(), self.local.as_str()) {
-            ("speaking", _) | ("", "playback") => "Speaking",
-            ("transcribing", _) => "Transcribing",
-            ("thinking", _) => "Thinking",
-            ("processing", _) => "Preparing an answer",
-            ("writing", _) => "Writing the note",
-            ("tool:web_search", _) => "Searching the web",
-            ("tool:web_fetch", _) => "Reading a source",
-            ("tool:note_write", _) => "Saving the note",
-            ("tool:system_status", _) => "Checking devices & energy",
-            (stage, _) if stage.starts_with("tool:") => "Using a tool",
-            _ if self.muted => "Microphone muted",
-            (_, "capture") => "Hearing you",
-            (_, "recording") => "Recording",
-            (_, "pause") => "Waiting for a pause",
-            (_, "connecting") => "Connecting…",
-            (_, "input_unavailable") => "Mic unavailable",
-            (_, "input_silent") => "No input signal",
-            (_, "permission") => "Checking microphone access",
-            _ => "Listening",
+            ("speaking" | "tts_fallback", _) | ("", "playback") => Cow::Borrowed("Speaking"),
+            ("transcribing" | "asr_fallback", _) => Cow::Borrowed("Transcribing"),
+            ("thinking", _) => Cow::Borrowed("Thinking"),
+            ("waking", _) => Cow::Borrowed("Waking worker"),
+            ("processing", _) => Cow::Borrowed("Preparing an answer"),
+            ("writing", _) => Cow::Borrowed("Writing the note"),
+            (stage, _) if stage.starts_with("tool:") => Cow::Owned(views::tool_stage_label(
+                stage.strip_prefix("tool:").unwrap_or_default(),
+            )),
+            _ if self.muted => Cow::Borrowed("Microphone muted"),
+            (_, "capture") => Cow::Borrowed("Hearing you"),
+            (_, "recording") => Cow::Borrowed("Recording"),
+            (_, "pause") => Cow::Borrowed("Waiting for a pause"),
+            (_, "connecting") => Cow::Borrowed("Connecting…"),
+            (_, "input_unavailable") => Cow::Borrowed("Mic unavailable"),
+            (_, "input_silent") => Cow::Borrowed("No input signal"),
+            (_, "permission") => Cow::Borrowed("Checking microphone access"),
+            _ => Cow::Borrowed("Listening"),
         }
     }
 }
@@ -545,6 +730,12 @@ struct App {
     energy_dot: Retained<NSBox>,
     energy: Retained<NSTextField>,
     energy_values: Retained<NSTextField>,
+    energy_title: String,
+    energy_readings: String,
+    energy_reason: Option<String>,
+    energy_pv_w: Option<f64>,
+    energy_surplus_w: Option<f64>,
+    cluster_summary: Option<ClusterSummary>,
     menu_voice_active: std::cell::Cell<bool>,
     navigation: Retained<views::NeonTabBar>,
     new_chat: Retained<NSButton>,
@@ -998,6 +1189,12 @@ impl App {
             energy_dot,
             energy,
             energy_values,
+            energy_title: String::new(),
+            energy_readings: String::new(),
+            energy_reason: None,
+            energy_pv_w: None,
+            energy_surplus_w: None,
+            cluster_summary: None,
             menu_voice_active: std::cell::Cell::new(false),
             navigation,
             new_chat,
@@ -1181,7 +1378,10 @@ impl App {
     }
 
     fn sync_activity_timer(&mut self) {
-        if self.busy && self.activity.is_active() && self.window_is_exposed() {
+        if (self.busy || self.voice.is_some())
+            && self.activity.is_active()
+            && self.window_is_exposed()
+        {
             self.activity.set_animating(true);
             if !self.activity_tick_scheduled {
                 self.activity_tick_scheduled = true;
@@ -1194,6 +1394,45 @@ impl App {
         } else {
             self.activity.set_animating(false);
         }
+    }
+
+    fn start_voice_activity(&mut self, opening: &str) {
+        let now = Instant::now();
+        self.activity.start_voice(opening, now);
+        if let Some(cluster) = &self.cluster_summary {
+            self.activity
+                .set_cluster_badges(cluster.compact_label(), cluster.short_label(), now);
+        }
+        if let Some(secs) = self.phase.grant_seconds {
+            self.activity.apply_event(
+                &json!({
+                    "kind": "grant",
+                    "seconds": secs,
+                    "tts_tier": self.phase.grant_tts_tier,
+                }),
+                now,
+            );
+        }
+        if let Some(voice) = &self.phase.speech_voice {
+            self.activity.apply_event(
+                &json!({
+                    "kind": "tts",
+                    "tier": voice.tier(),
+                    "model": voice.model,
+                    "fallback": false,
+                }),
+                now,
+            );
+        }
+        self.ask_epoch = self.ask_epoch.wrapping_add(1);
+        self.activity_tick_scheduled = false;
+        self.sync_activity_timer();
+    }
+
+    fn stop_voice_activity(&mut self) {
+        self.ask_epoch = self.ask_epoch.wrapping_add(1);
+        self.activity_tick_scheduled = false;
+        self.activity.stop();
     }
 
     fn editor(&self) -> Option<&NSTextField> {
@@ -1279,8 +1518,7 @@ impl App {
         self.height = height;
         self.root.setFrame(rect(0.0, 0.0, width, height));
         self.root.setNeedsDisplay(true);
-        let values = self.energy_values.stringValue().to_string();
-        self.relayout_energy(&values);
+        self.relayout_energy();
         if !self.notice_text.is_empty() {
             let content = self.content_width();
             self.notice.set(&self.notice_text, content);
@@ -1310,8 +1548,7 @@ impl App {
             editor && ask && !clarifying && !memory && (self.model3d.available || design);
         let (left, content) = self.column();
         let right = left + content;
-        let values_str = self.energy_values.stringValue().to_string();
-        self.relayout_energy(&values_str);
+        self.relayout_energy();
         self.window_title.setFrame(rect(
             ((self.width - 140.0) / 2.0).floor().max(84.0),
             ((m.titlebar_y - 16.0) / 2.0).floor().max(6.0),
@@ -1394,7 +1631,7 @@ impl App {
         let activity_top = if editor {
             composer_top - tray_height - if activity_height > 0.0 { activity_height + m.v_gap } else { 0.0 }
         } else {
-            notice_top - activity_height
+            notice_top - composer_gap - activity_height
         };
         let bottom = if activity_height > 0.0 {
             activity_top - m.v_gap
@@ -1783,11 +2020,12 @@ impl App {
         let idle_detail = self.idle_voice_detail;
         let stopping = self.voice.as_ref().is_some_and(|voice| voice.is_stopping());
         let show_mute = active && !self.phase.input.is_empty();
-        let stage = if stopping {
-            "Stopping…"
+        let stage_text = if stopping {
+            std::borrow::Cow::Borrowed("Stopping…")
         } else {
             self.phase.title()
         };
+        let stage = stage_text.as_ref();
         let live_voice_detail;
         let detail = if active && self.phase.muted && stage != "Microphone muted" {
             "Microphone muted"
@@ -2185,7 +2423,7 @@ impl App {
         }
     }
 
-    fn relayout_energy(&self, values: &str) {
+    fn relayout_energy(&self) {
         let m = self.metrics();
         let (left, content) = self.column();
         let right = left + content;
@@ -2200,7 +2438,32 @@ impl App {
         let inner_left = left + 46.0;
         let inner_right = right - 12.0;
         let inner_span = (inner_right - inner_left).max(0.0);
-        let detail = !values.is_empty();
+        let title_needed = self.energy.intrinsicContentSize().width.ceil();
+        let max_values = (inner_span - title_needed - GAP).max(0.0);
+        let candidates = energy_value_candidates(
+            &self.energy_readings,
+            self.energy_pv_w,
+            self.energy_surplus_w,
+            self.cluster_summary.as_ref(),
+        );
+        let mut chosen = String::new();
+        for candidate in &candidates {
+            self.energy_values.setStringValue(&string(candidate));
+            if self.energy_values.fittingSize().width.ceil() + GAP <= max_values {
+                chosen = candidate.clone();
+                break;
+            }
+        }
+        if chosen.is_empty()
+            && let Some(last) = candidates.last()
+        {
+            chosen = last.clone();
+            self.energy_values.setStringValue(&string(&chosen));
+        } else if chosen.is_empty() {
+            self.energy_values.setStringValue(&string(""));
+        }
+        let detail = !chosen.is_empty();
+        self.energy_values.setHidden(!detail);
         let values_width = if detail {
             (self.energy_values.fittingSize().width.ceil() + GAP).min(inner_span)
         } else {
@@ -2219,6 +2482,44 @@ impl App {
             values_width,
             17.0,
         ));
+    }
+
+    fn refresh_energy_tooltip(&self) {
+        let mut lines = Vec::new();
+        if !self.energy_title.is_empty() {
+            lines.push(self.energy_title.clone());
+        }
+        if !self.energy_readings.is_empty() {
+            lines.push(self.energy_readings.clone());
+        }
+        if let Some(cluster) = &self.cluster_summary {
+            lines.push(cluster.tooltip_line());
+        }
+        if let Some(reason) = &self.energy_reason {
+            lines.push(reason.clone());
+        }
+        let tooltip = string(&lines.join("\n"));
+        self.energy_bar.setToolTip(Some(&tooltip));
+        self.energy.setToolTip(Some(&tooltip));
+        self.energy_values.setToolTip(Some(&tooltip));
+    }
+
+    pub(crate) fn set_cluster_summary(&mut self, summary: Option<ClusterSummary>) {
+        if self.cluster_summary == summary {
+            return;
+        }
+        self.cluster_summary = summary;
+        self.relayout_energy();
+        self.refresh_energy_tooltip();
+        if let Some(cluster) = &self.cluster_summary
+            && self.activity.is_active()
+        {
+            self.activity.set_cluster_badges(
+                cluster.compact_label(),
+                cluster.short_label(),
+                Instant::now(),
+            );
+        }
     }
 
     /// Surplus share of solar output, computed directly from structured power telemetry.
@@ -2253,7 +2554,7 @@ impl App {
     }
 
     pub(crate) fn set_energy(
-        &self,
+        &mut self,
         title: &str,
         values: &str,
         reason: Option<&str>,
@@ -2261,22 +2562,16 @@ impl App {
         surplus_w: Option<f64>,
         tone: EnergyTone,
     ) {
-        let detail = !values.is_empty();
+        self.energy_title = title.to_owned();
+        self.energy_readings = values.to_owned();
+        self.energy_reason = reason.map(str::to_owned);
+        self.energy_pv_w = pv_w;
+        self.energy_surplus_w = surplus_w;
         self.energy.setStringValue(&string(title));
-        self.energy_values.setStringValue(&string(values));
         self.apply_energy_theme(tone);
         self.update_energy_meter(pv_w, surplus_w);
-        self.relayout_energy(values);
-        self.energy_values.setHidden(!detail);
-        let tooltip = [Some(title), detail.then_some(values), reason]
-            .into_iter()
-            .flatten()
-            .collect::<Vec<_>>()
-            .join("\n");
-        let tooltip = string(&tooltip);
-        self.energy_bar.setToolTip(Some(&tooltip));
-        self.energy.setToolTip(Some(&tooltip));
-        self.energy_values.setToolTip(Some(&tooltip));
+        self.relayout_energy();
+        self.refresh_energy_tooltip();
     }
 
     fn can_attach(&self) -> bool {
@@ -3023,6 +3318,9 @@ impl App {
                         let reason = value["power"]["decision"]["reason"]
                             .as_str()
                             .filter(|reason| !reason.is_empty());
+                        if value.get("system").is_some() {
+                            self.cluster_summary = ClusterSummary::from_workspace_status(&value);
+                        }
                         self.set_energy(
                             summary.title,
                             &summary.readings,
@@ -3045,6 +3343,7 @@ impl App {
                         self.maps_available = None;
                         self.pi_missing = false;
                         self.voice_route_missing = false;
+                        self.cluster_summary = None;
                         self.set_energy(
                             "Session service unavailable",
                             "",
@@ -3112,7 +3411,7 @@ impl App {
             Incoming::ActivityTick(epoch) => {
                 if self.ask_epoch == epoch {
                     self.activity_tick_scheduled = false;
-                    if self.busy && self.activity.is_active() {
+                    if (self.busy || self.voice.is_some()) && self.activity.is_active() {
                         self.sync_activity_timer();
                     }
                 }
@@ -3762,7 +4061,8 @@ impl App {
     fn toggle_voice(&mut self) {
         if let Some(voice) = &self.voice {
             voice.stop();
-            self.show_voice();
+            self.stop_voice_activity();
+            self.layout();
             return;
         }
         if self.busy || self.tab != Tab::Ask {
@@ -3774,6 +4074,7 @@ impl App {
         }
         let voice = Arc::new(Voice::new());
         self.voice = Some(Arc::clone(&voice));
+        self.stop_voice_activity();
         self.phase = VoicePhase {
             local: "permission".into(),
             ..VoicePhase::default()
@@ -3791,10 +4092,29 @@ impl App {
         });
     }
 
+    fn apply_voice_synthesis(&mut self, voice: SpeechVoice) {
+        let label = voice.label();
+        let tip = if voice.model.is_empty() {
+            label.to_owned()
+        } else {
+            format!("Speech model · {}", voice.model)
+        };
+        let acc = if voice.model.is_empty() {
+            label.to_owned()
+        } else {
+            format!("{label}, {}", voice.model)
+        };
+        self.voice_synthesis.setStringValue(&string(label));
+        self.voice_synthesis.setToolTip(Some(&string(&tip)));
+        description(&self.voice_synthesis, &acc);
+        self.phase.speech_voice = Some(voice);
+    }
+
     fn voice_event(&mut self, event: VoiceEvent) -> bool {
         if let VoiceEvent::Finished(error) = event {
             self.voice = None;
             self.phase = VoicePhase::default();
+            self.stop_voice_activity();
             self.idle_voice_detail = error.as_ref().map(|_| "Voice unavailable");
             if let Some(error) = error {
                 self.present("Voice", &error, false);
@@ -3807,15 +4127,68 @@ impl App {
         if self.voice.as_ref().is_none_or(|voice| voice.is_stopping()) {
             return false;
         }
+        let was_activity = self.activity.is_active();
         match event {
-            VoiceEvent::Local(local) => self.phase.local = local,
+            VoiceEvent::Local(local) => {
+                self.phase.local = local;
+                if self.phase.local == "playback" {
+                    if self.activity.is_active() {
+                        self.activity.apply_event(
+                            &json!({"kind": "stage", "stage": "speaking"}),
+                            Instant::now(),
+                        );
+                    }
+                } else if self.phase.server_done && self.activity.is_active() {
+                    self.stop_voice_activity();
+                }
+            }
             VoiceEvent::Input(input) => self.phase.input = input,
             VoiceEvent::ManualCapture(enabled) => self.phase.manual_enabled = enabled,
             VoiceEvent::Stage(stage) => {
                 if stage == "done" {
+                    self.phase.server_done = true;
                     self.phase.stage.clear();
-                } else {
+                    if self.phase.reply_appended {
+                        let speaker = format_voice_speaker(
+                            &self.persona,
+                            &self.phase.route_model,
+                            &self.phase.route_channel,
+                            self.phase.turn_elapsed(),
+                        );
+                        self.live.update_last_speaker(&speaker);
+                    }
+                    if self.phase.local == "playback" {
+                        if self.activity.is_active() {
+                            self.activity.apply_event(
+                                &json!({"kind": "stage", "stage": "speaking"}),
+                                Instant::now(),
+                            );
+                        }
+                    } else if self.activity.is_active() {
+                        self.stop_voice_activity();
+                    }
+                } else if stage == "transcribing" {
+                    let needs_reset = !self.activity.is_active()
+                        || self.phase.stage != "transcribing"
+                        || self.phase.server_done;
                     self.phase.stage = stage;
+                    if needs_reset {
+                        self.phase.reset_turn();
+                        self.spoken_reply.clear();
+                        self.start_voice_activity("Transcribing");
+                    }
+                } else {
+                    self.phase.stage = stage.clone();
+                    if !self.activity.is_active() {
+                        let title = self.phase.title().into_owned();
+                        self.start_voice_activity(&title);
+                    }
+                    let event = if let Some(tool) = stage.strip_prefix("tool:") {
+                        json!({"kind": "stage", "stage": "tool", "tool": tool})
+                    } else {
+                        json!({"kind": "stage", "stage": stage})
+                    };
+                    self.activity.apply_event(&event, Instant::now());
                 }
             }
             VoiceEvent::Level(level) => {
@@ -3843,9 +4216,20 @@ impl App {
             }
             VoiceEvent::Conversation(id) => self.conversation = Some(id),
             VoiceEvent::Transcript(text) => {
+                if self.phase.server_done || self.phase.turn_started.is_none() {
+                    self.phase.reset_turn();
+                }
                 self.spoken_reply.clear();
                 self.phase.finding.clear();
+                self.phase.reply_appended = false;
                 self.phase.stage = "thinking".into();
+                if !self.activity.is_active() {
+                    self.start_voice_activity("Thinking");
+                }
+                self.activity.apply_event(
+                    &json!({"kind": "stage", "stage": "thinking"}),
+                    Instant::now(),
+                );
                 self.live.append("You", &text, true, None, self.mtm);
                 self.empty.setHidden(true);
             }
@@ -3853,51 +4237,199 @@ impl App {
                 let first = self.spoken_reply.is_empty();
                 self.spoken_reply.push_str(&chunk);
                 if first {
-                    let speaker = if self.phase.route.is_empty() {
-                        self.persona.clone()
-                    } else {
-                        format!("{} · {}", self.persona, self.phase.route)
-                    };
+                    let speaker = format_voice_speaker(
+                        &self.persona,
+                        &self.phase.route_model,
+                        &self.phase.route_channel,
+                        self.phase.turn_elapsed(),
+                    );
                     self.live
                         .append(&speaker, &self.spoken_reply, false, None, self.mtm);
+                    self.phase.reply_appended = true;
                 } else {
                     self.live.update_last(&self.spoken_reply);
                 }
                 self.phase.stage = "speaking".into();
+                if self.activity.is_active() {
+                    self.activity.apply_event(
+                        &json!({"kind": "stage", "stage": "speaking"}),
+                        Instant::now(),
+                    );
+                }
                 self.copy_text.clone_from(&self.spoken_reply);
                 self.ask_copy.clone_from(&self.copy_text);
                 self.empty.setHidden(true);
             }
             VoiceEvent::Activity(value) => {
-                let model = value["model"].as_str().unwrap_or_default().trim();
-                let channel = value["channel"].as_str().unwrap_or_default().trim();
-                if !model.is_empty() || !channel.is_empty() {
-                    self.phase.route = format_route_label(channel, model);
-                }
-                if let Some(finding) = value["finding"]
-                    .as_str()
-                    .or_else(|| value["text"].as_str())
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                {
-                    self.phase.finding = finding.to_owned();
-                } else if let (Some(done), Some(total)) = (
-                    value["sections_done"].as_u64(),
-                    value["sections_total"].as_u64(),
-                ) {
-                    self.phase.finding = format!("{done}/{total} sections saved");
+                let now = Instant::now();
+                let kind = value["kind"].as_str().unwrap_or_default();
+                match kind {
+                    "cluster" => {
+                        if let Some(summary) = ClusterSummary::from_activity(&value) {
+                            self.set_cluster_summary(Some(summary));
+                        }
+                        if self.activity.is_active() {
+                            self.activity.apply_event(&value, now);
+                        }
+                    }
+                    "grant" => {
+                        if let Some(secs) = value["seconds"]
+                            .as_u64()
+                            .or_else(|| value["seconds_left"].as_u64())
+                        {
+                            self.phase.grant_seconds = Some(secs);
+                        }
+                        if let Some(tier) = value["tts_tier"]
+                            .as_str()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                        {
+                            self.phase.grant_tts_tier = tier.to_owned();
+                        }
+                        if self.activity.is_active() {
+                            self.activity.apply_event(&value, now);
+                        }
+                    }
+                    "asr" => {
+                        if !self.activity.is_active() {
+                            self.start_voice_activity("Transcribing");
+                        }
+                        self.activity.apply_event(&value, now);
+                    }
+                    "route" => {
+                        let model = value["model"].as_str().unwrap_or_default().trim();
+                        let channel = value["channel"].as_str().unwrap_or_default().trim();
+                        if !model.is_empty() {
+                            self.phase.route_model = model.to_owned();
+                        }
+                        if !channel.is_empty() {
+                            self.phase.route_channel = channel.to_owned();
+                        }
+                        if !self.phase.route_model.is_empty()
+                            || !self.phase.route_channel.is_empty()
+                        {
+                            self.phase.route = format_route_label(
+                                &self.phase.route_channel,
+                                &self.phase.route_model,
+                            );
+                            if self.phase.reply_appended {
+                                let speaker = format_voice_speaker(
+                                    &self.persona,
+                                    &self.phase.route_model,
+                                    &self.phase.route_channel,
+                                    self.phase.turn_elapsed(),
+                                );
+                                self.live.update_last_speaker(&speaker);
+                            }
+                        }
+                        if self.activity.is_active() {
+                            self.activity.apply_event(&value, now);
+                        }
+                    }
+                    "tts" => {
+                        if let Some(voice) = SpeechVoice::from_tts_activity(&value) {
+                            let update = self.phase.speech_voice.as_ref().is_none_or(|current| {
+                                current.tier() != voice.tier()
+                                    || (!voice.model.is_empty() && current.model != voice.model)
+                            });
+                            if update {
+                                self.apply_voice_synthesis(voice);
+                            }
+                        }
+                        if self.activity.is_active() {
+                            self.activity.apply_event(&value, now);
+                        }
+                    }
+                    "stage" => {
+                        if let Some(stage) = value["stage"]
+                            .as_str()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            && stage != "done"
+                        {
+                            self.phase.stage = stage.to_owned();
+                        }
+                        if self.activity.is_active() {
+                            self.activity.apply_event(&value, now);
+                        }
+                    }
+                    "finding" => {
+                        if let Some(finding) = value["text"]
+                            .as_str()
+                            .or_else(|| value["finding"].as_str())
+                            .or_else(|| value["summary"].as_str())
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                        {
+                            self.phase.finding = finding.to_owned();
+                        }
+                        if self.activity.is_active() {
+                            self.activity.apply_event(&value, now);
+                        }
+                    }
+                    _ => {
+                        let model = value["model"].as_str().unwrap_or_default().trim();
+                        let channel = value["channel"].as_str().unwrap_or_default().trim();
+                        if !model.is_empty() {
+                            self.phase.route_model = model.to_owned();
+                        }
+                        if !channel.is_empty() {
+                            self.phase.route_channel = channel.to_owned();
+                        }
+                        if !model.is_empty() || !channel.is_empty() {
+                            self.phase.route = format_route_label(
+                                &self.phase.route_channel,
+                                &self.phase.route_model,
+                            );
+                        }
+                        if let Some(finding) = value["finding"]
+                            .as_str()
+                            .or_else(|| value["text"].as_str())
+                            .or_else(|| value["summary"].as_str())
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                        {
+                            self.phase.finding = finding.to_owned();
+                        } else if let (Some(done), Some(total)) = (
+                            value["sections_done"].as_u64(),
+                            value["sections_total"].as_u64(),
+                        ) {
+                            self.phase.finding = format!("{done}/{total} sections saved");
+                            if self.activity.is_active() {
+                                self.activity.apply_event(
+                                    &json!({
+                                        "kind": "stage",
+                                        "stage": "writing",
+                                        "done": done,
+                                        "total": total,
+                                    }),
+                                    now,
+                                );
+                            }
+                        }
+                    }
                 }
             }
             VoiceEvent::SpeechVoice(voice) => {
-                if self.phase.speech_voice.as_ref() == Some(&voice) {
+                let changed = self.phase.speech_voice.as_ref() != Some(&voice);
+                if self.activity.is_active() {
+                    self.activity.apply_event(
+                        &json!({
+                            "kind": "tts",
+                            "tier": voice.tier(),
+                            "model": voice.model,
+                            "fallback": false,
+                        }),
+                        Instant::now(),
+                    );
+                }
+                if !changed {
+                    if was_activity != self.activity.is_active() {
+                        self.layout();
+                    }
                     return false;
                 }
-                let label = voice.label();
-                let model = format!("Speech model · {}", voice.model);
-                self.voice_synthesis.setStringValue(&string(label));
-                self.voice_synthesis.setToolTip(Some(&string(&model)));
-                description(&self.voice_synthesis, &format!("{label}, {}", voice.model));
-                self.phase.speech_voice = Some(voice);
+                self.apply_voice_synthesis(voice);
             }
             VoiceEvent::Sources(value) => {
                 if !self.spoken_reply.is_empty() {
@@ -3913,7 +4445,11 @@ impl App {
             }
             VoiceEvent::Finished(_) => unreachable!(),
         }
-        self.show_voice();
+        if was_activity != self.activity.is_active() {
+            self.layout();
+        } else {
+            self.show_voice();
+        }
         false
     }
 }
@@ -3931,6 +4467,93 @@ fn format_route_label(channel: &str, model: &str) -> String {
         (true, false) => channel.to_owned(),
         (false, false) => String::new(),
     }
+}
+
+fn format_voice_speaker(
+    base: &str,
+    model: &str,
+    channel: &str,
+    elapsed: Option<Duration>,
+) -> String {
+    let mut parts = vec![base.to_owned()];
+    if !model.is_empty() {
+        parts.push(model.to_owned());
+    }
+    if !channel.is_empty() && channel != "default" {
+        parts.push(channel.to_owned());
+    }
+    if let Some(dur) = elapsed.filter(|d| d.as_millis() >= 100) {
+        parts.push(format!("{:.1}s", dur.as_secs_f64()));
+    }
+    parts.join(" · ")
+}
+
+fn compact_solar_readings(readings: &str, pv_w: Option<f64>, surplus_w: Option<f64>) -> String {
+    match (pv_w, surplus_w) {
+        (Some(solar), Some(surplus)) if solar.is_finite() && surplus.is_finite() => {
+            let s = if solar >= 1000.0 {
+                format!("{:.1} kW", solar / 1000.0)
+            } else {
+                format!("{solar:.0} W")
+            };
+            let p = if surplus.abs() >= 1000.0 {
+                format!("{:+.1} kW", surplus / 1000.0)
+            } else {
+                format!("{surplus:+.0} W")
+            };
+            format!("{s} · {p}")
+        }
+        _ => readings.to_owned(),
+    }
+}
+
+fn energy_value_candidates(
+    readings: &str,
+    pv_w: Option<f64>,
+    surplus_w: Option<f64>,
+    cluster: Option<&ClusterSummary>,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let full_cluster = cluster.map(ClusterSummary::compact_label).unwrap_or_default();
+    let short_cluster = cluster.map(ClusterSummary::short_label).unwrap_or_default();
+    let short_solar = compact_solar_readings(readings, pv_w, surplus_w);
+    let mut push_unique = |candidate: String| {
+        if !candidate.is_empty() && !out.contains(&candidate) {
+            out.push(candidate);
+        }
+    };
+    match (!readings.is_empty(), !full_cluster.is_empty()) {
+        (true, true) => {
+            push_unique(format!("{readings} · {full_cluster}"));
+            if !short_cluster.is_empty() && short_cluster != full_cluster {
+                push_unique(format!("{readings} · {short_cluster}"));
+            }
+            if !short_solar.is_empty() && short_solar != readings {
+                push_unique(format!("{short_solar} · {full_cluster}"));
+                if !short_cluster.is_empty() && short_cluster != full_cluster {
+                    push_unique(format!("{short_solar} · {short_cluster}"));
+                }
+            }
+            push_unique(readings.to_owned());
+            if !short_solar.is_empty() {
+                push_unique(short_solar);
+            }
+        }
+        (true, false) => {
+            push_unique(readings.to_owned());
+            if !short_solar.is_empty() && short_solar != readings {
+                push_unique(short_solar);
+            }
+        }
+        (false, true) => {
+            push_unique(full_cluster);
+            if !short_cluster.is_empty() {
+                push_unique(short_cluster);
+            }
+        }
+        (false, false) => {}
+    }
+    out
 }
 
 fn format_answer_speaker(base: &str, receipt: &Value) -> String {
@@ -4328,13 +4951,98 @@ mod tests {
         assert_eq!(phase.title(), "Waiting for a pause");
         phase.stage = "transcribing".into();
         assert_eq!(phase.title(), "Transcribing");
+        phase.stage = "asr_fallback".into();
+        assert_eq!(phase.title(), "Transcribing");
         phase.stage = "tool:web_search".into();
         assert_eq!(phase.title(), "Searching the web");
+        phase.stage = "tool:power_status".into();
+        assert_eq!(phase.title(), "Checking solar power");
+        phase.stage = "tool:system_status".into();
+        assert_eq!(phase.title(), "Checking devices & energy");
+        phase.stage = "tool:memory_search".into();
+        assert_eq!(phase.title(), "Checking saved memory");
+        phase.stage = "tool:workspace_note".into();
+        assert_eq!(phase.title(), "Updating workspace");
+        phase.stage = "tts_fallback".into();
+        assert_eq!(phase.title(), "Speaking");
         phase.local = "playback".into();
+        assert_eq!(phase.title(), "Speaking");
         phase.stage.clear();
         assert_eq!(phase.title(), "Speaking");
         phase.local = "quiet".into();
         assert_eq!(phase.title(), "Listening");
+    }
+
+    #[test]
+    fn cluster_summary_parses_workspace_status_and_activity_events() {
+        let ws = json!({
+            "system": {
+                "cluster": {
+                    "ok": true,
+                    "totals": {
+                        "devices": 6,
+                        "online": 4,
+                        "busy": 1,
+                        "standby": 2,
+                        "offline": 0,
+                        "inflight": 1,
+                        "total_slots": 10
+                    },
+                    "active": [{"channel": "gpu-box", "model": "large-12b"}]
+                }
+            }
+        });
+        let summary = ClusterSummary::from_workspace_status(&ws).unwrap();
+        assert_eq!(summary.compact_label(), "1 active · 4 online");
+        assert_eq!(summary.active_channels, vec!["gpu-box"]);
+        assert!(summary.tooltip_line().contains("1/10 slots"));
+
+        let fail_closed = json!({"system": {"cluster": {"ok": false, "totals": {"online": 2}}}});
+        assert!(ClusterSummary::from_workspace_status(&fail_closed).is_none());
+
+        let act = json!({
+            "kind": "cluster",
+            "online": 4,
+            "busy": 0,
+            "standby": 2,
+            "offline": 0,
+            "inflight": 0,
+            "total_slots": 8,
+            "active_channels": []
+        });
+        let live = ClusterSummary::from_activity(&act).unwrap();
+        assert_eq!(live.compact_label(), "4 online, 2 standby");
+        assert_eq!(live.short_label(), "4 online");
+
+        let candidates = energy_value_candidates(
+            "1840 W solar · +1220 W surplus",
+            Some(1840.0),
+            Some(1220.0),
+            Some(&live),
+        );
+        assert_eq!(
+            candidates[0],
+            "1840 W solar · +1220 W surplus · 4 online, 2 standby"
+        );
+        assert!(candidates.contains(&"1.8 kW · +1.2 kW · 4 online".to_owned()));
+    }
+
+    #[test]
+    fn voice_speaker_provenance_matches_ask_format() {
+        assert_eq!(
+            format_voice_speaker(
+                "Fluxibri",
+                "large-12b",
+                "gpu-box",
+                Some(Duration::from_millis(2400))
+            ),
+            "Fluxibri · large-12b · gpu-box · 2.4s"
+        );
+        assert_eq!(
+            format_voice_speaker("Fluxibri", "small-4b", "default", None),
+            "Fluxibri · small-4b"
+        );
+        assert_eq!(format_voice_speaker("Fluxibri", "", "", None), "Fluxibri");
     }
 
     #[test]

@@ -13,7 +13,12 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
-from .gate_http import fetch_channels, fetch_gate_json, normalize_gate_url
+from .gate_http import (
+    classify_channel_state,
+    fetch_channels,
+    fetch_gate_json,
+    normalize_gate_url,
+)
 from .power import capability_verdicts, power_source
 from .presentation import explain_power_reason, format_wait
 from .ui_strings import t
@@ -48,25 +53,7 @@ def _count(value: Any) -> int:
 
 def channel_state(channel: Mapping[str, Any]) -> str:
     """Derive one plain state for a gate channel from passive fields only."""
-    if not isinstance(channel, Mapping):
-        return "unknown"
-    if channel.get("circuit_open") is True:
-        return "offline"
-    if str(channel.get("last_outcome") or "") in ("upstream_error", "upstream_truncated"):
-        return "offline"
-    inflight = _count(channel.get("inflight"))
-    on_demand = channel.get("on_demand") is True
-    running = channel.get("backend_running")
-    if running is False:
-        if on_demand:
-            return "warming" if inflight > 0 else "standby"
-        return "offline"
-    if running is True:
-        return "busy" if inflight > 0 else "ready"
-    # Older gate payloads do not expose the bounded warm state.
-    if on_demand:
-        return "warming" if inflight > 0 else "standby"
-    return "busy" if inflight > 0 else "ready"
+    return classify_channel_state(channel)
 
 
 def _device(channel: Mapping[str, Any]) -> Dict[str, Any]:
@@ -173,6 +160,7 @@ def _cluster(channels_payload: Optional[Mapping[str, Any]],
             "error": error,
             "devices": [],
             "routes": [],
+            "active": [],
             "totals": {
                 "devices": 0, "ready": 0, "busy": 0, "standby": 0,
                 "warming": 0, "offline": 0, "unknown": 0,
@@ -208,11 +196,34 @@ def _cluster(channels_payload: Optional[Mapping[str, Any]],
         }
         if raw_swarm.get("auto_workers") is not None:
             swarm["auto_workers"] = _count(raw_swarm.get("auto_workers"))
+    raw_active = channels_payload.get("active")
+    active: List[Dict[str, Any]] = []
+    if isinstance(raw_active, list):
+        for item in raw_active:
+            if not isinstance(item, Mapping):
+                continue
+            entry: Dict[str, Any] = {
+                "id": str(item.get("id") or ""),
+                "requested": str(item.get("requested") or ""),
+                "channel": str(item.get("channel") or ""),
+                "model": str(item.get("model") or ""),
+                "pool": str(item.get("pool") or ""),
+                "required_tier": str(item.get("required_tier") or ""),
+                "warm": item.get("warm") if isinstance(item.get("warm"), bool) else None,
+                "phase": str(item.get("phase") or ""),
+                "elapsed_ms": _count(item.get("elapsed_ms")),
+                "rejected": [str(r) for r in (item.get("rejected") or []) if isinstance(r, str)],
+            }
+            surplus = _finite(item.get("surplus_w"))
+            if surplus is not None:
+                entry["surplus_w"] = surplus
+            active.append(entry)
     return {
         "ok": True,
         "error": "",
         "devices": devices,
         "routes": routes,
+        "active": active,
         "swarm": swarm,
         "totals": {
             "devices": len(devices),

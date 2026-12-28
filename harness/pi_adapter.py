@@ -24,7 +24,11 @@ import time
 from typing import Any, Callable, Iterable, Optional
 import uuid
 
-from fluxibri.gate_http import normalize_gate_url
+from fluxibri.gate_http import (
+    normalize_gate_url,
+    parse_surplus_header,
+    parse_warm_header,
+)
 from fluxibri.gate_retry import retry_action
 from fluxibri.model_output import TOOL_PROTOCOL_PATTERN, has_tool_protocol
 from fluxibri.search_core import NO_READ_SOURCE, SEARCH_PREVIEWS_SEPARATOR
@@ -577,14 +581,21 @@ class PiRpcSession:
                         response = provider
                         if 200 <= status < 300 and on_event is not None:
                             try:
-                                on_event({
+                                route_event: dict[str, Any] = {
                                     "type": "fluxibri_route",
                                     "model": str(provider.get("model") or ""),
                                     "channel": str(provider.get("channel") or ""),
                                     "tier": str(provider.get("tier") or ""),
                                     "tokens": int(provider.get("tokens") or 0),
                                     "request_id": str(provider.get("request_id") or ""),
-                                })
+                                }
+                                warm = parse_warm_header(provider.get("warm"))
+                                if warm is not None:
+                                    route_event["warm"] = warm
+                                surplus_w = parse_surplus_header(provider.get("surplus_w"))
+                                if surplus_w is not None:
+                                    route_event["surplus_w"] = surplus_w
+                                on_event(route_event)
                             except BaseException:
                                 self.close()
                                 raise

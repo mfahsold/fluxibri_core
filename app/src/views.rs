@@ -2076,6 +2076,302 @@ impl Notice {
     }
 }
 
+/// Unified human-readable stage title for tool invocations across Ask and Voice.
+pub fn tool_stage_label(tool: &str) -> String {
+    match tool.trim() {
+        "web_search" => "Searching the web".into(),
+        "web_fetch" | "browser_open" => "Reading web source".into(),
+        "document_read" => "Reading local document".into(),
+        "memory_write" | "memory_save" => "Saving to memory".into(),
+        "memory_search" | "work_recall" => "Checking saved memory".into(),
+        name if name.starts_with("memory_") => "Checking saved memory".into(),
+        "power_status" => "Checking solar power".into(),
+        "system_status" => "Checking devices & energy".into(),
+        "note_write" => "Saving household note".into(),
+        "note_read" | "note_list" => "Reading household notes".into(),
+        "current_time" => "Checking current time".into(),
+        name if name.starts_with("workspace_") => "Updating workspace".into(),
+        name if !name.is_empty() => format!("Running {name}"),
+        _ => "Using a tool".into(),
+    }
+}
+
+/// Compact cluster/fleet summary string formatted from Powergate channel counts.
+pub fn format_cluster_compact(online: u64, busy: u64, standby: u64, offline: u64, inflight: u64) -> String {
+    let active = inflight.max(busy);
+    if active > 0 && online > 0 {
+        format!("{active} active · {online} online")
+    } else if active > 0 {
+        format!("{active} active")
+    } else if online > 0 && standby > 0 {
+        format!("{online} online, {standby} standby")
+    } else if online > 0 {
+        format!("{online} online")
+    } else if standby > 0 {
+        format!("{standby} standby")
+    } else if offline > 0 {
+        format!("{offline} offline")
+    } else {
+        String::new()
+    }
+}
+
+/// Shorter cluster/fleet tag for tight horizontal badges.
+pub fn format_cluster_short(online: u64, busy: u64, standby: u64, offline: u64, inflight: u64) -> String {
+    let active = inflight.max(busy);
+    if active > 0 && online > 0 {
+        format!("{active} active · {online} online")
+    } else if active > 0 {
+        format!("{active} active")
+    } else if online > 0 {
+        format!("{online} online")
+    } else if standby > 0 {
+        format!("{standby} standby")
+    } else if offline > 0 {
+        format!("{offline} offline")
+    } else {
+        String::new()
+    }
+}
+
+/// Pure Voice pipeline renderer for `ActivityCard` (tested independently of AppKit).
+#[derive(Default)]
+struct VoicePipelineState {
+    asr_mode: String,
+    asr_backend: String,
+    asr_model: String,
+    asr_fallback: bool,
+    asr_duration_ms: Option<u64>,
+    route_phase: String,
+    route_pool: String,
+    tts_tier: String,
+    tts_model: String,
+    tts_fallback: bool,
+    cluster_badge: String,
+    cluster_short: String,
+    grant_seconds: Option<u64>,
+    grant_tts_tier: String,
+}
+
+impl VoicePipelineState {
+    fn clear(&mut self) {
+        self.asr_mode.clear();
+        self.asr_backend.clear();
+        self.asr_model.clear();
+        self.asr_fallback = false;
+        self.asr_duration_ms = None;
+        self.route_phase.clear();
+        self.route_pool.clear();
+        self.tts_tier.clear();
+        self.tts_model.clear();
+        self.tts_fallback = false;
+        self.cluster_badge.clear();
+        self.cluster_short.clear();
+        self.grant_seconds = None;
+        self.grant_tts_tier.clear();
+    }
+
+    fn ear_label(&self, verbose: bool) -> String {
+        let info = if !self.asr_model.is_empty() {
+            if self.asr_fallback {
+                format!("{} fallback", self.asr_model)
+            } else if verbose && !self.asr_mode.is_empty() && self.asr_mode != self.asr_model {
+                format!("{} · {}", self.asr_mode, self.asr_model)
+            } else {
+                self.asr_model.clone()
+            }
+        } else if !self.asr_backend.is_empty() {
+            if self.asr_fallback {
+                format!("{} fallback", self.asr_backend)
+            } else {
+                self.asr_backend.clone()
+            }
+        } else if !self.asr_mode.is_empty() {
+            if self.asr_fallback {
+                format!("{} fallback", self.asr_mode)
+            } else {
+                self.asr_mode.clone()
+            }
+        } else {
+            String::new()
+        };
+        if info.is_empty() {
+            "Ear".into()
+        } else {
+            format!("Ear ({info})")
+        }
+    }
+
+    fn brain_label(
+        &self,
+        channel: &str,
+        model: &str,
+        warm: Option<bool>,
+        stage_code: &str,
+        include_model: bool,
+    ) -> String {
+        let loc = match (
+            !channel.is_empty() && channel != "default",
+            include_model && !model.is_empty(),
+        ) {
+            (true, true) => format!("{channel} · {model}"),
+            (false, true) => model.to_owned(),
+            (true, false) => channel.to_owned(),
+            (false, false) => String::new(),
+        };
+        let state = if self.route_phase == "waking" || stage_code == "waking" {
+            "waking"
+        } else if warm == Some(false) {
+            "cold"
+        } else if warm == Some(true) {
+            "warm"
+        } else {
+            ""
+        };
+        match (!loc.is_empty(), !state.is_empty()) {
+            (true, true) => format!("Brain ({loc}, {state})"),
+            (true, false) => format!("Brain ({loc})"),
+            (false, true) => format!("Brain ({state})"),
+            (false, false) => "Brain".into(),
+        }
+    }
+
+    fn mouth_label(&self, verbose: bool) -> String {
+        let base = if verbose && !self.tts_model.is_empty() && !self.tts_tier.is_empty() {
+            format!("{} · {}", self.tts_tier, self.tts_model)
+        } else if !self.tts_model.is_empty() {
+            self.tts_model.clone()
+        } else if !self.tts_tier.is_empty() {
+            self.tts_tier.clone()
+        } else if !self.grant_tts_tier.is_empty() {
+            self.grant_tts_tier.clone()
+        } else {
+            String::new()
+        };
+        let info = if self.tts_fallback && !base.is_empty() {
+            format!("{base}, fallback")
+        } else if self.tts_fallback {
+            "fallback".into()
+        } else {
+            base
+        };
+        if info.is_empty() {
+            "Mouth".into()
+        } else {
+            format!("Mouth ({info})")
+        }
+    }
+
+    #[cfg(test)]
+    fn render_pipeline(
+        &self,
+        stage_code: &str,
+        channel: &str,
+        model: &str,
+        warm: Option<bool>,
+        finding: &str,
+    ) -> String {
+        self.render_pipeline_variant(
+            stage_code,
+            channel,
+            model,
+            warm,
+            finding,
+            PipelineDetail::Full,
+        )
+    }
+
+    fn render_pipeline_variant(
+        &self,
+        stage_code: &str,
+        channel: &str,
+        model: &str,
+        warm: Option<bool>,
+        finding: &str,
+        detail: PipelineDetail,
+    ) -> String {
+        let ear_mark = if matches!(stage_code, "transcribing" | "asr_fallback") {
+            "●"
+        } else {
+            "✓"
+        };
+        let brain_mark = match stage_code {
+            "transcribing" | "asr_fallback" => "○",
+            "tool" | "speaking" | "tts_fallback" => "✓",
+            _ => "●",
+        };
+        let mouth_mark = if matches!(stage_code, "speaking" | "tts_fallback") {
+            "●"
+        } else {
+            "○"
+        };
+        let (ear_text, brain_text, mouth_text) = match detail {
+            PipelineDetail::Full => (
+                self.ear_label(true),
+                self.brain_label(channel, model, warm, stage_code, true),
+                self.mouth_label(true),
+            ),
+            PipelineDetail::ConciseIo => (
+                self.ear_label(false),
+                self.brain_label(channel, model, warm, stage_code, true),
+                self.mouth_label(false),
+            ),
+            PipelineDetail::ConciseBrain => (
+                self.ear_label(false),
+                self.brain_label(channel, model, warm, stage_code, false),
+                self.mouth_label(false),
+            ),
+            PipelineDetail::Minimal => (
+                "Ear".into(),
+                self.brain_label("", "", warm, stage_code, false),
+                "Mouth".into(),
+            ),
+        };
+        let ear = format!("{ear_mark} {ear_text}");
+        let brain = format!("{brain_mark} {brain_text}");
+        let mouth = format!("{mouth_mark} {mouth_text}");
+        if stage_code == "tool" {
+            format!("{ear} › {brain} › ● Tool › {mouth}")
+        } else if !finding.is_empty() {
+            format!("{ear} › {brain} › ✓ Tool › {mouth}")
+        } else {
+            format!("{ear} › {brain} › {mouth}")
+        }
+    }
+
+    fn pipeline_candidates(
+        &self,
+        stage_code: &str,
+        channel: &str,
+        model: &str,
+        warm: Option<bool>,
+        finding: &str,
+    ) -> Vec<String> {
+        let mut out = Vec::with_capacity(4);
+        for detail in [
+            PipelineDetail::Full,
+            PipelineDetail::ConciseIo,
+            PipelineDetail::ConciseBrain,
+            PipelineDetail::Minimal,
+        ] {
+            let candidate =
+                self.render_pipeline_variant(stage_code, channel, model, warm, finding, detail);
+            if !out.contains(&candidate) {
+                out.push(candidate);
+            }
+        }
+        out
+    }
+}
+
+#[derive(Clone, Copy)]
+enum PipelineDetail {
+    Full,
+    ConciseIo,
+    ConciseBrain,
+    Minimal,
+}
+
 /// Live request telemetry card: shows where a request is running (channel + model),
 /// current pipeline stage, elapsed time, and intermediate tool/section findings.
 pub struct ActivityCard {
@@ -2086,6 +2382,7 @@ pub struct ActivityCard {
     pub badge: Retained<NSTextField>,
     pub detail: Retained<NSTextField>,
     active: bool,
+    voice_mode: bool,
     pub has_structured: bool,
     pending_reveal: Cell<bool>,
     animating: Cell<bool>,
@@ -2101,6 +2398,7 @@ pub struct ActivityCard {
     finding: String,
     fallback_line: String,
     sections_done: Option<(u64, u64)>,
+    voice: VoicePipelineState,
 }
 
 impl ActivityCard {
@@ -2143,6 +2441,7 @@ impl ActivityCard {
             badge,
             detail,
             active: false,
+            voice_mode: false,
             has_structured: false,
             pending_reveal: Cell::new(false),
             animating: Cell::new(false),
@@ -2158,6 +2457,7 @@ impl ActivityCard {
             finding: String::new(),
             fallback_line: String::new(),
             sections_done: None,
+            voice: VoicePipelineState::default(),
         }
     }
 
@@ -2167,6 +2467,7 @@ impl ActivityCard {
 
     pub fn start(&mut self, opening: &str, now: std::time::Instant) {
         self.active = true;
+        self.voice_mode = false;
         self.has_structured = false;
         self.started = Some(now);
         self.stage_code = "admitting".into();
@@ -2183,6 +2484,7 @@ impl ActivityCard {
         self.finding.clear();
         self.fallback_line.clear();
         self.sections_done = None;
+        self.voice.clear();
         self.surface.set_phase(0.0);
         self.surface.set_glow(0.8);
         self.surface.setHidden(false);
@@ -2191,8 +2493,31 @@ impl ActivityCard {
         self.refresh_labels(now);
     }
 
+    pub fn start_voice(&mut self, opening: &str, now: std::time::Instant) {
+        self.start(opening, now);
+        self.voice_mode = true;
+        self.has_structured = true;
+        self.stage_code = "transcribing".into();
+        let trimmed = opening.trim().trim_end_matches('…');
+        self.stage_label = if trimmed.is_empty() {
+            "Transcribing".into()
+        } else {
+            trimmed.to_owned()
+        };
+        self.refresh_labels(now);
+    }
+
+    pub fn set_cluster_badges(&mut self, compact: String, short: String, now: std::time::Instant) {
+        self.voice.cluster_badge = compact;
+        self.voice.cluster_short = short;
+        if self.active {
+            self.refresh_labels(now);
+        }
+    }
+
     pub fn stop(&mut self) {
         self.active = false;
+        self.voice_mode = false;
         self.has_structured = false;
         self.started = None;
         self.pending_reveal.set(false);
@@ -2255,6 +2580,77 @@ impl ActivityCard {
         }
         self.has_structured = true;
         match event["kind"].as_str().unwrap_or_default() {
+            "cluster" => {
+                let online = event["online"].as_u64().unwrap_or(0);
+                let busy = event["busy"].as_u64().unwrap_or(0);
+                let standby = event["standby"].as_u64().unwrap_or(0);
+                let offline = event["offline"].as_u64().unwrap_or(0);
+                let inflight = event["inflight"].as_u64().unwrap_or(0);
+                self.voice.cluster_badge =
+                    format_cluster_compact(online, busy, standby, offline, inflight);
+                self.voice.cluster_short =
+                    format_cluster_short(online, busy, standby, offline, inflight);
+            }
+            "asr" => {
+                if let Some(mode) = event["mode"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                    self.voice.asr_mode = mode.to_owned();
+                }
+                if let Some(backend) = event["backend"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    self.voice.asr_backend = backend.to_owned();
+                }
+                if let Some(model) = event["model"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    self.voice.asr_model = model.to_owned();
+                }
+                if let Some(fallback) = event["fallback"].as_bool() {
+                    self.voice.asr_fallback = fallback;
+                }
+                if let Some(ms) = event["duration_ms"].as_u64() {
+                    self.voice.asr_duration_ms = Some(ms);
+                }
+                if matches!(self.stage_code.as_str(), "transcribing" | "asr_fallback")
+                    && self.voice.asr_fallback
+                {
+                    self.stage_label = "Transcribing (fallback)".into();
+                }
+            }
+            "tts" => {
+                if let Some(tier) = event["tier"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                    self.voice.tts_tier = tier.to_owned();
+                }
+                if let Some(model) = event["model"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    self.voice.tts_model = model.to_owned();
+                }
+                if let Some(fallback) = event["fallback"].as_bool() {
+                    self.voice.tts_fallback = fallback;
+                }
+            }
+            "grant" => {
+                if let Some(seconds) = event["seconds"]
+                    .as_u64()
+                    .or_else(|| event["seconds_left"].as_u64())
+                {
+                    self.voice.grant_seconds = Some(seconds);
+                }
+                if let Some(tier) = event["tts_tier"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
+                    self.voice.grant_tts_tier = tier.to_owned();
+                }
+            }
             "route" => {
                 if let Some(m) = event["model"].as_str().filter(|s| !s.is_empty()) {
                     self.model = m.to_owned();
@@ -2262,11 +2658,17 @@ impl ActivityCard {
                 if let Some(c) = event["channel"].as_str().filter(|s| !s.is_empty()) {
                     self.channel = c.to_owned();
                 }
+                if let Some(p) = event["pool"].as_str().filter(|s| !s.is_empty()) {
+                    self.voice.route_pool = p.to_owned();
+                }
                 if let Some(t) = event["tier"].as_str().filter(|s| !s.is_empty()) {
                     self.tier = t.to_owned();
                 }
                 if let Some(w) = event["warm"].as_bool() {
                     self.warm = Some(w);
+                }
+                if let Some(phase) = event["phase"].as_str() {
+                    self.voice.route_phase = phase.trim().to_owned();
                 }
                 if let Some(s) = event["surplus_w"].as_f64().or_else(|| {
                     event["surplus_w"].as_str().and_then(|v| v.parse::<f64>().ok())
@@ -2280,12 +2682,41 @@ impl ActivityCard {
                         .map(str::to_owned)
                         .collect();
                 }
-                if self.stage_code == "admitting" {
-                    if self.warm == Some(false) {
-                        self.stage_code = "waking".into();
-                        let target = if self.channel.is_empty() { "worker" } else { &self.channel };
-                        self.stage_label = format!("Waking {target} (cold start)");
+                let waking = self.voice.route_phase == "waking" || self.warm == Some(false);
+                if self.voice.route_phase == "waking"
+                    && matches!(
+                        self.stage_code.as_str(),
+                        "admitting" | "routing" | "thinking" | "waking"
+                    )
+                {
+                    self.stage_code = "waking".into();
+                    let target = if self.channel.is_empty() {
+                        "worker"
                     } else {
+                        &self.channel
+                    };
+                    self.stage_label = format!("Waking {target} (cold start)");
+                } else if self.voice.route_phase == "generating"
+                    && matches!(self.stage_code.as_str(), "admitting" | "routing" | "waking")
+                {
+                    self.stage_code = "thinking".into();
+                    self.stage_label = if self.voice_mode {
+                        "Thinking".into()
+                    } else {
+                        "Thinking on worker".into()
+                    };
+                } else if self.stage_code == "admitting"
+                    || (self.voice_mode && self.stage_code == "thinking" && waking)
+                {
+                    if waking {
+                        self.stage_code = "waking".into();
+                        let target = if self.channel.is_empty() {
+                            "worker"
+                        } else {
+                            &self.channel
+                        };
+                        self.stage_label = format!("Waking {target} (cold start)");
+                    } else if self.stage_code == "admitting" {
                         self.stage_code = "thinking".into();
                         self.stage_label = "Thinking on worker".into();
                     }
@@ -2294,6 +2725,11 @@ impl ActivityCard {
             "stage" => {
                 let stage = event["stage"].as_str().unwrap_or("thinking");
                 self.stage_code = stage.to_owned();
+                if stage == "asr_fallback" {
+                    self.voice.asr_fallback = true;
+                } else if stage == "tts_fallback" {
+                    self.voice.tts_fallback = true;
+                }
                 if let (Some(done), Some(total)) =
                     (event["done"].as_u64(), event["total"].as_u64())
                 {
@@ -2309,26 +2745,29 @@ impl ActivityCard {
                     custom.trim_end_matches('…').trim().to_owned()
                 } else {
                     match (stage, tool) {
+                        ("transcribing", _) => "Transcribing".into(),
+                        ("asr_fallback", _) => "Transcribing (fallback)".into(),
+                        ("speaking", _) => "Speaking".into(),
+                        ("tts_fallback", _) => "Speaking (fallback)".into(),
                         ("admitting" | "routing", _) => "Routing via Powergate".into(),
                         ("waking", _) => {
-                            let target = if self.channel.is_empty() { "worker" } else { &self.channel };
+                            let target = if self.channel.is_empty() {
+                                "worker"
+                            } else {
+                                &self.channel
+                            };
                             format!("Waking {target} (cold start)")
                         }
                         ("thinking", _) => "Thinking".into(),
-                        ("tool", "web_search") => "Searching the web".into(),
-                        ("tool", "web_fetch" | "browser_open") => "Reading web source".into(),
-                        ("tool", "document_read") => "Reading local document".into(),
-                        ("tool", "memory_search" | "work_recall") => "Checking saved memory".into(),
-                        ("tool", "power_status") => "Reading solar & power telemetry".into(),
-                        ("tool", "system_status") => "Checking devices & solar power".into(),
-                        ("tool", "note_write") => "Saving household note".into(),
-                        ("tool", name) if !name.is_empty() => format!("Running {name}"),
-                        ("tool", _) => "Running tool".into(),
+                        ("tool", name) => tool_stage_label(name),
                         ("processing", _) => "Synthesizing findings".into(),
                         ("outline", _) => "Planning dossier outline".into(),
                         ("writing", _) => {
                             if let Some((done, total)) = self.sections_done {
-                                format!("Writing section {} of {total}", (done + 1).min(total.max(1)))
+                                format!(
+                                    "Writing section {} of {total}",
+                                    (done + 1).min(total.max(1))
+                                )
                             } else {
                                 "Writing answer".into()
                             }
@@ -2342,6 +2781,7 @@ impl ActivityCard {
                 if let Some(text) = event["text"]
                     .as_str()
                     .or_else(|| event["finding"].as_str())
+                    .or_else(|| event["summary"].as_str())
                     .filter(|s| !s.trim().is_empty())
                 {
                     self.finding = text.trim().to_owned();
@@ -2368,69 +2808,166 @@ impl ActivityCard {
         parts.join(" · ")
     }
 
-    fn refresh_labels(&self, now: std::time::Instant) {
-        let secs = self
-            .started
-            .map_or(0.0, |t| now.saturating_duration_since(t).as_secs_f64());
+    fn voice_badge_candidates(&self, secs: f64) -> Vec<String> {
         let location = match (!self.channel.is_empty() && self.channel != "default", !self.model.is_empty()) {
             (true, true) => format!("{} · {}", self.channel, self.model),
             (false, true) => self.model.clone(),
             (true, false) => self.channel.clone(),
-            (false, false) => "Powergate".into(),
+            (false, false) => String::new(),
         };
-        let badge_text = format!("{location} · {secs:.1}s");
+        let mut candidates = Vec::with_capacity(4);
+        if !location.is_empty() && !self.voice.cluster_short.is_empty() {
+            candidates.push(format!("{location} · {} · {secs:.1}s", self.voice.cluster_short));
+        }
+        if !location.is_empty() {
+            candidates.push(format!("{location} · {secs:.1}s"));
+        }
+        if !self.voice.cluster_badge.is_empty() {
+            candidates.push(format!("{} · {secs:.1}s", self.voice.cluster_badge));
+        }
+        if !self.voice.cluster_short.is_empty()
+            && self.voice.cluster_short != self.voice.cluster_badge
+        {
+            candidates.push(format!("{} · {secs:.1}s", self.voice.cluster_short));
+        }
+        candidates.push(format!("Voice · {secs:.1}s"));
+        candidates
+    }
+
+    fn refresh_labels(&self, now: std::time::Instant) {
+        let secs = self
+            .started
+            .map_or(0.0, |t| now.saturating_duration_since(t).as_secs_f64());
         let headline_ns = string(&self.stage_label);
-        let badge_ns = string(&badge_text);
         self.headline.setStringValue(&headline_ns);
         self.headline.setToolTip(Some(&headline_ns));
-        self.badge.setStringValue(&badge_ns);
-        self.badge.setToolTip(Some(&badge_ns));
 
-        let power_note = match self.surplus_w {
-            Some(w) if w.abs() >= 1000.0 => format!(" ({:.1} kW)", w / 1000.0),
-            Some(w) => format!(" ({:.0} W)", w),
-            None => String::new(),
-        };
-        let warmth = match self.warm {
-            Some(false) => "cold",
-            Some(true) => "warm",
-            None => "",
-        };
-        let step_line = if !self.finding.is_empty() {
-            format!("✓ {}", self.finding)
-        } else if !self.fallback_line.is_empty() {
-            self.fallback_line.clone()
+        let bounds = self.surface.frame();
+        let avail_width = if bounds.size.width > 1.0 {
+            bounds.size.width
         } else {
-            let worker_state = match (self.tier.is_empty(), warmth.is_empty()) {
-                (true, true) => String::new(),
-                (false, true) => format!(" ({})", self.tier),
-                (true, false) => format!(" ({warmth})"),
-                (false, false) => format!(" ({}, {warmth})", self.tier),
-            };
-            match self.stage_code.as_str() {
-                "admitting" | "routing" => {
-                    format!("● Powergate{power_note}  ›  ○ Worker  ›  ○ Answer")
+            CONTENT
+        };
+        let max_badge = (avail_width * 0.58).floor().max(96.0);
+        let badge_text = if self.voice_mode {
+            let candidates = self.voice_badge_candidates(secs);
+            let mut chosen = candidates.last().cloned().unwrap_or_default();
+            for candidate in &candidates {
+                self.badge.setStringValue(&string(candidate));
+                if self.badge.fittingSize().width.ceil() <= max_badge {
+                    chosen = candidate.clone();
+                    break;
                 }
-                "waking" => {
-                    let target = if self.channel.is_empty() { "worker" } else { &self.channel };
-                    format!("✓ Powergate{power_note}  ›  ● Waking {target} (cold)  ›  ○ Answer")
-                }
-                "tool" => format!("✓ Powergate{power_note}  ›  ● Research{worker_state}  ›  ○ Answer"),
-                "streaming" | "writing" => {
-                    format!("✓ Powergate{power_note}  ›  ✓ Worker{worker_state}  ›  ● Answer")
-                }
-                _ => format!("✓ Powergate{power_note}  ›  ● Worker{worker_state}  ›  ○ Answer"),
             }
+            chosen
+        } else {
+            let location = match (
+                !self.channel.is_empty() && self.channel != "default",
+                !self.model.is_empty(),
+            ) {
+                (true, true) => format!("{} · {}", self.channel, self.model),
+                (false, true) => self.model.clone(),
+                (true, false) => self.channel.clone(),
+                (false, false) => "Powergate".into(),
+            };
+            format!("{location} · {secs:.1}s")
+        };
+        let badge_ns = string(&badge_text);
+        self.badge.setStringValue(&badge_ns);
+        let mut badge_tip_parts = vec![badge_text];
+        if self.voice_mode {
+            if !self.voice.cluster_badge.is_empty() {
+                badge_tip_parts.push(format!("Fleet: {}", self.voice.cluster_badge));
+            }
+            if let Some(grant_s) = self.voice.grant_seconds.filter(|s| *s > 0) {
+                let mins = (grant_s / 60).max(1);
+                badge_tip_parts.push(format!("Voice grant: {mins} min"));
+            }
+        }
+        self.badge.setToolTip(Some(&string(&badge_tip_parts.join("\n"))));
+
+        let detail_max = (avail_width - 24.0).max(40.0);
+        let (step_line, full_pipeline) = if self.voice_mode {
+            let candidates = self.voice.pipeline_candidates(
+                &self.stage_code,
+                &self.channel,
+                &self.model,
+                self.warm,
+                &self.finding,
+            );
+            let full = candidates.first().cloned().unwrap_or_default();
+            let mut chosen = candidates.last().cloned().unwrap_or_default();
+            for candidate in &candidates {
+                self.detail.setStringValue(&string(candidate));
+                if self.detail.fittingSize().width.ceil() <= detail_max {
+                    chosen = candidate.clone();
+                    break;
+                }
+            }
+            (chosen, full)
+        } else {
+            let power_note = match self.surplus_w {
+                Some(w) if w.abs() >= 1000.0 => format!(" ({:.1} kW)", w / 1000.0),
+                Some(w) => format!(" ({:.0} W)", w),
+                None => String::new(),
+            };
+            let warmth = match self.warm {
+                Some(false) => "cold",
+                Some(true) => "warm",
+                None => "",
+            };
+            let line = if !self.finding.is_empty() {
+                format!("✓ {}", self.finding)
+            } else if !self.fallback_line.is_empty() {
+                self.fallback_line.clone()
+            } else {
+                let worker_state = match (self.tier.is_empty(), warmth.is_empty()) {
+                    (true, true) => String::new(),
+                    (false, true) => format!(" ({})", self.tier),
+                    (true, false) => format!(" ({warmth})"),
+                    (false, false) => format!(" ({}, {warmth})", self.tier),
+                };
+                match self.stage_code.as_str() {
+                    "admitting" | "routing" => {
+                        format!("● Powergate{power_note}  ›  ○ Worker  ›  ○ Answer")
+                    }
+                    "waking" => {
+                        let target = if self.channel.is_empty() {
+                            "worker"
+                        } else {
+                            &self.channel
+                        };
+                        format!(
+                            "✓ Powergate{power_note}  ›  ● Waking {target} (cold)  ›  ○ Answer"
+                        )
+                    }
+                    "tool" => format!(
+                        "✓ Powergate{power_note}  ›  ● Research{worker_state}  ›  ○ Answer"
+                    ),
+                    "streaming" | "writing" => {
+                        format!("✓ Powergate{power_note}  ›  ✓ Worker{worker_state}  ›  ● Answer")
+                    }
+                    _ => format!("✓ Powergate{power_note}  ›  ● Worker{worker_state}  ›  ○ Answer"),
+                }
+            };
+            (line.clone(), line)
         };
         let detail_ns = string(&step_line);
         self.detail.setStringValue(&detail_ns);
-        let tip = if self.rejected.is_empty() {
-            step_line.clone()
-        } else {
-            format!("{step_line}\nSkipped: {}", self.rejected.join(", "))
-        };
-        self.detail.setToolTip(Some(&string(&tip)));
-        let bounds = self.surface.frame();
+        let mut tip_lines = vec![full_pipeline];
+        if self.voice_mode && !self.finding.is_empty() {
+            tip_lines.push(format!("Finding: {}", self.finding));
+        }
+        if let Some(ms) = self.voice.asr_duration_ms.filter(|_| self.voice_mode) {
+            tip_lines.push(format!("ASR: {ms} ms"));
+        }
+        if let Some(w) = self.surplus_w.filter(|_| self.voice_mode) {
+            tip_lines.push(format!("Solar surplus: {w:+.0} W"));
+        }
+        if !self.rejected.is_empty() {
+            tip_lines.push(format!("Skipped: {}", self.rejected.join(", ")));
+        }
+        self.detail.setToolTip(Some(&string(&tip_lines.join("\n"))));
         if bounds.size.width > 1.0 {
             self.layout_inner(bounds.size.width, bounds.size.height.max(ACTIVITY_CARD_HEIGHT));
         }
@@ -2440,7 +2977,7 @@ impl ActivityCard {
         self.canvas.setFrame(rect(0.0, 0.0, width, height));
         let top_pad = ((height - 40.0) / 2.0).clamp(6.0, 11.0).floor();
         self.spinner.setFrame(rect(12.0, top_pad + 1.0, 16.0, 16.0));
-        let max_badge = (width * 0.56).floor().max(90.0);
+        let max_badge = (width * 0.58).floor().max(96.0);
         let badge_w = self.badge.fittingSize().width.ceil().min(max_badge);
         let badge_x = (width - 12.0 - badge_w).max(36.0);
         self.badge.setFrame(rect(badge_x, top_pad + 1.0, badge_w, 16.0));
@@ -2455,7 +2992,11 @@ impl ActivityCard {
             return;
         }
         self.surface.setFrame(rect(x, y, width, height));
-        self.layout_inner(width, height);
+        if self.voice_mode {
+            self.refresh_labels(std::time::Instant::now());
+        } else {
+            self.layout_inner(width, height);
+        }
         if self.pending_reveal.replace(false) {
             fade_and_slide(&self.surface, 6.0);
         }
@@ -3745,11 +4286,11 @@ impl Timeline {
         };
         self.document.addSubview(&bubble.card);
         self.bottom = bubble.layout();
-        self.fit_inline(follow);
         if !is_draft {
             fade_and_slide(&bubble.card, 8.0);
         }
         self.bubbles.push(bubble);
+        self.fit_inline(follow);
         self.revision = self.revision.wrapping_add(1);
     }
 
@@ -3775,6 +4316,16 @@ impl Timeline {
         bubble.share.set_copy_text(text);
         self.bottom = bubble.relayout(y, inline_w);
         self.fit_inline(follow);
+    }
+
+    pub fn update_last_speaker(&mut self, speaker: &str) {
+        if let Some(bubble) = self.bubbles.last_mut()
+            && !bubble.user
+        {
+            let speaker_ns = string(speaker);
+            bubble.heading.setStringValue(&speaker_ns);
+            bubble.heading.setToolTip(Some(&speaker_ns));
+        }
     }
 
     pub fn add_sources(&mut self, sources: &Value, mtm: MainThreadMarker) {
@@ -4278,6 +4829,59 @@ mod tests {
         drop(copy);
         assert!(!staged.exists());
         assert!(path.exists());
+    }
+
+    #[test]
+    fn voice_pipeline_renders_stages_fallbacks_and_cluster_compact_labels() {
+        assert_eq!(format_cluster_compact(4, 0, 2, 0, 0), "4 online, 2 standby");
+        assert_eq!(format_cluster_compact(4, 1, 2, 0, 1), "1 active · 4 online");
+        assert_eq!(format_cluster_compact(0, 0, 3, 0, 0), "3 standby");
+        assert_eq!(format_cluster_compact(0, 0, 0, 2, 0), "2 offline");
+        assert_eq!(format_cluster_compact(0, 0, 0, 0, 0), "");
+
+        assert_eq!(tool_stage_label("web_search"), "Searching the web");
+        assert_eq!(tool_stage_label("system_status"), "Checking devices & energy");
+        assert_eq!(tool_stage_label("power_status"), "Checking solar power");
+        assert_eq!(tool_stage_label("memory_search"), "Checking saved memory");
+        assert_eq!(tool_stage_label("workspace_export"), "Updating workspace");
+        assert_eq!(tool_stage_label("custom_tool"), "Running custom_tool");
+        assert_eq!(tool_stage_label(""), "Using a tool");
+
+        let mut vp = VoicePipelineState::default();
+        assert_eq!(
+            vp.render_pipeline("transcribing", "", "", None, ""),
+            "● Ear › ○ Brain › ○ Mouth"
+        );
+        vp.asr_mode = "remote".into();
+        vp.asr_fallback = true;
+        assert_eq!(
+            vp.render_pipeline("asr_fallback", "", "", None, ""),
+            "● Ear (remote fallback) › ○ Brain › ○ Mouth"
+        );
+        vp.asr_fallback = false;
+        vp.asr_mode = "local".into();
+        vp.asr_model = "asr-pack".into();
+        vp.route_phase = "waking".into();
+        assert_eq!(
+            vp.render_pipeline("waking", "gpu-box", "large-12b", Some(false), ""),
+            "✓ Ear (local · asr-pack) › ● Brain (gpu-box · large-12b, waking) › ○ Mouth"
+        );
+        vp.route_phase = "generating".into();
+        assert_eq!(
+            vp.render_pipeline("tool", "gpu-box", "large-12b", Some(true), ""),
+            "✓ Ear (local · asr-pack) › ✓ Brain (gpu-box · large-12b, warm) › ● Tool › ○ Mouth"
+        );
+        vp.tts_tier = "quality".into();
+        vp.tts_model = "voice-hd".into();
+        vp.tts_fallback = true;
+        assert_eq!(
+            vp.render_pipeline("tts_fallback", "gpu-box", "large-12b", Some(true), ""),
+            "✓ Ear (local · asr-pack) › ✓ Brain (gpu-box · large-12b, warm) › ● Mouth (quality · voice-hd, fallback)"
+        );
+        assert_eq!(
+            vp.render_pipeline("speaking", "gpu-box", "large-12b", Some(true), "4 workers online"),
+            "✓ Ear (local · asr-pack) › ✓ Brain (gpu-box · large-12b, warm) › ✓ Tool › ● Mouth (quality · voice-hd, fallback)"
+        );
     }
 
     #[test]

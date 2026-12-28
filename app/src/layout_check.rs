@@ -692,17 +692,151 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }
     app.copy_text.clear();
     app.layout();
+    app.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {
+            "reachable": true,
+            "mode": "on",
+            "source": "solar",
+            "signals": {"pv_w": 2180.0},
+            "decision": {"allowed": true, "surplus_w": 1540.0},
+            "voice": {"allowed": true}
+        },
+        "system": {
+            "cluster": {
+                "ok": true,
+                "totals": {
+                    "devices": 6,
+                    "online": 4,
+                    "busy": 0,
+                    "standby": 2,
+                    "offline": 0,
+                    "inflight": 0,
+                    "total_slots": 8
+                }
+            }
+        }
+    }))));
+    fit_label(&app.energy)?;
+    fit_label(&app.energy_values)?;
+    if !app.energy_values.stringValue().to_string().contains("4 online") {
+        return Err("The top energy bar must include the compact fleet summary when system status is reported.".into());
+    }
+    app.voice_event(crate::VoiceEvent::Stage("transcribing".into()));
+    app.voice_event(crate::VoiceEvent::Activity(json!({
+        "kind": "cluster",
+        "online": 4,
+        "busy": 1,
+        "standby": 2,
+        "offline": 0,
+        "inflight": 1,
+        "total_slots": 8,
+        "active_channels": ["gpu-box"]
+    })));
+    app.voice_event(crate::VoiceEvent::Activity(json!({
+        "kind": "grant",
+        "seconds": 420,
+        "tts_tier": "quality"
+    })));
+    app.voice_event(crate::VoiceEvent::Activity(json!({
+        "kind": "asr",
+        "mode": "local",
+        "backend": "mlx",
+        "model": "asr-local",
+        "fallback": false,
+        "duration_ms": 180
+    })));
+    app.voice_event(crate::VoiceEvent::Transcript(
+        "How much solar surplus do we have right now?".into(),
+    ));
     app.voice_event(crate::VoiceEvent::Activity(json!({
         "kind": "route",
-        "channel": "t14s-cpu",
-        "model": "qwen4-35b-a3b",
+        "channel": "gpu-box",
+        "model": "large-12b",
+        "pool": "burst",
+        "tier": "large",
+        "warm": true,
+        "surplus_w": 1540.0,
+        "phase": "generating",
+        "rejected": [],
+        "tokens": null
     })));
-    app.voice_event(crate::VoiceEvent::Reply("A spoken answer.".into()));
-    if !app.copy.isHidden() || app.copy_text != "A spoken answer." {
+    app.voice_event(crate::VoiceEvent::Stage("tool:system_status".into()));
+    app.voice_event(crate::VoiceEvent::Activity(json!({
+        "kind": "finding",
+        "tool": "system_status",
+        "text": "4 workers online · +1540 W surplus",
+        "finding": "4 workers online · +1540 W surplus"
+    })));
+    app.voice_event(crate::VoiceEvent::Activity(json!({
+        "kind": "tts",
+        "tier": "quality",
+        "model": "voice-hd",
+        "fallback": false
+    })));
+    app.voice_event(crate::VoiceEvent::Local("playback".into()));
+    app.voice_event(crate::VoiceEvent::Reply(
+        "Solar surplus is currently 1540 watts with four workers online.".into(),
+    ));
+    app.voice_event(crate::VoiceEvent::Stage("done".into()));
+    if !app.copy.isHidden()
+        || app.copy_text != "Solar surplus is currently 1540 watts with four workers online."
+    {
         return Err("Voice replies in Ask must use inline message actions without a duplicate bottom Copy bar.".into());
     }
-    app.live.check_last_actions("A spoken answer.")?;
-    snapshot(&app.root, output, "voice.png", true, mtm)?;
+    if app.activity.surface.isHidden() || !app.activity.is_active() {
+        return Err("The Voice ActivityCard must stay visible through local TTS playback after server done.".into());
+    }
+    let voice_act = app.activity.surface.frame();
+    let voice_tl = app.live.scroll.frame();
+    if voice_act.origin.y < voice_tl.max().y
+        || voice_act.max().y > app.height - crate::INSET + 0.5
+        || !app.activity.detail.stringValue().to_string().contains("Ear (")
+        || !app.activity.detail.stringValue().to_string().contains("Brain (gpu-box · large-12b, warm)")
+        || !app.activity.detail.stringValue().to_string().contains("Mouth (")
+        || !app.energy_values.stringValue().to_string().contains("1 active · 4 online")
+    {
+        return Err("Active Voice telemetry card must render the Ear › Brain › Mouth pipeline cleanly below the timeline.".into());
+    }
+    fit_label(&app.energy)?;
+    fit_label(&app.energy_values)?;
+    fit_label(&app.activity.headline)?;
+    fit_label(&app.activity.badge)?;
+    fit_label(&app.activity.detail)?;
+    if !app
+        .live
+        .last_speaker()
+        .is_some_and(|speaker| speaker.contains("large-12b") && speaker.contains("gpu-box"))
+    {
+        return Err("Voice reply bubble must show route provenance in its speaker label.".into());
+    }
+    app.live
+        .check_last_actions("Solar surplus is currently 1540 watts with four workers online.")?;
+    snapshot(&app.root, output, "voice.png", false, mtm)?;
+    snapshot(&app.root, output, "voice-dark.png", true, mtm)?;
+
+    // Check narrow width with active Voice ActivityCard + fleet summary in top energy bar.
+    app.set_size(crate::MIN_WIDTH, 420.0);
+    fit_label(&app.energy)?;
+    fit_label(&app.energy_values)?;
+    fit_label(&app.activity.headline)?;
+    fit_label(&app.activity.badge)?;
+    fit_label(&app.activity.detail)?;
+    app.set_size(crate::WIDTH, crate::workspace_height(None));
+
+    // Playback completion clears ActivityCard; next turn resets stale route cleanly.
+    app.voice_event(crate::VoiceEvent::Local("quiet".into()));
+    if !app.activity.surface.isHidden() || app.activity.is_active() {
+        return Err("Finishing local playback after server done must hide the Voice ActivityCard.".into());
+    }
+    app.voice_event(crate::VoiceEvent::Stage("transcribing".into()));
+    if !app.activity.is_active() || !app.phase.route.is_empty() {
+        return Err("Starting Turn 2 must clear Turn 1's stale route and reactivate ActivityCard.".into());
+    }
+    app.voice_event(crate::VoiceEvent::Finished(None));
+    if !app.activity.surface.isHidden() || app.activity.is_active() {
+        return Err("Ending Voice must stop and hide ActivityCard.".into());
+    }
 
     let mut app = App::new(&delegate, mtm, 340.0);
     app.clarification = Some("Which place?".into());

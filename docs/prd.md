@@ -563,6 +563,31 @@ Record further acceptance evidence in
 [Operations](operations.md#acceptance-evidence). Separate automated checks,
 simulated power, real plant readings, and physical audio tests.
 
+### Planned Horizon (Next Roadmap)
+
+The following four clean-room architectural slices are **proposed / planned**
+and **not yet implemented** (see the dated roadmap ADR in
+[Decisions](decisions.md)):
+
+1. **Ubiquitous Grid Surplus Signal Extension:** Optional `grid_renewable_pct`,
+   `grid_co2_g_kwh`, and `surplus_price_eur_kwh` fields in `/energy` and
+   Powergate `Policy` (Python↔Rust parity, fail-closed) so verified
+   negative-price or low-CO₂ renewable grid windows unlock `batch`
+   consolidation, benchmarks, and adaptation alongside rooftop or balcony solar.
+2. **Hybrid Verifiable + Associative Memory:** Immutable hash-linked verbatim
+   spans paired with a tiny local CPU/NPU associative index for warm semantic
+   recall grounded in exact, inspectable source quotes.
+3. **Calibrated Confidence Escalation & Online Routing Calibration:** Replace
+   remaining static intent regexes with calibrated uncertainty escalation and
+   feedback-driven `routing-calibration.json`, keeping `ToolAccess` and
+   Powergate strictly deterministic and fail-closed.
+4. **Surplus-Nap Consolidation, Hot-Swappable LoRA Cartridges & Atomic Epoch
+   Snapshots:** Frozen base spine plus fleet-wide adapters
+   (`llama-server --lora`, `mlx-lm --adapter-path`) trained during verified
+   surplus windows, promoted only through `quality_gate.py` and Lean-4-checked
+   `artifact_promotion.py`, and tied together in SHA-256
+   `~/.fluxibri/epochs/<id>.json` rollback snapshots.
+
 ## 8. Delivery and prioritization strategy
 
 Work proceeds in small vertical slices ordered by user risk and evidence

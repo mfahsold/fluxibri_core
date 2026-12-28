@@ -14,13 +14,19 @@ from unittest import mock
 import urllib.error
 
 from fluxibri.gate_http import (
+    InflightPoller,
     NoRedirect,
+    classify_channel_state,
     extract_choice_text,
     fetch_channels,
+    fetch_cluster_summary,
     fetch_gate_json,
     local_opener,
     normalize_gate_url,
+    parse_surplus_header,
+    parse_warm_header,
     strip_think_tags,
+    summarize_channels_cluster,
     suppress_thinking,
 )
 from harness.pi_adapter import PiError, PiTimeout, retry_pi_prompt
@@ -139,6 +145,49 @@ class GateHttpTest(unittest.TestCase):
         ]}}]}
         self.assertEqual(extract_choice_text(parts_reply), "Hello world")
         self.assertEqual(extract_choice_text({}), "")
+
+    def test_cluster_summary_and_passive_inflight_poller(self):
+        payload = {
+            "channels": [
+                {"name": "edge", "backend_running": True, "inflight": 1, "max_inflight": 2},
+                {"name": "burst", "on_demand": True, "backend_running": False, "inflight": 0, "max_inflight": 1},
+            ],
+            "active": [{
+                "id": "r_1",
+                "channel": "edge",
+                "model": "demo-m",
+                "pool": "agent",
+                "required_tier": "small",
+                "warm": True,
+                "phase": "generating",
+                "elapsed_ms": 40,
+                "surplus_w": 500.0,
+                "rejected": [],
+            }],
+        }
+        stub = _StubGate({"/channels": (200, payload, None)})
+        self.addCleanup(stub.close)
+        summary = fetch_cluster_summary(stub.url + "/v1/chat/completions", timeout=2.0)
+        self.assertEqual(summary, {
+            "kind": "cluster",
+            "online": 1,
+            "busy": 1,
+            "standby": 1,
+            "offline": 0,
+            "inflight": 1,
+            "total_slots": 3,
+            "active_channels": ["edge"],
+        })
+        self.assertEqual(classify_channel_state(payload["channels"][1]), "standby")
+        self.assertIs(parse_warm_header("true"), True)
+        self.assertEqual(parse_surplus_header("500"), 500.0)
+        self.assertIsNone(summarize_channels_cluster({"channels": []}))
+
+        events = []
+        poller = InflightPoller(stub.url, emit=events.append, timeout_s=2.0)
+        poller.poll_once()
+        self.assertTrue(any(e["kind"] == "cluster" and e["online"] == 1 for e in events))
+        self.assertTrue(any(e["kind"] == "route" and e["channel"] == "edge" and e["phase"] == "generating" for e in events))
 
 
 class RetryPiPromptTest(unittest.TestCase):

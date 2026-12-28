@@ -38,7 +38,14 @@ from fluxibri.answer_sources import (find_out_of_range_citations,
 )
 from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket, qualify_model
 from fluxibri import documents
-from fluxibri.gate_http import extract_choice_text, normalize_gate_url, suppress_thinking
+from fluxibri.gate_http import (
+    InflightPoller,
+    extract_choice_text,
+    normalize_gate_url,
+    parse_surplus_header,
+    parse_warm_header,
+    suppress_thinking,
+)
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import (
     DraftStreamFilter, explain_http_reply, format_answer_sources,
@@ -125,6 +132,8 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
                 "X-Power-Model": response.headers.get("X-Power-Model", ""),
                 "X-Fluxibri-Channel": response.headers.get("X-Fluxibri-Channel", ""),
                 "X-Power-Tier": response.headers.get("X-Power-Tier", ""),
+                "X-Fluxibri-Warm": response.headers.get("X-Fluxibri-Warm", ""),
+                "X-Power-Surplus-W": response.headers.get("X-Power-Surplus-W", ""),
             }
             if on_headers is not None:
                 on_headers(route_headers)
@@ -155,6 +164,8 @@ def _chat_stream(response, *, on_delta=None):
     model = response.headers.get("X-Power-Model", "")
     channel = response.headers.get("X-Fluxibri-Channel", "")
     tier = response.headers.get("X-Power-Tier", "")
+    warm = response.headers.get("X-Fluxibri-Warm", "")
+    surplus_w = response.headers.get("X-Power-Surplus-W", "")
     reason = None
     for line in response:
         if not line.startswith(b"data:"):
@@ -167,6 +178,8 @@ def _chat_stream(response, *, on_delta=None):
                     "X-Power-Model": model,
                     "X-Fluxibri-Channel": channel,
                     "X-Power-Tier": tier,
+                    "X-Fluxibri-Warm": warm,
+                    "X-Power-Surplus-W": surplus_w,
                 }
         try:
             event = json.loads(data)
@@ -187,125 +200,14 @@ def _chat_stream(response, *, on_delta=None):
     return 502, {"error": {"type": "upstream", "message": t("ask.vision_stream_ended")}}, {}
 
 
-def _gate_channels_url(base: str) -> str:
-    raw = str(base or "").strip()
-    if raw.endswith("/chat/completions"):
-        raw = raw[:-len("/chat/completions")]
-    try:
-        return normalize_gate_url(raw) + "/channels"
-    except ValueError:
-        return ""
-
-
-def _format_surplus(value) -> str:
-    try:
-        watts = float(value)
-    except (TypeError, ValueError):
-        return ""
-    if abs(watts) >= 1000.0:
-        return f"{watts / 1000.0:.1f} kW solar"
-    return f"{int(round(watts))} W solar"
-
-
-def _parse_warm_header(value):
-    raw = str(value or "").strip().lower()
-    if raw == "true":
-        return True
-    if raw == "false":
-        return False
-    return None
-
-
-class _InflightPoller:
-    """Observe Powergate's /channels active list without waking any backend."""
-
-    def __init__(self, gate_url: str, *, emit_live, show_cli: bool, interval_s: float = 0.7):
-        self.url = _gate_channels_url(gate_url)
-        self.emit_live = emit_live
-        self.show_cli = show_cli
-        self.interval_s = interval_s
-        self._stop = threading.Event()
-        self._thread = None
-        self._seen_key = None
-        self._started = time.monotonic()
-
-    def start(self):
-        if not self.url:
-            return self
-        self._thread = threading.Thread(target=self._run, daemon=True)
-        self._thread.start()
-        return self
-
-    def stop(self):
-        self._stop.set()
-        if self._thread is not None:
-            self._thread.join(timeout=1.5)
-
-    def __enter__(self):
-        return self.start()
-
-    def __exit__(self, *_exc):
-        self.stop()
-
-    def _run(self):
-        while not self._stop.is_set():
-            try:
-                req = urllib.request.Request(self.url, method="GET")
-                with urllib.request.urlopen(req, timeout=1.0) as resp:
-                    payload = json.loads(resp.read().decode("utf-8"))
-                active = payload.get("active") if isinstance(payload, dict) else None
-                if isinstance(active, list) and active:
-                    elapsed_ms = (time.monotonic() - self._started) * 1000.0
-                    candidates = [
-                        item for item in active
-                        if isinstance(item, dict)
-                        and float(item.get("elapsed_ms") or 0) <= elapsed_ms + 2000.0
-                    ]
-                    item = candidates[-1] if candidates else None
-                    if item is not None:
-                        channel = str(item.get("channel") or "")
-                        model = str(item.get("model") or "")
-                        tier = str(item.get("required_tier") or "")
-                        phase = str(item.get("phase") or "")
-                        warm = item.get("warm")
-                        surplus_w = item.get("surplus_w")
-                        rejected = item.get("rejected") if isinstance(item.get("rejected"), list) else []
-                        key = (str(item.get("id") or ""), channel, model, warm, phase)
-                        if key != self._seen_key:
-                            self._seen_key = key
-                            self.emit_live(
-                                kind="route",
-                                model=model,
-                                channel=channel,
-                                tier=tier,
-                                warm=warm,
-                                surplus_w=surplus_w,
-                                rejected=rejected,
-                                tokens=0,
-                            )
-                            surplus_note = _format_surplus(surplus_w)
-                            suffix = f" · {surplus_note}" if surplus_note else ""
-                            if phase == "waking" and warm is False:
-                                label = t("ask.waking", channel=channel or "worker",
-                                          model=model or "model")
-                                self.emit_live(kind="stage", stage="waking",
-                                               label=label + suffix, channel=channel,
-                                               model=model, warm=False,
-                                               surplus_w=surplus_w, rejected=rejected)
-                                if self.show_cli:
-                                    print(label + suffix, file=sys.stderr, flush=True)
-                            elif phase == "generating":
-                                if self.show_cli:
-                                    label = t("ask.route_warm" if warm else "ask.route_cold",
-                                              channel=channel or "worker", model=model or "model")
-                                    print(label + suffix, file=sys.stderr, flush=True)
-                                self.emit_live(kind="stage", stage="thinking",
-                                               label=t("ask.thinking"), channel=channel,
-                                               model=model, warm=warm,
-                                               surplus_w=surplus_w, rejected=rejected)
-            except (OSError, ValueError, json.JSONDecodeError):
-                pass
-            self._stop.wait(self.interval_s)
+def _InflightPoller(gate_url: str, *, emit_live, show_cli: bool, interval_s: float = 0.7):
+    """Wrap the shared passive Powergate ``/channels`` observer for Ask turns."""
+    return InflightPoller(
+        gate_url,
+        emit=lambda event: emit_live(**event),
+        interval_s=interval_s,
+        on_stage_text=(lambda line: print(line, file=sys.stderr, flush=True)) if show_cli else None,
+    )
 
 
 def _post_chat_retry(base, content, *, timeout, progress, **options):
@@ -1025,8 +927,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 emit_live(kind="route", model=hdrs.get("X-Power-Model", ""),
                           channel=hdrs.get("X-Fluxibri-Channel", ""),
                           tier=hdrs.get("X-Power-Tier", "") or "vision",
-                          warm=_parse_warm_header(hdrs.get("X-Fluxibri-Warm")),
-                          surplus_w=hdrs.get("X-Power-Surplus-W"),
+                          warm=parse_warm_header(hdrs.get("X-Fluxibri-Warm")),
+                          surplus_w=parse_surplus_header(hdrs.get("X-Power-Surplus-W")),
                           tokens=0)
 
             def on_vision_delta(delta):
@@ -1162,7 +1064,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     )
                     if finding:
                         print(finding, file=sys.stderr, flush=True)
-                        emit_live(kind="finding", tool=name, summary=finding)
+                        emit_live(kind="finding", tool=name, text=finding,
+                                  finding=finding, summary=finding)
                 if work:
                     try:
                         confirmed = confirm_step(work, name, args, output)
@@ -1229,8 +1132,20 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                             route_sink["served_channel"] = route_channel
                         if route_tier:
                             route_sink["served_tier"] = route_tier
-                        emit_live(kind="route", model=route_model, channel=route_channel,
-                                  tier=route_tier, tokens=int(event.get("tokens") or 0))
+                        route_fields = {
+                            "kind": "route",
+                            "model": route_model,
+                            "channel": route_channel,
+                            "tier": route_tier,
+                            "tokens": int(event.get("tokens") or 0),
+                        }
+                        warm = parse_warm_header(event.get("warm"))
+                        if warm is not None:
+                            route_fields["warm"] = warm
+                        surplus_w = parse_surplus_header(event.get("surplus_w"))
+                        if surplus_w is not None:
+                            route_fields["surplus_w"] = surplus_w
+                        emit_live(**route_fields)
                         emit_live(kind="stage", stage="writing" if tool_executed else "thinking",
                                   label=t("ask.thinking"))
                     elif etype in ("message_start", "tool_execution_start"):
@@ -1408,8 +1323,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 emit_live(kind="route", model=hdrs.get("X-Power-Model", ""),
                           channel=hdrs.get("X-Fluxibri-Channel", ""),
                           tier=hdrs.get("X-Power-Tier", ""),
-                          warm=_parse_warm_header(hdrs.get("X-Fluxibri-Warm")),
-                          surplus_w=hdrs.get("X-Power-Surplus-W"),
+                          warm=parse_warm_header(hdrs.get("X-Fluxibri-Warm")),
+                          surplus_w=parse_surplus_header(hdrs.get("X-Power-Surplus-W")),
                           tokens=0)
 
             def on_chat_delta(delta):

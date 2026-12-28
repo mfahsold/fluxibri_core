@@ -42,6 +42,7 @@ from .tasks import (
 )
 from .terminal import read_text, saved_text, show_copy_status
 from .fleet import collect_fleet, render_fleet
+from .system_status import render_system_devices_summary
 from .voice_client import run_session
 
 REPO = repo_root()
@@ -185,7 +186,12 @@ def _client(socket_path: Path) -> ControlClient:
 def _fetch_status(client: ControlClient, profile: Optional[str] = None) -> Optional[Dict[str, Any]]:
     try:
         options = {"profile": profile} if profile is not None else {}
-        data = client.workspace_status(recent_sessions=RECENT_CONVERSATIONS, include_queue=True, **options)
+        data = client.workspace_status(
+            recent_sessions=RECENT_CONVERSATIONS,
+            include_queue=True,
+            include_system=True,
+            **options,
+        )
     except Exception:
         return None
     if isinstance(data, dict) and ("power" in data or "sessions" in data):
@@ -256,6 +262,11 @@ def _render_banner(status: Optional[Dict[str, Any]]) -> str:
             lines.append(_wrap(reason))
             if wait:
                 lines.append(_dim(_wrap("  " + wait)))
+    system = status.get("system")
+    if isinstance(system, Mapping):
+        devices_summary = render_system_devices_summary(system)
+        if devices_summary:
+            lines.append(_dim(_wrap("  " + devices_summary)))
 
     return "\n".join(lines)
 
@@ -898,9 +909,20 @@ def _render_menu(status, queue, chats, persona, conversation, has_copy):
         lines.append(_action("b", t("model3d.title")))
     if has_copy:
         lines.append(_action("k", t("menu.copy")))
-    lines.extend(("", _command_bar(*[(key, t(label)) for key, label in
-                 (("3", "menu.energy"), ("m", "menu.memory"), ("d", "menu.doctor"), ("w", "menu.network"),
-                  ("5", "menu.help"), ("q", "menu.quit"))])))
+    def _menu_label(key: str, fallback: str) -> str:
+        try:
+            return t(key)
+        except KeyError:
+            return t(fallback)
+
+    lines.extend(("", _command_bar(*[(key, _menu_label(label, fallback)) for key, label, fallback in
+                 (("3", "menu.energy", "menu.energy"),
+                  ("f", "menu.fleet", "system.cluster.heading"),
+                  ("m", "menu.memory", "menu.memory"),
+                  ("d", "menu.doctor", "menu.doctor"),
+                  ("w", "menu.network", "menu.network"),
+                  ("5", "menu.help", "menu.help"),
+                  ("q", "menu.quit", "menu.quit"))])))
     return "\n".join(lines)
 
 

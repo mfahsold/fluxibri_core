@@ -115,6 +115,10 @@ final class LiveView {
     private var notice = ""
     private var stage = ""
     private var speechVoice: SpeechVoice?
+    private var asrSummary = ""
+    private var routeSummary = ""
+    private var ttsSummary = ""
+    private var clusterSummary = ""
     private var drawnLines = 0
     /// Turns already moved into the scrollback; separates them subtly.
     private var committedTurns = 0
@@ -163,6 +167,150 @@ final class LiveView {
         draw()
     }
 
+    /// Structured ACTIVITY (0x19) telemetry: cluster summary, ASR, Brain route, TTS, stage & findings.
+    func applyActivity(_ body: [String: Any]) {
+        lock.lock(); defer { lock.unlock() }
+        let kind = (body["kind"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var changed = false
+        switch kind {
+        case "cluster":
+            let online = (body["online"] as? Int) ?? 0
+            let busy = (body["busy"] as? Int) ?? 0
+            let standby = (body["standby"] as? Int) ?? 0
+            let offline = (body["offline"] as? Int) ?? 0
+            let inflight = (body["inflight"] as? Int) ?? 0
+            let active = max(inflight, busy)
+            let next: String
+            if active > 0 && online > 0 {
+                next = "\(active) active · \(online) online"
+            } else if active > 0 {
+                next = "\(active) active"
+            } else if online > 0 && standby > 0 {
+                next = "\(online) online, \(standby) standby"
+            } else if online > 0 {
+                next = "\(online) online"
+            } else if standby > 0 {
+                next = "\(standby) standby"
+            } else if offline > 0 {
+                next = "\(offline) offline"
+            } else {
+                next = ""
+            }
+            if clusterSummary != next {
+                clusterSummary = next
+                changed = true
+            }
+        case "asr":
+            let mode = (body["mode"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let backend = (body["backend"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let model = (body["model"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let fallback = (body["fallback"] as? Bool) == true
+            let detail: String
+            if !model.isEmpty {
+                if fallback {
+                    detail = "\(model), fallback"
+                } else if !mode.isEmpty && mode != model {
+                    detail = "\(mode) · \(model)"
+                } else {
+                    detail = model
+                }
+            } else if !backend.isEmpty {
+                detail = fallback ? "\(backend), fallback" : backend
+            } else if !mode.isEmpty {
+                detail = fallback ? "\(mode), fallback" : mode
+            } else {
+                detail = fallback ? "fallback" : ""
+            }
+            let next = detail.isEmpty ? "" : "Ear: \(detail)"
+            if asrSummary != next {
+                asrSummary = next
+                changed = true
+            }
+        case "route":
+            let channel = (body["channel"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let model = (body["model"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let phase = (body["phase"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let warm = body["warm"] as? Bool
+            let loc: String
+            if !channel.isEmpty && channel != "default" && !model.isEmpty {
+                loc = "\(channel)/\(model)"
+            } else if !model.isEmpty {
+                loc = model
+            } else if !channel.isEmpty && channel != "default" {
+                loc = channel
+            } else {
+                loc = ""
+            }
+            let state: String
+            if phase == "waking" {
+                state = "waking"
+            } else if warm == false {
+                state = "cold"
+            } else if warm == true {
+                state = "warm"
+            } else {
+                state = ""
+            }
+            let next: String
+            if !loc.isEmpty && !state.isEmpty {
+                next = "Brain: \(loc) (\(state))"
+            } else if !loc.isEmpty {
+                next = "Brain: \(loc)"
+            } else if !state.isEmpty {
+                next = "Brain: \(state)"
+            } else {
+                next = ""
+            }
+            if routeSummary != next {
+                routeSummary = next
+                changed = true
+            }
+        case "tts":
+            let tier = (body["tier"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let model = (body["model"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let fallback = (body["fallback"] as? Bool) == true
+            var base: String
+            if !tier.isEmpty && !model.isEmpty {
+                base = "\(tier) · \(model)"
+            } else if !model.isEmpty {
+                base = model
+            } else {
+                base = tier
+            }
+            if fallback {
+                base = base.isEmpty ? "fallback" : "\(base), fallback"
+            }
+            let next = base.isEmpty ? "" : "Mouth: \(base)"
+            if ttsSummary != next {
+                ttsSummary = next
+                changed = true
+            }
+        case "stage":
+            let stageCode = (body["stage"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let detail = (body["detail"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if stageCode == "waking" {
+                let next = detail.isEmpty ? "Waking worker…" : detail
+                if stage != next {
+                    stage = next
+                    changed = true
+                }
+            } else if !detail.isEmpty && notice != detail {
+                notice = detail
+                changed = true
+            }
+        default:
+            break
+        }
+        let finding = [body["text"], body["finding"], body["summary"]]
+            .compactMap { ($0 as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+        if let finding, notice != finding {
+            notice = finding
+            changed = true
+        }
+        if changed { draw() }
+    }
+
     func append(_ text: String) {
         lock.lock(); defer { lock.unlock() }
         if replaceOnNextReply { reply = ""; replaceOnNextReply = false }
@@ -205,6 +353,9 @@ final class LiveView {
         replaceOnNextReply = true
         stage = ""
         notice = ""
+        asrSummary = ""
+        routeSummary = ""
+        ttsSummary = ""
     }
 
     /// Makes the last turn permanent and puts the cursor below it.
@@ -249,6 +400,11 @@ final class LiveView {
         }
         if connectionError { statusLine += "   ⚠ Connection lost" }
         lines += statusLines(statusLine, width: width)
+        let telemetryParts = [asrSummary, routeSummary, ttsSummary, clusterSummary].filter { !$0.isEmpty }
+        if !telemetryParts.isEmpty {
+            let telemetryLine = telemetryParts.joined(separator: " · ")
+            lines += wrap(telemetryLine, width: width).map { "\u{1B}[2m\($0)\u{1B}[0m" }
+        }
         let up = drawnLines > 0 ? "\u{1B}[\(drawnLines)A" : ""
         write(up + "\r\u{1B}[J" + lines.joined(separator: "\n"))
         drawnLines = lines.count - 1
@@ -525,9 +681,7 @@ func readVoiceUpdates() throws {
             view.setNotice(grantLine(note))
         case .activity(let body, _):
             diagnostics.event("turn.activity", body)
-            if let finding = body["finding"] as? String, !finding.isEmpty {
-                view.setNotice(finding)
-            }
+            view.applyActivity(body)
         case .interrupt:
             break  // handled via conn.onInterrupt
         case .status(let status):

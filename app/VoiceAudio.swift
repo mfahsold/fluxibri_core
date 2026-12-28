@@ -25,6 +25,7 @@ private final class VoiceAudio {
     private var connection: Connection?
     private var capture: DuplexAudio?
     private var cancelled = false
+    private var lastLocalPhase = "quiet"
 
     var isCancelled: Bool {
         lock.lock()
@@ -96,7 +97,10 @@ private final class VoiceAudio {
         let hello = try voiceBegin(
             conn, preferences: voiceStartPreferences(
                 halfDuplex: halfDuplex, answerPreviews: true,
-                turnDetector: turnConfig.turnDetector, useAEC: turnConfig.useAEC))
+                turnDetector: turnConfig.turnDetector, useAEC: turnConfig.useAEC),
+            onGrant: { note in
+                self.emitGrantActivity(note, emit: emit)
+            })
         let timing = try audioTiming(hello)
         let activeTurnDetector = effectiveTurnDetector(hello: hello, requested: turnConfig.turnDetector)
         if activeTurnDetector != turnConfig.turnDetector {
@@ -119,10 +123,12 @@ private final class VoiceAudio {
         captureLog.info("Opened input \(input.name, privacy: .private), channels: \(input.inputs, privacy: .public), turn_detector: \(activeTurnDetector.rawValue, privacy: .public), aec_active: \(audio.aecActive, privacy: .public)")
         emit(.input(input.name))
         emit(.manualCapture(halfDuplex))
+        lock.lock()
+        lastLocalPhase = "ready"
+        lock.unlock()
         emit(.local("ready"))
         DispatchQueue.global(qos: .userInitiated).async(group: sender) {
             var monitor = MicrophoneMonitor(started: now())
-            var previousPhase = "quiet"
             var previousLevel = 0
             var peakReading: Float = 0
             defer {
@@ -140,16 +146,16 @@ private final class VoiceAudio {
                 }
                 let input = audio.inputStatus
                 peakReading = max(peakReading, input.level)
+                let queuedPlayback = !audio.suppressesModel && audio.player.hasQueuedAudio()
                 let reading = monitor.read(input, at: now(), awaitingReply: audio.awaitingReply,
-                                           muted: audio.isMicrophoneMuted)
-                if reading.phase != previousPhase {
-                    previousPhase = reading.phase
+                                           muted: audio.isMicrophoneMuted,
+                                           hasQueuedAudio: queuedPlayback)
+                if self.emitLocalPhase(reading.phase, emit: emit) {
                     if reading.phase == "input_silent" || reading.phase == "input_unavailable" {
                         captureLog.notice("Input status: \(reading.phase, privacy: .public), frames: \(input.frames, privacy: .public), HAL error: \(input.error ?? 0, privacy: .public)")
                     } else if reading.phase == "capture" || reading.phase == "pause" || reading.phase == "recording" {
                         captureLog.info("Capture phase: \(reading.phase, privacy: .public), frames: \(input.frames, privacy: .public)")
                     }
-                    emit(.local(reading.phase))
                 }
                 if reading.level != previousLevel {
                     previousLevel = reading.level
@@ -217,6 +223,10 @@ private final class VoiceAudio {
                            !sources.isEmpty {
                             emit(.sources(status.rawJSON))
                         }
+                        if !audio.suppressesModel
+                            && (audio.inputStatus.turn == .model || audio.player.hasQueuedAudio()) {
+                            _ = emitLocalPhase("playback", emit: emit)
+                        }
                         audio.finishReply()
                     }
                     let tool = status.tool
@@ -228,12 +238,45 @@ private final class VoiceAudio {
                     throw VoiceError(message)
                 }
                 emit(.notice(message))
-            case .grant, .ignored:
+            case .grant(let note):
+                emitGrantActivity(note, emit: emit)
+            case .ignored:
                 break
             }
         }
         if !isCancelled {
             throw VoiceError("The voice server connection was interrupted.")
+        }
+    }
+
+    @discardableResult
+    private func emitLocalPhase(_ phase: String, emit: (Event) -> Void) -> Bool {
+        lock.lock()
+        let changed = lastLocalPhase != phase
+        if changed { lastLocalPhase = phase }
+        lock.unlock()
+        if changed {
+            emit(.local(phase))
+        }
+        return changed
+    }
+
+    private func emitGrantActivity(_ note: [String: Any], emit: (Event) -> Void) {
+        let state = note["state"] as? String ?? ""
+        guard state.isEmpty || state == "granted" else { return }
+        let seconds = (note["seconds_left"] as? Int)
+            ?? (note["seconds"] as? Int)
+            ?? (note["seconds_left"] as? Double).map { Int($0) }
+            ?? 0
+        let ttsTier = note["tts_tier"] as? String ?? ""
+        let payload: [String: Any] = [
+            "kind": "grant",
+            "seconds": max(0, seconds),
+            "tts_tier": ttsTier,
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: payload),
+           let raw = String(data: data, encoding: .utf8) {
+            emit(.activity(raw))
         }
     }
 }
@@ -255,11 +298,13 @@ struct MicrophoneMonitor {
     }
 
     mutating func read(_ status: DuplexAudio.InputStatus, at time: Double,
-                       awaitingReply: Bool, muted: Bool = false) -> (phase: String, level: Int) {
+                       awaitingReply: Bool, muted: Bool = false,
+                       hasQueuedAudio: Bool = false) -> (phase: String, level: Int) {
+        let playing = status.turn == .model || hasQueuedAudio
         if muted {
             lastFramesAt = time
             lastSignalAt = time
-            return (status.turn == .model ? "playback" : "mic_muted", 0)
+            return (playing ? "playback" : "mic_muted", 0)
         }
         if status.frames != frames {
             frames = status.frames
@@ -267,11 +312,14 @@ struct MicrophoneMonitor {
         }
         let fresh = time - lastFramesAt < signalGraceSeconds && status.error == nil
         let level = fresh ? Self.meter(status.level) : 0
-        if (fresh && status.level > 0) || status.turn != .listening || awaitingReply {
+        if (fresh && status.level > 0) || status.turn != .listening || awaitingReply || playing {
             lastSignalAt = time
         }
-        if time - lastFramesAt >= signalGraceSeconds && !awaitingReply && status.turn != .model {
+        if time - lastFramesAt >= signalGraceSeconds && !awaitingReply && !playing {
             return ("input_unavailable", 0)
+        }
+        if playing {
+            return ("playback", 0)
         }
         switch status.turn {
         case .listening:

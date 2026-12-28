@@ -41,7 +41,7 @@ from __future__ import annotations
 
 import argparse
 import array
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 import datetime as _datetime
 import io
 import json
@@ -89,7 +89,15 @@ from fluxibri import documents
 from fluxibri.config import (
     DEFAULT_ASR_URL, DEFAULT_GATE_URL, DEFAULT_TTS_URL, DEFAULT_VOICE_MODEL, chat_url_for_gate,
 )
-from fluxibri.gate_http import extract_choice_text, strip_think_tags, suppress_thinking
+from fluxibri.gate_http import (
+    InflightPoller,
+    extract_choice_text,
+    fetch_cluster_summary,
+    parse_surplus_header,
+    parse_warm_header,
+    strip_think_tags,
+    suppress_thinking,
+)
 from fluxibri.model_output import has_tool_protocol
 from powergate.network import open_endpoint
 from fluxibri.search_core import dated_opening_request, single_page_url
@@ -444,6 +452,9 @@ class LocalEar:
         self.proc = None
         self.dead = False
         self.retry_at = 0.0
+        self.backend = ""
+        self.model = ""
+        self.last_meta = {}
 
     def _line(self, seconds: float) -> dict | None:
         answer = {}
@@ -484,7 +495,8 @@ class LocalEar:
             self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return False
         started = time.monotonic()
-        if self._line(self.LOAD_SECONDS) is None:
+        ready = self._line(self.LOAD_SECONDS)
+        if ready is None:
             obs.warning(logger, "asr.local_load_timeout",
                         "local ASR did not load; using Pi",
                         timeout_s=self.LOAD_SECONDS,
@@ -493,6 +505,11 @@ class LocalEar:
             self._kill()
             self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return False
+        if isinstance(ready, dict):
+            if isinstance(ready.get("backend"), str) and ready["backend"].strip():
+                self.backend = ready["backend"].strip()[:64]
+            if isinstance(ready.get("model"), str) and ready["model"].strip():
+                self.model = ready["model"].strip()[:120]
         obs.info(logger, "asr.local_ready", "local ASR worker ready",
                  duration_ms=round((time.monotonic() - started) * 1000),
                  pid=getattr(self.proc, "pid", None))
@@ -532,6 +549,16 @@ class LocalEar:
                         "local ASR worker returned an error",
                         error=obj.get("error"))
         text, meta = parse_asr_payload(obj)
+        if isinstance(obj.get("backend"), str) and obj["backend"].strip():
+            meta["backend"] = obj["backend"].strip()[:64]
+            self.backend = meta["backend"]
+        elif self.backend:
+            meta["backend"] = self.backend
+        if isinstance(obj.get("model"), str) and obj["model"].strip():
+            meta["model"] = obj["model"].strip()[:120]
+            self.model = meta["model"]
+        elif self.model:
+            meta["model"] = self.model
         self.last_meta = meta
         return text
 
@@ -571,6 +598,7 @@ class ChainServer(ToolIntent):
         self.tts_profiles = json.loads(os.environ.get("CHAIN_TTS_PROFILES", "{}"))
         self.tts_tier = "economy" if self.tts_profiles else "standard"
         self.turn_tts_voice = None
+        self._worker_models: dict[str, str] = {}
         self.gate_url = os.environ.get("GATE_URL", "").rstrip("/")
         self.chat_url = os.environ.get("CHAT_URL", chat_url_for_gate(self.gate_url or DEFAULT_GATE_URL))
         self.model = os.environ.get("CHAIN_MODEL", DEFAULT_VOICE_MODEL)
@@ -691,6 +719,101 @@ class ChainServer(ToolIntent):
             self.send_json(conn, ACTIVITY, fields)
         except OSError:
             pass
+
+    def _emit_cluster_snapshot(self, conn) -> None:
+        """Emit one passive Powergate cluster summary, failing silently if unreachable."""
+        if conn is None or not self.gate_url:
+            return
+        summary = fetch_cluster_summary(self.gate_url, timeout=0.6)
+        if summary is not None:
+            self.send_activity(conn, **summary)
+
+    def _forward_poller_event(self, conn, event: dict) -> None:
+        if conn is None or not isinstance(event, dict):
+            return
+        kind = event.get("kind")
+        if kind in ("cluster", "route"):
+            self.send_activity(conn, **event)
+        elif kind == "stage":
+            self.send_activity(
+                conn,
+                kind="stage",
+                stage=str(event.get("stage") or ""),
+                detail=str(event.get("detail") or event.get("label") or ""),
+            )
+        elif kind == "finding":
+            text = str(event.get("text") or event.get("finding") or event.get("summary") or "")
+            if text:
+                self.send_activity(
+                    conn,
+                    kind="finding",
+                    tool=str(event.get("tool") or ""),
+                    text=text,
+                    finding=text,
+                )
+
+    def _inflight_poller(self, conn):
+        if conn is None or not self.gate_url:
+            return nullcontext()
+        return InflightPoller(
+            self.gate_url,
+            emit=lambda event: self._forward_poller_event(conn, event),
+            interval_s=0.7,
+        )
+
+    def _emit_response_route(
+        self,
+        conn,
+        *,
+        channel: str,
+        model: str,
+        tier: str,
+        warm: bool | None,
+        surplus_w: float | None,
+        tokens: int | None,
+        pool: str = "",
+    ) -> None:
+        """Emit route telemetry from response headers without clobbering poller fields."""
+        payload = {
+            "kind": "route",
+            "channel": channel,
+            "model": model,
+            "tier": tier,
+            "surplus_w": surplus_w,
+            "phase": "generating",
+            "tokens": tokens,
+        }
+        if pool:
+            payload["pool"] = pool
+        if warm is not None:
+            payload["warm"] = warm
+        self.send_activity(conn, **payload)
+
+    def _resolve_worker_model(self, kind: str, url: str) -> str:
+        """Read cached worker model metadata from ``/health`` (never hardcoded)."""
+        target = str(url or "").strip()
+        if target in self._worker_models:
+            return self._worker_models[target]
+        if kind in self._worker_models:
+            return self._worker_models[kind]
+        if not target:
+            return ""
+        model = ""
+        try:
+            parsed = urllib.parse.urlsplit(target)
+            if parsed.scheme in ("http", "https") and parsed.netloc:
+                health_url = urllib.parse.urlunsplit(
+                    (parsed.scheme, parsed.netloc, "/health", "", "")
+                )
+                with open_endpoint(health_url, timeout=0.4) as response:
+                    if getattr(response, "status", 200) == 200:
+                        data = json.loads(response.read(8192).decode("utf-8", "replace"))
+                        if isinstance(data, dict) and isinstance(data.get("model"), str):
+                            model = data["model"].strip()[:120]
+        except Exception:
+            model = ""
+        self._worker_models[target] = model
+        return model
 
     def send_interrupt(self, conn, reason: str = "atd_barge_in") -> None:
         """Send INTERRUPT (0x05) to flush client TTS playback immediately."""
@@ -1216,6 +1339,7 @@ class ChainServer(ToolIntent):
                                      "step_ms": STEP_MS,
                                      "session_id": self.session_id,
                                      "turn_detector": self.active_turn_detector})
+        self._emit_cluster_snapshot(conn)
         obs.info(logger, "session.ready", "client may speak",
                  frame_samples=FRAME_SAMPLES, step_ms=STEP_MS,
                  turn_detector=self.active_turn_detector)
@@ -1334,6 +1458,7 @@ class ChainServer(ToolIntent):
         """
         self.turn_count = getattr(self, "turn_count", 0) + 1
         self.turn_tts_voice = None
+        self._turn_tts_fallback = False
         self._turn_sources = None
         self._completed_sources = []
         self._completed_map_places = []
@@ -1427,7 +1552,10 @@ class ChainServer(ToolIntent):
                 self.grant_seconds = grant.seconds_left
 
             self.send_status(conn, "transcribing")
+            self._emit_cluster_snapshot(conn)
             asr_started = time.monotonic()
+            prev_conn = getattr(self, "_active_conn", None)
+            self._active_conn = conn
             try:
                 heard = self.hear(raw)
             except VoiceFailure as failure:
@@ -1445,6 +1573,8 @@ class ChainServer(ToolIntent):
                     conn, failure, event_name="asr.failed",
                     duration_ms=round((time.monotonic() - asr_started) * 1000))
                 return True
+            finally:
+                self._active_conn = prev_conn
             asr_ms = round((time.monotonic() - asr_started) * 1000)
             if not heard:
                 # Not a critical failure, but an explicit outcome.  This is
@@ -1614,19 +1744,23 @@ class ChainServer(ToolIntent):
                 document_result=self._turn_document_result if name == "document_read" else None)
             if finding:
                 self.send_activity(getattr(self, "_active_conn", None),
-                                   kind="finding", tool=name, finding=finding)
+                                   kind="finding", tool=name, text=finding, finding=finding)
         return result
 
     # -- workers ----------------------------------------------------------
     def hear(self, raw: bytes) -> str:
         self._last_asr_meta = {}
+        conn = getattr(self, "_active_conn", None)
         hotwords = load_hotwords()
+        fallback = False
         if self.asr_mode == "local":
             started = time.monotonic()
             text = self.ear.transcribe(raw)   # the worker eats 48k float directly
             raw_meta = getattr(self.ear, "last_meta", None)
             meta = raw_meta if isinstance(raw_meta, dict) else {}
             duration_ms = round((time.monotonic() - started) * 1000)
+            local_backend = str(meta.get("backend") or getattr(self.ear, "backend", "") or "local")
+            local_model = str(meta.get("model") or getattr(self.ear, "model", "") or "")
             if text is not None:
                 text = apply_hotwords(text, hotwords)
                 self._last_asr_meta = meta
@@ -1634,14 +1768,37 @@ class ChainServer(ToolIntent):
                          duration_ms=duration_ms, chars=len(text),
                          **asr_log_fields(meta))
                 if text or not raw:
+                    self.send_activity(
+                        conn,
+                        kind="asr",
+                        mode="local",
+                        backend=local_backend,
+                        model=local_model,
+                        fallback=False,
+                        duration_ms=int(duration_ms),
+                    )
                     return text
                 # The audio client already selected an utterance, so let the
                 # other recognizer try the same frames before reporting silence.
+                fallback = True
                 obs.info(logger, "asr.local_empty", "local ASR heard no words; trying Pi")
+                self.send_activity(
+                    conn,
+                    kind="stage",
+                    stage="asr_fallback",
+                    detail="Local ASR heard no words; retrying on remote ASR",
+                )
             else:
+                fallback = True
                 obs.warning(logger, "asr.local_unavailable",
                             "local ASR unavailable; falling back to Pi",
                             duration_ms=duration_ms, local_ear_retry_at=self.ear.retry_at)
+                self.send_activity(
+                    conn,
+                    kind="stage",
+                    stage="asr_fallback",
+                    detail="Local ASR unavailable; using remote ASR",
+                )
         started = time.monotonic()
         try:
             pcm = downsample_int16(pcm16_from_float32(raw), IN_RATE, ASR_RATE)
@@ -1663,16 +1820,35 @@ class ChainServer(ToolIntent):
                 stage="asr", detail=repr(error), retryable=True,
                 hint=fail("voice", "asr_offline", "tip"))
         try:
-            text, meta = parse_asr_payload(json.loads(body or b"{}"))
+            raw_obj = json.loads(body or b"{}")
+            text, meta = parse_asr_payload(raw_obj)
         except ValueError as error:
             raise VoiceFailure(
                 "asr_bad_response", fail("voice", "asr_invalid"),
                 stage="asr", detail=repr(error), retryable=True,
                 hint=fail("voice", "asr_invalid", "tip"))
+        remote_duration_ms = round((time.monotonic() - started) * 1000)
+        remote_backend = (
+            str(raw_obj.get("backend") or "").strip()[:64]
+            if isinstance(raw_obj, dict) else ""
+        ) or "remote"
+        remote_model = (
+            str(raw_obj.get("model") or "").strip()[:120]
+            if isinstance(raw_obj, dict) else ""
+        ) or self._resolve_worker_model("asr", self.asr_url)
         text = apply_hotwords(text, hotwords)
         self._last_asr_meta = meta
+        self.send_activity(
+            conn,
+            kind="asr",
+            mode="remote",
+            backend=remote_backend,
+            model=remote_model,
+            fallback=fallback,
+            duration_ms=int(remote_duration_ms),
+        )
         obs.info(logger, "asr.pi_done", "Pi ASR finished",
-                 duration_ms=round((time.monotonic() - started) * 1000),
+                 duration_ms=remote_duration_ms,
                  chars=len(text), url=self.asr_url,
                  **asr_log_fields(meta))
         return text
@@ -2195,12 +2371,19 @@ class ChainServer(ToolIntent):
 
         def on_event(event):
             if event.get("type") == "fluxibri_route":
-                self.send_activity(
-                    conn, kind="route",
-                    model=event.get("model", ""),
-                    channel=event.get("channel", ""),
-                    tier=event.get("tier", ""),
-                    tokens=event.get("tokens", 0),
+                warm = parse_warm_header(event.get("warm"))
+                surplus_w = parse_surplus_header(event.get("surplus_w"))
+                raw_tokens = event.get("tokens")
+                tokens = int(raw_tokens) if type(raw_tokens) is int and raw_tokens >= 0 else None
+                self._emit_response_route(
+                    conn,
+                    channel=str(event.get("channel") or ""),
+                    model=str(event.get("model") or ""),
+                    pool=str(event.get("pool") or ""),
+                    tier=str(event.get("tier") or ""),
+                    warm=warm,
+                    surplus_w=surplus_w,
+                    tokens=tokens,
                 )
             elif event.get("type") == "tool_execution_start":
                 tool = event.get("toolName", "")
@@ -2246,7 +2429,8 @@ class ChainServer(ToolIntent):
                     pi_options.pop("followup_tool", None)
                     pi_options["finish_after_tool"] = forced
                     try:
-                        self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
+                        with self._inflight_poller(conn):
+                            self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
                     except PiAborted:
                         if not self.work_checkpoint["evidence"]:
                             raise
@@ -2261,19 +2445,18 @@ class ChainServer(ToolIntent):
                                              sections_total=total)
                         return self.work_checkpoint
 
-                    write_dossier(
-                        self.work_checkpoint, save_dossier, gate_url=self.chat_url,
-                        model=self.model, binary=os.environ.get("FLUXIBRI_PI_BIN", "pi"),
-                        deadline=deadline, notes_dir=self.notes_dir,
-                        live_event=lambda ev: (
-                            self.send_activity(conn, **ev)
-                            if isinstance(ev, dict) and ev.get("kind") in ("route", "finding", "stage") else None
-                        ),
-                    )
+                    with self._inflight_poller(conn):
+                        write_dossier(
+                            self.work_checkpoint, save_dossier, gate_url=self.chat_url,
+                            model=self.model, binary=os.environ.get("FLUXIBRI_PI_BIN", "pi"),
+                            deadline=deadline, notes_dir=self.notes_dir,
+                            live_event=lambda ev: self._forward_poller_event(conn, ev),
+                        )
                     return confirm_saved_note()
                 result = {"text": ""}
             else:
-                result = self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
+                with self._inflight_poller(conn):
+                    result = self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
         except DossierError as error:
             return self._speak_work_reply(conn, speak(str(error)) + " " + dossier_status(),
                                           t_start)
@@ -2637,147 +2820,162 @@ class ChainServer(ToolIntent):
             self.chat_url, data=json.dumps(body).encode("utf-8"),
             headers=headers)
         model_started = time.monotonic()
-        try:
-            response_context = urllib.request.urlopen(request, timeout=90.0)
-        except urllib.error.HTTPError as error:
-            error_type = error.headers.get("X-Fluxibri-Error-Type", "") if error.headers else ""
-            if not error_type and error.headers:
-                error_type = error.headers.get("X-Fluxibri-Error-Code", "")
-            if error_type in ("context_window", "context_unavailable"):
-                code, message = _BRAIN_REPLY_FAILURES[error_type]
-                raise VoiceFailure(code, message, stage="brain",
-                                   retryable=error_type == "context_unavailable") from error
-            busy = _brain_busy_message(error_type, error.code)
-            if busy:
-                retry = error.headers.get("Retry-After", "") if error.headers else ""
-                detail = "HTTP %d" % error.code
-                if retry:
-                    detail += "; Retry-After=" + retry
-                raise VoiceFailure("brain_busy", busy, stage="brain", detail=detail,
-                                   retryable=True, hint=t("voice.retry_later"))
-            detail = ""
+        with self._inflight_poller(conn):
             try:
-                detail = error.read(500).decode("utf-8", "replace")
-            except Exception:
-                pass
-            raise VoiceFailure(
-                "brain_http_error",
-                fail("voice", "brain_rejected"),
-                stage="brain", detail="HTTP %s: %s" % (error.code, detail),
-                retryable=error.code >= 500,
-                hint=fail("voice", "brain_rejected", "tip"))
-        except (urllib.error.URLError, OSError) as error:
-            raise VoiceFailure(
-                "brain_unreachable",
-                fail("voice", "gate_unreachable"),
-                stage="brain", detail=repr(error), retryable=True,
-                hint=fail("voice", "gate_unreachable", "tip"))
-        with response_context as response:
-            served_model = response.headers.get("X-Power-Model", "")
-            served_channel = response.headers.get("X-Fluxibri-Channel", "")
-            served_tier = response.headers.get("X-Power-Tier", "")
-            if served_model or served_channel:
-                self.send_activity(conn, kind="route", model=served_model,
-                                   channel=served_channel, tier=served_tier)
-            obs.info(logger, "brain.http_connected", "answer model connected",
-                     duration_ms=round((time.monotonic() - model_started) * 1000),
-                     http_status=getattr(response, "status", None),
-                     content_type=response.headers.get("Content-Type", ""))
-            ctype = response.headers.get("Content-Type", "")
-            if "text/event-stream" not in ctype:
+                response_context = urllib.request.urlopen(request, timeout=90.0)
+            except urllib.error.HTTPError as error:
+                error_type = error.headers.get("X-Fluxibri-Error-Type", "") if error.headers else ""
+                if not error_type and error.headers:
+                    error_type = error.headers.get("X-Fluxibri-Error-Code", "")
+                if error_type in ("context_window", "context_unavailable"):
+                    code, message = _BRAIN_REPLY_FAILURES[error_type]
+                    raise VoiceFailure(code, message, stage="brain",
+                                       retryable=error_type == "context_unavailable") from error
+                busy = _brain_busy_message(error_type, error.code)
+                if busy:
+                    retry = error.headers.get("Retry-After", "") if error.headers else ""
+                    detail = "HTTP %d" % error.code
+                    if retry:
+                        detail += "; Retry-After=" + retry
+                    raise VoiceFailure("brain_busy", busy, stage="brain", detail=detail,
+                                       retryable=True, hint=t("voice.retry_later"))
+                detail = ""
                 try:
-                    obj = json.loads(response.read() or b"{}")
-                except ValueError as error:
-                    raise VoiceFailure(
-                        "brain_bad_response",
-                        fail("voice", "brain_invalid"),
-                        stage="brain", detail=repr(error), retryable=True,
-                        hint=fail("voice", "brain_invalid", "tip"))
-                if not isinstance(obj, dict) or not isinstance(obj.get("choices"), list):
-                    raise VoiceFailure(
-                        "brain_bad_response",
-                        fail("voice", "brain_invalid"),
-                        stage="brain", detail=repr(obj)[:1000], retryable=True,
-                        hint=fail("voice", "brain_invalid", "tip"))
-                message = (obj.get("choices") or [{}])[0].get("message") or {}
-                text = extract_choice_text(obj)
-                calls = message.get("tool_calls") or []
-                # a tool-choice round may carry "Gerne, ich suche …" beside
-                # the real call. Speaking it before the filler produces two
-                # competing announcements; only the tool round is silent.
-                if text and not calls and not hold_reply:
-                    _validate_voice_answer(text)
-                    self.say(conn, text, rounds, counter, t_start)
-                for call in calls:
-                    if on_tool:
-                        on_tool(call)
-                obs.info(logger, "brain.stream_done", "answer response consumed",
-                         duration_ms=round((time.monotonic() - model_started) * 1000),
-                         content_chars=len(text), tool_calls=len(calls),
-                         streaming=False)
-                return text, calls
-            parts = []
-            by_index = {}
-            # Validate the completed reply before any audio. Tool markup can
-            # follow a natural sentence or be split across stream chunks.
-            for raw in response:
-                if self._cancel_event.is_set():
-                    raise TurnInterrupted(
-                        self._cancel_reason or "atd_barge_in",
-                        partial_text=rounds["text"],
-                        first_audio=rounds["first_audio"],
-                        stage="brain",
-                    )
-                line = raw.decode("utf-8", "replace").strip()
-                if not line.startswith("data:"):
-                    continue
-                data = line[5:].strip()
-                if data == "[DONE]":
-                    break
+                    detail = error.read(500).decode("utf-8", "replace")
+                except Exception:
+                    pass
+                raise VoiceFailure(
+                    "brain_http_error",
+                    fail("voice", "brain_rejected"),
+                    stage="brain", detail="HTTP %s: %s" % (error.code, detail),
+                    retryable=error.code >= 500,
+                    hint=fail("voice", "brain_rejected", "tip"))
+            except (urllib.error.URLError, OSError) as error:
+                raise VoiceFailure(
+                    "brain_unreachable",
+                    fail("voice", "gate_unreachable"),
+                    stage="brain", detail=repr(error), retryable=True,
+                    hint=fail("voice", "gate_unreachable", "tip"))
+            with response_context as response:
+                served_model = response.headers.get("X-Power-Model", "")
+                served_channel = response.headers.get("X-Fluxibri-Channel", "")
+                served_tier = response.headers.get("X-Power-Tier", "")
+                warm = parse_warm_header(response.headers.get("X-Fluxibri-Warm"))
+                surplus_w = parse_surplus_header(response.headers.get("X-Power-Surplus-W"))
+                raw_tokens = response.headers.get("X-Power-Tokens", "")
                 try:
-                    obj = json.loads(data)
+                    tokens = int(raw_tokens) if str(raw_tokens).strip() else None
                 except ValueError:
-                    obs.warning(logger, "brain.bad_stream_event",
-                                "answer model sent invalid SSE JSON",
-                                data=data[:500])
-                    continue
-                if isinstance(obj, dict) and obj.get("error"):
-                    error = obj.get("error")
-                    message = (error.get("message") if isinstance(error, dict)
-                               else str(error))
-                    raise VoiceFailure(
-                        "brain_stream_error", fail("voice", "brain_aborted"),
-                        stage="brain", detail=str(message)[:1000],
-                        retryable=True,
-                        hint=fail("voice", "brain_invalid", "tip"))
-                delta = ((obj.get("choices") or [{}])[0].get("delta")) or {}
-                frag = delta.get("content")
-                if frag:
-                    parts.append(frag)
-                for call in delta.get("tool_calls") or []:
-                    slot = by_index.setdefault(call.get("index", 0),
-                                               {"id": "", "type": "function",
-                                                "function": {"name": "", "arguments": ""}})
-                    if call.get("id"):
-                        slot["id"] = call["id"]
-                    fn = call.get("function") or {}
-                    if fn.get("name"):
-                        slot["function"]["name"] += fn["name"]
-                    if fn.get("arguments"):
-                        slot["function"]["arguments"] += fn["arguments"]
-            calls = [by_index[k] for k in sorted(by_index)]
-            reply = strip_think_tags("".join(parts))
-            if calls:
-                # The tool wins. Any prose streamed beside its call was a
-                # preamble/announcement and must stay out of the mouth;
-                # on_tool supplies the one honest stage direction instead.
-                for call in calls:
-                    if on_tool:
-                        on_tool(call)
-            elif not hold_reply:
-                _validate_voice_answer(reply)
-                rounds["buf"] += reply
-                self.pump_sentences(conn, rounds, counter, t_start, final=True)
+                    tokens = None
+                if served_model or served_channel:
+                    self._emit_response_route(
+                        conn,
+                        channel=served_channel,
+                        model=served_model,
+                        tier=served_tier,
+                        warm=warm,
+                        surplus_w=surplus_w,
+                        tokens=tokens,
+                    )
+                obs.info(logger, "brain.http_connected", "answer model connected",
+                         duration_ms=round((time.monotonic() - model_started) * 1000),
+                         http_status=getattr(response, "status", None),
+                         content_type=response.headers.get("Content-Type", ""))
+                ctype = response.headers.get("Content-Type", "")
+                if "text/event-stream" not in ctype:
+                    try:
+                        obj = json.loads(response.read() or b"{}")
+                    except ValueError as error:
+                        raise VoiceFailure(
+                            "brain_bad_response",
+                            fail("voice", "brain_invalid"),
+                            stage="brain", detail=repr(error), retryable=True,
+                            hint=fail("voice", "brain_invalid", "tip"))
+                    if not isinstance(obj, dict) or not isinstance(obj.get("choices"), list):
+                        raise VoiceFailure(
+                            "brain_bad_response",
+                            fail("voice", "brain_invalid"),
+                            stage="brain", detail=repr(obj)[:1000], retryable=True,
+                            hint=fail("voice", "brain_invalid", "tip"))
+                    message = (obj.get("choices") or [{}])[0].get("message") or {}
+                    text = extract_choice_text(obj)
+                    calls = message.get("tool_calls") or []
+                    # a tool-choice round may carry "Gerne, ich suche …" beside
+                    # the real call. Speaking it before the filler produces two
+                    # competing announcements; only the tool round is silent.
+                    if text and not calls and not hold_reply:
+                        _validate_voice_answer(text)
+                        self.say(conn, text, rounds, counter, t_start)
+                    for call in calls:
+                        if on_tool:
+                            on_tool(call)
+                    obs.info(logger, "brain.stream_done", "answer response consumed",
+                             duration_ms=round((time.monotonic() - model_started) * 1000),
+                             content_chars=len(text), tool_calls=len(calls),
+                             streaming=False)
+                    return text, calls
+                parts = []
+                by_index = {}
+                # Validate the completed reply before any audio. Tool markup can
+                # follow a natural sentence or be split across stream chunks.
+                for raw in response:
+                    if self._cancel_event.is_set():
+                        raise TurnInterrupted(
+                            self._cancel_reason or "atd_barge_in",
+                            partial_text=rounds["text"],
+                            first_audio=rounds["first_audio"],
+                            stage="brain",
+                        )
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        obj = json.loads(data)
+                    except ValueError:
+                        obs.warning(logger, "brain.bad_stream_event",
+                                    "answer model sent invalid SSE JSON",
+                                    data=data[:500])
+                        continue
+                    if isinstance(obj, dict) and obj.get("error"):
+                        error = obj.get("error")
+                        message = (error.get("message") if isinstance(error, dict)
+                                   else str(error))
+                        raise VoiceFailure(
+                            "brain_stream_error", fail("voice", "brain_aborted"),
+                            stage="brain", detail=str(message)[:1000],
+                            retryable=True,
+                            hint=fail("voice", "brain_invalid", "tip"))
+                    delta = ((obj.get("choices") or [{}])[0].get("delta")) or {}
+                    frag = delta.get("content")
+                    if frag:
+                        parts.append(frag)
+                    for call in delta.get("tool_calls") or []:
+                        slot = by_index.setdefault(call.get("index", 0),
+                                                   {"id": "", "type": "function",
+                                                    "function": {"name": "", "arguments": ""}})
+                        if call.get("id"):
+                            slot["id"] = call["id"]
+                        fn = call.get("function") or {}
+                        if fn.get("name"):
+                            slot["function"]["name"] += fn["name"]
+                        if fn.get("arguments"):
+                            slot["function"]["arguments"] += fn["arguments"]
+                calls = [by_index[k] for k in sorted(by_index)]
+                reply = strip_think_tags("".join(parts))
+                if calls:
+                    # The tool wins. Any prose streamed beside its call was a
+                    # preamble/announcement and must stay out of the mouth;
+                    # on_tool supplies the one honest stage direction instead.
+                    for call in calls:
+                        if on_tool:
+                            on_tool(call)
+                elif not hold_reply:
+                    _validate_voice_answer(reply)
+                    rounds["buf"] += reply
+                    self.pump_sentences(conn, rounds, counter, t_start, final=True)
         obs.info(logger, "brain.stream_done", "answer stream consumed",
                  duration_ms=round((time.monotonic() - model_started) * 1000),
                  content_chars=len(reply),
@@ -2831,6 +3029,7 @@ class ChainServer(ToolIntent):
             self.send(conn, TEXT, prefix + text.encode("utf-8"))
         rounds["said"] = True
         voice = self.tts_profiles.get(self.tts_tier)
+        tts_fallback = False
         try:
             float_bytes, rate = self._synthesize_speech(
                 voice["url"] if voice else self.tts_url, speech, timeout_s)
@@ -2840,13 +3039,34 @@ class ChainServer(ToolIntent):
             obs.warning(logger, "tts.quality_unavailable",
                         "Quality voice did not produce audio; using economy for this turn",
                         code=failure.code)
+            tts_fallback = True
+            self._turn_tts_fallback = True
+            self.send_activity(
+                conn,
+                kind="stage",
+                stage="tts_fallback",
+                detail="Quality voice unavailable; using economy voice",
+            )
             self.tts_tier = "economy"
             voice = self.tts_profiles[self.tts_tier]
             float_bytes, rate = self._synthesize_speech(voice["url"], speech, timeout_s)
-        if record and voice and self.turn_tts_voice is None:
-            self.turn_tts_voice = {"tier": self.tts_tier, "model": voice["model"]}
-            self.send_status(conn, "speaking", tts_voice=self.turn_tts_voice)
-            if self.external_grant and not self.legacy_grant:
+        if record and self.turn_tts_voice is None:
+            tts_model = (
+                str(voice.get("model") or "")
+                if isinstance(voice, dict)
+                else self._resolve_worker_model("tts", self.tts_url)
+            )
+            self.turn_tts_voice = {"tier": self.tts_tier, "model": tts_model}
+            self.send_activity(
+                conn,
+                kind="tts",
+                tier=self.tts_tier,
+                model=tts_model,
+                fallback=bool(tts_fallback or getattr(self, "_turn_tts_fallback", False)),
+            )
+            if voice or tts_model:
+                self.send_status(conn, "speaking", tts_voice=self.turn_tts_voice)
+            if voice and self.external_grant and not self.legacy_grant:
                 try:
                     from fluxibri.api import ControlClient
                     ControlClient(Path(self.control_socket), timeout=1.0).call(
@@ -2989,6 +3209,20 @@ def serve_forever(path: str) -> None:
             port = parsed.port or (443 if parsed.scheme == "https" else 80)
             with socket.create_connection((parsed.hostname, port), timeout=2.0):
                 pass
+            if name in ("asr", "tts") and parsed.scheme in ("http", "https") and parsed.netloc:
+                health_url = urllib.parse.urlunsplit(
+                    (parsed.scheme, parsed.netloc, "/health", "", "")
+                )
+                try:
+                    with open_endpoint(health_url, timeout=1.5) as response:
+                        if getattr(response, "status", 200) == 200:
+                            data = json.loads(response.read(8192).decode("utf-8", "replace"))
+                            if isinstance(data, dict) and isinstance(data.get("model"), str):
+                                model_name = data["model"].strip()[:120]
+                                server._worker_models[url] = model_name
+                                server._worker_models[name] = model_name
+                except Exception:
+                    pass
             obs.info(logger, "dependency.reachable", "worker reachable",
                      dependency=name, url=url, host=parsed.hostname, port=port,
                      duration_ms=round((time.monotonic() - started_probe) * 1000))

@@ -54,6 +54,12 @@ REPO = _asr_env("REPO") or DEFAULT_REPOS.get(
 LANGUAGE = _asr_env("LANG")
 
 
+def short_model_name(repo: str) -> str:
+    """Return the basename of an ASR repo or path without org/directory prefixes."""
+    raw = str(repo or "").strip().rstrip("/")
+    return raw.rsplit("/", 1)[-1] if raw else ""
+
+
 def read_exactly(stream, count):
     buf = b""
     while len(buf) < count:
@@ -140,7 +146,8 @@ def main(argv=None):
         sys.stderr.write("asr_worker: warm-up %r\n" % (error,))
     sys.stderr.write("asr_worker: warm-up %.2f s\n"
                      % (time.perf_counter() - warmup_started))
-    sys.stdout.write(json.dumps({"ok": True}) + "\n")
+    model_name = short_model_name(REPO)
+    sys.stdout.write(json.dumps({"ok": True, "backend": BACKEND, "model": model_name}) + "\n")
     sys.stdout.flush()
 
     stdin = sys.stdin.buffer
@@ -155,7 +162,7 @@ def main(argv=None):
             return 0
         # a WebSocket client can send an empty/no-frame utterance; keep the
         # worker alive instead of dying on a numpy shape error.
-        payload = {"text": ""}
+        payload = {"text": "", "backend": BACKEND, "model": model_name}
         if not raw:
             pass
         else:

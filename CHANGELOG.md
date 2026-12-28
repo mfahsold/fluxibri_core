@@ -12,6 +12,19 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Unified live Voice request-processing & cluster-status visibility.**
+  Extracted a shared passive `/channels` `InflightPoller` and
+  `summarize_channels_cluster()` helper into `fluxibri/gate_http.py` (used by
+  both Ask and Voice only while a turn is active, with zero idle polling) and
+  wired complete `ACTIVITY (0x19)` telemetry across `voice/asr_worker_process.py`,
+  `voice/fluxibri_voice.py`, `harness/pi_adapter.py`, `harness/pi/fluxibri-tools.ts`,
+  `fluxibri/presentation.py`, and `fluxibri/system_status.py` (`cluster["active"]`).
+  Unified `Fluxibri.app` to surface live Voice pipeline progress (Ear/ASR →
+  Brain/channel/model/warm state → Tool → Mouth/TTS) in `ActivityCard` alongside
+  a top-bar fleet badge (`workspace.status` `include_system=true`, reusing the
+  existing activity tick with zero extra timers), added a compact live
+  route/pipeline line in CLI Voice (`voice/client/CLI/main.swift`), and added
+  a live fleet summary to the `TUI` banner (`fluxibri/tui.py`).
 - **Opt-in local neural turn detection (`smart_turn_v3` & `atd_nano`), `INTERRUPT (0x05)` barge-in flush, and opt-in Core Audio AEC.**
   Added an isolated workstation CPU turn-detector sidecar
   (`voice/turn_worker_process.py`, `QOS_CLASS_UTILITY`, `HF_HUB_OFFLINE=1`,

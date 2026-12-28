@@ -1,6 +1,6 @@
 ---
-title: Fluxibri — Solar-Powered Local AI
-description: Local AI at the rhythm of your sun — one fail-closed energy gateway, open contracts, and replaceable local workers across the devices you already own.
+title: Fluxibri — Renewable-Powered Local AI
+description: Intelligence through composition at the rhythm of renewable energy — one fail-closed gateway, open contracts, and everyday local hardware powered by solar or green grid surplus.
 updated: 2026-12-27
 ---
 
@@ -8,12 +8,12 @@ updated: 2026-12-27
   <div class="fx-hero-top">
     <img class="fx-hero-emblem" src="assets/logo.svg" alt="Fluxibri Solar Hummingbird emblem" width="76" height="76">
     <div class="fx-hero-heading">
-      <div class="fx-eyebrow">Local AI at the Rhythm of Your Sun · Fast, Private, Yours</div>
-      <h1>Private AI that follows <span>your roof's sun</span>.</h1>
+      <div class="fx-eyebrow">Intelligence Through Composition · Fast, Private, Yours</div>
+      <h1>Private AI that runs on <span>renewable surplus</span>.</h1>
     </div>
   </div>
   <p class="fx-hero-lead">
-    Fluxibri pools the computers you already own behind one fail-closed energy gateway and open local contracts — scaling with live solar surplus, sleeping near zero when idle, and keeping every conversation, file, and voice session on your hardware.
+    Fluxibri composes everyday, affordable hardware — quiet edge silicon for daily tasks, stronger machines waking only when needed — into one living local AI system behind a single fail-closed gateway. Run it on rooftop or balcony solar, home batteries, or verified green grid surplus and negative tariffs — with or without your own roof, keeping every conversation, file, and voice session on your hardware.
   </p>
   <div class="fx-actions">
     <a class="fx-btn fx-btn-primary" href="vision/">Read the Vision</a>
@@ -24,20 +24,20 @@ updated: 2026-12-27
 
 ## One Rhythm Across the Day
 
-Cloud AI hides its electricity draw and your files; always-on local servers keep heavy models awake at midnight. Fluxibri lets live energy and hardware shape every turn.
+Cloud AI rents intelligence behind remote meters and takes your files; always-on monolithic servers demand costly hardware pinned awake at midnight. Fluxibri composes everyday local devices around live renewable energy.
 
 <div class="fx-solar-grid">
   <div class="fx-solar-card fx-sunny">
-    <div class="fx-solar-title">Sunny Hours — Full Capacity</div>
-    <p>Surplus power wakes heavier local workers for deep reasoning, multimodal tasks, voice sessions, media renders, and queued research.</p>
+    <div class="fx-solar-title">Renewable Surplus — Full Capacity</div>
+    <p>Rooftop solar, balcony PV, or green negative-tariff grid windows wake heavier local workers for deep reasoning, multimodal tasks, voice sessions, media renders, and queued research.</p>
   </div>
   <div class="fx-solar-card fx-clouds">
-    <div class="fx-solar-title">Clouds &amp; Evening — Quiet Edge</div>
-    <p>Everyday turns shift smoothly to low-wattage devices while heavy background jobs checkpoint progress and wait for surplus.</p>
+    <div class="fx-solar-title">Clouds &amp; Standard Tariffs — Quiet Edge</div>
+    <p>Everyday turns shift smoothly to low-wattage edge silicon while heavy background jobs checkpoint progress and wait for surplus.</p>
   </div>
   <div class="fx-solar-card fx-night">
-    <div class="fx-solar-title">Low Battery — Fail Closed</div>
-    <p>Uncertain meters or depleted reserves return an honest explanation and retry window — never a silent cloud fallback.</p>
+    <div class="fx-solar-title">Low Reserve — Fail Closed</div>
+    <p>Uncertain meters, depleted batteries, or tight grid windows return an honest explanation and retry window — never a silent cloud fallback.</p>
   </div>
 </div>
 
@@ -47,11 +47,11 @@ Cloud AI hides its electricity draw and your files; always-on local servers keep
 
 -   :material-solar-power-variant-outline:{ .lg .middle } **Energy-Governed Admission**
 
-    One loopback authority (**Powergate**) evaluates live PV, load, battery, and capacity before any model runs, separating interactive work from surplus-only batch jobs. [Energy signals](power-signals.md)
+    One loopback authority (**Powergate**) evaluates live solar, load, battery, tariff, and capacity signals before any model runs, separating interactive work from surplus-only batch jobs. [Energy signals](power-signals.md)
 
--   :material-connection:{ .lg .middle } **Open Contracts, Replaceable Workers**
+-   :material-connection:{ .lg .middle } **Composed Hardware, Open Seams**
 
-    Clients request logical capabilities behind OpenAI-compatible HTTP, local session sockets, ACP, and MCP. Swap runtimes, accelerators, speech stages, or tools without rewriting clients. [Architecture](architecture.md)
+    Everyday boards, laptops, and workstations cooperate behind OpenAI-compatible HTTP, local session sockets, ACP, and MCP. Swap runtimes, accelerators, speech stages, or tools without rewriting clients. [Architecture](architecture.md)
 
 -   :material-shield-lock-outline:{ .lg .middle } **Private, Durable &amp; Verified**
 
@@ -63,10 +63,10 @@ Cloud AI hides its electricity draw and your files; always-on local servers keep
 
 ```mermaid
 flowchart LR
-    Signal["Energy Signal\nPV · Load · Battery"] --> Gate["Powergate\nSingle Decision Authority"]
+    Signal["Energy Signal\nSolar · Battery · Green Grid"] --> Gate["Powergate\nSingle Decision Authority"]
     Clients["Open Clients\nMenu-Bar App · CLI · Voice · Editors"] --> Gate
     Gate -->|"Admit & Route\nOpenAI HTTP · Leases"| Workers["Replaceable Local Workers\nText · Vision · Speech · Media · 3D"]
-    Gate -.->|"Fail Closed\n503 / 429 + Retry-After"| Wait["Explicit Refusal\nor Solar Queue"]
+    Gate -.->|"Fail Closed\n503 / 429 + Retry-After"| Wait["Explicit Refusal\nor Surplus Queue"]
     Clients <-->|"Durable State"| Harness["Session & Harness Layer\nMemory · Tools · Checkpoints"]
 ```
 
@@ -81,7 +81,7 @@ make up
 curl -fsS http://localhost:8091/power
 ```
 
-Stop cleanly with `make down`. Ready for hardware? [Install Fluxibri](install.md#workstation-macos-apple-silicon) · [Connect a solar meter](power-signals.md)
+Stop cleanly with `make down`. Ready for hardware? [Install Fluxibri](install.md#workstation-macos-apple-silicon) · [Connect a solar meter or tariff signal](power-signals.md)
 
 ## Start Exploring
 
@@ -108,4 +108,4 @@ Stop cleanly with `make down`. Ready for hardware? [Install Fluxibri](install.md
 
 !!! quote "House rule"
 
-    If the sun is gone, the answer is no. That is not a missing feature; it is the product.
+    When verified renewable surplus or reserve is gone, the answer is no. That is not a missing feature; it is the product.

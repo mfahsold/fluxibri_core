@@ -31,7 +31,12 @@ pub fn call_with_progress(
 
 pub fn workspace_status(socket: &Path) -> Result<Value> {
     let timeout = Some(Duration::from_secs(5));
-    match fluxibri_control::call(socket, fluxibri_control::STATUS_METHOD, json!({}), timeout) {
+    match fluxibri_control::call(
+        socket,
+        fluxibri_control::STATUS_METHOD,
+        json!({"include_system": true}),
+        timeout,
+    ) {
         Err(error) if error.is_method_missing() => call(socket, "status.get", json!({}), timeout),
         result => result.map_err(|error| error.to_string()),
     }
@@ -57,26 +62,50 @@ pub enum VoiceEvent {
 #[derive(Debug, PartialEq, Eq)]
 pub struct SpeechVoice {
     pub model: String,
+    tier: &'static str,
     label: &'static str,
 }
 
 impl SpeechVoice {
+    fn tier_meta(tier: &str) -> Option<(&'static str, &'static str)> {
+        match tier {
+            "economy" => Some(("economy", "Economy voice")),
+            "quality" => Some(("quality", "Quality voice")),
+            "standard" => Some(("standard", "Standard voice")),
+            _ => None,
+        }
+    }
+
     pub fn from_status(status: &Value) -> Option<Self> {
         let voice = &status["tts_voice"];
-        let label = match voice["tier"].as_str()? {
-            "economy" => "Economy voice",
-            "quality" => "Quality voice",
-            "standard" => "Standard voice",
-            _ => return None,
-        };
+        let (tier, label) = Self::tier_meta(voice["tier"].as_str()?)?;
         let model = voice["model"].as_str()?.trim();
         if model.is_empty() || model.len() > 80 || model.chars().any(char::is_control) {
             return None;
         }
         Some(Self {
             model: model.into(),
+            tier,
             label,
         })
+    }
+
+    pub fn from_tts_activity(activity: &Value) -> Option<Self> {
+        let (tier, label) = Self::tier_meta(activity["tier"].as_str()?)?;
+        let model = activity["model"]
+            .as_str()
+            .map(str::trim)
+            .filter(|m| m.len() <= 80 && !m.chars().any(char::is_control))
+            .unwrap_or_default();
+        Some(Self {
+            model: model.into(),
+            tier,
+            label,
+        })
+    }
+
+    pub fn tier(&self) -> &'static str {
+        self.tier
     }
 
     pub fn label(&self) -> &'static str {

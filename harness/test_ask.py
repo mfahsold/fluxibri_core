@@ -1144,29 +1144,25 @@ class ContinuedWorkTest(unittest.TestCase):
 
     def test_inflight_poller_reports_cold_start_without_waking(self):
         events = []
-        payload = json.dumps({
+        payload = {
+            "channels": [
+                {"name": "jetson", "on_demand": True, "backend_running": False, "inflight": 1, "max_inflight": 1},
+            ],
             "active": [{
                 "id": "r_cold1234",
                 "channel": "jetson",
                 "model": "qwen3.5-2b-unimerge",
+                "pool": "agent",
                 "required_tier": "small",
                 "warm": False,
                 "phase": "waking",
                 "elapsed_ms": 150,
                 "surplus_w": 9900.0,
                 "rejected": ["t14s-lfm3"],
-            }]
-        }).encode("utf-8")
+            }],
+        }
 
-        class FakeResp:
-            def __enter__(self):
-                return self
-            def __exit__(self, *_exc):
-                return False
-            def read(self):
-                return payload
-
-        with mock.patch("urllib.request.urlopen", return_value=FakeResp()):
+        with mock.patch("fluxibri.gate_http.fetch_channels", return_value=payload):
             with ask._InflightPoller(
                 "http://127.0.0.1:8091/v1/chat/completions",
                 emit_live=lambda **kw: events.append(kw),
@@ -1174,8 +1170,10 @@ class ContinuedWorkTest(unittest.TestCase):
                 interval_s=0.05,
             ):
                 deadline = time.monotonic() + 1.0
-                while len(events) < 2 and time.monotonic() < deadline:
+                while len(events) < 3 and time.monotonic() < deadline:
                     time.sleep(0.02)
+        self.assertTrue(any(e.get("kind") == "cluster" and e.get("busy") == 1
+                            and e.get("active_channels") == ["jetson"] for e in events))
         self.assertTrue(any(e.get("kind") == "route" and e.get("warm") is False
                             and e.get("channel") == "jetson" for e in events))
         self.assertTrue(any(e.get("kind") == "stage" and e.get("stage") == "waking"
