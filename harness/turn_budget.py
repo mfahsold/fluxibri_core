@@ -39,10 +39,6 @@ DEFAULT_KEEP_RECENT_TOOL_RESULTS = 2
 DEFAULT_MIN_PRUNE_CHARS = 240
 
 PRUNED_TOOL_MARKER = "[fluxibri:pruned-tool-output"
-_PRUNED_HANDLE_RE = re.compile(
-    r"^\[fluxibri:pruned-tool-output (?:tool=\S+ )?(?:id=\S+ )?"
-    r"chars=\d+ sha256=[0-9a-f]{12}(?: [^\n]+)?\]$"
-)
 _SAFE_TOKEN_RE = re.compile(r"[^A-Za-z0-9_.:/-]+")
 
 TOOL_ROLES = frozenset({"tool", "toolResult"})
@@ -57,6 +53,14 @@ SECURITY_MARKERS: Tuple[str, ...] = (
     "PRIVATE_CONTEXT",
     "LOCAL_ONLY",
     "NO_EXFIL",
+)
+
+_SECURITY_MARKER_PATTERN = "|".join(re.escape(marker) for marker in SECURITY_MARKERS)
+_PRUNED_HANDLE_RE = re.compile(
+    r"^\[fluxibri:pruned-tool-output (?:tool=[A-Za-z0-9_.:/-]{1,48} )?"
+    r"(?:id=[A-Za-z0-9_.:/-]{1,48} )?"
+    r"chars=\d+ sha256=[0-9a-f]{12}"
+    rf"(?P<markers>(?: (?:{_SECURITY_MARKER_PATTERN})){{0,{len(SECURITY_MARKERS)}}})\]$"
 )
 
 # Mirrors private_result=true declarations in fluxibri/tools.json without disk
@@ -123,6 +127,38 @@ def _utf8_tokens(text: str) -> int:
     return (len(raw) + CHARS_PER_TOKEN - 1) // CHARS_PER_TOKEN
 
 
+def _json_safe(value: Any) -> Any:
+    """Normalize arbitrary Python containers (incl. mixed-type dict keys) for deterministic JSON."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (bytes, bytearray)):
+        return value.decode("utf-8", errors="replace")
+    if isinstance(value, Mapping):
+        if all(isinstance(k, str) for k in value):
+            return {k: _json_safe(v) for k, v in value.items()}
+        items = sorted(
+            ((str(k), type(k).__qualname__, _json_safe(v)) for k, v in value.items()),
+            key=lambda entry: (entry[0], entry[1]),
+        )
+        return [[key_str, key_type, val] for key_str, key_type, val in items]
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, (set, frozenset)):
+        normalized = [_json_safe(item) for item in value]
+        return sorted(normalized, key=lambda item: (type(item).__qualname__, str(item)))
+    return str(value)
+
+
+def _safe_json_dumps(value: Any) -> str:
+    return json.dumps(
+        _json_safe(value),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+    )
+
+
 def estimate_tokens(value: Any) -> int:
     """Estimate tokens deterministically from UTF-8 byte length (zero I/O)."""
     if value is None:
@@ -152,14 +188,7 @@ def estimate_tokens(value: Any) -> int:
             total += estimate_tokens(part)
         return total
     if isinstance(value, Mapping):
-        encoded = json.dumps(
-            dict(value),
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-            default=str,
-        )
-        return _utf8_tokens(encoded)
+        return _utf8_tokens(_safe_json_dumps(value))
     return _utf8_tokens(str(value))
 
 
@@ -412,7 +441,15 @@ def is_pruned_tool_output(content: Any) -> bool:
         if extracted is None:
             return False
         text = extracted.strip()
-    return bool(_PRUNED_HANDLE_RE.match(text))
+    match = _PRUNED_HANDLE_RE.match(text)
+    if not match:
+        return False
+    marker_tail = (match.group("markers") or "").strip()
+    if marker_tail:
+        seen = marker_tail.split(" ")
+        if len(seen) != len(set(seen)):
+            return False
+    return True
 
 
 def _canonical_tool_content(content: Any) -> Tuple[str, bool]:
@@ -424,14 +461,7 @@ def _canonical_tool_content(content: Any) -> Tuple[str, bool]:
         return block_text, True
     if content is None:
         return "", False
-    serialized = json.dumps(
-        content,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-        default=str,
-    )
-    return serialized, False
+    return _safe_json_dumps(content), False
 
 
 def _safe_handle_token(raw: Any, *, max_len: int = 48) -> str:

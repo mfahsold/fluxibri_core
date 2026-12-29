@@ -30,7 +30,7 @@ All notable changes to this project will be documented in this file.
   header observation, and `prepare_swarm_messages()`). Tightened duplicated
   prose in `prompts/ask.txt`, `prompts/answer_from_sources.txt`,
   `.pi/SWARM.md`, and `fluxibri/tools.json` while keeping all deterministic
-  guards and household-language rules intact (-7,767 chars / -1,959 estimated
+  guards and household-language rules intact (-7,625 chars / -1,923 estimated
   tokens combined; live fleet `Wh/req` and pass-rate deltas remain open until
   measured on hardware).
 - **Powergate edge-case hardening with Python↔Rust parity (passive `/v1/models`, pre-proxy chat validation, and locked unknown-model routing).**

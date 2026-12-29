@@ -953,6 +953,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     turn_started = time.monotonic()
     live_events = bool(arguments.progress and os.environ.get("FLUXIBRI_ASK_LIVE_EVENTS") == "1")
     emit_lock = threading.Lock()
+    budget_lock = threading.Lock()
     active_context_window = DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
 
     def emit_live(payload_dict=None, **fields):
@@ -962,7 +963,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         if data.get("kind") == "route":
             cw = data.get("context_window")
             if type(cw) is int and cw > 0:
-                active_context_window = cw
+                with budget_lock:
+                    active_context_window = cw
         if not live_events:
             return
         with emit_lock:
@@ -1199,20 +1201,22 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         pi_budget_headers = {}
         pi_pruned_total = 0
         pi_saved_total = 0
+        pi_tool_rounds = 0
         pi_max_rounds = int(plan.pi_options().get("tool_budget") or 3)
 
         def _record_pi_budget():
             nonlocal turn_budget
-            budget = TurnBudget.observe(
-                pi_turn_messages,
-                context_window=active_context_window,
-                tool_round=len(tools_ran),
-                max_tool_rounds=pi_max_rounds,
-                headers=pi_budget_headers,
-                pruned_count=pi_pruned_total,
-                saved_tokens=pi_saved_total,
-            )
-            turn_budget = budget
+            with budget_lock:
+                budget = TurnBudget.observe(
+                    pi_turn_messages,
+                    context_window=active_context_window,
+                    tool_round=pi_tool_rounds,
+                    max_tool_rounds=pi_max_rounds,
+                    headers=pi_budget_headers,
+                    pruned_count=pi_pruned_total,
+                    saved_tokens=pi_saved_total,
+                )
+                turn_budget = budget
             emit_live(kind="budget", **budget.to_dict(), meter=format_turn_meter(budget))
             return budget
 
@@ -1315,20 +1319,22 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 if work and name in WEB_READ_TOOLS and arguments.progress:
                     print(t("ask.source_read"), file=sys.stderr, flush=True)
                     emit_live(kind="stage", stage="writing", label=t("ask.source_read"))
-                nonlocal pi_turn_messages, pi_pruned_total, pi_saved_total
+                nonlocal pi_turn_messages, pi_pruned_total, pi_saved_total, pi_tool_rounds
                 tool_entry = {"role": "tool", "name": name, "content": output}
                 if name in PRIVATE_RESULT_TOOLS:
                     tool_entry["private_result"] = True
-                pi_turn_messages.append(tool_entry)
-                pi_turn_messages, step_budget = prepare_chat_messages(
-                    pi_turn_messages,
-                    context_window=active_context_window,
-                    tool_round=len(tools_ran),
-                    max_tool_rounds=pi_max_rounds,
-                    headers=pi_budget_headers,
-                )
-                pi_pruned_total += step_budget.pruned_count
-                pi_saved_total += step_budget.saved_tokens
+                with budget_lock:
+                    pi_tool_rounds += 1
+                    pi_turn_messages.append(tool_entry)
+                    pi_turn_messages, step_budget = prepare_chat_messages(
+                        pi_turn_messages,
+                        context_window=active_context_window,
+                        tool_round=pi_tool_rounds,
+                        max_tool_rounds=pi_max_rounds,
+                        headers=pi_budget_headers,
+                    )
+                    pi_pruned_total += step_budget.pruned_count
+                    pi_saved_total += step_budget.saved_tokens
                 _record_pi_budget()
                 return output
 
@@ -1361,11 +1367,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                             route_sink["served_channel"] = route_channel
                         if route_tier:
                             route_sink["served_tier"] = route_tier
-                        pi_budget_headers.update({
-                            "X-Power-Tier": route_tier,
-                            "X-Power-Tokens": int(event.get("tokens") or 0),
-                            "X-Power-Surplus-W": event.get("surplus_w"),
-                        })
+                        with budget_lock:
+                            pi_budget_headers.update({
+                                "X-Power-Tier": route_tier,
+                                "X-Power-Tokens": int(event.get("tokens") or 0),
+                                "X-Power-Surplus-W": event.get("surplus_w"),
+                            })
                         route_fields = {
                             "kind": "route",
                             "model": route_model,
@@ -1411,12 +1418,14 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
 
                 def run_attempt(remaining):
                     draft_filter.reset()
+                    with budget_lock:
+                        attempt_window = active_context_window
                     with (_InflightPoller(arguments.url, emit_live=emit_live, show_cli=arguments.progress)
                           if arguments.progress else ExitStack()):
                         with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
                                           tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
                                           binary=arguments.pi_bin, timeout=remaining,
-                                          context_window=active_context_window) as session:
+                                          context_window=attempt_window) as session:
                             return session.prompt(prompt, **call_options)
 
                 def on_retry(action, error, delay):
@@ -1516,15 +1525,17 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             served_model = result.get("served_model", "") or route_sink.get("served_model", "")
             served_channel = result.get("served_channel", "") or route_sink.get("served_channel", "")
             served_tier = result.get("served_tier", "") or route_sink.get("served_tier", "")
-            if served_tier and not pi_budget_headers.get("X-Power-Tier"):
-                pi_budget_headers["X-Power-Tier"] = served_tier
             pi_result_budget = result.get("turn_budget")
-            if isinstance(pi_result_budget, dict):
-                if pi_result_budget.get("power_tokens") and not pi_budget_headers.get("X-Power-Tokens"):
-                    pi_budget_headers["X-Power-Tokens"] = pi_result_budget["power_tokens"]
-                if "power_surplus_w" in pi_result_budget and pi_budget_headers.get("X-Power-Surplus-W") is None:
-                    pi_budget_headers["X-Power-Surplus-W"] = pi_result_budget["power_surplus_w"]
-            if turn_budget is None or pi_result_budget:
+            with budget_lock:
+                if served_tier and not pi_budget_headers.get("X-Power-Tier"):
+                    pi_budget_headers["X-Power-Tier"] = served_tier
+                if isinstance(pi_result_budget, dict):
+                    if pi_result_budget.get("power_tokens") and not pi_budget_headers.get("X-Power-Tokens"):
+                        pi_budget_headers["X-Power-Tokens"] = pi_result_budget["power_tokens"]
+                    if "power_surplus_w" in pi_result_budget and pi_budget_headers.get("X-Power-Surplus-W") is None:
+                        pi_budget_headers["X-Power-Surplus-W"] = pi_result_budget["power_surplus_w"]
+                should_record = turn_budget is None or bool(pi_result_budget)
+            if should_record:
                 _record_pi_budget()
         if arguments.progress:
             if arguments.result_receipt is None:
