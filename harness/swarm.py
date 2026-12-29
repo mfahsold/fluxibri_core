@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -418,8 +419,8 @@ class _SwarmProcess:
         environment["PI_SWARM_MD"] = str(PROMPT_LAYER)
         self.process = subprocess.Popen(
             self.command, cwd=str(cwd), stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-            bufsize=1, env=environment)
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            bufsize=1, env=environment, start_new_session=True)
         self.questions: List[str] = []
         self._lock = threading.Lock()
         self._tool_rounds = 0
@@ -511,12 +512,62 @@ class _SwarmProcess:
             self.process.stdin.flush()
 
     def close(self) -> None:
-        if self.process.poll() is None:
-            self.process.terminate()
+        proc = self.process
+        if proc is None:
+            return
+        with self._lock:
+            stdin = proc.stdin
+        if stdin is not None:
             try:
-                self.process.wait(timeout=5)
+                stdin.close()
+            except OSError:
+                pass
+        if proc.poll() is None:
+            pid = getattr(proc, "pid", None)
+            if isinstance(pid, int) and pid > 0:
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError, OSError):
+                    try:
+                        proc.terminate()
+                    except OSError:
+                        pass
+            else:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+            try:
+                proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                self.process.kill()
+                if isinstance(pid, int) and pid > 0:
+                    try:
+                        os.killpg(pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError, OSError):
+                        try:
+                            proc.kill()
+                        except OSError:
+                            pass
+                else:
+                    try:
+                        proc.kill()
+                    except OSError:
+                        pass
+                try:
+                    proc.wait(timeout=5)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        else:
+            try:
+                proc.wait(timeout=0.5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        for pipe in (proc.stdout, proc.stderr):
+            if pipe is not None:
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
 
 
 PLAN_PROMPT = (

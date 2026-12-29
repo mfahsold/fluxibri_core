@@ -60,8 +60,10 @@ class SearchTest(unittest.TestCase):
         def __init__(self, body):
             self.body = body
 
-        def read(self):
-            return self.body
+        def read(self, size=None):
+            if size is None or size < 0:
+                return self.body
+            return self.body[:size]
 
         def __enter__(self):
             return self

@@ -172,6 +172,11 @@ class SessionService:
             for session_id in self.store.prune(sessions, protected):
                 with self._global_lock:
                     self._sessions.pop(session_id, None)
+                    self._locks.pop(session_id, None)
+                    self._attached.pop(session_id, None)
+                    self._lease_deadlines.pop(session_id, None)
+                    self._revocation_deadlines.pop(session_id, None)
+                    self._voice_idle_since.pop(session_id, None)
 
     # -- configuration ---------------------------------------------------
     def reload_config(self) -> None:
@@ -899,6 +904,8 @@ class SessionService:
                 log.warning("runtime cleanup failed for %s: %r", session_id, error)
         session = self._sessions.get(session_id)
         if session is None:
+            with self._global_lock:
+                self._locks.pop(session_id, None)
             return
         power = self._power_clients.pop(session_id, None)
         grant_id, session.grant_id = session.grant_id, ""
@@ -933,6 +940,8 @@ class SessionService:
                 self.end(session_id)
             except KeyError:
                 pass
+        with self._global_lock:
+            self._locks.clear()
 
 
     @staticmethod

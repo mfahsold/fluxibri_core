@@ -1,7 +1,7 @@
 ---
 title: Project status and release roadmap
 description: See which Fluxibri features are released, what is in development, and what needs testing before the next release.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 <div class="fx-page-hero" markdown>
@@ -19,6 +19,7 @@ and [Operations](operations.md#acceptance-evidence) defines what counts as
 evidence for a deployment.
 
 [Published release and test status](#published-and-development-versions) ·
+[Milestone Plan (M1–M4)](#milestone-plan-m1-m4) ·
 [Checklist for the next release](#7-open-follow-up-work) ·
 [Household acceptance](#household-acceptance-on-a-configured-installation)
 
@@ -38,10 +39,17 @@ energy change. A different client can use the same underlying contracts.
 
 ### Product thesis and principles
 
-Fluxibri is an energy-aware local inference appliance for a trusted household
-or small lab, not a model trainer, cloud gateway or multi-tenant serving
-platform. Its value comes from making energy, hardware heterogeneity and
-durable work first-class without hiding the decision from the operator.
+Fluxibri is **energy-aware local AI infrastructure and bare-metal heterogeneous
+inference bindings behind open contracts** for a trusted household or small
+lab — not another generic agent-harness framework, model trainer, cloud
+gateway, or multi-tenant serving platform. Its unique value comes from making
+live renewable energy (rooftop/balcony solar, home battery, and green grid
+surplus), affordable mixed hardware (Mac, ROCm GPU, Jetson, Snapdragon Hexagon
+NPU, Raspberry Pi behind `fluxibri-on-demand`), and durable local contracts
+(`:8091/v1`, `/power`, `/channels`, session sockets, MCP, ACP) first-class so
+both the lean built-in clients and any external harness (`model="fleet"`) run
+honestly without cloud fallback. See the
+[3-Tier focus boundary](architecture.md#three-tier-focus-boundary).
 
 1. **Energy is a scheduling input, not a dashboard afterthought.** Every model
    call can be explained by the current signal, policy and reservation state.
@@ -398,7 +406,8 @@ unified Mac Gemma worker uses Unsloth Core MLX in production.
 
 | Area | Evidence | Status |
 |---|---|---|
-| Gate | `make verify-local`: policy (incl. `burst_min_surplus_w` / `/power["burst"]`), configuration (incl. declarative `family`/`accelerator`/`size_class` tags), HTTP, and daily scenarios green in Python↔Rust parity | Automated gate/tool/bridge and Rust parity coverage green; rerun on the release commit |
+| Gate | `make verify-local`: policy (incl. `burst_min_surplus_w` / `/power["burst"]`), configuration (incl. declarative `family`/`accelerator`/`size_class` tags), passive `GET /v1/models` (zero cold wakes), pre-proxy `POST /v1/chat/completions` validation, HTTP, and daily scenarios green in Python↔Rust parity | Automated gate/tool/bridge and Rust parity coverage green; rerun on the release commit |
+| Turn hygiene | Pure stdlib `harness/turn_budget.py` observational context/gate metering (`X-Power-Tier`, `X-Power-Tokens`, `X-Power-Surplus-W`) and strictly idempotent stale-tool-output pruning across Ask, Pi adapter, and swarm, plus tightened prompt/tool-schema diet (`-32%` static chars/tokens) | Automated unit and adversarial regression coverage green (`harness/test_turn_budget.py`); live fleet `Wh/req` and pass-rate deltas remain open until measured on hardware |
 | Model benchmarks &amp; hot-swap | `fluxibri models` CLI, `models.*` sessiond RPCs (`models.inventory`, streaming `models.benchmark`, `models.routing.save_apply`, loopback `models.local.{unload,swap}`, `models.rollback`), and native **Models &amp; Benchmarks…** Settings window | Automated tests in `tests/session/test_models_ctl.py`, `test_api.py`, `clients/control/`, and AppKit layout snapshots; remote Linux updates stay behind SSH profiles |
 | Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the release commit |
 | Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Automated voice tests cover routing. The reference operator reports successful day-to-day Voice use. |
@@ -492,6 +501,32 @@ in strict mode, and its query tool found the approved fact.
 
 ## 7. Open follow-up work
 
+### Milestone Plan (M1-M4)
+
+Fluxibri sequences active engineering around its core differentiators —
+**Powergate energy admission** and **bare-metal heterogeneous inference
+bindings up to open contracts** — while keeping the reference layer lean and
+freezing Tier-3 vertical extras (see
+[Architecture — Three-tier focus boundary](architecture.md#three-tier-focus-boundary)
+and the 2026-12-29 alignment record in [Decisions](decisions.md)):
+
+| Milestone | Status | Core scope & exit criteria |
+|---|---|---|
+| **M1 — Hardened Energy-Aware Core & Project Hygiene** | Active / Completing | Rust↔Python Powergate hardening (passive `GET /v1/models` with zero cold wakes, pre-proxy `POST /v1/chat/completions` validation, locked unknown-model routing parity, declarative `family`/`accelerator`/`size_class` channel metadata, `/power["burst"]`); P0/P1 security & resource-leak cleanup (fail-closed ACP permission handling, bounded worker/gate request & response reads, atomic `0600` credential/state writes, bounded `sessiond` locks, clean subprocess/pipe reaping); drain-safe T14s Hexagon NPU rollouts; lean `.gitattributes` edge exports excluding `archive/`, `docs/`, `media/`, and `app/`; pure idempotent `harness/turn_budget.py` + −32% prompt/schema token diet; refreshed native macOS & Voice UI (live Voice cluster/pipeline visibility, **Models & Benchmarks…** settings with declarative metadata, live `turn_budget` meter in `ActivityCard`). **Exit:** `make verify-local`, `make verify-voice`, `make verify-native`, `make strings links ports`, and `make doctor-dev` green with zero hygiene hits. |
+| **M2 — Ubiquitous Renewable Grid Signals (`/energy` v2)** | Next Primary Milestone | Extend `/energy` and Powergate `Policy` with optional, fail-closed `grid_renewable_pct`, `grid_co2_g_kwh`, and `surplus_price_eur_kwh` fields (100% Python↔Rust parity, staleness bounds, Lean 4 policy proofs updated) backed by a tiny bare-metal Rust exporter + stdlib Python reference supporting Fraunhofer Energy-Charts, SMARD, aWATTar, and optional local `evcc`. Pair with real-inverter telemetry and hardware-rail `Wh/req` calibration alongside simulated solar baselines so both solar households and renters run local compute on verified renewable surplus. **Exit:** Python↔Rust parity & failure tests green, Lean 4 proofs updated, and live real-meter + grid-signal evidence recorded. |
+| **M3 — Bare-Metal Hardware Qualification & Fleet Efficiency** | Planned | Sustained 5-node `Wh/req`, thermal, cold-start, and memory-ceiling qualification across Mac, ROCm GPU, Jetson CUDA, T14s Hexagon NPU / Oryon CPU, and Raspberry Pi workers; unified model hot-swap (`fluxibri models` / **Models & Benchmarks…**) and offline quality gates (including the German turn-detection qualification gate `scripts/bench_turn_detection.py` before any change to `"dsp"`); selective bare-metal hardening where latency, memory, or watt-hour ROI is measured. **Exit:** Host- and pack-attributed `Wh/req` and thermal envelopes documented in `docs/models.md` and `docs/benchmarks.md`. |
+| **M4 — Deferred Horizon** | Deferred (Post-M2/M3) | Clean-room follow-on slices explicitly deferred until M2 and M3 are proven: (1) hybrid verifiable immutable spans + `sqlite-vec` associative memory; (2) calibrated `logprobs` confidence escalation & feedback-driven `routing-calibration.json` (keeping `ToolAccess` and Powergate strictly deterministic); (3) Surplus-Nap LoRA cartridges (`llama-server /lora-adapters`, `mlx-lm --adapter-path`) gated by `quality_gate.py` and Lean-4-checked `artifact_promotion.py` into atomic SHA-256 `~/.fluxibri/epochs/<id>.json` rollback snapshots. **Exit:** Independent qualification gate, rollback drill, and zero regression on Tier-1 energy invariants before promotion. |
+
+**Tier-3 Freeze Policy (Explicit Non-Expansion):** Optional studio and
+household vertical extras — Photo Booth / PixelArt / PxlTshirt, Sand3D,
+EdgeEver Workspace, Local 3D Maps / Tachyon, DeskDive, and the local
+multi-agent `harness/swarm.py` / `harness/burst_swarm.py` loops — are **frozen
+as optional integrations** and candidates for external extraction. Existing
+contracts and tests stay intact, but new investment stays in Tier 1 (Core
+Layer) and M2/M3. External agent and coding harnesses connect directly to
+`http://127.0.0.1:8091/v1` with `model="fleet"`; Powergate's `fleet`/`swarm`
+routing alias remains Tier 1.
+
 ### Remaining acceptance work
 
 1. **Qualify the current Mac bundle.** Exercise fresh install, upgrade
@@ -563,30 +598,11 @@ Record further acceptance evidence in
 [Operations](operations.md#acceptance-evidence). Separate automated checks,
 simulated power, real plant readings, and physical audio tests.
 
-### Planned Horizon (Next Roadmap)
-
-The following four clean-room architectural slices are **proposed / planned**
-and **not yet implemented** (see the dated roadmap ADR in
-[Decisions](decisions.md)):
-
-1. **Ubiquitous Grid Surplus Signal Extension:** Optional `grid_renewable_pct`,
-   `grid_co2_g_kwh`, and `surplus_price_eur_kwh` fields in `/energy` and
-   Powergate `Policy` (Python↔Rust parity, fail-closed) so verified
-   negative-price or low-CO₂ renewable grid windows unlock `batch`
-   consolidation, benchmarks, and adaptation alongside rooftop or balcony solar.
-2. **Hybrid Verifiable + Associative Memory:** Immutable hash-linked verbatim
-   spans paired with a tiny local CPU/NPU associative index for warm semantic
-   recall grounded in exact, inspectable source quotes.
-3. **Calibrated Confidence Escalation & Online Routing Calibration:** Replace
-   remaining static intent regexes with calibrated uncertainty escalation and
-   feedback-driven `routing-calibration.json`, keeping `ToolAccess` and
-   Powergate strictly deterministic and fail-closed.
-4. **Surplus-Nap Consolidation, Hot-Swappable LoRA Cartridges & Atomic Epoch
-   Snapshots:** Frozen base spine plus fleet-wide adapters
-   (`llama-server --lora`, `mlx-lm --adapter-path`) trained during verified
-   surplus windows, promoted only through `quality_gate.py` and Lean-4-checked
-   `artifact_promotion.py`, and tied together in SHA-256
-   `~/.fluxibri/epochs/<id>.json` rollback snapshots.
+*(Note: The clean-room slices previously listed as a flat "Planned Horizon"
+have been sequenced into **M2** — Ubiquitous Renewable Grid Signals, next
+primary milestone — and **M4** — Deferred Horizon post-M2/M3 — in the
+[Milestone Plan (M1-M4)](#milestone-plan-m1-m4) above and in
+[Decisions](decisions.md).)*
 
 ## 8. Delivery and prioritization strategy
 

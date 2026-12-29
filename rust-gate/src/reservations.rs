@@ -12,8 +12,7 @@ use crate::routing::Route;
 use crate::sampler::mono_now;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
-use std::io::Read;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::io::{self, Read};
 use std::sync::Mutex;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -86,23 +85,9 @@ impl ReservationState {
     }
 }
 
-fn token_urlsafe(bytes: usize) -> String {
+fn token_urlsafe_from_path(path: &str, bytes: usize) -> io::Result<String> {
     let mut buffer = vec![0u8; bytes];
-    let read = File::open("/dev/urandom")
-        .and_then(|mut file| file.read_exact(&mut buffer))
-        .is_ok();
-    if !read {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        let seed = COUNTER.fetch_add(1, Ordering::Relaxed)
-            ^ std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |duration| duration.as_nanos() as u64)
-            ^ (std::process::id() as u64) << 32;
-        for (index, byte) in buffer.iter_mut().enumerate() {
-            *byte = seed.rotate_left(index as u32 % 64) as u8
-                ^ (index as u8).wrapping_mul(167);
-        }
-    }
+    File::open(path)?.read_exact(&mut buffer)?;
     const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut output = String::new();
     for chunk in buffer.chunks(3) {
@@ -119,7 +104,11 @@ fn token_urlsafe(bytes: usize) -> String {
             output.push(ALPHABET[(joined & 63) as usize] as char);
         }
     }
-    output
+    Ok(output)
+}
+
+fn token_urlsafe(bytes: usize) -> io::Result<String> {
+    token_urlsafe_from_path("/dev/urandom", bytes)
 }
 
 pub struct Reservations {
@@ -196,9 +185,12 @@ impl Reservations {
         else {
             return (None, Some("power"));
         };
+        let Ok(grant_id) = token_urlsafe(16) else {
+            return (None, Some("entropy"));
+        };
         let end = now + f64::from(seconds);
         let grant = VoiceGrant {
-            id: token_urlsafe(16),
+            id: grant_id,
             model: model.to_string(),
             draw_w,
             deadline: end,
@@ -628,13 +620,18 @@ mod tests {
 
     #[test]
     fn token_is_urlsafe_and_unique() {
-        let first = token_urlsafe(16);
-        let second = token_urlsafe(16);
+        let first = token_urlsafe(16).unwrap();
+        let second = token_urlsafe(16).unwrap();
         assert_eq!(first.len(), 22);
         assert_ne!(first, second);
         assert!(first
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_'));
+    }
+
+    #[test]
+    fn token_fails_closed_when_entropy_source_unreadable() {
+        assert!(token_urlsafe_from_path("/nonexistent/fluxibri-csprng", 16).is_err());
     }
 
     #[test]

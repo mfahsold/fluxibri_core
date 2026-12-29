@@ -343,6 +343,15 @@ class LauncherTest(unittest.TestCase):
 
 
 class TuiTest(unittest.TestCase):
+    def setUp(self):
+        from fluxibri import tui
+
+        patcher = mock.patch.object(
+            tui, "read_text", side_effect=lambda prompt="": input(prompt)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_photo_shortcut_opens_from_the_ask_prompt_without_a_model_turn(self):
         from fluxibri import tui
 

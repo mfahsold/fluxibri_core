@@ -49,6 +49,7 @@ import logging
 import os
 import queue
 import re
+import signal
 import socket
 import struct
 import subprocess
@@ -476,8 +477,10 @@ class LocalEar:
     def _ensure(self) -> bool:
         if self.dead:
             return False
-        if self.proc is not None and self.proc.poll() is None:
-            return True
+        if self.proc is not None:
+            if self.proc.poll() is None:
+                return True
+            self._kill()
         if time.monotonic() < self.retry_at:
             return False
         try:
@@ -517,12 +520,63 @@ class LocalEar:
         return True
 
     def _kill(self) -> None:
-        if self.proc is not None:
+        proc, self.proc = self.proc, None
+        if proc is None:
+            return
+        if proc.stdin is not None:
             try:
-                self.proc.kill()
+                proc.stdin.close()
             except OSError:
                 pass
-            self.proc = None
+        if proc.poll() is None:
+            pid = getattr(proc, "pid", None)
+            if isinstance(pid, int) and pid > 0:
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError, OSError):
+                    try:
+                        proc.terminate()
+                    except OSError:
+                        pass
+            else:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+            try:
+                proc.wait(timeout=1.0)
+            except (OSError, subprocess.TimeoutExpired):
+                if isinstance(pid, int) and pid > 0:
+                    try:
+                        os.killpg(pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError, OSError):
+                        try:
+                            proc.kill()
+                        except OSError:
+                            pass
+                else:
+                    try:
+                        proc.kill()
+                    except OSError:
+                        pass
+                try:
+                    proc.wait(timeout=1.0)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        else:
+            try:
+                proc.wait(timeout=0.1)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        for pipe in (proc.stdout, proc.stderr):
+            if pipe is not None:
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
+
+    def close(self) -> None:
+        self._kill()
 
     def transcribe(self, float_bytes: bytes) -> str | None:
         """None means: no words from this ear this turn — caller decides."""

@@ -79,6 +79,7 @@ class VoiceRuntime:
         self.session_id = str(profile.get("session_id", ""))
         self.grant_id = grant_id
         self.process: Optional[subprocess.Popen] = None
+        self._log_handle = None
 
     def start(self, timeout: float = 20.0) -> None:
         try:
@@ -133,20 +134,24 @@ class VoiceRuntime:
         self._log_handle = open(log, "ab", buffering=0)
         voice_python = self.root / "voice" / ".venv" / "bin" / "python"
         interpreter = str(voice_python) if voice_python.is_file() else sys.executable
-        self.process = subprocess.Popen(
-            [interpreter, "-u", "-m", "voice.fluxibri_voice", *voice_server_turn_args(self.profile)],
-            cwd=str(self.root), env=env,
-            stdout=self._log_handle, stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            if self.process.poll() is not None:
-                raise RuntimeError("voice runtime exited with %s" % self.process.returncode)
-            if self.socket_path.exists():
-                return
-            time.sleep(0.05)
-        raise TimeoutError("voice runtime did not open its audio socket")
+        try:
+            self.process = subprocess.Popen(
+                [interpreter, "-u", "-m", "voice.fluxibri_voice", *voice_server_turn_args(self.profile)],
+                cwd=str(self.root), env=env,
+                stdout=self._log_handle, stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                if self.process.poll() is not None:
+                    raise RuntimeError("voice runtime exited with %s" % self.process.returncode)
+                if self.socket_path.exists():
+                    return
+                time.sleep(0.05)
+            raise TimeoutError("voice runtime did not open its audio socket")
+        except BaseException:
+            self.stop()
+            raise
 
     def is_alive(self) -> bool:
         """The daemon owns and monitors the persistent voice-server process."""
@@ -158,16 +163,23 @@ class VoiceRuntime:
     def stop(self) -> None:
         process, self.process = self.process, None
         if process is not None and process.poll() is None:
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
+            pid = getattr(process, "pid", None)
+            if isinstance(pid, int) and pid > 0:
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError, OSError):
+                    process.terminate()
+            else:
                 process.terminate()
             try:
                 process.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
+                if isinstance(pid, int) and pid > 0:
+                    try:
+                        os.killpg(pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError, OSError):
+                        process.kill()
+                else:
                     process.kill()
                 process.wait(timeout=5)
         try:

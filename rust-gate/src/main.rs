@@ -32,6 +32,8 @@ use std::time::{Duration, Instant};
 
 const VOICE_POWER_BUSY: &str = "not enough surplus for voice alongside active model requests";
 const VOICE_IMAGE_BUSY: &str = "a local image render is in progress";
+const MAX_UNGATED_BODY_BYTES: usize = 16 * 1024 * 1024;
+const MAX_UPSTREAM_BODY_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Clone)]
 struct ActiveRequest {
@@ -1573,6 +1575,28 @@ fn upstream_error_body(channel: &config::Channel, detail: &str) -> Vec<u8> {
     .into_bytes()
 }
 
+async fn read_bounded_body(
+    mut response: reqwest::Response,
+    max_bytes: usize,
+) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) => {
+                if out.len().saturating_add(chunk.len()) > max_bytes {
+                    return Err(format!(
+                        "upstream response exceeds {} MiB",
+                        max_bytes / (1024 * 1024)
+                    ));
+                }
+                out.extend_from_slice(&chunk);
+            }
+            Ok(None) => return Ok(out),
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+}
+
 async fn proxy_ungated(
     req: &HttpRequest,
     data: &web::Data<AppState>,
@@ -1670,14 +1694,14 @@ async fn proxy_ungated(
     };
     let status = response.status().as_u16();
     let headers = upstream_headers(&response);
-    let bytes = match response.bytes().await {
-        Ok(bytes) => bytes.to_vec(),
+    let bytes = match read_bounded_body(response, MAX_UNGATED_BODY_BYTES).await {
+        Ok(bytes) => bytes,
         Err(error) => {
             return emit_buffered(
                 id,
                 502,
                 &[("Content-Type".into(), "application/json".into())],
-                upstream_error_body(&channel, &error.to_string()),
+                upstream_error_body(&channel, &error),
                 &[("X-Fluxibri-Request".into(), id.to_string())],
             );
         }
@@ -2818,8 +2842,8 @@ async fn proxy_inference(
             });
             return builder.streaming(body_stream);
         }
-        let bytes = match response.bytes().await {
-            Ok(bytes) => bytes.to_vec(),
+        let bytes = match read_bounded_body(response, MAX_UPSTREAM_BODY_BYTES).await {
+            Ok(bytes) => bytes,
             Err(error) => {
                 finish_forward(
                     &data,
@@ -2844,7 +2868,7 @@ async fn proxy_inference(
                     id,
                     502,
                     &[("Content-Type".into(), "application/json".into())],
-                    upstream_error_body(&channel, &error.to_string()),
+                    upstream_error_body(&channel, &error),
                     &extra_headers,
                 );
             }
@@ -5674,5 +5698,36 @@ print(json.dumps(out))
             "cold on-demand text channel must never receive /v1/models or bad chat requests: {:?}",
             cold_text.requests().iter().map(|r| &r.path).collect::<Vec<_>>()
         );
+    }
+
+    #[actix_web::test]
+    async fn read_bounded_body_rejects_oversized_response() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf);
+                let body = vec![b'a'; 2048];
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(header.as_bytes());
+                let _ = stream.write_all(&body);
+                let _ = stream.flush();
+            }
+        });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let resp = client
+            .get(format!("http://127.0.0.1:{port}/v1/models"))
+            .send()
+            .await
+            .unwrap();
+        let err = read_bounded_body(resp, 1024).await.unwrap_err();
+        assert!(err.contains("exceeds"));
     }
 }

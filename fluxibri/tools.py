@@ -62,6 +62,14 @@ from .i18n import is_source_error, is_tool_error, wrap_tool_error
 from .ui_strings import model_text
 
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) fluxibri-voice/1.0"
+MAX_SEARCH_RESPONSE_BYTES = 2 * 1024 * 1024
+
+
+def _read_bounded(response, max_bytes: int = MAX_SEARCH_RESPONSE_BYTES) -> bytes:
+    raw = response.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValueError(f"HTTP response exceeds {max_bytes} bytes")
+    return raw
 # A self-hosted SearXNG is the household search door. Empty keeps the legacy
 # Bing-RSS path: Bing retired its Search APIs on 2025-08-11, so that path is a
 # fallback, not the plan.
@@ -168,7 +176,7 @@ def ssl_context() -> ssl.SSLContext:
 def get_json(url: str, timeout: float = 15.0) -> dict:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        return json.loads(response.read() or b"{}")
+        return json.loads(_read_bounded(response) or b"{}")
 
 
 def search_query(query: str) -> str:
@@ -268,7 +276,7 @@ def searxng_search(query: str, max_results: int = 5, base_url: str = "") -> str:
     from powergate.network import open_endpoint
 
     with open_endpoint(request, timeout=15.0, context=ssl_context()) as response:
-        data = json.loads(response.read().decode("utf-8", "replace"))
+        data = json.loads(_read_bounded(response).decode("utf-8", "replace"))
     answer_hits: List[SearchHit] = []
     for item in (data.get("answers") if isinstance(data, dict) else []) or []:
         if isinstance(item, dict):
@@ -379,7 +387,10 @@ def web_search(query: str, max_results: int = 5) -> str:
            + "&format=rss&mkt=de-DE&setlang=de&cc=DE&count=10")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=15.0, context=ssl_context()) as response:
-        raw = response.read()
+        try:
+            raw = _read_bounded(response)
+        except ValueError:
+            return "suche: unlesbare antwort"
     try:
         root = ET.fromstring(raw)
     except ET.ParseError:
@@ -414,7 +425,7 @@ def wikipedia_search(query: str, limit: int = 3) -> str:
     try:
         with urllib.request.urlopen(request, timeout=15.0,
                                     context=ssl_context()) as response:
-            data = json.loads(response.read().decode("utf-8"))
+            data = json.loads(_read_bounded(response).decode("utf-8"))
     except Exception:
         return ""
     lines = []

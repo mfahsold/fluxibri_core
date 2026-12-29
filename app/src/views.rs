@@ -1062,12 +1062,16 @@ fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {
         );
     }
 
-    // 2. Optional 6 pt glossy 3D cylindrical glass meter along the bottom edge.
+    // 2. Optional sleek glossy 3D cylindrical glass meter along the bottom edge.
     if let Some(share) = state.meter {
-        let track_x = card_rect.origin.x + 10.0;
-        let track_w = (card_rect.size.width - 20.0).max(0.0);
-        let track_h = if card_rect.size.height >= 31.0 { 6.0 } else { 4.5 };
-        let track_y = card_rect.origin.y + card_rect.size.height - track_h - 3.5;
+        let track_x = card_rect.origin.x + 12.0;
+        let track_w = (card_rect.size.width - 24.0).max(0.0);
+        let track_h = if card_rect.size.height >= 34.0 {
+            5.0
+        } else {
+            4.0
+        };
+        let track_y = card_rect.origin.y + card_rect.size.height - track_h - 4.0;
         if track_w > 8.0 && track_y > card_rect.origin.y {
             draw_3d_spectrum_bar(rect(track_x, track_y, track_w, track_h), share, dark);
         }
@@ -2372,8 +2376,256 @@ enum PipelineDetail {
     Minimal,
 }
 
+/// Pure observational `kind="budget"` turn telemetry (from `harness/turn_budget.py`
+/// via `harness/ask.py`), formatted into width-adaptive single-line candidates.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct TurnBudgetState {
+    pub used_tokens: u64,
+    pub context_window: u64,
+    pub usage_pct: Option<f64>,
+    pub round: u64,
+    pub max_rounds: u64,
+    pub pruned: u64,
+    pub saved_tokens: u64,
+    pub power_tier: String,
+    pub power_tokens: u64,
+    pub power_surplus_w: Option<f64>,
+    pub meter: String,
+}
+
+impl TurnBudgetState {
+    pub(crate) fn from_event(event: &Value) -> Option<Self> {
+        let used_tokens = event["used_tokens"]
+            .as_u64()
+            .or_else(|| event["estimated_tokens"].as_u64())
+            .unwrap_or(0);
+        let context_window = event["context_window"].as_u64().unwrap_or(0);
+        let usage_pct = event["context_pct"]
+            .as_f64()
+            .or_else(|| event["usage_pct"].as_f64())
+            .filter(|v| v.is_finite() && *v >= 0.0)
+            .or_else(|| {
+                (context_window > 0)
+                    .then(|| (used_tokens as f64 * 100.0) / context_window as f64)
+            });
+        let round = event["tool_round"]
+            .as_u64()
+            .or_else(|| event["round"].as_u64())
+            .unwrap_or(0);
+        let max_rounds = event["max_tool_rounds"]
+            .as_u64()
+            .or_else(|| event["max_rounds"].as_u64())
+            .unwrap_or(0);
+        let pruned = event["pruned_count"]
+            .as_u64()
+            .or_else(|| event["pruned_tool_outputs"].as_u64())
+            .unwrap_or(0);
+        let saved_tokens = event["saved_tokens"].as_u64().unwrap_or(0);
+        let power_tier = event["power_tier"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.len() <= 24 && !s.chars().any(char::is_control))
+            .unwrap_or_default()
+            .to_owned();
+        let power_tokens = event["power_tokens"]
+            .as_u64()
+            .or_else(|| event["power_max_tokens"].as_u64())
+            .unwrap_or(0);
+        let power_surplus_w = event["power_surplus_w"]
+            .as_f64()
+            .or_else(|| {
+                event["power_surplus_w"]
+                    .as_str()
+                    .and_then(|v| v.parse::<f64>().ok())
+            })
+            .filter(|v| v.is_finite());
+        let meter = event["meter"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.len() <= 240 && !s.chars().any(char::is_control))
+            .unwrap_or_default()
+            .to_owned();
+
+        if used_tokens == 0
+            && context_window == 0
+            && round == 0
+            && max_rounds == 0
+            && pruned == 0
+            && power_tier.is_empty()
+            && power_tokens == 0
+        {
+            return None;
+        }
+        Some(Self {
+            used_tokens,
+            context_window,
+            usage_pct,
+            round,
+            max_rounds,
+            pruned,
+            saved_tokens,
+            power_tier,
+            power_tokens,
+            power_surplus_w,
+            meter,
+        })
+    }
+
+    fn format_used(tokens: u64) -> String {
+        if tokens >= 1000 {
+            let tenths = (tokens as f64 / 100.0).round() as u64;
+            if tenths.is_multiple_of(10) {
+                format!("{}k", tenths / 10)
+            } else {
+                format!("{:.1}k", tenths as f64 / 10.0)
+            }
+        } else {
+            format!("{tokens}")
+        }
+    }
+
+    fn format_window(tokens: u64) -> String {
+        if tokens >= 1024 && tokens.is_multiple_of(1024) {
+            format!("{}k", tokens / 1024)
+        } else if tokens >= 1000 && tokens.is_multiple_of(1000) {
+            format!("{}k", tokens / 1000)
+        } else if tokens >= 1000 {
+            format!("{:.1}k", tokens as f64 / 1000.0)
+        } else {
+            format!("{tokens}")
+        }
+    }
+
+    fn ctx_segment(&self) -> Option<String> {
+        if self.context_window > 0 {
+            let used = Self::format_used(self.used_tokens);
+            let win = Self::format_window(self.context_window);
+            let pct = self
+                .usage_pct
+                .unwrap_or((self.used_tokens as f64 * 100.0) / self.context_window as f64)
+                .round()
+                .clamp(0.0, 999.0) as u64;
+            Some(format!("ctx ~{used}/{win} ({pct}%)"))
+        } else if self.used_tokens > 0 {
+            Some(format!("ctx ~{}", Self::format_used(self.used_tokens)))
+        } else {
+            None
+        }
+    }
+
+    fn round_segment(&self, short: bool) -> Option<String> {
+        if self.max_rounds > 0 {
+            Some(if short {
+                format!("r{}/{}", self.round, self.max_rounds)
+            } else {
+                format!("round {}/{}", self.round, self.max_rounds)
+            })
+        } else if self.round > 0 {
+            Some(if short {
+                format!("r{}", self.round)
+            } else {
+                format!("round {}", self.round)
+            })
+        } else {
+            None
+        }
+    }
+
+    fn pruned_segment(&self, include_saved: bool) -> Option<String> {
+        if self.pruned == 0 {
+            return None;
+        }
+        if include_saved && self.saved_tokens > 0 {
+            Some(format!(
+                "pruned {} (-{})",
+                self.pruned,
+                Self::format_used(self.saved_tokens)
+            ))
+        } else {
+            Some(format!("pruned {}", self.pruned))
+        }
+    }
+
+    fn gate_segment(&self, include_tokens: bool) -> Option<String> {
+        let mut bits = Vec::new();
+        if !self.power_tier.is_empty() {
+            bits.push(self.power_tier.clone());
+        }
+        if include_tokens && self.power_tokens > 0 {
+            bits.push(format!("{} tok", self.power_tokens));
+        }
+        if bits.is_empty() {
+            None
+        } else {
+            Some(format!("gate {}", bits.join(" · ")))
+        }
+    }
+
+    pub(crate) fn candidates(&self) -> Vec<String> {
+        let mut out = Vec::with_capacity(5);
+        let mut push = |parts: Vec<Option<String>>| {
+            let line = parts.into_iter().flatten().collect::<Vec<_>>().join(" · ");
+            if !line.is_empty() && !out.contains(&line) {
+                out.push(line);
+            }
+        };
+        // 1. Rich (wide screens): ctx + round + pruned (with saved) + gate tier/tokens
+        push(vec![
+            self.ctx_segment(),
+            self.round_segment(false),
+            self.pruned_segment(true),
+            self.gate_segment(true),
+        ]);
+        // 2. Standard: ctx + round + pruned + gate tier
+        push(vec![
+            self.ctx_segment(),
+            self.round_segment(false),
+            self.pruned_segment(false),
+            self.gate_segment(false),
+        ]);
+        // 3. Core: ctx + round + pruned
+        push(vec![
+            self.ctx_segment(),
+            self.round_segment(false),
+            self.pruned_segment(false),
+        ]);
+        // 4. Narrow: ctx + compact round + pruned
+        push(vec![
+            self.ctx_segment(),
+            self.round_segment(true),
+            self.pruned_segment(false),
+        ]);
+        // 5. Minimal: ctx only (or first non-empty fallback)
+        push(vec![self.ctx_segment()]);
+        drop(push);
+        if out.is_empty() {
+            let fallback = [
+                self.round_segment(false),
+                self.pruned_segment(false),
+                self.gate_segment(false),
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" · ");
+            if !fallback.is_empty() {
+                out.push(fallback);
+            }
+        }
+        out
+    }
+
+    pub(crate) fn tooltip(&self) -> String {
+        if !self.meter.is_empty() {
+            return self.meter.clone();
+        }
+        self.candidates().into_iter().next().unwrap_or_default()
+    }
+}
+
 /// Live request telemetry card: shows where a request is running (channel + model),
-/// current pipeline stage, elapsed time, and intermediate tool/section findings.
+/// current pipeline stage, elapsed time, intermediate tool/section findings, and
+/// live observational `turn_budget` context/gate telemetry when present.
 pub struct ActivityCard {
     pub(crate) surface: Retained<NeonSurface>,
     canvas: Retained<Canvas>,
@@ -2381,6 +2633,7 @@ pub struct ActivityCard {
     pub headline: Retained<NSTextField>,
     pub badge: Retained<NSTextField>,
     pub detail: Retained<NSTextField>,
+    pub budget: Retained<NSTextField>,
     active: bool,
     voice_mode: bool,
     pub has_structured: bool,
@@ -2398,6 +2651,7 @@ pub struct ActivityCard {
     finding: String,
     fallback_line: String,
     sections_done: Option<(u64, u64)>,
+    budget_state: Option<TurnBudgetState>,
     voice: VoicePipelineState,
 }
 
@@ -2433,6 +2687,14 @@ impl ActivityCard {
         detail.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
         canvas.addSubview(&detail);
 
+        let budget = label("", 10.5, false, mtm);
+        budget.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        budget.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+        tabular_digits(&budget, 10.5);
+        budget.setHidden(true);
+        description(&budget, "Turn context and gate budget");
+        canvas.addSubview(&budget);
+
         Self {
             surface,
             canvas,
@@ -2440,6 +2702,7 @@ impl ActivityCard {
             headline,
             badge,
             detail,
+            budget,
             active: false,
             voice_mode: false,
             has_structured: false,
@@ -2457,12 +2720,21 @@ impl ActivityCard {
             finding: String::new(),
             fallback_line: String::new(),
             sections_done: None,
+            budget_state: None,
             voice: VoicePipelineState::default(),
         }
     }
 
     pub fn is_active(&self) -> bool {
         self.active
+    }
+
+    pub fn desired_height(&self, base_height: f64) -> f64 {
+        if self.budget_state.is_some() {
+            base_height + 18.0
+        } else {
+            base_height
+        }
     }
 
     pub fn start(&mut self, opening: &str, now: std::time::Instant) {
@@ -2484,6 +2756,9 @@ impl ActivityCard {
         self.finding.clear();
         self.fallback_line.clear();
         self.sections_done = None;
+        self.budget_state = None;
+        self.budget.setStringValue(&string(""));
+        self.budget.setHidden(true);
         self.voice.clear();
         self.surface.set_phase(0.0);
         self.surface.set_glow(0.8);
@@ -2520,6 +2795,9 @@ impl ActivityCard {
         self.voice_mode = false;
         self.has_structured = false;
         self.started = None;
+        self.budget_state = None;
+        self.budget.setStringValue(&string(""));
+        self.budget.setHidden(true);
         self.pending_reveal.set(false);
         self.set_animating(false);
         self.surface.setHidden(true);
@@ -2787,6 +3065,17 @@ impl ActivityCard {
                     self.finding = text.trim().to_owned();
                 }
             }
+            "budget" => {
+                if let Some(parsed) = TurnBudgetState::from_event(event) {
+                    if self.tier.is_empty() && !parsed.power_tier.is_empty() {
+                        self.tier.clone_from(&parsed.power_tier);
+                    }
+                    if self.surplus_w.is_none() && parsed.power_surplus_w.is_some() {
+                        self.surplus_w = parsed.power_surplus_w;
+                    }
+                    self.budget_state = Some(parsed);
+                }
+            }
             "draft" if self.stage_code != "writing" => {
                 self.stage_code = "streaming".into();
                 self.stage_label = "Streaming answer".into();
@@ -2861,16 +3150,29 @@ impl ActivityCard {
             }
             chosen
         } else {
-            let location = match (
-                !self.channel.is_empty() && self.channel != "default",
-                !self.model.is_empty(),
-            ) {
-                (true, true) => format!("{} · {}", self.channel, self.model),
-                (false, true) => self.model.clone(),
-                (true, false) => self.channel.clone(),
-                (false, false) => "Powergate".into(),
-            };
-            format!("{location} · {secs:.1}s")
+            let has_ch = !self.channel.is_empty() && self.channel != "default";
+            let has_m = !self.model.is_empty();
+            let mut candidates = Vec::with_capacity(4);
+            match (has_ch, has_m) {
+                (true, true) => {
+                    candidates.push(format!("{} · {} · {secs:.1}s", self.channel, self.model));
+                    candidates.push(format!("{} · {secs:.1}s", self.model));
+                    candidates.push(format!("{} · {secs:.1}s", self.channel));
+                }
+                (false, true) => candidates.push(format!("{} · {secs:.1}s", self.model)),
+                (true, false) => candidates.push(format!("{} · {secs:.1}s", self.channel)),
+                (false, false) => candidates.push(format!("Powergate · {secs:.1}s")),
+            }
+            candidates.push(format!("{secs:.1}s"));
+            let mut chosen = candidates.last().cloned().unwrap_or_default();
+            for candidate in &candidates {
+                self.badge.setStringValue(&string(candidate));
+                if self.badge.fittingSize().width.ceil() <= max_badge {
+                    chosen = candidate.clone();
+                    break;
+                }
+            }
+            chosen
         };
         let badge_ns = string(&badge_text);
         self.badge.setStringValue(&badge_ns);
@@ -2968,14 +3270,41 @@ impl ActivityCard {
             tip_lines.push(format!("Skipped: {}", self.rejected.join(", ")));
         }
         self.detail.setToolTip(Some(&string(&tip_lines.join("\n"))));
+
+        if let Some(budget_state) = &self.budget_state {
+            let candidates = budget_state.candidates();
+            let mut chosen = candidates.last().cloned().unwrap_or_default();
+            for candidate in &candidates {
+                self.budget.setStringValue(&string(candidate));
+                if self.budget.fittingSize().width.ceil() <= detail_max {
+                    chosen = candidate.clone();
+                    break;
+                }
+            }
+            let budget_ns = string(&chosen);
+            self.budget.setStringValue(&budget_ns);
+            self.budget.setToolTip(Some(&string(&budget_state.tooltip())));
+            self.budget.setHidden(chosen.is_empty());
+        } else {
+            self.budget.setStringValue(&string(""));
+            self.budget.setToolTip(None);
+            self.budget.setHidden(true);
+        }
+
         if bounds.size.width > 1.0 {
-            self.layout_inner(bounds.size.width, bounds.size.height.max(ACTIVITY_CARD_HEIGHT));
+            let min_h = self.desired_height(ACTIVITY_CARD_HEIGHT);
+            self.layout_inner(bounds.size.width, bounds.size.height.max(min_h));
         }
     }
 
     fn layout_inner(&self, width: f64, height: f64) {
         self.canvas.setFrame(rect(0.0, 0.0, width, height));
-        let top_pad = ((height - 40.0) / 2.0).clamp(6.0, 11.0).floor();
+        let show_budget = self.budget_state.is_some() && !self.budget.isHidden();
+        let top_pad = if show_budget {
+            ((height - 56.0) / 2.0).clamp(6.0, 10.0).floor()
+        } else {
+            ((height - 40.0) / 2.0).clamp(6.0, 11.0).floor()
+        };
         self.spinner.setFrame(rect(12.0, top_pad + 1.0, 16.0, 16.0));
         let max_badge = (width * 0.58).floor().max(96.0);
         let badge_w = self.badge.fittingSize().width.ceil().min(max_badge);
@@ -2983,8 +3312,11 @@ impl ActivityCard {
         self.badge.setFrame(rect(badge_x, top_pad + 1.0, badge_w, 16.0));
         let head_w = (badge_x - 34.0 - 8.0).max(40.0);
         self.headline.setFrame(rect(34.0, top_pad, head_w, 18.0));
-        self.detail
-            .setFrame(rect(12.0, top_pad + 22.0, (width - 24.0).max(40.0), 16.0));
+        let line_w = (width - 24.0).max(40.0);
+        self.detail.setFrame(rect(12.0, top_pad + 21.0, line_w, 16.0));
+        if show_budget {
+            self.budget.setFrame(rect(12.0, top_pad + 40.0, line_w, 15.0));
+        }
     }
 
     pub fn place_with_height(&self, x: f64, y: f64, width: f64, height: f64) {
@@ -2992,11 +3324,7 @@ impl ActivityCard {
             return;
         }
         self.surface.setFrame(rect(x, y, width, height));
-        if self.voice_mode {
-            self.refresh_labels(std::time::Instant::now());
-        } else {
-            self.layout_inner(width, height);
-        }
+        self.refresh_labels(std::time::Instant::now());
         if self.pending_reveal.replace(false) {
             fade_and_slide(&self.surface, 6.0);
         }
@@ -4882,6 +5210,52 @@ mod tests {
             vp.render_pipeline("speaking", "gpu-box", "large-12b", Some(true), "4 workers online"),
             "✓ Ear (local · asr-pack) › ✓ Brain (gpu-box · large-12b, warm) › ✓ Tool › ● Mouth (quality · voice-hd, fallback)"
         );
+    }
+
+    #[test]
+    fn turn_budget_parses_live_and_alias_payloads_and_builds_responsive_candidates() {
+        let live = TurnBudgetState::from_event(&serde_json::json!({
+            "kind": "budget",
+            "used_tokens": 3240,
+            "context_window": 16384,
+            "context_pct": 19.8,
+            "tool_round": 2,
+            "max_tool_rounds": 6,
+            "pruned_count": 1,
+            "saved_tokens": 820,
+            "power_tier": "large",
+            "power_tokens": 1024,
+            "power_surplus_w": 1540.0,
+            "meter": "[turn-budget] ctx=3240/16384 (20%) | round=2/6 | gate=large/1024tok/+1540W | pruned=1 (-820tok)"
+        }))
+        .unwrap();
+        let candidates = live.candidates();
+        assert_eq!(
+            candidates[0],
+            "ctx ~3.2k/16k (20%) · round 2/6 · pruned 1 (-820) · gate large · 1024 tok"
+        );
+        assert!(candidates.contains(&"ctx ~3.2k/16k (20%) · round 2/6 · pruned 1".to_owned()));
+        assert!(candidates.contains(&"ctx ~3.2k/16k (20%) · r2/6 · pruned 1".to_owned()));
+        assert_eq!(candidates.last().map(String::as_str), Some("ctx ~3.2k/16k (20%)"));
+        assert!(live.tooltip().starts_with("[turn-budget] ctx=3240/16384"));
+
+        let alias = TurnBudgetState::from_event(&serde_json::json!({
+            "kind": "budget",
+            "estimated_tokens": 2048,
+            "context_window": 8192,
+            "usage_pct": 25.0,
+            "round": 1,
+            "max_rounds": 3,
+            "pruned_tool_outputs": 0,
+            "power_tier": "small",
+            "power_max_tokens": 512
+        }))
+        .unwrap();
+        let alias_cands = alias.candidates();
+        assert!(alias_cands.contains(&"ctx ~2k/8k (25%) · round 1/3".to_owned()));
+        assert!(!alias_cands[0].contains("pruned"));
+
+        assert!(TurnBudgetState::from_event(&serde_json::json!({"kind": "budget"})).is_none());
     }
 
     #[test]

@@ -14,6 +14,8 @@ use std::time::{Duration, Instant};
 pub const WARM_PROBE_TIMEOUT: Duration = Duration::from_millis(500);
 /// Answer cache TTL, mirroring the Python WarmProbe default.
 pub const WARM_PROBE_CACHE_S: Duration = Duration::from_secs(1);
+/// Maximum `/healthz` body bytes read by a warm probe, mirroring `powergate/server.py`.
+pub const MAX_WARM_PROBE_BODY_BYTES: usize = 4096;
 
 pub struct WarmProbe {
     client: Client,
@@ -37,6 +39,7 @@ impl WarmProbe {
         WarmProbe {
             client: Client::builder()
                 .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .unwrap_or_else(|_| Client::new()),
             timeout,
@@ -84,17 +87,28 @@ impl WarmProbe {
             return false;
         };
         url.set_path("/healthz");
-        let Ok(response) = self.client.get(url).timeout(self.timeout).send().await else {
+        let Ok(mut response) = self.client.get(url).timeout(self.timeout).send().await else {
             return false;
         };
         if !response.status().is_success() {
             return false;
         }
-        let body = match response.text().await {
-            Ok(text) => text,
-            Err(_) => return false,
-        };
-        match serde_json::from_str::<Value>(&body) {
+        let mut raw = Vec::new();
+        loop {
+            match response.chunk().await {
+                Ok(Some(chunk)) => {
+                    let remaining = (MAX_WARM_PROBE_BODY_BYTES + 1).saturating_sub(raw.len());
+                    let take = chunk.len().min(remaining);
+                    raw.extend_from_slice(&chunk[..take]);
+                    if raw.len() > MAX_WARM_PROBE_BODY_BYTES || take < chunk.len() {
+                        return false;
+                    }
+                }
+                Ok(None) => break,
+                Err(_) => return false,
+            }
+        }
+        match serde_json::from_slice::<Value>(&raw) {
             Ok(Value::Object(object)) => object
                 .get("backend_running")
                 .and_then(Value::as_bool)
@@ -159,5 +173,36 @@ mod tests {
         let probe = WarmProbe::with_timing(Duration::from_millis(80), Duration::from_millis(10));
         assert!(!probe.channel_running("http://127.0.0.1:9/v1", true).await);
         assert!(!probe.channel_running("not a url", true).await);
+    }
+
+    #[tokio::test]
+    async fn redirect_and_oversized_healthz_fail_closed() {
+        let (redirect_base, redirect_hits) = stub_healthz(vec![
+            "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:9/other\r\nContent-Length: 0\r\n\r\n",
+        ]);
+        let probe = WarmProbe::with_timing(Duration::from_millis(250), Duration::from_millis(10));
+        assert!(!probe.channel_running(&redirect_base, true).await);
+        assert_eq!(redirect_hits.load(Ordering::SeqCst), 1);
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf);
+                let padding = " ".repeat(MAX_WARM_PROBE_BODY_BYTES + 128);
+                let body = format!("{{\"backend_running\":true,{}\"pad\":\"x\"}}", padding);
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(header.as_bytes());
+                let _ = stream.write_all(body.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+        assert!(!probe
+            .channel_running(&format!("http://127.0.0.1:{port}/v1"), true)
+            .await);
     }
 }

@@ -352,6 +352,21 @@ class _OnDemandContractMixin:
 class PythonOnDemandProxyTest(_OnDemandContractMixin, unittest.TestCase):
     force_python = True
 
+    def test_oversized_content_length_returns_413_without_waking_backend(self):
+        from workers.on_demand import MAX_BODY_BYTES
+
+        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as conn:
+            req = (
+                "POST /v1/chat/completions HTTP/1.1\r\n"
+                "Host: 127.0.0.1\r\n"
+                f"Content-Length: {MAX_BODY_BYTES + 1}\r\n"
+                "Connection: close\r\n\r\n"
+            ).encode("ascii")
+            conn.sendall(req)
+            response = conn.recv(4096)
+        self.assertIn(b"413", response)
+        self.assertEqual(self._starts(), 0)
+
 
 class RustOnDemandProxyTest(_OnDemandContractMixin, unittest.TestCase):
     force_python = False

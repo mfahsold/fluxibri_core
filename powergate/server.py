@@ -101,6 +101,8 @@ from telemetry import sample_timestamp, signals_from  # noqa: E402 - path set ab
 VOICE_POWER_BUSY = "not enough surplus for voice alongside active model requests"
 VOICE_IMAGE_BUSY = "a local image render is in progress"
 MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
+MAX_SAMPLER_BODY_BYTES = 1 * 1024 * 1024
+MAX_UPSTREAM_BODY_BYTES = 32 * 1024 * 1024
 CLIENT_SOCKET_TIMEOUT_S = 30
 WARM_PROBE_TIMEOUT_S = 0.5
 WARM_PROBE_CACHE_S = 1.0
@@ -137,9 +139,12 @@ class WarmProbe:
                 if response.getcode() != 200:
                     result = False
                 else:
-                    raw = response.read(4096)
-                    data = json.loads(raw)
-                    result = isinstance(data, dict) and data.get("backend_running") is True
+                    raw = response.read(4097)
+                    if len(raw) > 4096:
+                        result = False
+                    else:
+                        data = json.loads(raw)
+                        result = isinstance(data, dict) and data.get("backend_running") is True
         except (OSError, ValueError, json.JSONDecodeError):
             result = False
         self.cache[key] = (now, result)
@@ -314,9 +319,13 @@ class Sampler:
             return
         try:
             with config.network.open_endpoint(self.endpoint, timeout=self.timeout) as response:
-                body = response.read()
+                body = response.read(MAX_SAMPLER_BODY_BYTES + 1)
         except (OSError, http.client.HTTPException) as exc:
             self.last_error = str(exc)
+            return
+        if len(body) > MAX_SAMPLER_BODY_BYTES:
+            self.invalid_sample = True
+            self.last_error = "exporter response exceeds 1 MiB"
             return
         now = time.monotonic()
         try:
@@ -1657,7 +1666,11 @@ class Handler(BaseHTTPRequestHandler):
     def read_upstream(self, response, channel):
         with response:
             try:
-                return response.status, list(response.headers.items()), response.read()
+                data = response.read(MAX_UPSTREAM_BODY_BYTES + 1)
+                if len(data) > MAX_UPSTREAM_BODY_BYTES:
+                    return 502, [("Content-Type", "application/json")], self.upstream_error(
+                        channel, "upstream response exceeds 32 MiB")
+                return response.status, list(response.headers.items()), data
             except (OSError, http.client.HTTPException) as exc:
                 return 502, [("Content-Type", "application/json")], self.upstream_error(channel, str(exc))
 

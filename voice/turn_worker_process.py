@@ -31,6 +31,7 @@ import math
 import os
 from pathlib import Path
 import re
+import signal
 import struct
 import subprocess
 import sys
@@ -1031,26 +1032,59 @@ class TurnDetectorClient:
 
     def _kill(self) -> None:
         proc, self.proc = self.proc, None
-        if proc is not None:
+        if proc is None:
+            return
+        if proc.stdin is not None:
             try:
-                if proc.stdin is not None:
-                    proc.stdin.close()
+                proc.stdin.close()
             except OSError:
                 pass
-            try:
-                proc.kill()
-            except OSError:
-                pass
-            try:
-                proc.wait(timeout=1.0)
-            except (OSError, subprocess.TimeoutExpired):
-                pass
-            for pipe in (proc.stdout, proc.stderr):
-                if pipe is not None:
+        if proc.poll() is None:
+            pid = getattr(proc, "pid", None)
+            if isinstance(pid, int) and pid > 0:
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError, OSError):
                     try:
-                        pipe.close()
+                        proc.terminate()
                     except OSError:
                         pass
+            else:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+            try:
+                proc.wait(timeout=0.25)
+            except (OSError, subprocess.TimeoutExpired):
+                if isinstance(pid, int) and pid > 0:
+                    try:
+                        os.killpg(pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError, OSError):
+                        try:
+                            proc.kill()
+                        except OSError:
+                            pass
+                else:
+                    try:
+                        proc.kill()
+                    except OSError:
+                        pass
+                try:
+                    proc.wait(timeout=1.0)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+        else:
+            try:
+                proc.wait(timeout=0.1)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        for pipe in (proc.stdout, proc.stderr):
+            if pipe is not None:
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
 
     def _read_line(self, seconds: float) -> Optional[Dict[str, Any]]:
         proc = self.proc
@@ -1081,8 +1115,10 @@ class TurnDetectorClient:
         if self.backend not in SUPPORTED_BACKENDS:
             self._trigger_fallback("unknown_backend", permanent=True)
             return False
-        if self.proc is not None and self.proc.poll() is None:
-            return True
+        if self.proc is not None:
+            if self.proc.poll() is None:
+                return True
+            self._kill()
         if self.fallback_active and time.monotonic() < self.retry_at:
             return False
         if self.fallback_active and time.monotonic() >= self.retry_at:

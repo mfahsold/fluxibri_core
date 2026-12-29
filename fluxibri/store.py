@@ -17,6 +17,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import tempfile
 from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from .answer_sources import clean_sources
@@ -110,25 +111,30 @@ class SessionStore:
         acknowledgement can leave the pending turn or work step intact.
         """
         path = self.record_path(session.id)
-        temp = path.with_name(path.name + ".tmp")
+        temp: Optional[Path] = None
         try:
             payload = json.dumps(self.record(session), ensure_ascii=False,
                                  separators=(",", ":"))
             if path.exists() and self._written.get(path) == payload:
                 return True
-            with open(temp, "w", encoding="utf-8") as handle:
+            fd, tmp_name = tempfile.mkstemp(
+                prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent)
+            )
+            temp = Path(tmp_name)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                os.fchmod(handle.fileno(), 0o600)
                 handle.write(payload)
-            os.chmod(temp, 0o600)
             os.replace(temp, path)
             self._written[path] = payload
             return True
         except (OSError, TypeError, ValueError):
             log.warning("could not persist session %s", session.id, exc_info=True)
-            try:
-                temp.unlink(missing_ok=True)
-            except OSError:
-                log.warning("could not remove the temporary session record %s", session.id,
-                            exc_info=True)
+            if temp is not None:
+                try:
+                    temp.unlink(missing_ok=True)
+                except OSError:
+                    log.warning("could not remove the temporary session record %s", session.id,
+                                exc_info=True)
             return False
 
     def from_record(self, data: Any) -> Optional[Session]:

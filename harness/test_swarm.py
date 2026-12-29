@@ -599,6 +599,40 @@ class SwarmTurnBudgetTest(unittest.TestCase):
         self.assertEqual(proc.last_turn_budget.power_tokens, 1024)
         self.assertEqual(proc.last_turn_budget.power_surplus_w, 980.0)
 
+    def test_swarm_process_does_not_deadlock_on_heavy_stderr_and_cleans_up_group(self):
+        import os
+        from harness.swarm import _SwarmProcess
+
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp) / "noisy.py"
+            script.write_text(
+                "import os, sys, time\n"
+                "sys.stderr.write('x' * 200_000)\n"
+                "sys.stderr.flush()\n"
+                "print('{\"type\":\"ready\"}', flush=True)\n"
+                "time.sleep(30)\n",
+                encoding="utf-8",
+            )
+
+            class FakeProfile:
+                def command(self, rpc=True):
+                    return [sys.executable, str(script)]
+
+                def environment(self):
+                    return dict(os.environ)
+
+            proc = _SwarmProcess(FakeProfile(), Path(tmp))
+            try:
+                self.assertEqual(os.getpgid(proc.process.pid), proc.process.pid)
+                self.assertIsNone(proc.process.stderr)
+                line = proc.process.stdout.readline()
+                self.assertIn("ready", line)
+            finally:
+                proc.close()
+            self.assertIsNotNone(proc.process.poll())
+            self.assertTrue(proc.process.stdin.closed)
+            self.assertTrue(proc.process.stdout.closed)
+
 
 if __name__ == "__main__":
     unittest.main()

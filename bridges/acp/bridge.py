@@ -657,7 +657,7 @@ class Agent:
                 result = self._write_file(session_id, arguments, tool_id, name)
             elif name == "list_dir":
                 result = self._terminal_call(
-                    session_id, session, "ls", ["-la", str(arguments.get("path") or ".")]
+                    session_id, session, "ls", ["-la", "--", str(arguments.get("path") or ".")]
                 )
             elif name == "run_command":
                 command = str(arguments.get("command") or "")
@@ -747,10 +747,15 @@ class Agent:
                 },
             )
         except RpcError as error:
-            log("permission request failed, continuing: " + error.message)
-            return True
-        outcome = (response or {}).get("outcome") or {}
-        if outcome.get("outcome") != "selected":
+            log("permission request failed, denying: " + error.message)
+            return False
+        except Exception as error:  # noqa: BLE001 - permission boundary must fail closed
+            log("permission request failed, denying: " + repr(error))
+            return False
+        if not isinstance(response, dict):
+            return False
+        outcome = response.get("outcome")
+        if not isinstance(outcome, dict) or outcome.get("outcome") != "selected":
             return False
         return outcome.get("optionId") == "allow"
 

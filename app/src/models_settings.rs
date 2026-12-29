@@ -9,7 +9,7 @@ use objc2::runtime::AnyObject;
 use objc2_app_kit::*;
 use objc2_foundation::{NSRect, NSSize};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -37,7 +37,7 @@ const WORKER_SWAP_BASE: isize = 520;
 const WORKER_ROLLBACK_BASE: isize = 540;
 
 const WIDTH: f64 = 720.0;
-const HEIGHT: f64 = 660.0;
+const HEIGHT: f64 = 708.0;
 const MARGIN: f64 = 20.0;
 const CONTENT_W: f64 = WIDTH - 2.0 * MARGIN;
 const TAB_Y: f64 = TITLEBAR_INSET + 6.0;
@@ -60,6 +60,7 @@ struct CandidateRoute {
     capability: String,
     draw_w: Option<f64>,
     warm: bool,
+    metadata: session::ChannelMetadata,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -74,6 +75,14 @@ struct ChannelRow {
     name: String,
     initial_thinking: Option<bool>,
     thinking_box: Option<Retained<NSButton>>,
+    #[cfg(debug_assertions)]
+    title_label: Retained<NSTextField>,
+    #[cfg(debug_assertions)]
+    meta_label: Option<Retained<NSTextField>>,
+    #[cfg(debug_assertions)]
+    metrics_label: Retained<NSTextField>,
+    #[cfg(debug_assertions)]
+    origin_label: Retained<NSTextField>,
 }
 
 struct CandidateCheckbox {
@@ -377,7 +386,7 @@ impl Window {
         routing_view.addSubview(&routing_save);
 
         // ---------------- Tab 1: Benchmarks & Compare ----------------
-        let setup_h = 172.0;
+        let setup_h = 186.0;
         let setup_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
         setup_card.setFrame(rect(0.0, 0.0, CONTENT_W, setup_h));
         setup_card.enable_hover();
@@ -395,13 +404,13 @@ impl Window {
         bench_view.addSubview(&cand_hint);
 
         let (bench_candidates_scroll, bench_candidates_doc) = flipped_scroll_canvas(
-            rect(14.0, 32.0, CONTENT_W - 28.0, 88.0),
+            rect(14.0, 32.0, CONTENT_W - 28.0, 102.0),
             "Benchmark candidate routes",
             mtm,
         );
         bench_view.addSubview(&bench_candidates_scroll);
 
-        let bench_ctrl_y = 130.0;
+        let bench_ctrl_y = 144.0;
         let profile_label = label("Profile", 12.0, true, mtm);
         profile_label.setFrame(rect(16.0, bench_ctrl_y + 5.0, 48.0, 17.0));
         bench_view.addSubview(&profile_label);
@@ -509,7 +518,7 @@ impl Window {
             container.setContainerSize(NSSize::new(1400.0, 1_000_000.0));
         }
         bench_table.setFont(Some(&NSFont::monospacedSystemFontOfSize_weight(
-            11.0,
+            10.5,
             unsafe { NSFontWeightRegular },
         )));
         bench_table.setString(&string(
@@ -1091,13 +1100,14 @@ impl Window {
             return;
         }
 
-        let card_h = 56.0;
         let gap = 6.0;
         let mut y = 2.0;
         for ch in channels {
             let name = ch["name"].as_str().unwrap_or("channel").to_owned();
             let capability = ch["capability"].as_str().unwrap_or("");
-            let (title_line, metrics_line, origin_badge) = channel_status_summary(ch);
+            let (title_line, meta_badge, metrics_line, origin_badge) = channel_card_summary(ch);
+            let has_meta = meta_badge.is_some();
+            let card_h = if has_meta { 68.0 } else { 56.0 };
             let card_style = if ch["circuit_open"] == true {
                 NeonStyle::Refusal
             } else {
@@ -1108,8 +1118,9 @@ impl Window {
             card.enable_hover();
             self.channels_doc.addSubview(&card);
 
+            let title_y = if has_meta { y + 7.0 } else { y + 8.0 };
             let title = label(&title_line, 12.5, true, self.mtm);
-            title.setFrame(rect(14.0, y + 8.0, doc_w - 158.0, 18.0));
+            title.setFrame(rect(14.0, title_y, doc_w - 158.0, 18.0));
             title.setToolTip(Some(&string(&title_line)));
             self.channels_doc.addSubview(&title);
 
@@ -1118,7 +1129,7 @@ impl Window {
             let (initial_thinking, thinking_box) = if supports_thinking {
                 let checked = ch["enable_thinking"] == true;
                 let box_ctrl = checkbox("Enable thinking", checked, self.mtm);
-                box_ctrl.setFrame(rect(doc_w - 130.0, y + 7.0, 116.0, 20.0));
+                box_ctrl.setFrame(rect(doc_w - 130.0, title_y - 1.0, 116.0, 20.0));
                 description(&box_ctrl, &format!("Enable thinking on {name}"));
                 self.channels_doc.addSubview(&box_ctrl);
                 (Some(checked), Some(box_ctrl))
@@ -1126,19 +1137,40 @@ impl Window {
                 let cap_note = label("Non-reasoning", 11.0, false, self.mtm);
                 cap_note.setAlignment(NSTextAlignment::Right);
                 cap_note.setTextColor(Some(&NSColor::secondaryLabelColor()));
-                cap_note.setFrame(rect(doc_w - 146.0, y + 9.0, 130.0, 16.0));
+                cap_note.setFrame(rect(doc_w - 146.0, title_y + 1.0, 130.0, 16.0));
                 self.channels_doc.addSubview(&cap_note);
                 (None, None)
+            };
+
+            #[cfg_attr(not(debug_assertions), allow(unused_variables))]
+            let meta_label = if let Some(badge_text) = meta_badge {
+                let field = label(&badge_text, 11.0, false, self.mtm);
+                field.setFont(Some(&NSFont::systemFontOfSize_weight(11.0, unsafe {
+                    NSFontWeightMedium
+                })));
+                field.setTextColor(Some(&link_color()));
+                field.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+                field.setFrame(rect(14.0, y + 27.0, doc_w - 196.0, 16.0));
+                field.setToolTip(Some(&string(&badge_text)));
+                self.channels_doc.addSubview(&field);
+                Some(field)
+            } else {
+                None
             };
 
             let metrics = label(&metrics_line, 11.0, false, self.mtm);
             metrics.setTextColor(Some(&NSColor::secondaryLabelColor()));
             metrics.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
             tabular_digits(&metrics, 11.0);
-            metrics.setFrame(rect(14.0, y + 30.0, doc_w - 196.0, 16.0));
+            if has_meta {
+                metrics.setFrame(rect(14.0, y + 45.0, doc_w - 28.0, 15.0));
+            } else {
+                metrics.setFrame(rect(14.0, y + 30.0, doc_w - 196.0, 16.0));
+            }
             metrics.setToolTip(Some(&string(&metrics_line)));
             self.channels_doc.addSubview(&metrics);
 
+            let origin_y = if has_meta { y + 27.0 } else { y + 30.0 };
             let origin = label(origin_badge, 11.0, true, self.mtm);
             origin.setAlignment(NSTextAlignment::Right);
             let origin_color = if ch["circuit_open"] == true {
@@ -1149,7 +1181,7 @@ impl Window {
                 NSColor::secondaryLabelColor()
             };
             origin.setTextColor(Some(&origin_color));
-            origin.setFrame(rect(doc_w - 174.0, y + 30.0, 158.0, 16.0));
+            origin.setFrame(rect(doc_w - 174.0, origin_y, 158.0, 16.0));
             if let Some(hint) = ch["remote_deploy_hint"]
                 .as_str()
                 .filter(|s| !s.trim().is_empty())
@@ -1162,6 +1194,14 @@ impl Window {
                 name,
                 initial_thinking,
                 thinking_box,
+                #[cfg(debug_assertions)]
+                title_label: title,
+                #[cfg(debug_assertions)]
+                meta_label,
+                #[cfg(debug_assertions)]
+                metrics_label: metrics,
+                #[cfg(debug_assertions)]
+                origin_label: origin,
             });
             y += card_h + gap;
         }
@@ -1203,12 +1243,14 @@ impl Window {
 
         let col_gap = 12.0;
         let col_w = ((doc_w - col_gap) / 2.0).floor();
-        let row_h = 24.0;
+        let any_meta = candidates.iter().any(|c| c.metadata.badge_line().is_some());
+        let row_h = if any_meta { 38.0 } else { 24.0 };
+        let row_gap = if any_meta { 6.0 } else { 4.0 };
         for (idx, cand) in candidates.iter().enumerate() {
             let col = idx % 2;
             let row = idx / 2;
             let x = col as f64 * (col_w + col_gap);
-            let y = 2.0 + row as f64 * (row_h + 4.0);
+            let y = 2.0 + row as f64 * (row_h + row_gap);
 
             let dot = if cand.warm { "●" } else { "○" };
             let watts = cand
@@ -1222,13 +1264,32 @@ impl Window {
                 true
             };
             let btn = checkbox(&title, checked, self.mtm);
-            btn.setFrame(rect(x, y, col_w, row_h));
-            btn.setToolTip(Some(&string(&format!(
-                "{} (channel: {}, capability: {})",
-                cand.route, cand.channel, cand.capability
-            ))));
+            btn.setFrame(rect(x, y, col_w, if any_meta { 20.0 } else { row_h }));
+            let meta_line = cand.metadata.badge_line();
+            let tip = if let Some(ref meta) = meta_line {
+                format!(
+                    "{} ({meta} · channel: {}, capability: {})",
+                    cand.route, cand.channel, cand.capability
+                )
+            } else {
+                format!(
+                    "{} (channel: {}, capability: {})",
+                    cand.route, cand.channel, cand.capability
+                )
+            };
+            btn.setToolTip(Some(&string(&tip)));
             description(&btn, &cand.route);
             self.bench_candidates_doc.addSubview(&btn);
+
+            if let Some(meta) = meta_line {
+                let sub = label(&meta, 10.5, false, self.mtm);
+                sub.setTextColor(Some(&NSColor::secondaryLabelColor()));
+                sub.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+                sub.setFrame(rect(x + 18.0, y + 20.0, (col_w - 20.0).max(40.0), 15.0));
+                sub.setToolTip(Some(&string(&meta)));
+                self.bench_candidates_doc.addSubview(&sub);
+            }
+
             self.candidate_checks.push(CandidateCheckbox {
                 route: cand.route.clone(),
                 button: btn,
@@ -1236,7 +1297,7 @@ impl Window {
         }
 
         let rows = candidates.len().div_ceil(2);
-        let total_h = (rows as f64 * (row_h + 4.0) + 4.0)
+        let total_h = (rows as f64 * (row_h + row_gap) + 4.0)
             .max(self.bench_candidates_scroll.contentSize().height);
         self.bench_candidates_doc
             .setFrame(rect(0.0, 0.0, doc_w, total_h));
@@ -1486,11 +1547,13 @@ impl Window {
 
     fn render_bench_table(&self) {
         let profile = self.selected_profile();
-        let rendered = format_benchmark_table(
+        let route_specs = channel_specs_by_route(self.inventory.as_ref());
+        let rendered = format_benchmark_table_with_specs(
             &self.rankings,
             &self.latest_results,
             profile,
             &self.latest_run_meta,
+            &route_specs,
         );
         self.bench_table.setString(&string(&rendered));
     }
@@ -1896,6 +1959,33 @@ impl Window {
     pub fn check_layout(&self) -> session::Result<()> {
         self.tabs.check_tabs_fit()?;
 
+        for row in &self.channel_rows {
+            let title_frame = row.title_label.frame();
+            if let Some(box_ctrl) = &row.thinking_box {
+                let box_frame = box_ctrl.frame();
+                if title_frame.max().x > box_frame.origin.x + 0.5 {
+                    return Err(format!(
+                        "Channel {} title overlaps its thinking checkbox.",
+                        row.name
+                    ));
+                }
+            }
+            let origin_frame = row.origin_label.frame();
+            if let Some(meta) = &row.meta_label {
+                let meta_frame = meta.frame();
+                let metrics_frame = row.metrics_label.frame();
+                if meta_frame.max().x > origin_frame.origin.x + 0.5
+                    || title_frame.max().y > meta_frame.origin.y + 0.5
+                    || meta_frame.max().y > metrics_frame.origin.y + 0.5
+                {
+                    return Err(format!(
+                        "Channel {} declarative metadata row overlaps neighboring labels.",
+                        row.name
+                    ));
+                }
+            }
+        }
+
         // Tab 0 footer buttons
         check_button_row(
             &[
@@ -2161,8 +2251,9 @@ fn candidate_routes_for_profile(inventory: &Value, profile: &str) -> Vec<Candida
                 continue;
             }
             let ch_name = ch["name"].as_str().unwrap_or("").to_owned();
-            let draw_w = ch["draw_w"].as_f64().filter(|v| v.is_finite() && *v >= 0.0);
-            let warm = ch["backend_running"] == true;
+            let metadata = session::ChannelMetadata::from_value(ch);
+            let draw_w = metadata.draw_w;
+            let warm = metadata.backend_running == Some(true);
             let mut ch_routes: Vec<String> = ch["routes"]
                 .as_array()
                 .map(|arr| {
@@ -2195,6 +2286,7 @@ fn candidate_routes_for_profile(inventory: &Value, profile: &str) -> Vec<Candida
                         capability: cap.to_owned(),
                         draw_w,
                         warm,
+                        metadata: metadata.clone(),
                     });
                 }
             }
@@ -2235,13 +2327,14 @@ fn verified_packs_for_kind(inventory: &Value, kind: &str) -> Vec<LocalPack> {
     packs
 }
 
-fn channel_status_summary(channel: &Value) -> (String, String, &'static str) {
+fn channel_card_summary(channel: &Value) -> (String, Option<String>, String, &'static str) {
     let name = channel["name"].as_str().unwrap_or("channel");
     let capability = channel["capability"].as_str().unwrap_or("general");
     let energy_class = channel["energy_class"].as_str().unwrap_or("");
     let circuit_open = channel["circuit_open"] == true;
-    let running = channel["backend_running"] == true;
-    let on_demand = channel["on_demand"] == true;
+    let meta = session::ChannelMetadata::from_value(channel);
+    let running = meta.backend_running == Some(true);
+    let on_demand = meta.on_demand;
 
     let (dot, state_text) = if circuit_open {
         ("✕", "Circuit open")
@@ -2260,6 +2353,8 @@ fn channel_status_summary(channel: &Value) -> (String, String, &'static str) {
     head_parts.push(state_text.to_owned());
     let title_line = head_parts.join(" · ");
 
+    let meta_badge = meta.badge_line();
+
     let mut metrics = Vec::new();
     if let Some(route) = channel["routes"]
         .as_array()
@@ -2276,11 +2371,14 @@ fn channel_status_summary(channel: &Value) -> (String, String, &'static str) {
     {
         metrics.push(model.to_owned());
     }
-    if let Some(draw_w) = channel["draw_w"].as_f64().filter(|w| w.is_finite() && *w >= 0.0) {
+    if let Some(draw_w) = meta.draw_w {
         metrics.push(format!("{draw_w:.0} W"));
     }
-    if let Some(ctx) = channel["context_window"].as_u64().filter(|c| *c > 0) {
-        if ctx >= 1024 && ctx % 1024 == 0 {
+    // Keep `ctx 32k` in metrics only when declarative metadata didn't already surface it.
+    if meta_badge.is_none()
+        && let Some(ctx) = meta.context_window
+    {
+        if ctx >= 1024 && ctx.is_multiple_of(1024) {
             metrics.push(format!("ctx {}k", ctx / 1024));
         } else {
             metrics.push(format!("ctx {ctx}"));
@@ -2318,7 +2416,49 @@ fn channel_status_summary(channel: &Value) -> (String, String, &'static str) {
         "Fleet worker"
     };
 
-    (title_line, metrics_line, origin_badge)
+    (title_line, meta_badge, metrics_line, origin_badge)
+}
+
+#[cfg(test)]
+fn channel_status_summary(channel: &Value) -> (String, String, &'static str) {
+    let (title, _meta, metrics, origin) = channel_card_summary(channel);
+    (title, metrics, origin)
+}
+
+fn channel_specs_by_route(inventory: Option<&Value>) -> BTreeMap<String, String> {
+    let mut specs = BTreeMap::new();
+    let Some(channels) = inventory.and_then(|inv| inv["channels"].as_array()) else {
+        return specs;
+    };
+    for ch in channels {
+        let Some(spec) = session::ChannelMetadata::from_value(ch).badge_line() else {
+            continue;
+        };
+        let ch_name = ch["name"].as_str().unwrap_or("").trim();
+        if !ch_name.is_empty() {
+            specs.entry(ch_name.to_owned()).or_insert_with(|| spec.clone());
+        }
+        if let Some(routes) = ch["routes"].as_array() {
+            for r in routes.iter().filter_map(Value::as_str).map(str::trim) {
+                if !r.is_empty() {
+                    specs.insert(r.to_owned(), spec.clone());
+                }
+            }
+        }
+        if let Some(models) = ch["models"].as_array() {
+            for m in models.iter().filter_map(Value::as_str).map(str::trim) {
+                if !m.is_empty() {
+                    let route = if ch_name.is_empty() || m.contains(':') {
+                        m.to_owned()
+                    } else {
+                        format!("{ch_name}:{m}")
+                    };
+                    specs.entry(route).or_insert_with(|| spec.clone());
+                }
+            }
+        }
+    }
+    specs
 }
 
 fn derive_swap_alias(pack_id: &str, active_pack: &str, active_alias: &str) -> String {
@@ -2539,13 +2679,43 @@ fn format_f64(value: &Value, decimals: usize) -> String {
         .unwrap_or_else(|| "—".to_owned())
 }
 
+#[cfg(test)]
 fn format_benchmark_table(
     rankings: &Value,
     results: &Value,
     active_profile: &str,
     run_meta: &str,
 ) -> String {
+    format_benchmark_table_with_specs(
+        rankings,
+        results,
+        active_profile,
+        run_meta,
+        &BTreeMap::new(),
+    )
+}
+
+fn lookup_route_spec<'a>(
+    route: &str,
+    channel: Option<&str>,
+    specs: &'a BTreeMap<String, String>,
+) -> Option<&'a str> {
+    specs
+        .get(route)
+        .or_else(|| channel.and_then(|ch| specs.get(ch)))
+        .or_else(|| route.split(':').next().and_then(|ch| specs.get(ch)))
+        .map(String::as_str)
+}
+
+fn format_benchmark_table_with_specs(
+    rankings: &Value,
+    results: &Value,
+    active_profile: &str,
+    run_meta: &str,
+    route_specs: &BTreeMap<String, String>,
+) -> String {
     let mut sections = Vec::new();
+    let mut showed_spec_column = false;
 
     if let Some(rank_map) = rankings.as_object()
         && !rank_map.is_empty()
@@ -2567,15 +2737,32 @@ fn format_benchmark_table(
             if rows.is_empty() {
                 continue;
             }
+            let has_specs = rows.iter().any(|row| {
+                row["route"]
+                    .as_str()
+                    .and_then(|r| lookup_route_spec(r, None, route_specs))
+                    .is_some()
+            });
+            if has_specs {
+                showed_spec_column = true;
+            }
             let mut lines = Vec::new();
             lines.push(format!("Rankings · {profile_name}"));
-            lines.push(format!(
-                "{:<26} {:>6} {:>6} {:>6} {:>6} {:>7} {:>7}  {:^3}  {:>6}",
-                "Route", "Pass", "EB%", "LCB95", "tok/s", "p50", "Wh/req", "Par", "P(win)"
-            ));
-            lines.push("─".repeat(83));
+            if has_specs {
+                lines.push(format!(
+                    "{:<21} {:<27} {:>4} {:>5} {:>5} {:>5} {:>5} {:>6} {:^3} {:>6}",
+                    "Route", "Profile", "Pass", "EB%", "LCB95", "tok/s", "p50", "Wh/req", "Par", "P(win)"
+                ));
+                lines.push("─".repeat(96));
+            } else {
+                lines.push(format!(
+                    "{:<26} {:>6} {:>6} {:>6} {:>6} {:>7} {:>7}  {:^3}  {:>6}",
+                    "Route", "Pass", "EB%", "LCB95", "tok/s", "p50", "Wh/req", "Par", "P(win)"
+                ));
+                lines.push("─".repeat(83));
+            }
             for row in rows {
-                let route = truncate_col(row["route"].as_str().unwrap_or("—"), 26);
+                let raw_route = row["route"].as_str().unwrap_or("—");
                 let pass = format_pct(&row["pass_rate"]);
                 let eb = format_pct_1(&row["eb_score"]);
                 let lcb = format_pct_1(&row["lcb95"]);
@@ -2584,9 +2771,21 @@ fn format_benchmark_table(
                 let wh = format_f64(&row["wh_per_req"], 3);
                 let pareto = if row["pareto"] == true { "★" } else { "·" };
                 let pwin = format_pct(&row["win_prob"]);
-                lines.push(format!(
-                    "{route:<26} {pass:>6} {eb:>6} {lcb:>6} {tps:>6} {p50:>7} {wh:>7}  {pareto:^3}  {pwin:>6}"
-                ));
+                if has_specs {
+                    let route = truncate_col(raw_route, 21);
+                    let spec = truncate_col(
+                        lookup_route_spec(raw_route, None, route_specs).unwrap_or("—"),
+                        27,
+                    );
+                    lines.push(format!(
+                        "{route:<21} {spec:<27} {pass:>4} {eb:>5} {lcb:>5} {tps:>5} {p50:>5} {wh:>6} {pareto:^3} {pwin:>6}"
+                    ));
+                } else {
+                    let route = truncate_col(raw_route, 26);
+                    lines.push(format!(
+                        "{route:<26} {pass:>6} {eb:>6} {lcb:>6} {tps:>6} {p50:>7} {wh:>7}  {pareto:^3}  {pwin:>6}"
+                    ));
+                }
             }
             sections.push(lines.join("\n"));
         }
@@ -2595,6 +2794,13 @@ fn format_benchmark_table(
     if let Some(trials) = results.as_array()
         && !trials.is_empty()
     {
+        let has_trial_specs = !showed_spec_column
+            && trials.iter().any(|trial| {
+                trial["route"]
+                    .as_str()
+                    .and_then(|r| lookup_route_spec(r, trial["channel"].as_str(), route_specs))
+                    .is_some()
+            });
         let mut lines = Vec::new();
         let heading = if run_meta.is_empty() {
             "Latest Trial Measurements".to_owned()
@@ -2602,13 +2808,21 @@ fn format_benchmark_table(
             format!("Latest Trial Measurements ({run_meta})")
         };
         lines.push(heading);
-        lines.push(format!(
-            "{:<24} {:>5} {:>5} {:>7} {:>7} {:>7} {:>6} {:>4} {:>7} {}",
-            "Route", "Think", "Pass", "Cold", "TTFT", "p50", "tok/s", "W", "Wh/req", "Status"
-        ));
-        lines.push("─".repeat(86));
+        if has_trial_specs {
+            lines.push(format!(
+                "{:<22} {:<28} {:>5} {:>5} {:>6} {:>6} {:>6} {:>5} {:>4} {:>6} {}",
+                "Route", "Profile", "Think", "Pass", "Cold", "TTFT", "p50", "tok/s", "W", "Wh/req", "Status"
+            ));
+            lines.push("─".repeat(109));
+        } else {
+            lines.push(format!(
+                "{:<24} {:>5} {:>5} {:>7} {:>7} {:>7} {:>6} {:>4} {:>7} {}",
+                "Route", "Think", "Pass", "Cold", "TTFT", "p50", "tok/s", "W", "Wh/req", "Status"
+            ));
+            lines.push("─".repeat(86));
+        }
         for trial in trials {
-            let route = truncate_col(trial["route"].as_str().unwrap_or("—"), 24);
+            let raw_route = trial["route"].as_str().unwrap_or("—");
             let think = match trial["thinking_mode"].as_str() {
                 Some(s) if !s.is_empty() => truncate_col(s, 5),
                 _ => match trial["thinking_mode"].as_bool() {
@@ -2637,9 +2851,22 @@ fn format_benchmark_table(
                         "ok"
                     }
                 });
-            lines.push(format!(
-                "{route:<24} {think:>5} {pass:>5} {cold:>7} {ttft:>7} {p50:>7} {tps:>6} {draw:>4} {wh:>7} {status}"
-            ));
+            if has_trial_specs {
+                let route = truncate_col(raw_route, 22);
+                let spec = truncate_col(
+                    lookup_route_spec(raw_route, trial["channel"].as_str(), route_specs)
+                        .unwrap_or("—"),
+                    28,
+                );
+                lines.push(format!(
+                    "{route:<22} {spec:<28} {think:>5} {pass:>5} {cold:>6} {ttft:>6} {p50:>6} {tps:>5} {draw:>4} {wh:>6} {status}"
+                ));
+            } else {
+                let route = truncate_col(raw_route, 24);
+                lines.push(format!(
+                    "{route:<24} {think:>5} {pass:>5} {cold:>7} {ttft:>7} {p50:>7} {tps:>6} {draw:>4} {wh:>7} {status}"
+                ));
+            }
         }
         sections.push(lines.join("\n"));
     }
@@ -2850,6 +3077,49 @@ mod tests {
             "local_worker_service": "vision"
         }));
         assert_eq!(local_badge, "Local Mac worker");
+    }
+
+    #[test]
+    fn channel_card_surfaces_declarative_metadata_and_benchmark_profiles() {
+        let ch = json!({
+            "name": "gpu-box",
+            "capability": "text",
+            "energy_class": "high",
+            "routes": ["gpu-box:medium-9b"],
+            "family": "qwen",
+            "accelerator": "gpu",
+            "size_class": "medium",
+            "context_window": 16384,
+            "draw_w": 75.0,
+            "inflight": 0,
+            "max_inflight": 2,
+            "backend_running": true
+        });
+        let (head, meta, metrics, _origin) = channel_card_summary(&ch);
+        assert!(head.contains("● gpu-box · text · high · Warm"));
+        assert_eq!(meta.as_deref(), Some("qwen · gpu · medium · 16K"));
+        assert!(metrics.contains("gpu-box:medium-9b · 75 W · 0/2 slots"));
+        assert!(!metrics.contains("ctx 16k"));
+
+        let inv = json!({"channels": [ch]});
+        let specs = channel_specs_by_route(Some(&inv));
+        let rankings = json!({
+            "swarm": [{
+                "route": "gpu-box:medium-9b",
+                "pass_rate": 1.0,
+                "eb_score": 0.91,
+                "lcb95": 0.82,
+                "decode_tok_s": 54.0,
+                "lat_p50_ms": 1100.0,
+                "wh_per_req": 0.02,
+                "pareto": true,
+                "win_prob": 0.65
+            }]
+        });
+        let table =
+            format_benchmark_table_with_specs(&rankings, &Value::Null, "swarm", "", &specs);
+        assert!(table.contains("Profile"));
+        assert!(table.contains("qwen · gpu · medium · 16K"));
     }
 
     #[test]

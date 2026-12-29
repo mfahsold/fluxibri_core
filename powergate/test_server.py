@@ -3392,3 +3392,51 @@ class WindowFeasibilityTest(unittest.TestCase):
         w.join(timeout=5)
         r.join(timeout=5)
         self.assertEqual(errors, [])
+
+    def test_sampler_fails_closed_on_oversized_exporter_response(self):
+        import server
+
+        sampler = self.make()
+        sampler.endpoint = "http://127.0.0.1:9100/energy"
+
+        class OversizedResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def read(self, n=-1):
+                return b"x" * (server.MAX_SAMPLER_BODY_BYTES + 1 if n < 0 else n)
+
+        with mock.patch.object(
+            server.config.network, "open_endpoint", return_value=OversizedResponse()
+        ):
+            reading = sampler.snapshot()
+        self.assertTrue(reading.stale)
+        self.assertIn("1 MiB", reading.error)
+
+    def test_read_upstream_rejects_oversized_response(self):
+        import server
+
+        handler = object.__new__(server.Handler)
+        channel = server.config.Channel(
+            name="local", base="http://127.0.0.1:8080/v1", capability="text", timeout=10.0
+        )
+
+        class OversizedUpstream:
+            status = 200
+            headers = {"Content-Type": "application/json"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def read(self, n=-1):
+                return b"y" * (server.MAX_UPSTREAM_BODY_BYTES + 1 if n < 0 else n)
+
+        status, _headers, data = handler.read_upstream(OversizedUpstream(), channel)
+        self.assertEqual(status, 502)
+        self.assertIn(b"32 MiB", data)

@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -31,6 +32,8 @@ REPO = Path(__file__).resolve().parents[2]
 MODELS = Path(os.environ.get("BONSAI_MODELS", REPO / "models"))
 
 MAX_TOKENS_DEFAULT = 1024
+MAX_BODY_BYTES = 32 * 1024 * 1024
+CLIENT_SOCKET_TIMEOUT_S = 60.0
 
 
 class Engine27:
@@ -156,6 +159,7 @@ class Registry:
 
 class Handler(BaseHTTPRequestHandler):
     registry: Registry = None  # set in main()
+    timeout = CLIENT_SOCKET_TIMEOUT_S
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *args):  # noqa: A003 - concise single line
@@ -193,18 +197,53 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.rstrip("/") != "/v1/chat/completions":
             self._send_json({"error": {"message": "not found"}}, status=404)
             return
-        length = int(self.headers.get("content-length") or 0)
+        lengths = self.headers.get_all("content-length") or []
+        if self.headers.get("transfer-encoding") is not None or len(lengths) > 1:
+            self.close_connection = True
+            self._send_json({"error": {"message": "invalid Content-Length"}}, status=400)
+            return
         try:
-            body = json.loads(self.rfile.read(length) or b"{}")
+            length = int(lengths[0]) if lengths else 0
+        except (KeyError, ValueError):
+            self.close_connection = True
+            self._send_json({"error": {"message": "invalid Content-Length"}}, status=400)
+            return
+        if length < 0:
+            self.close_connection = True
+            self._send_json({"error": {"message": "invalid Content-Length"}}, status=400)
+            return
+        if length > MAX_BODY_BYTES:
+            self.close_connection = True
+            self._send_json({"error": {"message": "request body exceeds 32 MiB"}}, status=413)
+            return
+        try:
+            raw = self.rfile.read(length) if length else b""
+        except (TimeoutError, socket.timeout):
+            self.close_connection = True
+            self._send_json({"error": {"message": "request body read timed out"}}, status=408)
+            return
+        if len(raw) != length:
+            self.close_connection = True
+            self._send_json({"error": {"message": "incomplete request body"}}, status=400)
+            return
+        try:
+            body = json.loads(raw or b"{}")
         except ValueError:
             self._send_json({"error": {"message": "invalid JSON body"}}, status=400)
+            return
+        if not isinstance(body, dict):
+            self._send_json({"error": {"message": "JSON body must be an object"}}, status=400)
             return
         messages = body.get("messages") or []
         if not messages:
             self._send_json({"error": {"message": "messages is required"}}, status=400)
             return
         model_name = str(body.get("model") or "bonsai-27b")
-        max_tokens = int(body.get("max_tokens") or MAX_TOKENS_DEFAULT)
+        try:
+            max_tokens = int(body.get("max_tokens") or MAX_TOKENS_DEFAULT)
+        except (TypeError, ValueError):
+            self._send_json({"error": {"message": "invalid max_tokens"}}, status=400)
+            return
         temperature = body.get("temperature")
         engine = self.registry.get(model_name)
         stream = bool(body.get("stream"))
@@ -285,6 +324,7 @@ def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
     Handler.registry = Registry(default=args.engine)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
+    server.daemon_threads = True
     print(f"bonsai-serve on http://{args.host}:{args.port}/v1 (engine default: "
           f"{args.engine}; model loads on first request)")
     sys.stdout.flush()

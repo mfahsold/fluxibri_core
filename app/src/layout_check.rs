@@ -213,6 +213,9 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "capability": "text",
                     "energy_class": "low",
                     "host_group": "edge",
+                    "family": "qwen",
+                    "accelerator": "npu",
+                    "size_class": "small",
                     "base": "http://127.0.0.1:8080",
                     "models": ["small-4b"],
                     "routes": ["edge-a:small-4b"],
@@ -235,11 +238,14 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "capability": "text",
                     "energy_class": "high",
                     "host_group": "gpu",
+                    "family": "qwen",
+                    "accelerator": "gpu",
+                    "size_class": "medium",
                     "base": "http://127.0.0.1:8088",
                     "models": ["large-12b"],
                     "routes": ["gpu-box:large-12b"],
                     "draw_w": 75.0,
-                    "context_window": 32768,
+                    "context_window": 16384,
                     "max_inflight": 2,
                     "inflight": 1,
                     "on_demand": true,
@@ -257,11 +263,14 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "capability": "vision",
                     "energy_class": "medium",
                     "host_group": "workstation",
+                    "family": "gemma",
+                    "accelerator": "apple",
+                    "size_class": "large",
                     "base": "http://127.0.0.1:8090",
                     "models": ["vision-12b"],
                     "routes": ["local-mlx:vision-12b"],
                     "draw_w": 18.0,
-                    "context_window": 32768,
+                    "context_window": 8192,
                     "max_inflight": 1,
                     "inflight": 0,
                     "on_demand": true,
@@ -279,6 +288,9 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "capability": "text",
                     "energy_class": "low",
                     "host_group": "workstation",
+                    "family": "qwen",
+                    "accelerator": "apple",
+                    "size_class": "medium",
                     "base": "http://127.0.0.1:8095",
                     "models": ["compact-9b"],
                     "routes": ["local-gguf:compact-9b"],
@@ -697,9 +709,10 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         "power": {
             "reachable": true,
             "mode": "on",
-            "source": "solar",
-            "signals": {"pv_w": 2180.0},
+            "source": "exporter",
+            "signals": {"pv_w": 2180.0, "battery_soc": 82.0},
             "decision": {"allowed": true, "surplus_w": 1540.0},
+            "burst": {"allowed": true, "min_surplus_w": 500.0},
             "voice": {"allowed": true}
         },
         "system": {
@@ -815,13 +828,24 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     snapshot(&app.root, output, "voice.png", false, mtm)?;
     snapshot(&app.root, output, "voice-dark.png", true, mtm)?;
 
-    // Check narrow width with active Voice ActivityCard + fleet summary in top energy bar.
+    // Check narrow (456 pt) and wide (1440 pt) widths with active Voice ActivityCard + top energy/fleet bar.
     app.set_size(crate::MIN_WIDTH, 420.0);
     fit_label(&app.energy)?;
     fit_label(&app.energy_values)?;
     fit_label(&app.activity.headline)?;
     fit_label(&app.activity.badge)?;
     fit_label(&app.activity.detail)?;
+    snapshot(&app.root, output, "voice-narrow.png", false, mtm)?;
+    app.set_size(1440.0, 760.0);
+    fit_label(&app.energy)?;
+    fit_label(&app.energy_values)?;
+    fit_label(&app.activity.headline)?;
+    fit_label(&app.activity.badge)?;
+    fit_label(&app.activity.detail)?;
+    if !app.energy_values.stringValue().to_string().contains("Burst ready") {
+        return Err("Wide top energy/fleet bar must surface Burst ready when power.burst.allowed is true.".into());
+    }
+    snapshot(&app.root, output, "voice-wide.png", false, mtm)?;
     app.set_size(crate::WIDTH, crate::workspace_height(None));
 
     // Playback completion clears ActivityCard; next turn resets stale route cleanly.
@@ -1153,17 +1177,35 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }
     snapshot(&rich.root, output, "rich-answer.png", true, mtm)?;
 
-    // Verify live ActivityCard telemetry, intermediate tool findings, streaming draft bubble,
-    // provenance stamp on completion, and dynamic window resizing.
+    // Verify live ActivityCard telemetry (including live turn_budget meter), intermediate tool findings,
+    // streaming draft bubble, energy/burst/fleet bar, provenance stamp on completion, and responsive widths.
     let mut telemetry = App::new(&delegate, mtm, 580.0);
-    telemetry.set_energy(
-        "Power available",
-        "2180 W solar · +1540 W surplus",
-        None,
-        Some(2180.0),
-        Some(1540.0),
-        EnergyTone::Available,
-    );
+    telemetry.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {
+            "reachable": true,
+            "mode": "on",
+            "source": "exporter",
+            "signals": {"pv_w": 2180.0, "battery_soc": 84.0},
+            "decision": {"allowed": true, "surplus_w": 1540.0},
+            "burst": {"allowed": true, "min_surplus_w": 500.0},
+            "voice": {"allowed": true}
+        },
+        "system": {
+            "cluster": {
+                "ok": true,
+                "totals": {
+                    "devices": 6,
+                    "online": 4,
+                    "busy": 1,
+                    "standby": 2,
+                    "offline": 0,
+                    "inflight": 1,
+                    "total_slots": 8
+                }
+            }
+        }
+    }))));
     telemetry
         .live
         .append("You", "Compare our current solar surplus with Hamburg weather today.", true, None, mtm);
@@ -1171,48 +1213,156 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     telemetry.activity.start("Routing via Powergate", Instant::now());
     telemetry.layout();
     let sample_progress = concat!(
-        "\x02fluxibri\t{\"kind\":\"route\",\"channel\":\"t14s-cpu\",\"model\":\"qwen4-35b-a3b\",\"tier\":\"large\"}\n",
+        "\x02fluxibri\t{\"kind\":\"route\",\"channel\":\"gpu-box\",\"model\":\"large-12b\",\"tier\":\"large\",\"warm\":true,\"surplus_w\":1540.0}\n",
         "\x02fluxibri\t{\"kind\":\"stage\",\"stage\":\"tool\",\"tool\":\"web_search\"}\n",
         "\x02fluxibri\t{\"kind\":\"finding\",\"text\":\"Web search: 3 source(s) read (hamburg.de, dwd.de)\"}\n",
+        "\x02fluxibri\t{\"kind\":\"budget\",\"used_tokens\":3240,\"context_window\":16384,\"context_pct\":19.8,\"tool_round\":2,\"max_tool_rounds\":6,\"pruned_count\":1,\"saved_tokens\":820,\"power_tier\":\"large\",\"power_tokens\":1024,\"power_surplus_w\":1540.0,\"meter\":\"[turn-budget] ctx=3240/16384 (20%) | round=2/6 | gate=large/1024tok/+1540W | pruned=1 (-820tok)\"}\n",
         "\x02fluxibri\t{\"kind\":\"draft\",\"text\":\"### Solar & Weather Check\\n\\nCurrent household surplus is **+1,540 W** while Hamburg reports scattered clouds.\"}\n",
     );
     telemetry.receive(Incoming::Progress(sample_progress.into()));
     telemetry.layout();
-    fit_label(&telemetry.activity.headline)?;
-    fit_label(&telemetry.activity.badge)?;
-    let act_frame = telemetry.activity.surface.frame();
-    let tl_frame = telemetry.live.scroll.frame();
-    let comp_frame = telemetry.input.frame();
-    if telemetry.activity.surface.isHidden()
-        || !telemetry.live.has_draft()
-        || act_frame.origin.y < tl_frame.max().y
-        || act_frame.max().y > comp_frame.origin.y
-        || !telemetry.activity.badge.stringValue().to_string().contains("t14s-cpu · qwen4-35b-a3b")
-        || !telemetry.activity.detail.stringValue().to_string().contains("Web search: 3 source(s) read")
+    let check_ask_telemetry_fits = |app: &App, ctx_label: &str| -> session::Result<()> {
+        fit_label(&app.energy)?;
+        fit_label(&app.energy_values)?;
+        fit_label(&app.activity.headline)?;
+        fit_label(&app.activity.badge)?;
+        fit_label(&app.activity.detail)?;
+        fit_label(&app.activity.budget)?;
+        let act_frame = app.activity.surface.frame();
+        let tl_frame = app.live.scroll.frame();
+        let comp_frame = app.input.frame();
+        let detail_frame = app.activity.detail.frame();
+        let budget_frame = app.activity.budget.frame();
+        if app.activity.surface.isHidden()
+            || app.activity.budget.isHidden()
+            || !app.live.has_draft()
+            || act_frame.origin.y < tl_frame.max().y - 0.5
+            || act_frame.max().y > comp_frame.origin.y + 0.5
+            || detail_frame.max().y > budget_frame.origin.y + 0.5
+            || budget_frame.max().y > act_frame.size.height + 0.5
+            || !app.activity.budget.stringValue().to_string().contains("ctx ~3.2k/16k (20%)")
+        {
+            return Err(format!(
+                "Active Ask telemetry & turn_budget card failed layout check at {ctx_label}."
+            ));
+        }
+        Ok(())
+    };
+    check_ask_telemetry_fits(&telemetry, "standard (580 pt)")?;
+    if !telemetry
+        .activity
+        .badge
+        .stringValue()
+        .to_string()
+        .contains("gpu-box · large-12b")
+        || !telemetry
+            .activity
+            .detail
+            .stringValue()
+            .to_string()
+            .contains("Web search: 3 source(s) read")
     {
-        return Err("Active request telemetry card must sit cleanly between the timeline and composer.".into());
+        return Err("Active request telemetry card must render route badge and tool finding.".into());
     }
     snapshot(&telemetry.root, output, "ask-progress.png", false, mtm)?;
     snapshot(&telemetry.root, output, "ask-progress-dark.png", true, mtm)?;
+
+    // Narrow (456 pt) with active Ask + live budget meter + solar/burst/fleet bar.
+    telemetry.set_size(crate::MIN_WIDTH, 480.0);
+    check_ask_telemetry_fits(&telemetry, "narrow (456 pt)")?;
+    snapshot(&telemetry.root, output, "ask-progress-narrow.png", false, mtm)?;
+    snapshot(&telemetry.root, output, "ask-progress-narrow-dark.png", true, mtm)?;
+
+    // Wide (1440 pt) with active Ask + live budget meter + full Burst ready + fleet bar.
+    telemetry.set_size(1440.0, 820.0);
+    check_ask_telemetry_fits(&telemetry, "wide (1440 pt)")?;
+    if !telemetry
+        .energy_values
+        .stringValue()
+        .to_string()
+        .contains("Burst ready")
+    {
+        return Err("Wide Ask energy bar must show Burst ready when admitted.".into());
+    }
+    snapshot(&telemetry.root, output, "ask-progress-wide-active.png", false, mtm)?;
+    snapshot(
+        &telemetry.root,
+        output,
+        "ask-progress-wide-active-dark.png",
+        true,
+        mtm,
+    )?;
+
+    // Return to standard width and complete the turn; verify budget resets cleanly on next turn.
+    telemetry.set_size(crate::WIDTH, 580.0);
     telemetry.receive(Incoming::Reply(
         Request::Ask,
         Ok(json!({
             "exit_code": 0,
             "receipt": {
                 "answer": "### Solar & Weather Check\n\nCurrent household surplus is **+1,540 W** while Hamburg reports scattered clouds.",
-                "served_model": "qwen4-35b-a3b",
-                "served_channel": "t14s-cpu",
+                "served_model": "large-12b",
+                "served_channel": "gpu-box",
                 "served_tier": "large",
                 "elapsed_ms": 2400
             }
         })),
     ));
     if !telemetry.activity.surface.isHidden()
+        || !telemetry.activity.budget.isHidden()
         || telemetry.live.has_draft()
-        || telemetry.live.last_speaker().as_deref() != Some("Fluxibri · qwen4-35b-a3b · t14s-cpu · 2.4s")
+        || telemetry.live.last_speaker().as_deref()
+            != Some("Fluxibri · large-12b · gpu-box · 2.4s")
     {
-        return Err("Completing an Ask turn must hide the activity card, clear the draft, and stamp provenance.".into());
+        return Err("Completing an Ask turn must hide the activity card, reset budget, clear the draft, and stamp provenance.".into());
     }
+    telemetry.activity.start("Routing via Powergate", Instant::now());
+    if !telemetry.activity.budget.isHidden() {
+        return Err("Starting a new Ask turn must reset prior turn_budget state cleanly.".into());
+    }
+    telemetry.activity.stop();
+    telemetry.layout();
+
+    // Check Dev override energy bar cue + fleet summary at narrow and standard widths.
+    telemetry.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {"reachable": true, "mode": "off"},
+        "system": {
+            "cluster": {
+                "ok": true,
+                "totals": {"devices": 6, "online": 4, "busy": 0, "standby": 2, "offline": 0, "inflight": 0, "total_slots": 8}
+            }
+        }
+    }))));
+    fit_label(&telemetry.energy)?;
+    fit_label(&telemetry.energy_values)?;
+    if telemetry.energy.stringValue().to_string() != "Dev override"
+        || !telemetry.energy_values.stringValue().to_string().contains("4 online")
+    {
+        return Err("Dev override energy bar must show clear Dev override cue alongside fleet counts.".into());
+    }
+    telemetry.set_size(crate::MIN_WIDTH, 420.0);
+    fit_label(&telemetry.energy)?;
+    fit_label(&telemetry.energy_values)?;
+    telemetry.set_size(crate::WIDTH, 580.0);
+    telemetry.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {
+            "reachable": true,
+            "mode": "on",
+            "source": "exporter",
+            "signals": {"pv_w": 2180.0, "battery_soc": 84.0},
+            "decision": {"allowed": true, "surplus_w": 1540.0},
+            "burst": {"allowed": true, "min_surplus_w": 500.0},
+            "voice": {"allowed": true}
+        },
+        "system": {
+            "cluster": {
+                "ok": true,
+                "totals": {"devices": 6, "online": 4, "busy": 0, "standby": 2, "offline": 0, "inflight": 0, "total_slots": 8}
+            }
+        }
+    }))));
     telemetry.set_size(680.0, 540.0);
     let (mid_left, mid_w) = crate::views::column_frame(680.0);
     if (telemetry.live.scroll.frame().size.width - mid_w).abs() > 0.5

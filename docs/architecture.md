@@ -1,7 +1,7 @@
 ---
 title: Architecture and routing
 description: Fluxibri's solar-powered inference architecture — timeless process boundaries and routing rules, followed by reference contracts, node roles, and port conventions.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 <div class="fx-page-hero" markdown>
@@ -86,6 +86,18 @@ them.
 | **Harness** | Ask loop, tool authorization and execution, pure observational turn-budget metering and idempotent stale-tool-output pruning, household memory & recall, solar task scheduler, multi-agent swarm orchestration | Override gate verdicts, compute energy policy, name concrete models in swarm runs, or launch workers directly | `harness/` (`ask.py`, `pi_adapter.py`, `turn_budget.py`, `scheduler.py`, `swarm.py`, `memory.py`), `.agents/skills/` |
 | **Workers** | Native model, speech, image, and 3D runtimes; on-demand start/idle-stop proxies; local hardware/memory lifecycle | Expose a public routing door or make energy decisions | `workers/`, `fluxibri-on-demand` / `workers/on_demand.py`, `voice/` |
 | **Native Clients & Bridges** | Terminal CLI/TUI, macOS menu-bar app, shared Rust socket client, read-only MCP status server, ACP editor bridge, optional browser/desktop bridges | Read private session state outside the socket API or hide a second router | `bin/fluxibri.py`, `fluxibri/tui.py`, `app/`, `clients/control/`, `bridges/` |
+
+### Three-tier focus boundary
+
+Fluxibri separates its core energy-and-hardware infrastructure from its minimal
+reference clients and frozen optional integrations so external harnesses can
+plug in without expanding the core runtime:
+
+| Tier | Scope | Code & contracts | Posture |
+|---|---|---|---|
+| **Tier 1 — Core Layer** *(Primary Investment)* | Energy-aware admission & routing, `/energy` renewable signals, bare-metal standby proxies, native heterogeneous worker bindings & host deploy profiles, core Lean 4 proofs, fleet placement & `Wh/req` accounting | `rust-gate/`, `powergate/`, `workers/{on-demand-rust,on_demand.py,unsloth-text,apple-text,gguf-text,pi-vision}`, `deploy/hosts/`, `verification/{Powergate,FleetDispatch}.lean`, `fluxibri/{fleet,placement,network,gate_http,models_ctl}.py` | Primary investment — strict Python↔Rust parity, fail-closed guarantees, and measured hardware evidence |
+| **Tier 2 — Lean Reference Layer** *(Minimal & Stable)* | Public local contracts (OpenAI `:8091/v1`, `/power`, `/channels`, session socket, MCP, ACP), `fluxibri-sessiond`, minimal CLI/Voice/macOS Desktop clients, bounded household tools, and pure idempotent turn hygiene | `fluxibri/{service,api,store,config,tools,tool_access,tui}.py`, `bin/fluxibri.py`, `clients/control/`, `harness/{ask,scheduler,pi_adapter,turn_budget,memory}.py`, `voice/` (default `"dsp"`), `app/`, `bridges/acp/` | Keep minimal, calm, and bug-fixed; do not expand into a general-purpose agent framework |
+| **Tier 3 — Frozen Optional Integrations & BYO Harness** | Bring-your-own external agent or coding harness over `http://127.0.0.1:8091/v1` (`model="fleet"`), plus optional studio/household extras (Media/PixelArt, Sand3D, EdgeEver, Local 3D Maps, DeskDive, local `harness/swarm.py` / `burst_swarm.py`) | `workers/{pixelart,sand3d}/`, `fluxibri/edgeever_bridge.py`, `harness/{swarm,burst_swarm}.py`, optional bridges | Frozen optional integrations outside the core mission (candidates for external extraction); Powergate's `swarm`/`fleet` routing alias stays Tier 1 |
 
 Turn-scoped instructions share response guidance between Ask and Voice, pass
 the local clock and selected skills (`.agents/skills/`, overridable via
@@ -252,8 +264,12 @@ never imported or started by the active chain.
 
 ### Multi-agent swarm path
 
-Tasks spanning two or more files run through the headless team loop
-(`harness/swarm.py` + `pi-swarm`), while single-file tasks stay with one agent:
+*Tier-3 frozen optional reference integration:* external agent and coding
+harnesses connect directly through Powergate (`http://127.0.0.1:8091/v1`,
+`model="fleet"`), while Powergate's built-in `swarm`/`fleet` routing alias
+remains a Tier-1 core capability. Tasks spanning two or more files can still
+run through the headless local team loop (`harness/swarm.py` + `pi-swarm`),
+while single-file tasks stay with one agent:
 
 1. **Plan with memory:** The harness calls Powergate once to split the goal
    into `{file, instruction}` pairs, injecting relevant past lessons from

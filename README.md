@@ -5,50 +5,73 @@
 [![Formal Proofs](https://img.shields.io/badge/Verification-Lean%204%20Proofs-24a676?style=flat-square&labelColor=0c0f16)](verification/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-7b6cd8?style=flat-square&labelColor=0c0f16)](LICENSE)
 
-# Fluxibri — Renewable-Powered Local AI
+# Fluxibri — Energy-Aware Local AI Infrastructure
 
-**Intelligence through composition, at the rhythm of renewable energy — fast, private, and yours.**
-Fluxibri composes everyday, affordable hardware — quiet edge silicon for daily tasks, stronger devices waking only when needed — into one living local AI system governed by any verified renewable surplus: rooftop or balcony solar, home battery, or green grid surplus and negative spot tariffs. One fail-closed gateway sits in front of replaceable workers, speech stages, local tools, and open clients — working with or without your own roof, and never silently falling back to the cloud.
+**Energy-governed admission and bare-metal heterogeneous inference across everyday local hardware — fast, private, and yours.**
+Fluxibri is **local AI infrastructure**, not another generic agent framework. One fail-closed loopback gateway (**Powergate** on `:8091`) gates every request against live rooftop/balcony solar, home batteries, and green grid surplus signals, then dispatches across native workers on affordable mixed silicon (Apple Silicon, ROCm GPU, Jetson CUDA, Snapdragon Hexagon NPU, Raspberry Pi) behind open contracts (`:8091/v1`, `/power`, `/channels`, `fluxibri-on-demand`). Plug in any external agent or coding harness with `model="fleet"`, or use the lean reference CLI, Voice, and macOS desktop clients — with zero cloud fallback.
 
 [Website & Docs](https://mfahsold.github.io/fluxibri_core/) ·
 [Vision](docs/vision.md) ·
 [Architecture](docs/architecture.md) ·
+[Milestones (M1–M4)](docs/prd.md#milestone-plan-m1-m4) ·
 [Install](docs/install.md#workstation-macos-apple-silicon) ·
 [Benchmarks](docs/benchmarks.md) ·
 [Models](docs/models.md)
 
-## The Core Idea
+## Why Fluxibri Exists
 
-Cloud AI rents intelligence behind remote meters and takes your private files with it; monolithic self-hosted boxes demand expensive hardware pinned awake around the clock. **Fluxibri builds intelligence through composition — treating everyday mixed hardware and live renewable energy as first-class inputs:**
+There are countless generic agent-harness and multi-agent frameworks, yet almost all assume infinite flat-rate cloud power or a single expensive server pinned awake 24/7. Fluxibri builds the missing **energy-aware local infrastructure layer** underneath them:
 
-- **Renewable surplus (solar, balcony PV, or green/negative-tariff grid windows):** Verified surplus wakes heavier local workers for deep answers, multimodal tasks, voice sessions, media renders, and queued background work.
+1. **Energy-Aware Admission & Routing (`Powergate`):** Driven by real rooftop/balcony PV, home battery state, and verified green grid surplus signals — fail-closed, loopback-only, and zero cloud fallback.
+2. **Bare-Metal Heterogeneous Bindings up to Open Contracts:** Native runtimes behind `fluxibri-on-demand` standby proxies keep mixed edge and desktop silicon asleep near zero draw until admitted, exposing OpenAI-compatible HTTP (`:8091/v1`), `/power`, `/channels`, session sockets, MCP, and ACP.
+
+- **Renewable surplus (solar, balcony PV, or green/negative-tariff grid windows):** Verified surplus wakes heavier local workers for deep answers, multimodal tasks, voice sessions, and queued background work.
 - **Clouds, evening, or standard tariffs:** Interactive turns route to quiet, low-wattage edge silicon while heavy jobs checkpoint progress and wait cleanly.
-- **Low battery, tight grid, or stale meter:** Fluxibri refuses explicitly with bounded `Retry-After` guidance — never silently calling an external API.
+- **Low battery, tight grid, or stale meter:** Powergate refuses explicitly with bounded `Retry-After` guidance — never silently calling a cloud API.
 
-## Three Timeless Pillars
+## Three-Tier Focus Boundary
 
-| Pillar | What It Guarantees |
-|---|---|
-| **1. Energy-Governed Admission** | One loopback gateway (**Powergate**) evaluates live PV, load, battery, and tariff/grid signals before every call, separating interactive turns from surplus-only background work and failing closed on uncertainty. |
-| **2. Composed Hardware, Open Seams** | Everyday devices cooperate behind standard local contracts (OpenAI-compatible HTTP, JSON energy snapshots, session sockets, ACP, MCP) — quiet edge nodes handle routine turns, stronger hardware wakes on demand, and any worker or model swaps without rewriting clients. |
-| **3. Private, Durable & Verified** | Conversations, files, voice audio, and reviewed household memory stay on your own machines. Long work checkpoints across energy pauses, core safety invariants carry Lean 4 proofs, and published numbers name host and workload. |
+| Tier | Scope | Posture |
+|---|---|---|
+| **Tier 1 — Core Layer** *(Primary Investment)* | Powergate (`rust-gate/` + `powergate/`), `/energy` renewable signals, bare-metal standby proxies (`fluxibri-on-demand`), native heterogeneous worker bindings & host deploy profiles, core Lean 4 proofs (`Powergate`, `FleetDispatch`), fleet placement & `Wh/req` accounting | Active core investment — strict Rust↔Python parity, fail-closed guarantees, and measured hardware evidence. |
+| **Tier 2 — Lean Reference Layer** *(Minimal & Stable)* | OpenAI / energy / session / MCP / ACP contracts, `fluxibri-sessiond`, minimal CLI / Voice / macOS Desktop clients, bounded household tools, and pure idempotent `harness/turn_budget.py` | Keep minimal, calm, and reliable without expanding into a monolithic agent framework. |
+| **Tier 3 — Frozen Optional Integrations & Bring-Your-Own-Harness** | External agent/coding harnesses connect directly to `http://127.0.0.1:8091/v1` (`model="fleet"`). Optional studio/household extras (Media/PixelArt, 3D, EdgeEver, Local Maps, local `harness/swarm.py`) | Frozen optional integrations outside the core mission; Powergate's `fleet`/`swarm` routing alias stays Tier 1. |
+
+## Hardened Core Capabilities
+
+- **Zero-wake control plane & strict validation:** Passive `GET /v1/models` checks `WarmProbe` `/healthz` so cold `on_demand` workers never wake during discovery; `POST /v1/chat/completions` validates request JSON and `messages` before signal sampling, leasing, or waking hardware.
+- **Declarative fleet & burst admission:** `GET /channels` exposes declarative `family`, `accelerator`, and `size_class` tags alongside live inflight/warm state, while `GET /power["burst"]` keeps burst surplus thresholds inside Powergate policy with Rust↔Python parity.
+- **Pure, observable turn hygiene:** Stdlib-only, idempotent `harness/turn_budget.py` surfaces estimated KV usage, tool rounds, stale-tool pruning, and Powergate headers (`X-Power-Tier`, `X-Power-Tokens`, `X-Power-Surplus-W`) without duplicating energy policy.
+- **Calm reference tooling:** Unified live Voice pipeline & cluster visibility (`Ear → Brain → Tool → Mouth`) across macOS, CLI, and TUI, plus the native **Models & Benchmarks…** settings window and `fluxibri models` CLI for gated local benchmarks and rollback-safe swaps.
 
 ## How the Pieces Fit
 
 ```mermaid
 flowchart LR
-    Signal["Energy Signal\nSolar · Battery · Green Grid"] --> Gate["Powergate\nSingle Decision Authority"]
-    Clients["Open Clients\nMenu-Bar App · CLI · Voice · Editors"] --> Gate
-    Gate -->|"Admit & Route\nOpenAI HTTP · Leases"| Workers["Replaceable Local Workers\nText · Vision · Speech · Media · 3D"]
+    Signal["Energy Signal\nSolar · Battery · Green Grid"] --> Gate["Powergate (:8091)\nSingle Decision Authority"]
+    Clients["External Harnesses (model=fleet)\n& Lean Reference Clients"] --> Gate
+    Gate -->|"Admit & Route\nOpenAI HTTP · Leases"| Workers["Bare-Metal Local Workers\nfluxibri-on-demand · GPU · NPU · CPU"]
     Gate -.->|"Fail Closed\n503 / 429 + Retry-After"| Wait["Explicit Refusal\nor Surplus Queue"]
-    Clients <-->|"Durable State"| Harness["Session & Harness Layer\nMemory · Tools · Checkpoints"]
+    Clients <-->|"Optional Session Socket"| Session["Lean Reference Layer\nsessiond · Voice · Tools · turn_budget"]
 ```
 
 | Need | Best Tool |
 |---|---|
-| Private local AI composing everyday devices around solar, battery, or green grid surplus | **Fluxibri** |
+| Energy-governed local AI routing across mixed everyday hardware | **Fluxibri** |
+| Running an external coding or agent harness on local solar/green-grid silicon | **Bring your own harness → `http://127.0.0.1:8091/v1` (`model="fleet"`)** |
 | Switching physical relays, heaters, or wallboxes | **Home Assistant** / inverter EMS *(Fluxibri governs compute only)* |
 | Serving one always-on model on flat-rate grid power | **Local runtime directly** (MLX, `llama.cpp`, Ollama) |
+
+## Milestone Plan (M1-M4)
+
+| Milestone | Status | Focus |
+|---|---|---|
+| **M1 — Hardened Energy-Aware Core & Hygiene** | Active / Completing | Rust↔Python Powergate hardening (passive `/v1/models`, pre-proxy validation, channel metadata), P0/P1 security & resource-leak cleanup, drain-safe NPU rollouts, lean `.gitattributes` edge exports, pure `turn_budget` + prompt/schema diet, refreshed native UI. |
+| **M2 — Ubiquitous Renewable Grid Signals (`/energy` v2)** | Next Primary | Optional `grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh` via tiny bare-metal Rust exporter + stdlib Python reference (Fraunhofer Energy-Charts, SMARD, aWATTar, optional local `evcc`), fail-closed Powergate parity, and real-inverter `Wh/req` calibration. |
+| **M3 — Bare-Metal Hardware Qualification & Fleet Efficiency** | Planned | Sustained 5-node `Wh/req`, thermal/cold-start/memory qualification, unified model hot-swap & quality gates, and selective bare-metal hardening where ROI is measured. |
+| **M4 — Deferred Horizon** | Deferred (Post-M2/M3) | Verifiable + `sqlite-vec` associative memory, calibrated `logprobs` escalation (`routing-calibration.json`), and Surplus-Nap LoRA cartridges (`llama-server /lora-adapters` + atomic epoch snapshots). Tier-3 extras remain frozen. |
+
+Details and acceptance gates: [Milestone Plan (M1-M4)](docs/prd.md#milestone-plan-m1-m4).
 
 ## Try the Energy Policy in 60 Seconds
 
@@ -70,22 +93,22 @@ Stop cleanly with `make down`. Next: [Install on your workstation](docs/install.
 | **Overview** | [Vision & principles](docs/vision.md) · [Household guide](docs/guide.md) · [Everyday scenarios](docs/user-journey.md) |
 | **Architecture & Contracts** | [Architecture & routing](docs/architecture.md) · [Energy signals & policy](docs/power-signals.md) · [Integration guide](docs/integration-guide.md) · [API & harness contract](docs/harness-contract.md) · [Editor (ACP) & MCP](docs/harness-acp-bridge.md) · [Media & 3D contracts](docs/pixelart-pipeline.md) |
 | **Install & Operations** | [Install](docs/install.md) · [Operations & runbook](docs/operations.md) · [Fine-tuning & promotion](docs/unsloth-workflow.md) |
-| **Reference & Evidence** | [Benchmarks & model selection](docs/benchmarks.md) · [Models & hardware](docs/models.md) · [Formal proofs (Lean 4)](docs/invariants.md) · [Status & roadmap](docs/prd.md) · [Decisions (ADR)](docs/decisions.md) · [Launch essay](docs/blog/solar-aware-local-ai.md) |
+| **Reference & Evidence** | [Benchmarks & model selection](docs/benchmarks.md) · [Models & hardware](docs/models.md) · [Formal proofs (Lean 4)](docs/invariants.md) · [Status & milestones (PRD)](docs/prd.md) · [Decisions (ADR)](docs/decisions.md) · [Launch essay](docs/blog/solar-aware-local-ai.md) |
 
 ## Repository Layout
 
-| Path | Role |
+| Path | Tier & Role |
 |---|---|
-| `rust-gate/`, `powergate/` | Production Rust Powergate and dependency-free Python reference & rollback gate |
-| `workers/` | Replaceable local workers and bare-metal on-demand standby proxies |
-| `fluxibri/`, `harness/` | Session service, turn planning, tools, memory, checkpoints, and solar queue |
-| `voice/`, `app/`, `clients/`, `bridges/` | Split speech pipeline, native macOS app, terminal menu, MCP server, and ACP bridge |
-| `verification/`, `docs/` | Formal Lean 4 proof suites and GitHub Pages documentation |
+| `rust-gate/`, `powergate/` | **Tier 1:** Production Rust Powergate and dependency-free stdlib Python reference & rollback gate |
+| `workers/`, `deploy/hosts/` | **Tier 1:** Bare-metal `fluxibri-on-demand` standby proxies, native worker bindings, and per-host deployment profiles |
+| `verification/` | **Tier 1:** Formal Lean 4 proof suites (`Powergate`, `FleetDispatch`, `ArtifactPromotion`) |
+| `fluxibri/`, `harness/`, `voice/`, `app/`, `clients/`, `bridges/` | **Tier 2 / Tier 3:** Session service, pure `turn_budget`, minimal CLI/Voice/macOS clients, MCP/ACP seams, and frozen optional extras |
+| `docs/` | GitHub Pages documentation, measured hardware evidence, PRD milestones, and ADRs |
 
 ## Verification & License
 
 ```bash
-make verify-local  # Gate, harness, session, ACP, Rust parity, links, ports
+make verify-local  # Gate, harness, session, ACP, Rust parity, strings, links, ports
 make verify-lean   # Formal Lean 4 proof suites + parity checkers
 make doctor        # Live health across Powergate, sessiond, and workers
 ```

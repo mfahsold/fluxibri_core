@@ -57,7 +57,7 @@ below record the exact host, runtime, pack, and measurements.
 > `fluxibri-server` ROCm (`qwen3.5-9b-unimerge`, `:8088`) runs **two 16,384-token `q8_0` KV slots** (`--ctx-size 32768 --parallel 2`, `-fa on`),
 > Jetson CUDA (`qwen3.5-2b-unimerge`, `:8080`) runs **two 8,192-token `q8_0` KV slots** (`--ctx-size 16384 --parallel 2`, `-fa on`),
 > ThinkPad T14s Hexagon NPU runs **16,384 tokens** on both `:8087` (`qwen3.5-4b`, 3-HTP) and `:8098` (`qwen3.5-9b`, 4-HTP),
-> T14s CPU (`qwen4-35b-a3b` `AD-IQ2-Quality-v3`, `:8089`) and Pi 5 Tarkh v2.4.1 (`:8191`) run **8,192 tokens**,
+> T14s CPU (`qwen4-35b-a3b` `AD-IQ2-Quality-v3`, `:8089`) runs **8,192 tokens** (`-c 8192`), Pi 5 Tarkh v2.4.1 (`:8191`) runs **4,096 tokens** (`--ctx 4096` via `TARKH_CONTEXT=4096` in `deploy/hosts/pi5-worker/fluxibri-tarkh-qwen.service`),
 > and Mac Unsloth Core MLX (`gemma-4-12B-it-4bit`, `:8090`) runs **8,192 tokens** (`--max-kv-size 8192`).
 > The dated `2026-12-16` analytical table below preserves the original KV-per-token derivation from the mid-December qualification pass.
 

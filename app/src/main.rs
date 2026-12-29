@@ -349,6 +349,10 @@ struct PowerSummary {
     readings: String,
     pv_w: Option<f64>,
     surplus_w: Option<f64>,
+    battery_soc: Option<f64>,
+    mode: Option<String>,
+    simulated: bool,
+    burst: Option<session::BurstState>,
     tone: EnergyTone,
 }
 
@@ -735,6 +739,10 @@ struct App {
     energy_reason: Option<String>,
     energy_pv_w: Option<f64>,
     energy_surplus_w: Option<f64>,
+    energy_battery_soc: Option<f64>,
+    energy_mode: Option<String>,
+    energy_simulated: bool,
+    energy_burst: Option<session::BurstState>,
     cluster_summary: Option<ClusterSummary>,
     menu_voice_active: std::cell::Cell<bool>,
     navigation: Retained<views::NeonTabBar>,
@@ -907,7 +915,8 @@ impl App {
         energy_dot.setBoxType(NSBoxType::Custom);
         energy_dot.setTitlePosition(NSTitlePosition::NoTitle);
         energy_dot.setContentViewMargins(objc2_foundation::NSSize::new(0.0, 0.0));
-        energy_dot.setBorderWidth(0.0);
+        energy_dot.setBorderWidth(0.75);
+        energy_dot.setBorderColor(&NSColor::whiteColor().colorWithAlphaComponent(0.42));
         energy_dot.setCornerRadius(4.0);
         energy_dot.setFillColor(&views::themed(crate::theme::VIOLET, 1.0));
         root.addSubview(&energy_dot);
@@ -1194,6 +1203,10 @@ impl App {
             energy_reason: None,
             energy_pv_w: None,
             energy_surplus_w: None,
+            energy_battery_soc: None,
+            energy_mode: None,
+            energy_simulated: false,
+            energy_burst: None,
             cluster_summary: None,
             menu_voice_active: std::cell::Cell::new(false),
             navigation,
@@ -1479,7 +1492,7 @@ impl App {
         let t = ((self.height - 350.0) / 90.0).clamp(0.0, 1.0);
         let lerp = |a: f64, b: f64| (a + (b - a) * t).round();
         let titlebar_y = lerp(28.0, views::TITLEBAR_INSET);
-        let energy_h = lerp(28.0, 34.0);
+        let energy_h = lerp(30.0, 38.0);
         let v_gap = lerp(6.0, 12.0);
         let workspace_y = titlebar_y + energy_h + v_gap;
         let nav_h = lerp(28.0, 34.0);
@@ -1578,7 +1591,7 @@ impl App {
             0.0
         };
         let activity_height = if ask && self.activity.is_active() {
-            m.activity_h
+            self.activity.desired_height(m.activity_h)
         } else {
             0.0
         };
@@ -2423,27 +2436,45 @@ impl App {
         }
     }
 
+    fn energy_has_meter(&self) -> bool {
+        matches!(
+            (self.energy_pv_w, self.energy_surplus_w),
+            (Some(solar), Some(surplus))
+                if solar.is_finite() && surplus.is_finite() && solar > 0.0 && surplus > 0.0
+        )
+    }
+
+    fn energy_burst_ready(&self) -> bool {
+        self.energy_mode.as_deref() != Some("off")
+            && self.energy_burst.is_some_and(|burst| burst.allowed)
+    }
+
     fn relayout_energy(&self) {
         let m = self.metrics();
         let (left, content) = self.column();
         let right = left + content;
         let bar_y = m.titlebar_y;
         let bar_h = m.energy_h;
-        let row_y = bar_y + if bar_h >= 32.0 { 4.5 } else { 2.5 };
+        let row_y = if self.energy_has_meter() {
+            bar_y + if bar_h >= 34.0 { 5.5 } else { 3.5 }
+        } else {
+            bar_y + ((bar_h - 18.0) / 2.0).floor().max(3.0)
+        };
         self.energy_bar.setFrame(rect(left, bar_y, content, bar_h));
         self.energy_logo
-            .setFrame(rect(left + 10.0, row_y + 1.0, 17.0, 17.0));
+            .setFrame(rect(left + 11.0, row_y + 0.5, 17.0, 17.0));
         self.energy_dot
-            .setFrame(rect(left + 32.0, row_y + 5.5, 8.0, 8.0));
-        let inner_left = left + 46.0;
+            .setFrame(rect(left + 33.0, row_y + 5.0, 8.0, 8.0));
+        let inner_left = left + 47.0;
         let inner_right = right - 12.0;
         let inner_span = (inner_right - inner_left).max(0.0);
         let title_needed = self.energy.intrinsicContentSize().width.ceil();
         let max_values = (inner_span - title_needed - GAP).max(0.0);
-        let candidates = energy_value_candidates(
+        let candidates = energy_value_candidates_full(
             &self.energy_readings,
             self.energy_pv_w,
             self.energy_surplus_w,
+            self.energy_burst_ready(),
             self.cluster_summary.as_ref(),
         );
         let mut chosen = String::new();
@@ -2455,6 +2486,7 @@ impl App {
             }
         }
         if chosen.is_empty()
+            && max_values >= 36.0
             && let Some(last) = candidates.last()
         {
             chosen = last.clone();
@@ -2465,12 +2497,12 @@ impl App {
         let detail = !chosen.is_empty();
         self.energy_values.setHidden(!detail);
         let values_width = if detail {
-            (self.energy_values.fittingSize().width.ceil() + GAP).min(inner_span)
+            (self.energy_values.fittingSize().width.ceil() + GAP).min(max_values.max(0.0))
         } else {
             0.0
         };
         let title_width = if detail {
-            (inner_span - values_width - GAP).max(0.0)
+            (inner_span - values_width - GAP).max(title_needed.min(inner_span))
         } else {
             inner_span
         };
@@ -2491,6 +2523,31 @@ impl App {
         }
         if !self.energy_readings.is_empty() {
             lines.push(self.energy_readings.clone());
+        }
+        if let Some(mode) = &self.energy_mode {
+            let mode_line = match (mode.as_str(), self.energy_simulated) {
+                ("off", _) => "Policy: dev override (energy limits off)",
+                ("on", true) => "Policy: simulated solar admission",
+                ("on", false) => "Policy: metered solar admission",
+                _ => "",
+            };
+            if !mode_line.is_empty() {
+                lines.push(mode_line.to_owned());
+            }
+        }
+        if self.energy_mode.as_deref() != Some("off")
+            && let Some(burst) = self.energy_burst
+        {
+            let line = match (burst.allowed, burst.min_surplus_w) {
+                (true, Some(min_w)) => format!("Burst: ready (≥ {min_w:.0} W surplus)"),
+                (true, None) => "Burst: ready".to_owned(),
+                (false, Some(min_w)) => format!("Burst: standby (needs {min_w:.0} W surplus)"),
+                (false, None) => "Burst: standby".to_owned(),
+            };
+            lines.push(line);
+        }
+        if let Some(soc) = self.energy_battery_soc {
+            lines.push(format!("Battery: {:.0}%", soc.clamp(0.0, 100.0)));
         }
         if let Some(cluster) = &self.cluster_summary {
             lines.push(cluster.tooltip_line());
@@ -2567,9 +2624,30 @@ impl App {
         self.energy_reason = reason.map(str::to_owned);
         self.energy_pv_w = pv_w;
         self.energy_surplus_w = surplus_w;
+        self.energy_battery_soc = None;
+        self.energy_mode = None;
+        self.energy_simulated = false;
+        self.energy_burst = None;
         self.energy.setStringValue(&string(title));
         self.apply_energy_theme(tone);
         self.update_energy_meter(pv_w, surplus_w);
+        self.relayout_energy();
+        self.refresh_energy_tooltip();
+    }
+
+    fn apply_power_summary(&mut self, summary: PowerSummary, reason: Option<&str>) {
+        self.energy_title = summary.title.to_owned();
+        self.energy_readings = summary.readings;
+        self.energy_reason = reason.map(str::to_owned);
+        self.energy_pv_w = summary.pv_w;
+        self.energy_surplus_w = summary.surplus_w;
+        self.energy_battery_soc = summary.battery_soc;
+        self.energy_mode = summary.mode;
+        self.energy_simulated = summary.simulated;
+        self.energy_burst = summary.burst;
+        self.energy.setStringValue(&string(summary.title));
+        self.apply_energy_theme(summary.tone);
+        self.update_energy_meter(summary.pv_w, summary.surplus_w);
         self.relayout_energy();
         self.refresh_energy_tooltip();
     }
@@ -3321,14 +3399,7 @@ impl App {
                         if value.get("system").is_some() {
                             self.cluster_summary = ClusterSummary::from_workspace_status(&value);
                         }
-                        self.set_energy(
-                            summary.title,
-                            &summary.readings,
-                            reason,
-                            summary.pv_w,
-                            summary.surplus_w,
-                            summary.tone,
-                        );
+                        self.apply_power_summary(summary, reason);
                         if let Some(name) = value["persona_name"]
                             .as_str()
                             .filter(|name| !name.is_empty())
@@ -3368,6 +3439,12 @@ impl App {
                 if self.busy {
                     let (events, plain_text) = self.progress.push_events(&chunk);
                     let now = Instant::now();
+                    let base_act_h = self.metrics().activity_h;
+                    let prev_act_h = if self.activity.is_active() {
+                        self.activity.desired_height(base_act_h)
+                    } else {
+                        0.0
+                    };
                     if !events.is_empty() && !self.activity.is_active() {
                         self.activity.start("Working", now);
                         self.feedback("");
@@ -3394,6 +3471,14 @@ impl App {
                             self.live.set_draft(&speaker, draft, self.mtm);
                             self.empty.setHidden(true);
                         }
+                    }
+                    let next_act_h = if self.activity.is_active() {
+                        self.activity.desired_height(base_act_h)
+                    } else {
+                        0.0
+                    };
+                    if (next_act_h - prev_act_h).abs() > 0.5 {
+                        self.layout();
                     }
                     if self.activity.is_active() {
                         if let Some(text) = &plain_text {
@@ -4128,6 +4213,12 @@ impl App {
             return false;
         }
         let was_activity = self.activity.is_active();
+        let base_act_h = self.metrics().activity_h;
+        let prev_act_h = if was_activity {
+            self.activity.desired_height(base_act_h)
+        } else {
+            0.0
+        };
         match event {
             VoiceEvent::Local(local) => {
                 self.phase.local = local;
@@ -4367,6 +4458,11 @@ impl App {
                             self.activity.apply_event(&value, now);
                         }
                     }
+                    "budget" => {
+                        if self.activity.is_active() {
+                            self.activity.apply_event(&value, now);
+                        }
+                    }
                     _ => {
                         let model = value["model"].as_str().unwrap_or_default().trim();
                         let channel = value["channel"].as_str().unwrap_or_default().trim();
@@ -4445,7 +4541,12 @@ impl App {
             }
             VoiceEvent::Finished(_) => unreachable!(),
         }
-        if was_activity != self.activity.is_active() {
+        let next_act_h = if self.activity.is_active() {
+            self.activity.desired_height(base_act_h)
+        } else {
+            0.0
+        };
+        if was_activity != self.activity.is_active() || (next_act_h - prev_act_h).abs() > 0.5 {
             self.layout();
         } else {
             self.show_voice();
@@ -4507,16 +4608,41 @@ fn compact_solar_readings(readings: &str, pv_w: Option<f64>, surplus_w: Option<f
     }
 }
 
+fn compact_surplus_only(surplus_w: Option<f64>) -> String {
+    match surplus_w {
+        Some(surplus) if surplus.is_finite() => {
+            if surplus.abs() >= 1000.0 {
+                format!("{:+.1} kW", surplus / 1000.0)
+            } else {
+                format!("{surplus:+.0} W")
+            }
+        }
+        _ => String::new(),
+    }
+}
+
+#[cfg(test)]
 fn energy_value_candidates(
     readings: &str,
     pv_w: Option<f64>,
     surplus_w: Option<f64>,
     cluster: Option<&ClusterSummary>,
 ) -> Vec<String> {
+    energy_value_candidates_full(readings, pv_w, surplus_w, false, cluster)
+}
+
+fn energy_value_candidates_full(
+    readings: &str,
+    pv_w: Option<f64>,
+    surplus_w: Option<f64>,
+    burst_ready: bool,
+    cluster: Option<&ClusterSummary>,
+) -> Vec<String> {
     let mut out = Vec::new();
     let full_cluster = cluster.map(ClusterSummary::compact_label).unwrap_or_default();
     let short_cluster = cluster.map(ClusterSummary::short_label).unwrap_or_default();
     let short_solar = compact_solar_readings(readings, pv_w, surplus_w);
+    let surplus_only = compact_surplus_only(surplus_w);
     let mut push_unique = |candidate: String| {
         if !candidate.is_empty() && !out.contains(&candidate) {
             out.push(candidate);
@@ -4524,6 +4650,16 @@ fn energy_value_candidates(
     };
     match (!readings.is_empty(), !full_cluster.is_empty()) {
         (true, true) => {
+            if burst_ready {
+                push_unique(format!("{readings} · Burst ready · {full_cluster}"));
+                if !short_cluster.is_empty() && short_cluster != full_cluster {
+                    push_unique(format!("{readings} · Burst ready · {short_cluster}"));
+                }
+                if !short_solar.is_empty() && short_solar != readings {
+                    push_unique(format!("{short_solar} · Burst ready · {full_cluster}"));
+                    push_unique(format!("{short_solar} · Burst · {short_cluster}"));
+                }
+            }
             push_unique(format!("{readings} · {full_cluster}"));
             if !short_cluster.is_empty() && short_cluster != full_cluster {
                 push_unique(format!("{readings} · {short_cluster}"));
@@ -4534,24 +4670,63 @@ fn energy_value_candidates(
                     push_unique(format!("{short_solar} · {short_cluster}"));
                 }
             }
+            if !surplus_only.is_empty() {
+                push_unique(format!("{surplus_only} · {short_cluster}"));
+            }
+            if burst_ready && !short_solar.is_empty() {
+                push_unique(format!("{short_solar} · Burst ready"));
+                push_unique(format!("{short_solar} · Burst"));
+            }
+            if readings == "Energy limits off" {
+                push_unique(full_cluster.clone());
+                if !short_cluster.is_empty() {
+                    push_unique(short_cluster.clone());
+                }
+            }
             push_unique(readings.to_owned());
             if !short_solar.is_empty() {
                 push_unique(short_solar);
             }
+            if !surplus_only.is_empty() {
+                push_unique(surplus_only);
+            }
+            if !short_cluster.is_empty() {
+                push_unique(short_cluster);
+            }
         }
         (true, false) => {
+            if burst_ready {
+                push_unique(format!("{readings} · Burst ready"));
+                if !short_solar.is_empty() && short_solar != readings {
+                    push_unique(format!("{short_solar} · Burst ready"));
+                    push_unique(format!("{short_solar} · Burst"));
+                }
+            }
             push_unique(readings.to_owned());
             if !short_solar.is_empty() && short_solar != readings {
                 push_unique(short_solar);
             }
+            if !surplus_only.is_empty() {
+                push_unique(surplus_only);
+            }
         }
         (false, true) => {
+            if burst_ready {
+                push_unique(format!("Burst ready · {full_cluster}"));
+                if !short_cluster.is_empty() {
+                    push_unique(format!("Burst · {short_cluster}"));
+                }
+            }
             push_unique(full_cluster);
             if !short_cluster.is_empty() {
                 push_unique(short_cluster);
             }
         }
-        (false, false) => {}
+        (false, false) => {
+            if burst_ready {
+                push_unique("Burst ready".to_owned());
+            }
+        }
     }
     out
 }
@@ -4619,21 +4794,34 @@ fn document_roots(value: &Value) -> Vec<PathBuf> {
 
 fn power_summary(value: &Value) -> PowerSummary {
     let power = &value["power"];
+    let mode = power["mode"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
     if power["reachable"] != true {
         return PowerSummary {
             title: "Powergate unavailable",
             readings: String::new(),
             pv_w: None,
             surplus_w: None,
+            battery_soc: None,
+            mode,
+            simulated: false,
+            burst: None,
             tone: EnergyTone::Unavailable,
         };
     }
-    if power["mode"] == "off" {
+    if mode.as_deref() == Some("off") {
         return PowerSummary {
-            title: "Development mode",
-            readings: "Energy limits bypassed".into(),
+            title: "Dev override",
+            readings: "Energy limits off".into(),
             pv_w: None,
             surplus_w: None,
+            battery_soc: None,
+            mode,
+            simulated: false,
+            burst: None,
             tone: EnergyTone::Development,
         };
     }
@@ -4643,11 +4831,16 @@ fn power_summary(value: &Value) -> PowerSummary {
             readings: String::new(),
             pv_w: None,
             surplus_w: None,
+            battery_soc: None,
+            mode,
+            simulated: false,
+            burst: None,
             tone: EnergyTone::Unavailable,
         };
     }
     let allowed = power["decision"]["allowed"] == true;
-    let status = match (allowed, power["source"] == "simulated") {
+    let simulated = power["source"] == "simulated";
+    let status = match (allowed, simulated) {
         (true, true) => "Power available · Simulation",
         (false, true) => "Waiting · Simulation",
         (true, false) => "Power available",
@@ -4659,10 +4852,15 @@ fn power_summary(value: &Value) -> PowerSummary {
     let surplus_w = power["decision"]["surplus_w"]
         .as_f64()
         .filter(|v| v.is_finite());
+    let battery_soc = power["signals"]["battery_soc"]
+        .as_f64()
+        .filter(|v| v.is_finite());
+    let burst = session::BurstState::from_power(power);
     let readings = match (pv_w, surplus_w) {
         (Some(solar), Some(surplus)) => {
             format!("{solar:.0} W solar · {surplus:+.0} W surplus")
         }
+        _ if mode.as_deref() == Some("on") && !simulated => "Metered".into(),
         _ => String::new(),
     };
     PowerSummary {
@@ -4670,6 +4868,10 @@ fn power_summary(value: &Value) -> PowerSummary {
         readings,
         pv_w,
         surplus_w,
+        battery_soc,
+        mode,
+        simulated,
+        burst,
         tone: if allowed {
             EnergyTone::Available
         } else {
@@ -4924,9 +5126,37 @@ mod tests {
     #[test]
     fn power_summary_reports_structured_tones_for_dev_and_unavailable_states() {
         let dev = power_summary(&json!({"power": {"reachable": true, "mode": "off"}}));
+        assert_eq!(dev.title, "Dev override");
+        assert_eq!(dev.readings, "Energy limits off");
         assert_eq!(dev.tone, EnergyTone::Development);
         assert_eq!(dev.pv_w, None);
         assert_eq!(dev.surplus_w, None);
+        assert_eq!(dev.burst, None);
+
+        let metered = power_summary(&json!({
+            "power": {
+                "reachable": true,
+                "mode": "on",
+                "source": "exporter",
+                "signals": {"pv_w": 2180.0, "battery_soc": 82.0},
+                "decision": {"allowed": true, "surplus_w": 1540.0},
+                "burst": {"allowed": true, "min_surplus_w": 500.0}
+            }
+        }));
+        assert_eq!(metered.title, "Power available");
+        assert_eq!(metered.tone, EnergyTone::Available);
+        assert_eq!(metered.battery_soc, Some(82.0));
+        assert!(metered.burst.is_some_and(|b| b.allowed));
+
+        let metered_no_watts = power_summary(&json!({
+            "power": {
+                "reachable": true,
+                "mode": "on",
+                "source": "exporter",
+                "decision": {"allowed": true}
+            }
+        }));
+        assert_eq!(metered_no_watts.readings, "Metered");
 
         let offline = power_summary(&json!({"power": {"reachable": false}}));
         assert_eq!(offline.tone, EnergyTone::Unavailable);
@@ -5025,6 +5255,30 @@ mod tests {
             "1840 W solar · +1220 W surplus · 4 online, 2 standby"
         );
         assert!(candidates.contains(&"1.8 kW · +1.2 kW · 4 online".to_owned()));
+
+        let burst_cands = energy_value_candidates_full(
+            "2180 W solar · +1540 W surplus",
+            Some(2180.0),
+            Some(1540.0),
+            true,
+            Some(&live),
+        );
+        assert_eq!(
+            burst_cands[0],
+            "2180 W solar · +1540 W surplus · Burst ready · 4 online, 2 standby"
+        );
+        assert!(burst_cands.contains(&"2.2 kW · +1.5 kW · Burst · 4 online".to_owned()));
+        assert!(burst_cands.contains(&"+1.5 kW · 4 online".to_owned()));
+
+        let dev_cands = energy_value_candidates_full(
+            "Energy limits off",
+            None,
+            None,
+            false,
+            Some(&live),
+        );
+        assert_eq!(dev_cands[0], "Energy limits off · 4 online, 2 standby");
+        assert!(dev_cands.contains(&"4 online".to_owned()));
     }
 
     #[test]

@@ -17,7 +17,7 @@ and returns waveform plus per-token durations (durations unused here).
 Sentence-splitting and phonemization are the repo's own, so a word can
 never drift between the repo's numbers and this worker's audio.
 """
-import io, json, os, re, sys, threading, types, wave
+import io, json, os, re, socket, sys, threading, types, wave
 from pathlib import Path
 
 os.environ.setdefault("TINY_VOCA_FRONTEND", "de")
@@ -174,33 +174,69 @@ def synth_locked(text, voice, speed):
     return buf.getvalue()
 
 
+MAX_BODY_BYTES = 16 * 1024 * 1024
+CLIENT_TIMEOUT_S = 30.0
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = CLIENT_TIMEOUT_S
+
+    def _send_json(self, status, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         if self.path == "/health":
-            body = json.dumps({"status": "ok", "model": "tiny-voca-de",
-                               "voices": list(VOICES),
-                               "version": VERSION}).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers(); self.wfile.write(body)
+            self._send_json(200, {"status": "ok", "model": "tiny-voca-de",
+                                  "voices": list(VOICES),
+                                  "version": VERSION})
         else:
             self.send_error(404)
 
     def do_POST(self):
         if self.path != "/tts":
             return self.send_error(404)
+        lengths = self.headers.get_all("Content-Length") or []
+        if self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1:
+            self.close_connection = True
+            return self._send_json(400, {"error": {"type": "request", "message": "missing or invalid Content-Length"}})
         try:
-            req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            wav = synth(req.get("text", ""), req.get("voice", "DE-F"),
-                        float(req.get("speed", 1.0)))
+            length = int(lengths[0])
+        except (KeyError, ValueError):
+            self.close_connection = True
+            return self._send_json(400, {"error": {"type": "request", "message": "invalid Content-Length"}})
+        if length < 0:
+            self.close_connection = True
+            return self._send_json(400, {"error": {"type": "request", "message": "invalid Content-Length"}})
+        if length > MAX_BODY_BYTES:
+            self.close_connection = True
+            return self._send_json(413, {"error": {"type": "request", "message": "request body exceeds 16 MiB"}})
+        try:
+            raw_body = self.rfile.read(length) if length else b""
+        except (TimeoutError, socket.timeout):
+            self.close_connection = True
+            return self._send_json(408, {"error": {"type": "request", "message": "request body read timed out"}})
+        if len(raw_body) != length:
+            self.close_connection = True
+            return self._send_json(400, {"error": {"type": "request", "message": "incomplete request body"}})
+        try:
+            req = json.loads(raw_body)
+        except ValueError:
+            return self._send_json(400, {"error": {"type": "request", "message": "invalid JSON body"}})
+        if not isinstance(req, dict):
+            return self._send_json(400, {"error": {"type": "request", "message": "JSON body must be an object"}})
+        try:
+            speed = float(req.get("speed", 1.0))
+        except (TypeError, ValueError):
+            return self._send_json(400, {"error": {"type": "request", "message": "invalid speed"}})
+        try:
+            wav = synth(req.get("text", ""), req.get("voice", "DE-F"), speed)
         except Exception as error:  # never a silent 200
-            body = json.dumps({"error": {"type": "tts", "message": repr(error)}}).encode()
-            self.send_response(500)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers(); self.wfile.write(body)
-            return
+            return self._send_json(500, {"error": {"type": "tts", "message": repr(error)}})
         self.send_response(200)
         self.send_header("Content-Type", "audio/wav")
         self.send_header("Content-Length", str(len(wav)))
@@ -213,4 +249,6 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("TINY_VOCA_PORT", "8085"))
     bind = os.environ.get("TINY_VOCA_BIND", "0.0.0.0")
-    ThreadingHTTPServer((bind, port), Handler).serve_forever()
+    server = ThreadingHTTPServer((bind, port), Handler)
+    server.daemon_threads = True
+    server.serve_forever()

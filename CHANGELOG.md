@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 # Changelog
@@ -12,6 +12,46 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Strategic focus, 3-Tier architecture boundary, M1–M4 milestone plan, and documentation hygiene.**
+  Refocused `README.md`, `docs/index.md` (GitHub Pages), `docs/vision.md`,
+  `docs/architecture.md`, `docs/prd.md`, and `docs/decisions.md` around
+  Fluxibri's two core differentiators — fail-closed **Energy-Aware Local AI
+  Admission & Routing (`Powergate`)** and **Bare-Metal Heterogeneous Inference
+  Bindings up to Open Contracts (`:8091/v1`, `/power`, `/channels`,
+  `fluxibri-on-demand`)** — with an explicit **3-Tier Focus Boundary** (Tier 1
+  Core Layer, Tier 2 Lean Reference Layer, Tier 3 Frozen Optional Integrations
+  & Bring-Your-Own-Harness via `model="fleet"`). Added an actionable
+  **Milestone Plan (`M1`–`M4`)** under `docs/prd.md` §7 sequencing **M2
+  (Ubiquitous Renewable Grid Signals `/energy` v2)** as the next primary
+  milestone and deferring associative memory, `logprobs` escalation, and
+  Surplus-Nap LoRA cartridges to **M4 (Post-M2/M3)**. Restored strict
+  reverse-chronological ordering across all 190 historical ADRs in
+  `docs/decisions.md` without data loss, added the `2026-12-29` focus/milestone
+  alignment ADR, updated the `2026-12-27` roadmap status note, and corrected
+  `docs/models.md` to reflect `pi-worker` (`:8191`) running `4,096` context
+  tokens (`TARKH_CONTEXT=4096` in
+  `deploy/hosts/pi5-worker/fluxibri-tarkh-qwen.service`).
+- **M1 core security, resource-leak, and lean edge-deploy stabilization.**
+  Hardened fail-closed permission handling in `bridges/acp/bridge.py` (`ls --`
+  guard and deny on permission RPC failure), bounded HTTP body/response reads
+  and timeouts across `workers/on_demand.py`, `workers/apple-text/server.py`,
+  `deploy/hosts/pi5/pi-tts.py`, `powergate/server.py`, `rust-gate`, and
+  `fluxibri/tools.py`, fail-closed CSPRNG session-grant token generation in
+  `rust-gate/src/reservations.rs`, and atomic `0600` creation for local
+  credential/session files (`fluxibri/store.py`, `fluxibri/edgeever_bridge.py`,
+  `scripts/install_edgeever.py`). Closed daemon lock and subprocess/pipe leaks
+  across `fluxibri/service.py`, `fluxibri/voice_runtime.py`,
+  `voice/fluxibri_voice.py`, `voice/turn_worker_process.py`, and
+  `harness/swarm.py`, and added `.gitattributes` `export-ignore` rules for
+  `archive/`, `docs/`, `docs_overrides/`, `media/`, and `app/` so edge deploys
+  ship only runtime sources.
+- **Native macOS Desktop UI refresh (Minimalist Studio Glossy).**
+  Surfaced declarative channel metadata (`family`, `accelerator`, `size_class`,
+  `context_window`) in the **Models & Benchmarks…** settings window, wired live
+  `kind="budget"` `turn_budget` telemetry (estimated KV tokens, rounds, pruned
+  tool outputs) into `ActivityCard`, and refined the top energy/fleet status
+  bar for calm, uncluttered energy and cluster legibility across Light and Dark
+  appearances.
 - **Pure harness turn-budget metering, idempotent stale-tool-output pruning, and prompt/schema token diet.**
   Added stdlib-only, zero-I/O, zero-clock `harness/turn_budget.py` with
   immutable `TurnBudget` / `format_turn_meter()` (observing estimated KV

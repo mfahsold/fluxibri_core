@@ -113,6 +113,101 @@ impl SpeechVoice {
     }
 }
 
+/// Declarative channel hardware/model metadata emitted by Powergate (`/channels` and
+/// `models.inventory`). Optional fields are omitted gracefully when unset.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChannelMetadata {
+    pub family: Option<String>,
+    pub accelerator: Option<String>,
+    pub size_class: Option<String>,
+    pub context_window: Option<u64>,
+    pub draw_w: Option<f64>,
+    pub on_demand: bool,
+    pub backend_running: Option<bool>,
+}
+
+impl ChannelMetadata {
+    fn clean_tag(value: &Value, max_len: usize) -> Option<String> {
+        let trimmed = value.as_str()?.trim();
+        if trimmed.is_empty() || trimmed.len() > max_len || trimmed.chars().any(char::is_control) {
+            return None;
+        }
+        Some(trimmed.to_owned())
+    }
+
+    pub fn from_value(channel: &Value) -> Self {
+        Self {
+            family: Self::clean_tag(&channel["family"], 32),
+            accelerator: Self::clean_tag(&channel["accelerator"], 16),
+            size_class: Self::clean_tag(&channel["size_class"], 16),
+            context_window: channel["context_window"].as_u64().filter(|c| *c > 0),
+            draw_w: channel["draw_w"]
+                .as_f64()
+                .filter(|w| w.is_finite() && *w >= 0.0),
+            on_demand: channel["on_demand"] == true,
+            backend_running: channel["backend_running"].as_bool(),
+        }
+    }
+
+    pub fn has_declarative_tags(&self) -> bool {
+        self.family.is_some() || self.accelerator.is_some() || self.size_class.is_some()
+    }
+
+    pub fn format_context_window(tokens: u64) -> String {
+        if tokens >= 1024 && tokens.is_multiple_of(1024) {
+            format!("{}K", tokens / 1024)
+        } else if tokens >= 1000 && tokens.is_multiple_of(1000) {
+            format!("{}K", tokens / 1000)
+        } else {
+            format!("{tokens}")
+        }
+    }
+
+    /// Clean single-line declarative subtitle (e.g. `qwen · gpu · medium · 16K`),
+    /// omitting unset fields and returning `None` when no declarative tags are set.
+    pub fn badge_line(&self) -> Option<String> {
+        if !self.has_declarative_tags() {
+            return None;
+        }
+        let mut parts = Vec::with_capacity(4);
+        if let Some(family) = &self.family {
+            parts.push(family.clone());
+        }
+        if let Some(accel) = &self.accelerator {
+            parts.push(accel.clone());
+        }
+        if let Some(size) = &self.size_class {
+            parts.push(size.clone());
+        }
+        if let Some(ctx) = self.context_window {
+            parts.push(Self::format_context_window(ctx));
+        }
+        Some(parts.join(" · "))
+    }
+}
+
+/// Powergate `/power["burst"]` verdict, parsed strictly fail-closed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BurstState {
+    pub allowed: bool,
+    pub min_surplus_w: Option<f64>,
+}
+
+impl BurstState {
+    pub fn from_power(power: &Value) -> Option<Self> {
+        let burst = power.get("burst")?.as_object()?;
+        let allowed = burst.get("allowed")?.as_bool()?;
+        let min_surplus_w = burst
+            .get("min_surplus_w")
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite() && *v >= 0.0);
+        Some(Self {
+            allowed,
+            min_surplus_w,
+        })
+    }
+}
+
 type EventCallback = unsafe extern "C" fn(*const c_void, i32, *const u8, usize);
 type AudioRun =
     unsafe extern "C" fn(NonNull<c_void>, *const u8, usize, *const c_void, EventCallback);
@@ -449,4 +544,90 @@ fn failure(value: &Value) -> String {
     .filter(|part| !part.is_empty())
     .collect::<Vec<_>>()
     .join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn channel_metadata_formats_declarative_tags_and_omits_unset_fields() {
+        let full_gpu = ChannelMetadata::from_value(&json!({
+            "family": "qwen",
+            "accelerator": "gpu",
+            "size_class": "medium",
+            "context_window": 16384,
+            "draw_w": 75.0,
+            "on_demand": true,
+            "backend_running": true
+        }));
+        assert_eq!(
+            full_gpu.badge_line().as_deref(),
+            Some("qwen · gpu · medium · 16K")
+        );
+        assert_eq!(full_gpu.draw_w, Some(75.0));
+        assert!(full_gpu.on_demand);
+        assert_eq!(full_gpu.backend_running, Some(true));
+
+        let apple_large = ChannelMetadata::from_value(&json!({
+            "family": "gemma",
+            "accelerator": "apple",
+            "size_class": "large",
+            "context_window": 8192
+        }));
+        assert_eq!(
+            apple_large.badge_line().as_deref(),
+            Some("gemma · apple · large · 8K")
+        );
+
+        let npu_partial = ChannelMetadata::from_value(&json!({
+            "family": "qwen",
+            "accelerator": "npu",
+            "context_window": 16384
+        }));
+        assert_eq!(
+            npu_partial.badge_line().as_deref(),
+            Some("qwen · npu · 16K")
+        );
+
+        let legacy_only_ctx = ChannelMetadata::from_value(&json!({
+            "context_window": 32768,
+            "draw_w": 18.0
+        }));
+        assert_eq!(legacy_only_ctx.badge_line(), None);
+        assert_eq!(legacy_only_ctx.context_window, Some(32768));
+
+        let invalid = ChannelMetadata::from_value(&json!({
+            "family": "bad\nline",
+            "accelerator": "   ",
+            "size_class": 42,
+            "context_window": 0,
+            "draw_w": -5.0
+        }));
+        assert_eq!(invalid.badge_line(), None);
+        assert_eq!(invalid.context_window, None);
+        assert_eq!(invalid.draw_w, None);
+    }
+
+    #[test]
+    fn burst_state_parses_powergate_verdict_fail_closed() {
+        let ready = BurstState::from_power(&json!({
+            "burst": {"allowed": true, "min_surplus_w": 500.0}
+        }))
+        .unwrap();
+        assert!(ready.allowed);
+        assert_eq!(ready.min_surplus_w, Some(500.0));
+
+        let blocked = BurstState::from_power(&json!({
+            "burst": {"allowed": false, "min_surplus_w": 500.0}
+        }))
+        .unwrap();
+        assert!(!blocked.allowed);
+
+        assert_eq!(BurstState::from_power(&json!({})), None);
+        assert_eq!(
+            BurstState::from_power(&json!({"burst": {"allowed": "yes"}})),
+            None
+        );
+    }
 }

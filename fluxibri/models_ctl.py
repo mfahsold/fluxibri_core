@@ -640,6 +640,14 @@ def collect_inventory(
         max_inflight_raw = live.get("max_inflight")
         if max_inflight_raw is None and cfg_ch is not None and cfg_ch.max_inflight:
             max_inflight_raw = cfg_ch.max_inflight
+        metadata_fields: Dict[str, str] = {}
+        for field_name in ("family", "accelerator", "size_class"):
+            raw_val = live.get(field_name)
+            if not isinstance(raw_val, str) or not raw_val.strip():
+                raw_val = getattr(cfg_ch, field_name, "") if cfg_ch is not None else ""
+            cleaned_val = str(raw_val or "").strip()
+            if cleaned_val:
+                metadata_fields[field_name] = cleaned_val
 
         channels_out.append({
             "name": name,
@@ -662,6 +670,7 @@ def collect_inventory(
             "enable_thinking": enable_thinking,
             "local_worker_service": local_service,
             "remote_deploy_hint": remote_hint,
+            **metadata_fields,
         })
 
     aliases_out: Dict[str, List[Dict[str, Any]]] = {}

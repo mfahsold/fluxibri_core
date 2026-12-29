@@ -21,6 +21,7 @@ import platform
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import urllib.error
@@ -147,12 +148,17 @@ def _quote_security_arg(value: str) -> str:
 
 def _write_login_file(username: str, password: str, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"username": username, "password": password}
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.chmod(tmp, 0o600)
-    tmp.replace(path)
-    os.chmod(path, 0o600)
+    payload = json.dumps({"username": username, "password": password}, indent=2, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(payload)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     return path
 
 
@@ -287,6 +293,14 @@ def memo_content(memo: Dict[str, Any]) -> str:
     return str(raw or "")
 
 
+def _valid_http_url(raw: str) -> str:
+    cleaned = str(raw or "").strip()
+    parsed = urllib.parse.urlsplit(cleaned)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return ""
+    return cleaned
+
+
 def load_edgeever_config(path: Optional[Path] = None) -> Optional[EdgeEverConfig]:
     """Load EdgeEver settings from env vars or ``~/.fluxibri/edgeever.json``."""
     env_url = str(os.environ.get("EDGEEVER_URL") or "").strip()
@@ -296,8 +310,11 @@ def load_edgeever_config(path: Optional[Path] = None) -> Optional[EdgeEverConfig
     if env_enabled is not None and env_enabled.strip() == "0":
         return None
     if env_url and env_token:
+        valid_env_url = _valid_http_url(env_url)
+        if not valid_env_url:
+            return None
         return EdgeEverConfig(
-            url=env_url,
+            url=valid_env_url,
             token=env_token,
             notebook=env_notebook or DEFAULT_NOTEBOOK,
             enabled=True,
@@ -311,7 +328,7 @@ def load_edgeever_config(path: Optional[Path] = None) -> Optional[EdgeEverConfig
         return None
     if not isinstance(raw, dict) or raw.get("enabled") is False:
         return None
-    url = str(raw.get("url") or "").strip()
+    url = _valid_http_url(raw.get("url") or "")
     token = str(raw.get("token") or "").strip()
     notebook = str(raw.get("notebook") or env_notebook or DEFAULT_NOTEBOOK).strip()
     if not url or not token:
@@ -462,6 +479,8 @@ class EdgeEverClient:
         headers: Dict[str, str],
         timeout_s: float,
     ) -> Tuple[str, str, Dict[str, str]]:
+        if not _valid_http_url(url):
+            raise EdgeEverError(f"unsupported EdgeEver URL scheme: {url!r}")
         body = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:

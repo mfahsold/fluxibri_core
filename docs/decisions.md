@@ -1,7 +1,7 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 <div class="fx-page-hero" markdown>
@@ -12,6 +12,22 @@ updated: 2026-12-28
 Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice.
 
 </div>
+
+## 2026-12-29 — Core focus boundary (3-Tier model) and M1-M4 milestone sequencing
+
+- **Shape.**
+  1. **Formalize the 3-Tier focus boundary across architecture, product, and front-door docs (`README.md`, `docs/index.md`, `docs/vision.md`, `docs/architecture.md`, `docs/prd.md`):**
+     - **Tier 1 — Core Layer (Primary Investment):** Powergate (`rust-gate/` + `powergate/`), `/energy` renewable signals, bare-metal standby proxies (`fluxibri-on-demand`), native heterogeneous worker bindings and per-host deploy profiles, core Lean 4 proofs (`Powergate`, `FleetDispatch`), and fleet placement / `Wh/req` accounting.
+     - **Tier 2 — Lean Reference Layer (Keep Minimal & Stable):** Public local contracts (OpenAI `:8091/v1`, `/power`, `/channels`, session socket, MCP, ACP), `fluxibri-sessiond`, minimal CLI / Voice / macOS Desktop clients, bounded household tools, and pure idempotent `harness/turn_budget.py`.
+     - **Tier 3 — Frozen Optional Integrations & Bring-Your-Own-Harness:** External agent and coding harnesses connect directly over `http://127.0.0.1:8091/v1` (`model="fleet"`). Optional studio and household vertical extras (Media/PixelArt/PxlTshirt, Sand3D, EdgeEver Workspace, Local 3D Maps/Tachyon, DeskDive, and local `harness/swarm.py` / `burst_swarm.py`) are frozen as optional integrations and candidates for external extraction; Powergate's built-in `swarm`/`fleet` routing alias remains Tier 1.
+  2. **Sequence the active roadmap into four milestones (`M1`–`M4`) in `docs/prd.md` §7:**
+     - **M1 — Hardened Energy-Aware Core & Project Hygiene (Active / Completing):** Rust↔Python Powergate hardening, P0/P1 security and resource-leak cleanup, drain-safe T14s rollouts, lean `.gitattributes` edge exports, pure `turn_budget` + prompt/schema diet, and refreshed native UI.
+     - **M2 — Ubiquitous Renewable Grid Signals (`/energy` v2, Next Primary Milestone):** Prioritizes Slice 1 of the 2026-12-27 roadmap (`grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh` via a tiny bare-metal Rust exporter + stdlib Python reference for Fraunhofer Energy-Charts, SMARD, aWATTar, and optional local `evcc`, with fail-closed Python↔Rust Powergate parity and real-inverter `Wh/req` calibration).
+     - **M3 — Bare-Metal Hardware Qualification & Fleet Efficiency:** Sustained 5-node `Wh/req`, thermal/cold-start/memory qualification, unified model hot-swap and offline quality gates, and selective bare-metal hardening where ROI is measured.
+     - **M4 — Deferred Horizon (Post-M2/M3):** Explicitly defers Slices 2–4 of the 2026-12-27 roadmap (hybrid verifiable + `sqlite-vec` associative memory, calibrated `logprobs` confidence escalation via `routing-calibration.json`, and Surplus-Nap LoRA cartridges via `llama-server /lora-adapters` + atomic epoch snapshots) until M2 and M3 are proven.
+- **Why.** Generic agent-harness and swarm frameworks are abundant; Fluxibri's durable differentiator is fail-closed, energy-aware local admission (`Powergate`) paired with bare-metal heterogeneous inference bindings behind open local contracts. Freezing Tier-3 extras and sequencing M2 ahead of M4 keeps engineering focused on measurable energy and hardware value without breaking existing contracts or docs.
+- **Boundary.** Non-breaking documentation and prioritization boundary: zero existing contracts, ports, or Tier-2/Tier-3 workflows are removed; Powergate remains loopback-only, fail-closed, and cloud-free.
+- **Verification.** `make strings links ports`, chronological ADR order verification across all entries in `docs/decisions.md`, and public-repository hygiene checks.
 
 ## 2026-12-28 — Powergate passive `/v1/models`, pre-proxy chat validation, and locked unknown-model routing parity
 
@@ -32,7 +48,7 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 ## 2026-12-27 — Ubiquitous Renewable Surplus Signals & "Surplus Nap" Living Memory / Adaptation Roadmap (Proposed)
 
-- **Status:** `Proposed (clean-room roadmap)` — architectural target only; **not yet implemented**.
+- **Status:** `Proposed (clean-room roadmap; sequenced on 2026-12-29 into M2 and M4)` — architectural target only; **not yet implemented**. Slice 1 (*Ubiquitous Grid Surplus Signal Extension*) is active next as **M2**, while Slices 2–4 (*Hybrid Verifiable + `sqlite-vec` Associative Memory*, *Calibrated `logprobs` Escalation*, and *Surplus-Nap LoRA Cartridges & Atomic Epoch Snapshots*) are **deferred to M4 (Post-M2/M3)** — see the 2026-12-29 focus and milestone alignment record above and `docs/prd.md#milestone-plan-m1-m4`.
 - **Implemented today (current baseline).**
   - **Energy & tariff gating:** Powergate (`rust-gate/` and `powergate/`) evaluates live PV, load, battery, `burst_min_surplus_w`, and optional `price_eur_kwh` + `allow_cheap_grid` rules with full Python↔Rust parity and fail-closed freshness checks.
   - **Deterministic household memory:** `memory_facts` and `memory_dream` propose source-backed updates requiring explicit approval, preserve replacement history, and export strict OKF bundles.
@@ -1240,6 +1256,34 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
   current contracts or measured claims. The Rust gate remains experimental
   and Python Powergate stays the production authority.
 
+## 2026-12-23 — Rust Powergate modules complete + model-agnostic design
+
+**Decision.** The Rust scaffold includes preliminary config, fleet,
+routing, policy, circuit-breaker and inflight modules. Their presence does
+not establish feature or behavioral parity with Python Powergate.
+
+**Boundary.** Python remains the reference and production authority. Parity
+and performance must be measured for each implemented contract before a
+cutover; no memory or latency reduction is claimed here.
+
+## 2026-12-23 — Dynamic max_inflight wired into the Python gate + Rust env config
+
+**Decision.** `powergate/dynamic_inflight.py` mirrors
+`rust-gate/src/dynamic_inflight.rs` and is now used by the `/channels`
+output (`max_inflight`) and by the swarm worker construction, so the
+effective inflight limit follows measured latency. The Rust gate also
+loads `powergate.env` (KEY=VALUE) for `POWERGATE_BIND`, `POWERGATE_PORT`,
+`POWERGATE_MODE`, `CHANNELS_JSON`, `POLICY_JSON`, and `ENERGY_ENDPOINT`;
+real environment variables win. A fused dossier
+`archive/working-papers/fusion-dossier-2026-12-23.md` records earlier
+migration notes and is archived.
+
+**Why.** Dynamic limits can use observed latency. Configuration and output
+parity between the two gates require independent verification.
+
+**Boundary.** The Python gate remains the reference; the experimental Rust
+scaffold does not yet expose the production HTTP contract.
+
 ## 2026-12-22 — Rust fleet parity and voice session grants
 
 - **Shape.** `rust-gate/src/fleet.rs` now matches the Python/Lean fleet
@@ -1622,6 +1666,22 @@ worker and uses a loopback backend port 10000 above the public port.
 - **Tests.** `scripts/test_launcher.py`, `tests/session/test_shared_core.py`,
   `scripts/test_check_links.py` via `make verify-local`.
 
+## 2026-12-22 — Rust Powergate scaffold
+
+**Decision.** `rust-gate/` is an experimental Rust scaffold, not a
+drop-in replacement for the production Python Powergate. It does not yet
+read real energy signals, implement the production channel schema, proxy
+inference, or manage grants. It may run only as an explicitly requested,
+isolated experiment and must not serve household traffic.
+
+**Why.** The port is intended to explore Rust for this role. Earlier claims
+of equivalent HTTP behavior and specific memory or latency improvements were
+not supported by the implementation or reproducible measurements.
+
+**Boundary.** Python Powergate remains the sole production authority until
+the Rust implementation passes contract, safety, failure and interoperability
+tests against it. An experimental health response does not imply readiness.
+
 ## 2026-12-19 — Unified media worker contracts, Sand3D HTTP renderer, and cutout layers
 
 - **Shape.** Media workers now share one inspectable contract (`/healthz`,
@@ -1669,7 +1729,6 @@ worker and uses a loopback backend port 10000 above the public port.
 - **Tests.** `make verify-local` green (428 harness, 230 scripts, 172 session,
   10 ACP, 5 swarm).
 
-
 ## 2026-12-18 — P4: strategic tool selection from the existing catalog
 
 - **Shape.** `fluxibri.task_profile.select_tools()` (aliases `strategic_tools`,
@@ -1686,6 +1745,85 @@ These records explain the choices behind the inference layer and its
 reference deployment. The [architecture](architecture.md) describes the
 current shape; individual records keep the context in which a decision was
 made.
+
+## 2026-12-18 — The harness decides whether a task is a team; the model does not
+
+**Decision.** A request that names two or more files is a team request, and
+the harness starts the team itself:
+
+```bash
+python3 -m harness.swarm run --goal "<task>" --folder . --budget 1800
+```
+
+A request that names one file is one agent's job and the harness refuses
+the team with that reason. The threshold lives in the harness
+(`harness/swarm.py`, `is_team_task`), not in a prompt.
+
+- **The measurement that decided it.** A rule in `AGENTS.md` telling the
+  agent to start a team for several independent files did not make the
+  local model start one: given a task with two files and their two tests,
+  the agent changed `alpha.py`, `beta.py`, `test_alpha.py` and
+  `test_beta.py` on its own and never opened a board. A model that reads
+  the task weighs doing it alone and usually wins, because doing it alone
+  is one agent, one context and no merge.
+- **Why the harness.** Forming a team is a cost decision: parallel members,
+  separate worktrees, a merge, a verification. The agent that would form
+  it is also the agent that would profit from not forming it, and a
+  request in a prompt is a request, not a rule. The threshold is two
+  named files: enough to be two pieces, few enough to stay honest.
+- **The strong nodes first for a team.** `fleet` is ordered by strength for
+  everyday answers and keeps the local 9B first; a team needs a worker that
+  holds a plan, so the `quiet` alias puts the T14s 35B first, the Jetson
+  second, and the local 9B last. A team run uses `--model quiet`. The
+  routing stays with the gate: the alias is a name in `MODEL_POOLS_JSON`,
+  not a second door.
+  A worker's context is the real limit: `t14s-cpu` declares 8192 tokens
+  and silently truncated a 20k prompt to 4031 (measured), while a team
+  member carries 100+ messages. The T14s must serve a larger window before
+  it can host a team member for long.
+- **The harness plans the pieces, the coordinator runs the team.** One
+  turn at the gate splits the task into one piece per file; the harness
+  writes the plan and starts the run. Asking the coordinator to plan
+  instead cost fifteen minutes and seven model calls before the board even
+  existed, while the planning turn took 9.4 seconds and returned exactly
+  one instruction per file. The harness never writes the briefs itself: a
+  brief written from the goal alone ("do the work the goal asks for this
+  file") made a member write the whole goal into the first file it owned.
+  The same reason makes the brief name its member: a member wakes up only
+  when a post names it.
+- **The limit of the signal.** The threshold counts named files. A task
+  that needs a team without naming a file ("split the gateway") is not
+  recognised, and the developer stays in charge there. The count is a
+  lower bound for the automatic case, not a proof of independence.
+- **What stays with the gate.** The team sends the `fleet` alias; the gate
+  picks the worker. The load test showed the alias fallback working: 41
+  requests on the local worker, 7 on the T14s while the local slots were
+  busy, all with status 200.
+
+**Tests.** `harness/test_swarm.py` covers the file count, the refusal for
+one file, the plan the harness builds and the board it reads back;
+`harness/test_swarm_prompt.py` covers the rules the members rely on.
+
+**Recursive harnessing from execution (2026-12-18).** Fluxibri's swarm
+now reflects on each finished run and writes the lessons into the household
+facts, keyed to the run. This experience extraction is a simplified
+observation mechanism, not Harness2's Propose-Probe-Compose loop: the board
+is the execution record and the sign-off and silent/noisy members are the
+supported observations. `harness/swarm.py` gained `reflect`,
+`record_reflection`, and a `reflect` subcommand; `run_swarm` calls
+`record_reflection` on every finished run. The harnessing-level half
+(updating the improvement mechanism itself) stays manual until the
+experience library has enough entries to learn from.
+
+**Dossier quality and code consolidation (2026-12-21).** Dossier generation
+now requires source URLs (`[Quelle: URL]`) in every factual claim, adds a
+Sources section to the final markdown, and warns when sections lack URLs.
+The system prompt emphasises citation, tables and Mermaid diagrams. Hardcoded
+gate URLs in `harness/swarm.py` were replaced with `DEFAULT_GATE_URL` from
+`fluxibri.config`. Custom Mermaid and source-verification helpers were removed
+in favour of community-standard tools (Mermaid CLI, Pandoc, urllib). The
+`ImageQueueError` exception gained a `.message` attribute for API-handler
+compatibility. The sessiond now runs the latest code after merge to main.
 
 ## 2026-12-17 — One gate, one place for routing: the alias replaces the second door
 
@@ -1814,6 +1952,104 @@ requests to a different address than the active profile prescribes.
 Loopback tunnels and unmapped endpoints keep their configured addresses.
 The Tailscale client and tailnet access rules remain operator-managed.
 [Network setup](install.md#connect-over-tailscale)
+
+## 2026-12-17 — A project SWARM.md is a contract: a replaced section keeps its rules
+
+**Decision.** The Fluxibri team prompt layer (`.pi/SWARM.md`) is written as
+a whole, not as a short overlay. pi-swarm lays a project file over the
+bundled one *section by section*: a section the project defines replaces the
+bundled one entirely, a section it leaves out keeps the default. Our layer
+therefore has to carry the operational rules itself, and the rules that keep
+a run alive are now named in a test (`harness/test_swarm_prompt.py`, 8
+tests) so a later edit cannot drop them silently.
+
+- **What the layer had lost.** The first headless team run stalled for
+  seven minutes. The cause was in the prompt, not in the code: the section
+  that describes landing a commit had been replaced by a shorter Fluxibri
+  variant, and with it went the landing procedure. A member pushed onto the
+  team branch, was refused because a teammate landed first, and then tried
+  `git checkout main`, a `git pull` from a remote that does not exist, and
+  the same refused push again — without a word on the board. Silence is what
+  killed the run: nobody could help a member that never spoke.
+- **What the board protocol needs.** A sign-off is recognised by an exact
+  token, not by meaning. The verifier writes `Sign-off:` and names the HEAD
+  of the team branch; the coordinator looks for a post of kind result that
+  starts with that prefix. Before, the verifier wrote "Verified:" and the
+  coordinator did not recognise it, asked again, and the run paid for a
+  second sign-off.
+- **Tools are named as tools.** A member ran `swarm_wait` in a shell and
+  got `command not found`. Every section that parks a member now says
+  `swarm_wait` tool, call the tool, never run it as a shell command.
+- **The coordinator does not end the run.** A load test with three workers
+  showed the coordinator finishing while two of them still worked, because
+  it posted a result of its own. The rule is now explicit: the run ends
+  when the verifier signs off; until then the coordinator answers in a
+  normal message and parks again.
+- **A brief must name its member.** The board wakes a member only when a
+  post mentions it by name. In the same load test one member never woke
+  up: its brief was addressed to the team and to the verifier, never to
+  itself, so it sat through the whole run with zero turns and no session.
+  Every brief now starts with the member's own name, and the coordinator
+  is told to write briefs that way.
+- **A sign-off is a prefix, not a kind.** The verifier posted its sign-off
+  as a message instead of a result, and the coordinator waited for a kind
+  that never came. Both sides now read the words `Sign-off:` and nothing
+  else; the post kind is not part of the agreement.
+- **The tools are named.** A member that had just written "now let me
+  create the file" called `swarm_wait` instead of `write`: it had read the
+  parking tool as a tool for work. The member sections now say what each
+  tool is for, and that parking never does the work.
+- **A claim is not a pause.** A worker that posted its claim and then
+  parked — `swarm_wait` instead of an editor — left its file untouched
+  and the run empty: every member parked, nothing left to read, no
+  completion. The member sections now say that the claim and the work
+  belong to the same turn and that parking comes after the work is
+  landed.
+- **A blocker is a dead end, not a colleague at work.** The coordinator
+  ended the run early with a blocker while three members were still
+  working. A blocker now means a real dead end; members at work mean
+  waiting.
+- **The verifier waits for the whole work.** A verifier woke up after the
+  first commit, checked that state and found two pieces missing. It now
+  names the missing piece and waits instead of signing off half the work.
+
+- **Where the routing stays.** The team does not choose models. All members
+  send the `fleet` alias to the gate, and the gate picks the strongest
+  worker the granted watts pay for, with the remaining alias entries as the
+  ordered fallback. The prompt layer states the house rules (the gate is the
+  decision authority, no hosted fallback) and nothing about routing. The
+  load test shows the fallback working: 41 requests on the local worker
+  and 7 on the T14s while the local slots were busy, all with status 200.
+
+- **A model that repeats itself is the other half of the problem.** With
+  the prompt layer repaired and the 35B worker on the T14s, one member
+  posted the same claim eight times in a row. The levers are the batch
+  profile on the workstation and a stronger worker on a faster host — not
+  a longer prompt.
+- **The prompt layer is half of it; the model is the other half.** With
+  the rules in place the local 9B member still parked instead of writing,
+  and the 35B member on the T14s posted the same claim eight times in a
+  row. The failures stopped being protocol failures: what is left needs a
+  model that can hold a plan over several turns on a local host. The
+  levers are the batch profile (four slots) on the workstation and a
+  stronger worker on a faster host — not a longer prompt.
+
+**Why.** A prompt that drops a rule looks like a style change and behaves
+like a protocol change. The team is the one place where a missing sentence
+costs a whole run: the members are small local models with no way to guess
+an unstated procedure. Measuring the runs made the failures legible — five
+of the six came from the text, one from the model being too small, and the
+alias fix (a 9B instead of a 2B worker) changed the outcome more than any
+prompt change.
+
+**Tests.** `harness/test_swarm_prompt.py` names the rules a replaced section
+must keep: the landing procedure, the refusal path, the stub rule, the
+sign-off prefix on both sides, `swarm_wait` as a tool, the brief that
+names its member, the verifier that waits, and the coordinator's refusal
+to end the run. `harness/test_swarm.py` covers the plan check, the board
+reading and the plan the harness builds from the pieces of a task. Two
+verified runs: three members, 344 s, one sign-off, no failed tool call;
+four members, three commits on one branch.
 
 ## 2026-12-16 — Confirm answers and evidence at their owning boundaries
 
@@ -3600,6 +3836,38 @@ supported route that no longer existed.
 are gone. The dated implementation decisions below are retained as history;
 they are not operational instructions or supported configuration.
 
+## 2026-12-05 — Memory lives in the harness, context has two tiers
+
+The agent's memory does not belong behind the gate. It is a harness module
+(`harness/memory.py`): journal and facts are files, and the gate never stores
+words, only watts. The design follows what current agent-memory work settled
+on, reduced to what a stdlib-only house can hold:
+
+- **Two tiers** (MemGPT/Letta): a *global* context of durable facts plus
+  *recalled* episodes is injected above every task within a token budget; the
+  task's own words (local context) always survive the budget. What a model can
+  hold shrinks per channel (Pi 2048 and Orin 4096 at the time of writing;
+both windows were raised to 32768/8192 on 2026-12-01, KV cost measured
+first at 34.3 KB per context token); what the agent can know should
+  not. That is the whole argument for the split.
+- **Bi-temporal facts** (Zep's core idea without the graph): a new fact
+  supersedes a live fact of the same topic — the retired one keeps
+  `valid_from`/`valid_to`. Nothing is overwritten; the past stays auditable.
+- **Episodic journal**: every finished run appends one row (task, kind,
+  summary, model, tier, seconds). Recall is TF-IDF with recency decay (two-week
+  half-life), length-normalized, and refuses to truncate an entry to fit a
+  budget — half a summary is a lie.
+- **Reflection is a background task**: a `kind: "reflect"` job digests today's
+  episodes into proposed facts and runs *through the gate* in the background
+  class. Remembering is scheduled like everything else; when the sun is gone,
+  the house remembers less that day.
+
+Consequences: a channel swap never loses memory, because memory was never in
+the context window — the window is only ever the working set — and the eternal
+part is exactly as durable as the files we back up. Retrieval is honestly
+crude next to embedding stores; that is the price of stdlib-only, and the
+interface keeps it swappable.
+
 ## 2026-12-04 — Pi is the preferred shared interactive harness, behind adapters
 
 **Decision.** Use Pi as the preferred reusable agent loop for interactive
@@ -3918,6 +4186,125 @@ must size the host and guest accordingly. The lease fails closed when host
 headroom or free-swap guards are not met. A two-refusal grace period avoids
 restarting the guest on a transient signal dip; that behavior is policy, not
 physics.
+
+## 2026-12-01 — Cross-host channels are LAN-open, one listener per port
+
+**Decision.** Model servers on remote hosts (Jetson llama.cpp, Pi llama.cpp,
+Pi NPU) bind `0.0.0.0` and are reached by the workstation's gate over the
+household LAN; the gate is the client that decides, the server is the
+listener. Loopback-only bindings on those hosts are wrong for a multi-host
+channel table — a fresh install exposed the drift: the repo's Jetson unit
+said `127.0.0.1` while the running house had been hand-edited to `0.0.0.0`.
+
+**Security boundary and limitation.** This routing shape assumes a trusted,
+firewalled private network. The worker listeners do not enforce the
+workstation's Powergate decision: a peer that can reach an unauthenticated
+worker can submit a request directly and bypass energy policy. Powergate is the
+authority for supported Fluxibri client flows, but it is not a network security
+boundary for those workers. Do not expose worker ports to untrusted networks;
+remote or multi-user deployments need an independently enforced firewall or
+worker-side authentication before they can claim that the gate cannot be
+bypassed. This is an explicit deployment limitation, not a property supplied
+by the channel table.
+
+## 2026-12-01 — `channel:model` is routing, not decoration; the neighbours take the overflow
+
+**Decision.** Three shapes settle in one pass, all measured before claimed:
+
+- **The gate honours the spelled form.** A body `"model": "worker:big-pack"`
+  (any channel name, any model name, listed or not) routes to that channel
+  and the upstream receives the bare name; unknown channels still ride the
+  default. Found the hard way: `make ask MOD="omarchy:qwen3-4b-llamacpp"`
+  had *silently* run the workstation 27b — the answer's `model` field said
+  so. Docs had promised the spelled form since the pairing round; the
+  contract now matches the docs, with gate tests both ways (90 tests).
+- **Port 8084 joins the fleet**: `pi-inkling.service` on the Pi 5 parks
+  Inkling-2-Mini UD-IQ2 (8.49 GB, the Mac cannot hold it resident),
+  installed but *not* enabled — `systemctl start|stop` is the free
+  load/unlock switch the household wanted; measured 1.4 tok/s, batch class.
+- **The demo plant answers on the LAN.** `make demo-hold BIND=0.0.0.0`
+  exposes `:9123` (loopback stays the default); the Jetson's local gate,
+  wired to a dead `:9100` for weeks, now reads the plant and refuses or
+  allows on its own verdict. Energy data is not a secret on this LAN —
+  same ruling as the cross-host channels it feeds.
+
+**Why.** Fail-closed means the *documented* path is the *executed* path —
+a promise in a README that a stub answers with a silent fallback teaches
+the human to distrust the gate. And the 16 GB Mac was the last bottleneck
+of the fleet; yesterday's pilot weights now do work on the box that has
+room, where `draw_w` (8 W, estimate) makes their cost visible.
+
+## 2026-12-01 — The voice chain splits
+
+- **Decision.** The end-to-end speech model (Haru-4B, full-duplex MLX) leaves
+  the voice path. A spoken turn is now three decoupled workers:
+  ASR (`vosk-model-de-0.21` on the Pi 5, :8086) → brain over the gate
+  (`jetson:bonsai-9b` today, Caveling-2-Mini when a small quant lands) →
+  TTS (`tiny-voca-de` on the Pi 5, :8085). `haru_mlx.legacy_voice` orchestrates
+  behind the unchanged Swift-client socket protocol.
+- **Why.** The measured case, not taste: on the 16 GB workstation the model
+  was 7.75 GB resident plus swap, frame p95 was 327 ms against a 75 ms
+  target, ASR starved, and every restart of the conversation cost seconds of
+  model load. The split chain: ear 0.5–0.78 s, brain 1.6–2.8 s, mouth
+  0.11–0.20 s — a 2.5 s spoken round trip, **zero model bytes on the
+  workstation**, and each hop fails alone (a refused brain leaves the ear
+  and mouth working; that was never true of one fused model).
+- **Worker placement** follows the omarchy recipe logic — the machine where
+  a worker measurably belongs: TTS ran 22× realtime on the Pi (270× on the
+  vendor's machine, ours is ours), Vosk 1.4 s/6 s speech with 0 % word
+  difference where whisper-base needs 4.5 s; the Jetson's GPU is the only
+  place the brain decodes >15 tok/s. The workstation orchestrates only.
+- **What is kept.** The fork and its model stay reachable:
+  `python -m haru_mlx.haru_server` remains the end-to-end fallback on the
+  workstation (same client, same socket), parked not deleted. The client's
+  turn machine, noise floors and word gate are load-bearing and untouched.
+
+## 2026-12-01 — Naming follows the machine, not the marketing
+
+- **Wording audit.** With the split, several names became lies: the gate
+  variable `MODEL_VOICE` bound a *session* (no model), its alias was
+  `voice:haru`, `talk.sh` announced "One Haru conversation" while running
+  the chain, and `docs/models.md` still presented Haru-4B as the active
+  voice model. Rule 8 applies to words as much as ports: a contract that
+  describes a retired machine trains the next reader wrong.
+- **Renamed, with a door left open for old files.**
+  - Gate: `VOICE_ALIAS` is the new key for the voice-session alias;
+    `MODEL_VOICE` still works and warns — household env files are sacred,
+    we never break a running gate by renaming underneath it. The alias
+    value moves to `voice:chain` (the metered thing is the session; the
+    channel url for `voice` stays nominal because doctor treats voice as
+    grant-controlled, not probed).
+  - Harness: `legacy_voice.py` reads `CHAIN_SOCKET`/`CHAIN_MODEL`/`GATE_MODEL`
+    with `HARU_*` accepted as legacy; the default socket becomes
+    `voice.sock` in `$TMPDIR`. `talk.sh` runs the chain by default and
+    `--native` selects the retired end-to-end server.
+  - Docs: Haru-4B appears as *retired fallback* with numbers; models.md
+    lists the three chain workers instead; licenses.md gains vosk,
+    tiny-voca-de and espeak-ng (GPL — it runs only inside the Pi worker,
+    never linked into the gate).
+- **Not renamed.** The fork's repo/package names (`haru-4b`,
+  `haru_mlx`): upstream identity, changing it would cost every future
+  diff for zero household truth.
+
+## 2026-12-01 — Streaming is a pass-through, the verdict stays the gate's
+
+- **Shape.** `/v1/chat/completions` with `"stream": true` is answered as
+  `text/event-stream` and forwarded line by line (`readline`, not a block
+  read — buffered reading would deliver the hurry of a voice at EOF). The
+  `X-Power-*` headers and background Wh-accounting behave exactly as in the
+  buffered path; refusals never become streams — 503 JSON before the first
+  byte. A vanished listener closes the upstream: the house does not keep
+  generating for an empty room.
+- **Why.** The voice chain speaks sentence by sentence while the engine is
+  still emitting tokens: measured first audible audio 2.0–3.3 s into a
+  normal turn. Without pass-through the gate would buffer and the mouth
+  would still wait for the whole answer. Clients that stream must not gain
+  a cheaper trip through the gate: the decision sits in front of the
+  transport, so streaming is latency, not authority.
+- **Tests.** `test_stream_is_forwarded_event_by_event` asserts the timing
+  (first event arrives while the upstream still owes the second; a
+  buffering gate would fail both bounds) and
+  `test_refusal_stays_json_even_when_streaming` pins the dark-hour case.
 
 ## 2026-11-30 — Omarchy as a host: enter through Ollama, not through their engine
 
@@ -4304,376 +4691,3 @@ chat windows fight over one generation lock.
 mostly text, and licenses differ per pack.
 
 **Cost.** Every clone needs a download step, documented in [models.md](models.md).
-
-## 2026-12-05 — Memory lives in the harness, context has two tiers
-
-The agent's memory does not belong behind the gate. It is a harness module
-(`harness/memory.py`): journal and facts are files, and the gate never stores
-words, only watts. The design follows what current agent-memory work settled
-on, reduced to what a stdlib-only house can hold:
-
-- **Two tiers** (MemGPT/Letta): a *global* context of durable facts plus
-  *recalled* episodes is injected above every task within a token budget; the
-  task's own words (local context) always survive the budget. What a model can
-  hold shrinks per channel (Pi 2048 and Orin 4096 at the time of writing;
-both windows were raised to 32768/8192 on 2026-12-01, KV cost measured
-first at 34.3 KB per context token); what the agent can know should
-  not. That is the whole argument for the split.
-- **Bi-temporal facts** (Zep's core idea without the graph): a new fact
-  supersedes a live fact of the same topic — the retired one keeps
-  `valid_from`/`valid_to`. Nothing is overwritten; the past stays auditable.
-- **Episodic journal**: every finished run appends one row (task, kind,
-  summary, model, tier, seconds). Recall is TF-IDF with recency decay (two-week
-  half-life), length-normalized, and refuses to truncate an entry to fit a
-  budget — half a summary is a lie.
-- **Reflection is a background task**: a `kind: "reflect"` job digests today's
-  episodes into proposed facts and runs *through the gate* in the background
-  class. Remembering is scheduled like everything else; when the sun is gone,
-  the house remembers less that day.
-
-Consequences: a channel swap never loses memory, because memory was never in
-the context window — the window is only ever the working set — and the eternal
-part is exactly as durable as the files we back up. Retrieval is honestly
-crude next to embedding stores; that is the price of stdlib-only, and the
-interface keeps it swappable.
-
-
-## 2026-12-01 — Cross-host channels are LAN-open, one listener per port
-
-**Decision.** Model servers on remote hosts (Jetson llama.cpp, Pi llama.cpp,
-Pi NPU) bind `0.0.0.0` and are reached by the workstation's gate over the
-household LAN; the gate is the client that decides, the server is the
-listener. Loopback-only bindings on those hosts are wrong for a multi-host
-channel table — a fresh install exposed the drift: the repo's Jetson unit
-said `127.0.0.1` while the running house had been hand-edited to `0.0.0.0`.
-
-**Security boundary and limitation.** This routing shape assumes a trusted,
-firewalled private network. The worker listeners do not enforce the
-workstation's Powergate decision: a peer that can reach an unauthenticated
-worker can submit a request directly and bypass energy policy. Powergate is the
-authority for supported Fluxibri client flows, but it is not a network security
-boundary for those workers. Do not expose worker ports to untrusted networks;
-remote or multi-user deployments need an independently enforced firewall or
-worker-side authentication before they can claim that the gate cannot be
-bypassed. This is an explicit deployment limitation, not a property supplied
-by the channel table.
-
-## 2026-12-01 — `channel:model` is routing, not decoration; the neighbours take the overflow
-
-**Decision.** Three shapes settle in one pass, all measured before claimed:
-
-- **The gate honours the spelled form.** A body `"model": "worker:big-pack"`
-  (any channel name, any model name, listed or not) routes to that channel
-  and the upstream receives the bare name; unknown channels still ride the
-  default. Found the hard way: `make ask MOD="omarchy:qwen3-4b-llamacpp"`
-  had *silently* run the workstation 27b — the answer's `model` field said
-  so. Docs had promised the spelled form since the pairing round; the
-  contract now matches the docs, with gate tests both ways (90 tests).
-- **Port 8084 joins the fleet**: `pi-inkling.service` on the Pi 5 parks
-  Inkling-2-Mini UD-IQ2 (8.49 GB, the Mac cannot hold it resident),
-  installed but *not* enabled — `systemctl start|stop` is the free
-  load/unlock switch the household wanted; measured 1.4 tok/s, batch class.
-- **The demo plant answers on the LAN.** `make demo-hold BIND=0.0.0.0`
-  exposes `:9123` (loopback stays the default); the Jetson's local gate,
-  wired to a dead `:9100` for weeks, now reads the plant and refuses or
-  allows on its own verdict. Energy data is not a secret on this LAN —
-  same ruling as the cross-host channels it feeds.
-
-**Why.** Fail-closed means the *documented* path is the *executed* path —
-a promise in a README that a stub answers with a silent fallback teaches
-the human to distrust the gate. And the 16 GB Mac was the last bottleneck
-of the fleet; yesterday's pilot weights now do work on the box that has
-room, where `draw_w` (8 W, estimate) makes their cost visible.
-
-## 2026-12-01 — The voice chain splits
-
-- **Decision.** The end-to-end speech model (Haru-4B, full-duplex MLX) leaves
-  the voice path. A spoken turn is now three decoupled workers:
-  ASR (`vosk-model-de-0.21` on the Pi 5, :8086) → brain over the gate
-  (`jetson:bonsai-9b` today, Caveling-2-Mini when a small quant lands) →
-  TTS (`tiny-voca-de` on the Pi 5, :8085). `haru_mlx.legacy_voice` orchestrates
-  behind the unchanged Swift-client socket protocol.
-- **Why.** The measured case, not taste: on the 16 GB workstation the model
-  was 7.75 GB resident plus swap, frame p95 was 327 ms against a 75 ms
-  target, ASR starved, and every restart of the conversation cost seconds of
-  model load. The split chain: ear 0.5–0.78 s, brain 1.6–2.8 s, mouth
-  0.11–0.20 s — a 2.5 s spoken round trip, **zero model bytes on the
-  workstation**, and each hop fails alone (a refused brain leaves the ear
-  and mouth working; that was never true of one fused model).
-- **Worker placement** follows the omarchy recipe logic — the machine where
-  a worker measurably belongs: TTS ran 22× realtime on the Pi (270× on the
-  vendor's machine, ours is ours), Vosk 1.4 s/6 s speech with 0 % word
-  difference where whisper-base needs 4.5 s; the Jetson's GPU is the only
-  place the brain decodes >15 tok/s. The workstation orchestrates only.
-- **What is kept.** The fork and its model stay reachable:
-  `python -m haru_mlx.haru_server` remains the end-to-end fallback on the
-  workstation (same client, same socket), parked not deleted. The client's
-  turn machine, noise floors and word gate are load-bearing and untouched.
-
-## 2026-12-01 — Naming follows the machine, not the marketing
-
-- **Wording audit.** With the split, several names became lies: the gate
-  variable `MODEL_VOICE` bound a *session* (no model), its alias was
-  `voice:haru`, `talk.sh` announced "One Haru conversation" while running
-  the chain, and `docs/models.md` still presented Haru-4B as the active
-  voice model. Rule 8 applies to words as much as ports: a contract that
-  describes a retired machine trains the next reader wrong.
-- **Renamed, with a door left open for old files.**
-  - Gate: `VOICE_ALIAS` is the new key for the voice-session alias;
-    `MODEL_VOICE` still works and warns — household env files are sacred,
-    we never break a running gate by renaming underneath it. The alias
-    value moves to `voice:chain` (the metered thing is the session; the
-    channel url for `voice` stays nominal because doctor treats voice as
-    grant-controlled, not probed).
-  - Harness: `legacy_voice.py` reads `CHAIN_SOCKET`/`CHAIN_MODEL`/`GATE_MODEL`
-    with `HARU_*` accepted as legacy; the default socket becomes
-    `voice.sock` in `$TMPDIR`. `talk.sh` runs the chain by default and
-    `--native` selects the retired end-to-end server.
-  - Docs: Haru-4B appears as *retired fallback* with numbers; models.md
-    lists the three chain workers instead; licenses.md gains vosk,
-    tiny-voca-de and espeak-ng (GPL — it runs only inside the Pi worker,
-    never linked into the gate).
-- **Not renamed.** The fork's repo/package names (`haru-4b`,
-  `haru_mlx`): upstream identity, changing it would cost every future
-  diff for zero household truth.
-
-## 2026-12-01 — Streaming is a pass-through, the verdict stays the gate's
-
-- **Shape.** `/v1/chat/completions` with `"stream": true` is answered as
-  `text/event-stream` and forwarded line by line (`readline`, not a block
-  read — buffered reading would deliver the hurry of a voice at EOF). The
-  `X-Power-*` headers and background Wh-accounting behave exactly as in the
-  buffered path; refusals never become streams — 503 JSON before the first
-  byte. A vanished listener closes the upstream: the house does not keep
-  generating for an empty room.
-- **Why.** The voice chain speaks sentence by sentence while the engine is
-  still emitting tokens: measured first audible audio 2.0–3.3 s into a
-  normal turn. Without pass-through the gate would buffer and the mouth
-  would still wait for the whole answer. Clients that stream must not gain
-  a cheaper trip through the gate: the decision sits in front of the
-  transport, so streaming is latency, not authority.
-- **Tests.** `test_stream_is_forwarded_event_by_event` asserts the timing
-  (first event arrives while the upstream still owes the second; a
-  buffering gate would fail both bounds) and
-  `test_refusal_stays_json_even_when_streaming` pins the dark-hour case.
-
-## 2026-12-17 — A project SWARM.md is a contract: a replaced section keeps its rules
-
-**Decision.** The Fluxibri team prompt layer (`.pi/SWARM.md`) is written as
-a whole, not as a short overlay. pi-swarm lays a project file over the
-bundled one *section by section*: a section the project defines replaces the
-bundled one entirely, a section it leaves out keeps the default. Our layer
-therefore has to carry the operational rules itself, and the rules that keep
-a run alive are now named in a test (`harness/test_swarm_prompt.py`, 8
-tests) so a later edit cannot drop them silently.
-
-- **What the layer had lost.** The first headless team run stalled for
-  seven minutes. The cause was in the prompt, not in the code: the section
-  that describes landing a commit had been replaced by a shorter Fluxibri
-  variant, and with it went the landing procedure. A member pushed onto the
-  team branch, was refused because a teammate landed first, and then tried
-  `git checkout main`, a `git pull` from a remote that does not exist, and
-  the same refused push again — without a word on the board. Silence is what
-  killed the run: nobody could help a member that never spoke.
-- **What the board protocol needs.** A sign-off is recognised by an exact
-  token, not by meaning. The verifier writes `Sign-off:` and names the HEAD
-  of the team branch; the coordinator looks for a post of kind result that
-  starts with that prefix. Before, the verifier wrote "Verified:" and the
-  coordinator did not recognise it, asked again, and the run paid for a
-  second sign-off.
-- **Tools are named as tools.** A member ran `swarm_wait` in a shell and
-  got `command not found`. Every section that parks a member now says
-  `swarm_wait` tool, call the tool, never run it as a shell command.
-- **The coordinator does not end the run.** A load test with three workers
-  showed the coordinator finishing while two of them still worked, because
-  it posted a result of its own. The rule is now explicit: the run ends
-  when the verifier signs off; until then the coordinator answers in a
-  normal message and parks again.
-- **A brief must name its member.** The board wakes a member only when a
-  post mentions it by name. In the same load test one member never woke
-  up: its brief was addressed to the team and to the verifier, never to
-  itself, so it sat through the whole run with zero turns and no session.
-  Every brief now starts with the member's own name, and the coordinator
-  is told to write briefs that way.
-- **A sign-off is a prefix, not a kind.** The verifier posted its sign-off
-  as a message instead of a result, and the coordinator waited for a kind
-  that never came. Both sides now read the words `Sign-off:` and nothing
-  else; the post kind is not part of the agreement.
-- **The tools are named.** A member that had just written "now let me
-  create the file" called `swarm_wait` instead of `write`: it had read the
-  parking tool as a tool for work. The member sections now say what each
-  tool is for, and that parking never does the work.
-- **A claim is not a pause.** A worker that posted its claim and then
-  parked — `swarm_wait` instead of an editor — left its file untouched
-  and the run empty: every member parked, nothing left to read, no
-  completion. The member sections now say that the claim and the work
-  belong to the same turn and that parking comes after the work is
-  landed.
-- **A blocker is a dead end, not a colleague at work.** The coordinator
-  ended the run early with a blocker while three members were still
-  working. A blocker now means a real dead end; members at work mean
-  waiting.
-- **The verifier waits for the whole work.** A verifier woke up after the
-  first commit, checked that state and found two pieces missing. It now
-  names the missing piece and waits instead of signing off half the work.
-
-- **Where the routing stays.** The team does not choose models. All members
-  send the `fleet` alias to the gate, and the gate picks the strongest
-  worker the granted watts pay for, with the remaining alias entries as the
-  ordered fallback. The prompt layer states the house rules (the gate is the
-  decision authority, no hosted fallback) and nothing about routing. The
-  load test shows the fallback working: 41 requests on the local worker
-  and 7 on the T14s while the local slots were busy, all with status 200.
-
-- **A model that repeats itself is the other half of the problem.** With
-  the prompt layer repaired and the 35B worker on the T14s, one member
-  posted the same claim eight times in a row. The levers are the batch
-  profile on the workstation and a stronger worker on a faster host — not
-  a longer prompt.
-- **The prompt layer is half of it; the model is the other half.** With
-  the rules in place the local 9B member still parked instead of writing,
-  and the 35B member on the T14s posted the same claim eight times in a
-  row. The failures stopped being protocol failures: what is left needs a
-  model that can hold a plan over several turns on a local host. The
-  levers are the batch profile (four slots) on the workstation and a
-  stronger worker on a faster host — not a longer prompt.
-
-**Why.** A prompt that drops a rule looks like a style change and behaves
-like a protocol change. The team is the one place where a missing sentence
-costs a whole run: the members are small local models with no way to guess
-an unstated procedure. Measuring the runs made the failures legible — five
-of the six came from the text, one from the model being too small, and the
-alias fix (a 9B instead of a 2B worker) changed the outcome more than any
-prompt change.
-
-**Tests.** `harness/test_swarm_prompt.py` names the rules a replaced section
-must keep: the landing procedure, the refusal path, the stub rule, the
-sign-off prefix on both sides, `swarm_wait` as a tool, the brief that
-names its member, the verifier that waits, and the coordinator's refusal
-to end the run. `harness/test_swarm.py` covers the plan check, the board
-reading and the plan the harness builds from the pieces of a task. Two
-verified runs: three members, 344 s, one sign-off, no failed tool call;
-four members, three commits on one branch.
-
-## 2026-12-18 — The harness decides whether a task is a team; the model does not
-
-**Decision.** A request that names two or more files is a team request, and
-the harness starts the team itself:
-
-```bash
-python3 -m harness.swarm run --goal "<task>" --folder . --budget 1800
-```
-
-A request that names one file is one agent's job and the harness refuses
-the team with that reason. The threshold lives in the harness
-(`harness/swarm.py`, `is_team_task`), not in a prompt.
-
-- **The measurement that decided it.** A rule in `AGENTS.md` telling the
-  agent to start a team for several independent files did not make the
-  local model start one: given a task with two files and their two tests,
-  the agent changed `alpha.py`, `beta.py`, `test_alpha.py` and
-  `test_beta.py` on its own and never opened a board. A model that reads
-  the task weighs doing it alone and usually wins, because doing it alone
-  is one agent, one context and no merge.
-- **Why the harness.** Forming a team is a cost decision: parallel members,
-  separate worktrees, a merge, a verification. The agent that would form
-  it is also the agent that would profit from not forming it, and a
-  request in a prompt is a request, not a rule. The threshold is two
-  named files: enough to be two pieces, few enough to stay honest.
-- **The strong nodes first for a team.** `fleet` is ordered by strength for
-  everyday answers and keeps the local 9B first; a team needs a worker that
-  holds a plan, so the `quiet` alias puts the T14s 35B first, the Jetson
-  second, and the local 9B last. A team run uses `--model quiet`. The
-  routing stays with the gate: the alias is a name in `MODEL_POOLS_JSON`,
-  not a second door.
-  A worker's context is the real limit: `t14s-cpu` declares 8192 tokens
-  and silently truncated a 20k prompt to 4031 (measured), while a team
-  member carries 100+ messages. The T14s must serve a larger window before
-  it can host a team member for long.
-- **The harness plans the pieces, the coordinator runs the team.** One
-  turn at the gate splits the task into one piece per file; the harness
-  writes the plan and starts the run. Asking the coordinator to plan
-  instead cost fifteen minutes and seven model calls before the board even
-  existed, while the planning turn took 9.4 seconds and returned exactly
-  one instruction per file. The harness never writes the briefs itself: a
-  brief written from the goal alone ("do the work the goal asks for this
-  file") made a member write the whole goal into the first file it owned.
-  The same reason makes the brief name its member: a member wakes up only
-  when a post names it.
-- **The limit of the signal.** The threshold counts named files. A task
-  that needs a team without naming a file ("split the gateway") is not
-  recognised, and the developer stays in charge there. The count is a
-  lower bound for the automatic case, not a proof of independence.
-- **What stays with the gate.** The team sends the `fleet` alias; the gate
-  picks the worker. The load test showed the alias fallback working: 41
-  requests on the local worker, 7 on the T14s while the local slots were
-  busy, all with status 200.
-
-**Tests.** `harness/test_swarm.py` covers the file count, the refusal for
-one file, the plan the harness builds and the board it reads back;
-`harness/test_swarm_prompt.py` covers the rules the members rely on.
-
-**Recursive harnessing from execution (2026-12-18).** Fluxibri's swarm
-now reflects on each finished run and writes the lessons into the household
-facts, keyed to the run. This experience extraction is a simplified
-observation mechanism, not Harness2's Propose-Probe-Compose loop: the board
-is the execution record and the sign-off and silent/noisy members are the
-supported observations. `harness/swarm.py` gained `reflect`,
-`record_reflection`, and a `reflect` subcommand; `run_swarm` calls
-`record_reflection` on every finished run. The harnessing-level half
-(updating the improvement mechanism itself) stays manual until the
-experience library has enough entries to learn from.
-
-**Dossier quality and code consolidation (2026-12-21).** Dossier generation
-now requires source URLs (`[Quelle: URL]`) in every factual claim, adds a
-Sources section to the final markdown, and warns when sections lack URLs.
-The system prompt emphasises citation, tables and Mermaid diagrams. Hardcoded
-gate URLs in `harness/swarm.py` were replaced with `DEFAULT_GATE_URL` from
-`fluxibri.config`. Custom Mermaid and source-verification helpers were removed
-in favour of community-standard tools (Mermaid CLI, Pandoc, urllib). The
-`ImageQueueError` exception gained a `.message` attribute for API-handler
-compatibility. The sessiond now runs the latest code after merge to main.
-
-## 2026-12-22 — Rust Powergate scaffold
-
-**Decision.** `rust-gate/` is an experimental Rust scaffold, not a
-drop-in replacement for the production Python Powergate. It does not yet
-read real energy signals, implement the production channel schema, proxy
-inference, or manage grants. It may run only as an explicitly requested,
-isolated experiment and must not serve household traffic.
-
-**Why.** The port is intended to explore Rust for this role. Earlier claims
-of equivalent HTTP behavior and specific memory or latency improvements were
-not supported by the implementation or reproducible measurements.
-
-**Boundary.** Python Powergate remains the sole production authority until
-the Rust implementation passes contract, safety, failure and interoperability
-tests against it. An experimental health response does not imply readiness.
-
-## 2026-12-23 — Rust Powergate modules complete + model-agnostic design
-
-**Decision.** The Rust scaffold includes preliminary config, fleet,
-routing, policy, circuit-breaker and inflight modules. Their presence does
-not establish feature or behavioral parity with Python Powergate.
-
-**Boundary.** Python remains the reference and production authority. Parity
-and performance must be measured for each implemented contract before a
-cutover; no memory or latency reduction is claimed here.
-
-## 2026-12-23 — Dynamic max_inflight wired into the Python gate + Rust env config
-
-**Decision.** `powergate/dynamic_inflight.py` mirrors
-`rust-gate/src/dynamic_inflight.rs` and is now used by the `/channels`
-output (`max_inflight`) and by the swarm worker construction, so the
-effective inflight limit follows measured latency. The Rust gate also
-loads `powergate.env` (KEY=VALUE) for `POWERGATE_BIND`, `POWERGATE_PORT`,
-`POWERGATE_MODE`, `CHANNELS_JSON`, `POLICY_JSON`, and `ENERGY_ENDPOINT`;
-real environment variables win. A fused dossier
-`archive/working-papers/fusion-dossier-2026-12-23.md` records earlier
-migration notes and is archived.
-
-**Why.** Dynamic limits can use observed latency. Configuration and output
-parity between the two gates require independent verification.
-
-**Boundary.** The Python gate remains the reference; the experimental Rust
-scaffold does not yet expose the production HTTP contract.

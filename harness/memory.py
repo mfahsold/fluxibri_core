@@ -30,7 +30,6 @@ from memory_base import (  # noqa: F401 - re-exported for callers
     words,
 )
 from memory_dream import (  # noqa: F401 - re-exported for callers
-    DIGEST_MAX_CHARS,
     JOURNAL_KEEP_DAYS,
     consolidate as dream_consolidate,
 )

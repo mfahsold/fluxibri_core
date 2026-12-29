@@ -22,3 +22,10 @@
 *.db binary
 *.sqlite binary
 *.sqlite3 binary
+
+# Keep edge deployments (git archive) free of retired prototypes, docs, media, and macOS app sources.
+/archive export-ignore
+/docs export-ignore
+/docs_overrides export-ignore
+/media export-ignore
+/app export-ignore

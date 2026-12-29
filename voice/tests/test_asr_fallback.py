@@ -35,3 +35,22 @@ def test_zero_frame_local_turn_needs_no_remote_recognition():
             mock.patch.object(chain, "post_bytes") as pi:
         assert server.hear(b"") == ""
     pi.assert_not_called()
+
+
+def test_local_ear_kill_terminates_process_group_reaps_and_closes_pipes():
+    import subprocess
+    import sys
+
+    ear = chain.LocalEar()
+    proc = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(30)"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        start_new_session=True,
+    )
+    ear.proc = proc
+    ear._kill()
+    assert ear.proc is None
+    assert proc.poll() is not None
+    assert proc.stdin.closed
+    assert proc.stdout.closed

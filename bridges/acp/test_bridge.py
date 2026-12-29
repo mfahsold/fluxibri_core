@@ -96,7 +96,7 @@ def tool_call(call_id, name, arguments):
 class AcpClient:
     """Spawns the bridge and speaks JSON-RPC to it like DeepAI Code does."""
 
-    def __init__(self, base_url, extra_args=None):
+    def __init__(self, base_url, extra_args=None, permission_error=None):
         args = [sys.executable, BRIDGE, "--base-url", base_url]
         args.extend(extra_args or [])
         self.process = subprocess.Popen(
@@ -107,6 +107,7 @@ class AcpClient:
             text=True,
             bufsize=1,
         )
+        self.permission_error = permission_error
         self.lines = queue.Queue()
         self.requests = []
         self.notifications = []
@@ -163,6 +164,13 @@ class AcpClient:
         elif method == "fs/write_text_file":
             result = {}
         elif method == "session/request_permission":
+            if self.permission_error is not None:
+                self._write({
+                    "jsonrpc": "2.0",
+                    "id": message["id"],
+                    "error": self.permission_error,
+                })
+                return
             result = {"outcome": {"outcome": "selected", "optionId": "allow"}}
         elif method == "terminal/create":
             result = {"terminalId": "t1"}
@@ -225,10 +233,10 @@ class BridgeTest(unittest.TestCase):
                 self.assertEqual(bridge.parse_args(["--base-url", "http://127.0.0.1:18095/v1"]).base_url,
                                  "http://127.0.0.1:18095/v1")
 
-    def start(self, script, extra_args=None):
+    def start(self, script, extra_args=None, permission_error=None):
         stub = ModelStub(script)
         self.addCleanup(stub.close)
-        client = AcpClient(stub.base_url, extra_args)
+        client = AcpClient(stub.base_url, extra_args, permission_error=permission_error)
         self.addCleanup(client.close)
         return stub, client
 
@@ -353,6 +361,52 @@ class BridgeTest(unittest.TestCase):
         create = next(r for r in client.requests if r["method"] == "terminal/create")
         self.assertEqual(create["params"]["command"], "sh")
         self.assertEqual(create["params"]["args"][-1], "echo hi")
+
+    def test_permission_rpc_error_fails_closed_for_command_and_write(self):
+        stub, client = self.start(
+            [
+                assistant(
+                    tool_calls=[
+                        tool_call("c10", "run_command", {"command": "rm -rf /tmp/never"}),
+                        tool_call("c11", "write_file", {"path": "out.txt", "content": "nope"}),
+                    ]
+                ),
+                assistant("Abgelehnt."),
+            ],
+            permission_error={"code": -32601, "message": "permission handler unavailable"},
+        )
+        session_id = self.handshake(client)
+        result = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Führe aus"}]},
+        )
+        self.assertEqual(result["stopReason"], "end_turn")
+        methods = [r["method"] for r in client.requests]
+        self.assertEqual(methods.count("session/request_permission"), 2)
+        self.assertNotIn("terminal/create", methods)
+        self.assertNotIn("fs/write_text_file", methods)
+        tool_messages = [m for m in stub.requests[1]["messages"] if m["role"] == "tool"]
+        self.assertEqual([m["content"] for m in tool_messages], [
+            "The user denied this command.",
+            "The user denied this write.",
+        ])
+
+    def test_list_dir_uses_option_terminator(self):
+        stub, client = self.start(
+            [
+                assistant(tool_calls=[tool_call("c12", "list_dir", {"path": "-weird"})]),
+                assistant("Fertig."),
+            ]
+        )
+        session_id = self.handshake(client)
+        result = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Liste -weird"}]},
+        )
+        self.assertEqual(result["stopReason"], "end_turn")
+        create = next(r for r in client.requests if r["method"] == "terminal/create")
+        self.assertEqual(create["params"]["command"], "ls")
+        self.assertEqual(create["params"]["args"], ["-la", "--", "-weird"])
 
     def test_thinking_loop_is_bounded(self):
         endless = [

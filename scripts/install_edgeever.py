@@ -33,6 +33,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import urllib.error
@@ -208,11 +209,17 @@ def write_edgeever_config(
         "notebook": str(notebook or DEFAULT_NOTEBOOK).strip() or DEFAULT_NOTEBOOK,
         "enabled": True,
     }
-    tmp = cfg_path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.chmod(tmp, 0o600)
-    tmp.replace(cfg_path)
-    os.chmod(cfg_path, 0o600)
+    raw = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{cfg_path.name}.", suffix=".tmp", dir=str(cfg_path.parent))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            os.fchmod(handle.fileno(), 0o600)
+            handle.write(raw)
+        os.replace(tmp, cfg_path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
     return cfg_path
 
 
@@ -728,8 +735,16 @@ def _run_local_install(
 
     created_env = not env_path.exists()
     if created_env:
-        env_path.write_text(env_text, encoding="utf-8")
-        os.chmod(env_path, 0o600)
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{env_path.name}.", suffix=".tmp", dir=str(env_path.parent))
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                os.fchmod(handle.fileno(), 0o600)
+                handle.write(env_text)
+            os.replace(tmp, env_path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
         print(f"✓ Neue {env_path} erstellt (mem_limit={mem_limit}).")
     else:
         print(f"✓ Bestehende {env_path} bleibt unverändert.")

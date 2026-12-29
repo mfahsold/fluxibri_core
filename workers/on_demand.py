@@ -25,6 +25,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -44,6 +45,14 @@ HOP_HEADERS = {
 }
 DEFAULT_IDLE_SECONDS = 900.0
 DEFAULT_START_TIMEOUT = 180.0
+MAX_BODY_BYTES = 256 * 1024 * 1024
+CLIENT_READ_TIMEOUT_S = 60.0
+
+
+class _RequestBodyError(ValueError):
+    def __init__(self, message, *, status=400):
+        super().__init__(message)
+        self.status = int(status)
 
 
 def native_binary(script_path=None):
@@ -281,6 +290,7 @@ class Backend:
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = CLIENT_READ_TIMEOUT_S
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format, *args):  # noqa: A002 - stdlib signature
@@ -315,16 +325,29 @@ class Handler(BaseHTTPRequestHandler):
         _json_reply(self, 200, payload)
 
     def _read_request_body(self):
+        conn = getattr(self, "connection", None)
+        if conn is not None and hasattr(conn, "settimeout"):
+            conn.settimeout(CLIENT_READ_TIMEOUT_S)
         lengths = self.headers.get_all("Content-Length", ["0"])
         if self.headers.get("Transfer-Encoding") is not None or len(lengths) != 1:
-            raise ValueError("send one Content-Length without Transfer-Encoding")
+            raise _RequestBodyError("send one Content-Length without Transfer-Encoding", status=400)
         try:
             length = int(lengths[0])
         except ValueError as error:
-            raise ValueError("invalid Content-Length") from error
+            raise _RequestBodyError("invalid Content-Length", status=400) from error
         if length < 0:
-            raise ValueError("invalid Content-Length")
-        return self.rfile.read(length) if length else None
+            raise _RequestBodyError("invalid Content-Length", status=400)
+        if length > MAX_BODY_BYTES:
+            raise _RequestBodyError("request body exceeds 256 MiB", status=413)
+        if not length:
+            return None
+        try:
+            data = self.rfile.read(length)
+        except (TimeoutError, socket.timeout) as error:
+            raise _RequestBodyError("request body read timed out", status=408) from error
+        if len(data) != length:
+            raise _RequestBodyError("incomplete request body", status=400)
+        return data
 
     def _proxy(self):
         path = self.path.split("?", 1)[0]
@@ -334,7 +357,12 @@ class Handler(BaseHTTPRequestHandler):
                     "type": "request", "message": "use POST for /_fluxibri/unload"}})
             try:
                 self._read_request_body()
+            except _RequestBodyError as error:
+                self.close_connection = True
+                return _json_reply(self, error.status, {"error": {
+                    "type": "request_body", "message": str(error)}})
             except ValueError as error:
+                self.close_connection = True
                 return _json_reply(self, 400, {"error": {
                     "type": "request_body", "message": str(error)}})
             backend = self.server.backend
@@ -349,7 +377,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._status()
         try:
             body = self._read_request_body()
+        except _RequestBodyError as error:
+            self.close_connection = True
+            return _json_reply(self, error.status, {"error": {"type": "request_body", "message": str(error)}})
         except ValueError as error:
+            self.close_connection = True
             return _json_reply(self, 400, {"error": {"type": "request_body", "message": str(error)}})
         backend = self.server.backend
         try:

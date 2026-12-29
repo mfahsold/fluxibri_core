@@ -22,7 +22,7 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Tuple
+from typing import Dict, Iterator, List, Mapping, Optional, Tuple
 
 from .config import ConfigError, default_locales_dir, default_path, i18n_config, repo_root
 
