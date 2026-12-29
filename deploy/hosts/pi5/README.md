@@ -60,7 +60,7 @@ them without requiring a Rust toolchain on the Pi). After the endpoint checks
 below, send a known image through Powergate and verify the detection and
 classification. Each accepted image runs both vendor commands concurrently in
 pure native code without a Python interpreter in the request path. Keep the
-Powergate `npu` channel at `max_inflight: 1`.
+Powergate `pi-vision` channel at `max_inflight: 1`.
 See the [AX8850 measurements](../../../docs/models.md#pi-5-ax8850-vision-2026-12-10).
 
 ```bash
@@ -216,9 +216,8 @@ benchmark context.
 ## 5. Retired CPU LLM slots (`pi-llama`, `pi-inkling`)
 
 Both `llama.service` (`pi-llama`, `:8083`, `bonsai-4b`) and
-`pi-inkling.service` (`:8084`, `inkling-iq2`) are disabled and removed from
-the active channel table. Their unit templates remain in this directory only
-as historical reference.
+`pi-inkling.service` (`:8084`, `inkling-iq2`) were retired and removed from the
+active channel table and this directory.
 
 ## 6. Qualify the optional Tarkh text worker
 
@@ -340,7 +339,7 @@ the worker is eligible for those requests.
 ### Unload Tarkh when idle
 
 Both [fluxibri-tarkh.service](fluxibri-tarkh.service) and the dedicated second
-Pi 5 profile ([`deploy/hosts/pi5-worker/fluxibri-tarkh-qwen.service`](../pi5-worker/fluxibri-tarkh-qwen.service),
+Pi 5 profile ([`deploy/hosts/pi5-worker/fluxibri-cpu.service`](../pi5-worker/fluxibri-cpu.service),
 installed via `scripts/install_remote.sh --device pi-worker --restart`) front
 `quanta_core` (`127.0.0.1:8192`) with the shared bare-metal standby proxy
 `fluxibri-on-demand` on `127.0.0.1:8191`. Unlike raw TCP socket activation,

@@ -15,12 +15,15 @@ Local model packs, installation details, and dated Fluxibri measurements for App
 
 Each worker holds its weights and uses its native runtime. Powergate selects
 a channel per request. In the reference deployment, the workstation's unified
-MLX server serves text and vision. Jetson CUDA serves small text and voice
-language inference with Qwen 3.5 4B. The ThinkPad T14s offers two declarative
-Hexagon HTP v73 NPU lanes (Qwen 3.5 4B and Qwen 3.5 9B) plus an on-demand Oryon
-CPU lane for Qwen4 35B-A3B (`AD-IQ2-Quality-v3`), while a dedicated 16 GB
-Raspberry Pi 5 serves Qwen4 35B-A3B on Tarkh v2.4.1 with DFlash2 adaptive
-speculative decoding alongside Pi 5 NPU vision, ASR, and TTS.
+MLX server (`mac-text` / `mac-vision`) serves text and vision alongside the
+on-demand GGUF code worker (`mac-code`). Jetson CUDA (`jetson-text`) serves
+small text and voice language inference. The ThinkPad T14s offers a declarative
+Hexagon HTP v73 3-HTP NPU lane (`t14s-npu`, Qwen 3.5 4B), an on-demand Oryon
+CPU lane (`t14s-cpu`, Qwen4 35B-A3B `AD-IQ2-Quality-v3`), and an on-demand 3D
+lane (`t14s-3d`), while a dedicated 16 GB Raspberry Pi 5 (`pi-worker-cpu`,
+`fluxibri-cpu.service`) serves Qwen4 35B-A3B on Tarkh v2.4.1 with DFlash2
+adaptive speculative decoding alongside room Pi 5 NPU vision (`pi-vision`),
+ASR, and TTS (`pi-voice`).
 These workers can carry different requests or workflow stages. The reference
 deployment serves each model call on a single worker. [Architecture](architecture.md)
 
@@ -32,17 +35,18 @@ below record the exact host, runtime, pack, and measurements.
 
 | Tier / Channel | Host & Runtime | Model | Weights | Why |
 |---|---|---|---|---|
-| `rocm` (burst `large` / swarm) | GPU Server (`fluxibri-server`, RX 7900 XT 20 GiB, ROCm `llama-server` `:8088`) | `Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0` (`qwen3.5-9b-unimerge`) | ~10.1 GiB | Two 16K `q8_0` KV slots (`--ctx-size 32768 --parallel 2`, `-fa on`, `--reasoning off`); 73.5 tok/s decode, 3,038 tok/s prefill, 18/24 eval, 0.0359 Wh/req (~6 W idle; `gemma-4-12B-it-Q8_0` retained on disk for rollback) |
-| `large` & `vision` (unified) | Mac (M2 Pro 16 GB, Unsloth Core MLX `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
-| `small` / voice brain | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0` (`qwen3.5-2b-unimerge`) | ~2.1 GiB | Two 8K `q8_0` KV slots (`--ctx-size 16384 --parallel 2`, `-fa on`, `--reasoning off`); 36.1 tok/s decode, 1,479 tok/s prefill, 0.0081 Wh/req, ~3.1 GiB RAM (`unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL` retained on disk for rollback) |
-| `t14s-lfm3` (fast NPU 4B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 3-HTP `:8087`) | `Qwen3.5-4B-Q4_0` (`qwen3.5-4b`, Apache 2.0) | 2.5 GiB | Three virtual HTP sessions (`-ts 3,3,2 -sm layer`); 11.1 tok/s decode, 148–204 tok/s prefill, 16K context, native tool calling |
-| `t14s-npu` (on-demand NPU 9B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 4-HTP `:8098`) | `Qwen3.5-9B-Q4_K_M` (`qwen3.5-9b`, Apache 2.0) | 5.3 GiB | Four virtual HTP sessions (`-ts 3,3,3,2 -sm layer`); 6.84 tok/s decode, 93–110 tok/s prefill, 16K context; coexists on HTP v73 with the 3-HTP 4B lane |
-| `t14s-cpu` (on-demand 35B MoE) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy PLE mmap `:8089`) | `AtomicChat/Qwen4-35B-A3B-AD-IQ2-Quality-v3` (`qwen4-35b-a3b`, Apache 2.0) | 22.4 GiB (17 GiB core + 5.4 GiB lazy PLE) | Stopped at boot; 85.75 % top-1 agreement vs BF16, 12.86 tok/s decode and 47.3 tok/s prefill with role-aware thinking enabled. See [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
-| `pi-worker` (on-demand 35B MoE) | Dedicated Raspberry Pi 5 (16 GB, Tarkh v2.4.1 `:8191`) | `Qwen4-35B-A3B-Tarkh-v2-M` + `DFlash2 prexon-v9 sel-q4` (`qwen4-35b-a3b-tarkh`) | 13.3 GiB (8.0 GiB core + 5.1 GiB PLE + 213 MiB draft) | Adaptive speculative decoding (`--spec-adaptive`); 9.1–18.3 tok/s decode on Cortex-A76 CPU at 27 W |
-| `voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson:qwen3.5-2b-unimerge` (brain via gate; `qwen3.5-4b` rollback) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.1 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
+| `gpu-text` (burst `large` / `code` / swarm) | GPU Server (`fluxibri-server`, RX 7900 XT 20 GiB, ROCm `llama-server` `:8088`) | `Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0` (`qwen3.5-9b-unimerge`) | ~10.1 GiB | Two 16K `q8_0` KV slots (`--ctx-size 32768 --parallel 2`, `-fa on`, `--reasoning off`); 73.5 tok/s decode, 3,038 tok/s prefill, 18/24 eval, 0.0359 Wh/req (~6 W idle; `gemma-4-12B-it-Q8_0` retained on disk for rollback) |
+| `mac-text` (`default: true`) & `mac-vision` (unified) | Mac (M2 Pro 16 GB, Unsloth Core MLX `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
+| `mac-code` (`code` / swarm GGUF) | Mac (M2 Pro 16 GB, Metal `llama-server` `:8095`, `com.fluxibri.code`) | `SmolSwarm-9B-Mixed-Q4_K_XL` (`smolswarm-9b`) | 5.97 GB | 32K Apple Silicon fallback with native tools and clean refactoring (24.4 tok/s decode) |
+| `jetson-text` (`small` / voice brain) | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0` (`qwen3.5-2b-unimerge`) | ~2.1 GiB | Two 8K `q8_0` KV slots (`--ctx-size 16384 --parallel 2`, `-fa on`, `--reasoning off`); 36.1 tok/s decode, 1,479 tok/s prefill, 0.0081 Wh/req, ~3.1 GiB RAM (`unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL` retained on disk for rollback) |
+| `t14s-npu` (fast NPU 4B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 3-HTP `:8087`, `fluxibri-worker@npu.service`) | `Qwen3.5-4B-Q4_0` (`qwen3.5-4b`, Apache 2.0) | 2.5 GiB | Three virtual HTP sessions (`-ts 3,3,2 -sm layer`); 11.1 tok/s decode, 148–204 tok/s prefill, 16K context, native tool calling (4-HTP 9B `:8098` retired as Pareto-dominated) |
+| `t14s-cpu` (on-demand 35B MoE) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy PLE mmap `:8089`, `fluxibri-worker@cpu.service`) | `AtomicChat/Qwen4-35B-A3B-AD-IQ2-Quality-v3` (`qwen4-35b-a3b`, Apache 2.0) | 22.4 GiB (17 GiB core + 5.4 GiB lazy PLE) | Stopped at boot; 85.75 % top-1 agreement vs BF16, 12.86 tok/s decode and 47.3 tok/s prefill with role-aware thinking enabled. See [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
+| `t14s-3d` (on-demand 3D model) | ThinkPad T14s (Oryon ARM64 CPU `llama-cpp` `:8096`, `fluxibri-worker@3d.service`) | `dust-research-v1-9b` (`Q4_K_M` + `mmproj-Q8_0`) | ~5.8 GiB | On-demand `model3d` lane tunneled on workstation loopback `:8097` (`host_group: "t14s"`) |
+| `pi-worker-cpu` (on-demand 35B MoE) | Dedicated Raspberry Pi 5 (16 GB, Tarkh v2.4.1 `:8191`, `fluxibri-cpu.service`) | `Qwen4-35B-A3B-Tarkh-v2-M` + `DFlash2 prexon-v9 sel-q4` (`qwen4-35b-a3b-tarkh`) | 13.3 GiB (8.0 GiB core + 5.1 GiB PLE + 213 MiB draft) | Adaptive speculative decoding (`--spec-adaptive`); 9.1–18.3 tok/s decode on Cortex-A76 CPU at 27 W |
+| `pi-voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`, `io_host_group: "pi"`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson-text:qwen3.5-2b-unimerge` (brain via gate; `qwen3.5-4b` rollback) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.1 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
 | German TTS (reference development) | Pi 5 (CPU `:8186`, `sanotts` 0.7.0) | Ampixa sanoTTS `de-nano` (Thorsten) | About 215 KB for the voice package | Local 24 kHz mono synthesis. Both German voice aliases select the same speaker. |
 | German TTS (development option) | Pi 5 (CPU `:8185`, `ptts` 0.9.0) | Gradium Phonon 40M German Q8 (CC BY-NC 4.0) | 74.6 MB | Qualified for new reference Voice sessions with injected audio. The released TTS endpoint remains available for saved sessions. |
-| `npu` (`ax-vision`) | Pi 5 (Axera AX8850 NPU `:8082`) | YOLOv5s detection and MobileNetV2 classification | AXCL model files | 0.73 s median end-to-end on the five-image loopback panel |
+| `pi-vision` (`ax-vision`) | Pi 5 (Axera AX8850 NPU `:8082`) | YOLOv5s detection and MobileNetV2 classification | AXCL model files | 0.73 s median end-to-end on the five-image loopback panel |
 | `pi-cluster` (candidate) | 4 × Raspberry Pi 5 (4 GB) over 1 GbE, `pi-infer` `:9900` | `Qwen4-35B-A3B` q4, experts split per node (3.8 GB each) | 29 GB total | Not in the reference deployment yet. External measurement: 9.7 tok/s decode, ~85 tok/s prefill one Pi (`pi-infer`, MIT). Needs draw per node before it can carry a household budget, see [the decision](decisions.md) |
 
 > **Legacy ternary Bonsai packs (archived / rollback):** `prism-ml/Ternary-Bonsai-2.5-27B`
@@ -94,24 +98,26 @@ request:
   every code, review, refactor, and native tool task cleanly (T1 6/6, T2 4/4,
   T3 5/5, T5 PASS) and missed T4 solely by hitting `finish_reason=length` at
   the 1,024-token benchmark cap.
-- **`code` pool priority (`rocm -> smolswarm -> t14s-lfm3 -> t14s-cpu`):**
-  `rocm` leads interactive speed (322 ms warm TTFT, 73.9 tok/s, 4.07/5.00),
-  `smolswarm` provides the 32K Apple Silicon fallback with clean SoC
-  refactoring (5/5) and native tools, `t14s-lfm3` delivers the top weighted
-  score (4.33/5.00) at 16K on low-draw 3-HTP NPU, and `t14s-cpu` provides the
-  highest exact pass count (4/5) for difficult fixes. `t14s-npu` is
-  Pareto-dominated on the ThinkPad T14s by `t14s-lfm3` + `t14s-cpu`.
+- **`code` pool priority (`gpu-text -> mac-code -> t14s-npu -> t14s-cpu`):**
+  `gpu-text` (measured as `rocm`) leads interactive speed (322 ms warm TTFT,
+  73.9 tok/s, 4.07/5.00), `mac-code` (measured as `smolswarm`) provides the 32K
+  Apple Silicon fallback with clean SoC refactoring (5/5) and native tools,
+  `t14s-npu` (measured as `t14s-lfm3`) delivers the top weighted score
+  (4.33/5.00) at 16K on low-draw 3-HTP NPU, and `t14s-cpu` provides the highest
+  exact pass count (4/5) for difficult fixes. The earlier 4-HTP 9B `:8098` lane
+  was retired as Pareto-dominated on the ThinkPad T14s by `t14s-npu` +
+  `t14s-cpu`.
 - **Evidence gap:** per-request rail energy (`Wh/req`) across all 8 lanes
   under metered solar/grid supply remains **OPEN** (tracked under M2/M3).
 
 ## Context and KV budget (2026-12-16)
 
 > **Active fleet context windows:** In the current fleet catalog above,
-> `fluxibri-server` ROCm (`qwen3.5-9b-unimerge`, `:8088`) runs **two 16,384-token `q8_0` KV slots** (`--ctx-size 32768 --parallel 2`, `-fa on`),
-> Jetson CUDA (`qwen3.5-2b-unimerge`, `:8080`) runs **two 8,192-token `q8_0` KV slots** (`--ctx-size 16384 --parallel 2`, `-fa on`),
-> ThinkPad T14s Hexagon NPU runs **16,384 tokens** on both `:8087` (`qwen3.5-4b`, 3-HTP) and `:8098` (`qwen3.5-9b`, 4-HTP),
-> T14s CPU (`qwen4-35b-a3b` `AD-IQ2-Quality-v3`, `:8089`) runs **8,192 tokens** (`-c 8192`), Pi 5 Tarkh v2.4.1 (`:8191`) runs **4,096 tokens** (`--ctx 4096` via `TARKH_CONTEXT=4096` in `deploy/hosts/pi5-worker/fluxibri-tarkh-qwen.service`),
-> and Mac Unsloth Core MLX (`gemma-4-12B-it-4bit`, `:8090`) runs **8,192 tokens** (`--max-kv-size 8192`).
+> `fluxibri-server` ROCm (`gpu-text`, `qwen3.5-9b-unimerge`, `:8088`) runs **two 16,384-token `q8_0` KV slots** (`--ctx-size 32768 --parallel 2`, `-fa on`),
+> Jetson CUDA (`jetson-text`, `qwen3.5-2b-unimerge`, `:8080`) runs **two 8,192-token `q8_0` KV slots** (`--ctx-size 16384 --parallel 2`, `-fa on`),
+> ThinkPad T14s Hexagon NPU (`t14s-npu`, `fluxibri-worker@npu.service`, `:8087`, `qwen3.5-4b`, 3-HTP) runs **16,384 tokens**,
+> T14s CPU (`t14s-cpu`, `fluxibri-worker@cpu.service`, `qwen4-35b-a3b` `AD-IQ2-Quality-v3`, `:8089`) runs **8,192 tokens** (`-c 8192`), Pi 5 Tarkh v2.4.1 (`pi-worker-cpu`, `:8191`) runs **4,096 tokens** (`--ctx 4096` via `TARKH_CONTEXT=4096` in `deploy/hosts/pi5-worker/fluxibri-cpu.service`),
+> and Mac Unsloth Core MLX (`mac-text`, `gemma-4-12B-it-4bit`, `:8090`) runs **8,192 tokens** (`--max-kv-size 8192`).
 > The dated `2026-12-16` analytical table below preserves the original KV-per-token derivation from the mid-December qualification pass.
 
 The effective window of one conversation is the **smallest** of: the model's

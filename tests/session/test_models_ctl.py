@@ -348,7 +348,7 @@ class InventoryTests(unittest.TestCase):
             self.assertIn("fluxibri nodes deploy", by_name["edge"]["remote_deploy_hint"])
             self.assertIn("fleet", inv["aliases"])
             self.assertEqual(len(inv["local_workers"]), 3)
-            self.assertEqual(set(inv["rollback_available"]), {"gate", "vision", "smolswarm", "unsloth"})
+            self.assertEqual(set(inv["rollback_available"]), {"gate", "vision", "code", "unsloth"})
 
     def test_tunneled_remote_channels_and_explicit_default_channel_are_classified_accurately(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1319,6 +1319,124 @@ class LocalUnloadSwapAndRollbackTests(unittest.TestCase):
             after_auto_rb = plistlib.loads(plist_path.read_bytes())
             self.assertIn("mlx-community/demo-12b", after_auto_rb["ProgramArguments"])
 
+    def test_code_worker_supports_legacy_smolswarm_plist_and_service_alias(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _make_fake_models_dir(root)
+            repo = user_config.repo_root()
+            plist_dir = root / "LaunchAgents"
+            plist_dir.mkdir()
+            backup_dir = root / "backups"
+            backup_dir.mkdir()
+            env_path = root / "powergate.env"
+            env_path.write_text(_sample_powergate_env(), encoding="utf-8")
+            cfg_path = root / "config.json"
+            cfg_path.write_text(json.dumps(user_config.default_config()), encoding="utf-8")
+
+            # Stage the code plist template inside temp repo so models/ and template resolve together.
+            tmpl_dst = root / "deploy" / "hosts" / "workstation" / "com.fluxibri.code.plist.template"
+            tmpl_dst.parent.mkdir(parents=True, exist_ok=True)
+            tmpl_dst.write_text(
+                (repo / "deploy" / "hosts" / "workstation" / "com.fluxibri.code.plist.template").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+
+            # Existing host still has legacy com.fluxibri.smolswarm.plist installed on :8095.
+            legacy_plist = plist_dir / "com.fluxibri.smolswarm.plist"
+            legacy_plist.write_text(
+                models_ctl._render_local_worker_plist(
+                    "code",
+                    pack_value=str(root / "models" / "pack-a" / "demo-a.gguf"),
+                    alias="smolswarm-9b",
+                    max_kv_size=32768,
+                    existing_plist=legacy_plist,
+                    repo_root=root,
+                    label_override="com.fluxibri.smolswarm",
+                ),
+                encoding="utf-8",
+            )
+
+            def ok_http(method, url, data, timeout):
+                if url.endswith("/_fluxibri/unload"):
+                    return _fake_http_response({"status": "unloaded"})
+                if url.endswith("/healthz"):
+                    return _fake_http_response({"status": "ok", "backend_running": False})
+                if url.endswith("/power"):
+                    return _fake_http_response(_sample_power_payload())
+                if url.endswith("/channels"):
+                    return _fake_http_response(_sample_channels_payload())
+                raise AssertionError(url)
+
+            def ok_runner(cmd, **kw):
+                code = 1 if "print" in cmd else 0
+                return subprocess.CompletedProcess(cmd, code, "", "")
+
+            # Passive inventory discovers legacy com.fluxibri.smolswarm.plist under the canonical `code` service.
+            inv = models_ctl.collect_inventory(
+                gate_url="http://127.0.0.1:8091",
+                env_path=env_path,
+                config_path=cfg_path,
+                plist_dir=plist_dir,
+                backup_dir=backup_dir,
+                repo_root=root,
+                hf_cache_dir=root / "hf",
+                opener=FakeOpener(ok_http),
+            )
+            by_svc = {w["service"]: w for w in inv["local_workers"]}
+            self.assertTrue(by_svc["code"]["installed"])
+            self.assertEqual(by_svc["code"]["label"], "com.fluxibri.smolswarm")
+            self.assertEqual(by_svc["code"]["active_alias"], "smolswarm-9b")
+
+            # Legacy service alias "smolswarm" works for unload, swap, and rollback.
+            unload_res = models_ctl.unload_local_worker(
+                service="smolswarm",
+                opener=FakeOpener(ok_http),
+                include_inventory=False,
+            )
+            self.assertTrue(unload_res["ok"])
+
+            swap_res = models_ctl.swap_local_worker(
+                service="smolswarm",
+                pack_id="models/split-pack/big-00001-of-00002.gguf",
+                alias="next-gguf",
+                max_kv_size=16384,
+                confirm=True,
+                gate_url="http://127.0.0.1:8091",
+                env_path=env_path,
+                config_path=cfg_path,
+                plist_dir=plist_dir,
+                backup_dir=backup_dir,
+                repo_root=root,
+                hf_cache_dir=root / "hf",
+                opener=FakeOpener(ok_http),
+                runner=ok_runner,
+                sleeper=lambda _s: None,
+            )
+            self.assertTrue(swap_res["ok"])
+            self.assertTrue(swap_res["swapped"])
+            updated = plistlib.loads(legacy_plist.read_bytes())
+            self.assertEqual(updated["Label"], "com.fluxibri.smolswarm")
+            self.assertIn("next-gguf", updated["ProgramArguments"])
+
+            rb = models_ctl.rollback_target(
+                target="code",
+                confirm=True,
+                gate_url="http://127.0.0.1:8091",
+                env_path=env_path,
+                config_path=cfg_path,
+                plist_dir=plist_dir,
+                backup_dir=backup_dir,
+                repo_root=root,
+                hf_cache_dir=root / "hf",
+                opener=FakeOpener(ok_http),
+                runner=ok_runner,
+                sleeper=lambda _s: None,
+            )
+            self.assertTrue(rb["ok"])
+            self.assertEqual(rb["restored"], "code")
+            restored = plistlib.loads(legacy_plist.read_bytes())
+            self.assertIn("smolswarm-9b", restored["ProgramArguments"])
+
 
 class CliSmokeTests(unittest.TestCase):
     def test_models_cli_list_json_and_rank(self):
@@ -1327,7 +1445,7 @@ class CliSmokeTests(unittest.TestCase):
             "busy": False, "busy_reason": "", "tiers": {"small": "a:m", "large": "b:m", "vision": "", "voice": ""},
             "client_prefs": {"runtime_model": "agent", "dossier_swarm_model": "swarm"},
             "channels": [], "aliases": {}, "local_workers": [], "local_packs": [],
-            "rollback_available": {"gate": False, "vision": False, "smolswarm": False, "unsloth": False},
+            "rollback_available": {"gate": False, "vision": False, "code": False, "unsloth": False},
             "summary": "Powergate on (simulated)",
         }
         with patch.object(models_ctl, "collect_inventory", return_value=fake_inv), \

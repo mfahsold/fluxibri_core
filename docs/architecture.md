@@ -386,20 +386,26 @@ model packs, quantizations, memory budgets, and measured throughput live in
 [models.md](models.md):
 
 - **Workstation (Apple Silicon):** Powergate (`:8091`), session service, menu-bar
-  app, unified multimodal text+vision lane (`:8090`), and optional loopback
-  image/pixel-art/text workers (`:8094`, `:8095`, `:8096`, `:8099`).
-- **Discrete GPU server (ROCm):** High-throughput on-demand burst text and
-  multi-slot swarm lane (`:8088`).
-- **Low-power CUDA edge node (Jetson):** Always-ready voice brain and small
-  text/tool-calling lane (`:8080`; historical `:8090` gate retired).
-- **NPU/ARM laptop node (T14s):** Multi-session Hexagon NPU text/tool lanes
-  (`:8087`, `:8098`), optional SSD-backed ARM64 CPU lane (`:8089`), and
-  optional self-hosted SearXNG web-search door (`:8092`, outside gate routing).
-- **Dedicated vision & audio edge node (Pi 5):** NPU vision (`:8082`), German
-  TTS tiers (`:8186`, `:8185`, `:8085`), and resident ASR (`:8086`); legacy CPU
-  text slots (`:8083`, `:8084`) retired.
-- **Dedicated ARM64 MoE burst node (spare Pi 5):** Optional on-demand sparse
-  MoE text worker (`:8191`).
+  app, unified multimodal text+vision lane (`:8090`, `mac-text`/`mac-vision`),
+  and optional loopback image/code/pixel-art/text workers (`:8094` `mac-image`,
+  `:8095` `mac-code`, `:8096` `mac-pixelart`, `:8099`).
+- **Discrete GPU server (ROCm, `fluxibri-server`):** High-throughput on-demand
+  burst text and multi-slot swarm lane (`:8088`, channel `gpu-text`).
+- **Low-power CUDA edge node (`jetson`):** Always-ready voice brain and small
+  text/tool-calling lane (`:8080`, channel `jetson-text`; historical `:8090`
+  gate retired).
+- **NPU/ARM laptop node (`t14s`):** Multi-session Hexagon NPU text/tool lane
+  (`:8087`, `t14s-npu`, `fluxibri-worker@npu.service`), optional SSD-backed
+  ARM64 CPU lane (`:8089`, `t14s-cpu`, `fluxibri-worker@cpu.service`),
+  on-demand 3D model worker (`:8096`, `t14s-3d`, `fluxibri-worker@3d.service`),
+  and optional self-hosted SearXNG web-search door (`:8092`, outside gate
+  routing). The earlier 4-HTP 9B lane (`:8098`) is retired.
+- **Dedicated vision & audio edge node (`pi`):** NPU vision (`:8082`,
+  `pi-vision`), German TTS tiers (`:8186`, `:8185`, `:8085`, `pi-voice` with
+  `io_host_group: "pi"`), and resident ASR (`:8086`); legacy CPU text slots
+  (`:8083`, `:8084`) retired and removed.
+- **Dedicated ARM64 MoE burst node (`pi-worker`):** Optional on-demand sparse
+  MoE text worker (`:8191`, `fluxibri-cpu.service`, channel `pi-worker-cpu`).
 
 ### Port convention
 
@@ -418,23 +424,23 @@ this table (`scripts/check_ports.py`, run in `make verify-local`):
 | `8084` | Pi 5 | retired `pi-inkling` (disabled) |
 | `8085` | Pi 5 | tiny-voca-de (TTS for saved sessions and rollback) |
 | `8086` | Pi 5 | vosk ASR |
-| `8087` | T14s (Snapdragon) | on-demand Hexagon NPU 3-HTP (`qwen3.5-4b`) |
-| `8088` | ROCm server | on-demand RDNA3 ROCm GPU (`qwen3.5-9b-unimerge` Q8_0, 20 GiB VRAM; `gemma-4-12b` rollback) |
-| `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`qwen4-35b-a3b`, stopped at boot) |
+| `8087` | T14s (Snapdragon) | on-demand Hexagon NPU 3-HTP (`t14s-npu`, `fluxibri-worker@npu.service`, `qwen3.5-4b`) |
+| `8088` | ROCm server | on-demand RDNA3 ROCm GPU (`gpu-text`, `qwen3.5-9b-unimerge` Q8_0, 20 GiB VRAM; `gemma-4-12b` rollback) |
+| `8089` | T14s (Snapdragon) | on-demand ARM64 CPU + SSD-engram (`t14s-cpu`, `fluxibri-worker@cpu.service`, `qwen4-35b-a3b`) |
 | `8092` | T14s (Snapdragon) | SearXNG metasearch (self-hosted search door, JSON API) |
-| `8098` | T14s (Snapdragon) | on-demand Hexagon NPU 4-HTP (`qwen3.5-9b`, 4 virtual HTP sessions) |
-| `8094` | Mac (optional loopback worker) | MFLUX image generation and editing |
-| `8095` | Mac (optional loopback worker) | llama.cpp GGUF worker (`smolswarm-9b` multi-agent teammate) |
-| `8096` | optional image host | Pixel-art image pipeline worker (`workers/pixelart/`) |
-| `8097` | optional render host | Sand3D isolated 3D render worker (`workers/sand3d/server.py`) |
+| `8098` | T14s (Snapdragon) | retired Hexagon NPU 4-HTP 9B lane (removed; Pareto-dominated by `:8087` + `:8089`) |
+| `8094` | Mac (optional loopback worker) | MFLUX image generation and editing (`mac-image`, `com.fluxibri.image`) |
+| `8095` | Mac (optional loopback worker) | llama.cpp GGUF code/text worker (`mac-code`, `com.fluxibri.code`) |
+| `8096` | Mac / T14s (host-local loopback) | Mac pixel-art worker (`mac-pixelart`, `workers/pixelart/`); T14s 3D worker (`t14s-3d`, `fluxibri-worker@3d.service`) |
+| `8097` | optional render host / tunnel | Sand3D isolated 3D render worker (`workers/sand3d/server.py`) or T14s 3D tunnel (`t14s-3d` -> `:8096`) |
 | `8099` | Mac (optional loopback pilot) | Unsloth Core MLX text worker behind `on_demand` (`workers/unsloth-text/`) |
 | `8185` | Pi 5 | Phonon 40M German (TTS) |
 | `8186` | Pi 5 | sanoTTS `de-nano` (TTS) |
-| `8191` | spare Pi 5 (loopback) | Optional Tarkh CPU text worker (`fluxibri-on-demand` standby proxy) |
+| `8191` | spare Pi 5 (loopback) | Optional Tarkh CPU text worker (`pi-worker-cpu`, `fluxibri-cpu.service`, `fluxibri-on-demand` standby proxy) |
 | `8192` | spare Pi 5 (loopback) | on-demand Tarkh `quanta_core` engine behind the `:8191` proxy |
 | `8290` | workstation loopback | on-demand Unsloth Core MLX backend behind the `:8090` proxy |
 | `8294` | workstation loopback | on-demand MFLUX backend behind the `:8094` proxy |
-| `8295` | workstation loopback | on-demand GGUF backend behind the `:8095` proxy |
+| `8295` | workstation loopback | on-demand GGUF backend behind the `:8095` (`com.fluxibri.code`) proxy |
 | `8296` | workstation loopback | on-demand pixel-art backend behind the `:8096` proxy |
 | `8299` | workstation loopback | on-demand Unsloth Core MLX backend behind the `:8299` pilot proxy |
 | `18080` | Jetson loopback | on-demand llama.cpp backend behind the `:8080` proxy |
@@ -442,9 +448,9 @@ this table (`scripts/check_ports.py`, run in `make verify-local`):
 | `18085` | Pi 5 loopback | on-demand tiny-voca-de TTS backend behind the `:8085` proxy |
 | `18087` | T14s loopback | on-demand Hexagon NPU backend behind the `:8087` proxy |
 | `18088` | ROCm server loopback | on-demand llama.cpp ROCm backend behind the `:8088` proxy |
-| `18089` | T14s loopback | on-demand Qwen4 CPU backend behind the `:8089` proxy |
-| `18096` | T14s loopback | on-demand Dust backend behind the `:8096` proxy |
-| `18098` | T14s loopback | on-demand Qwen 3.5 9B 4-HTP multi-session NPU backend behind the `:8098` proxy |
+| `18089` | T14s loopback | on-demand CPU backend behind the `:8089` proxy |
+| `18096` | T14s loopback | on-demand 3D (`llama-cpp`) backend behind the `:8096` proxy |
+| `18098` | T14s loopback | retired 4-HTP NPU backend behind `:8098` (removed) |
 | `18185` | Pi 5 loopback | on-demand Phonon TTS backend behind the `:8185` proxy |
 | `18186` | Pi 5 loopback | on-demand sanoTTS backend behind the `:8186` proxy |
 | `8789` | workstation loopback (optional) | Tachyon place lookup for local 3D maps |

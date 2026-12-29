@@ -161,6 +161,13 @@ def manifest_problems(root):
                     isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip()
                     for k, v in wc.items()):
                 problems.append("%s worker_channels must map non-empty strings to channel names" % rel)
+        if "retired_units" in data:
+            ru = data["retired_units"]
+            if not isinstance(ru, list) or not all(
+                    isinstance(u, str) and re.fullmatch(
+                        r"[A-Za-z0-9@_.-]+\.(?:service|socket|timer|path)", u)
+                    for u in ru):
+                problems.append("%s retired_units must be a list of systemd unit names" % rel)
         if "on_demand_policy" in data:
             policy = data["on_demand_policy"]
             if not isinstance(policy, dict):

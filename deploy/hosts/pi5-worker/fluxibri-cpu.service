@@ -1,5 +1,5 @@
 [Unit]
-Description=Fluxibri Pi 5 worker — Tarkh v2.4.1 Qwen4-35B-A3B DFlash2 on-demand bare-metal worker (:8191)
+Description=Fluxibri Pi 5 worker — CPU on-demand bare-metal worker (:8191, Tarkh v2.4.1)
 Documentation=https://github.com/RubenTorney/tarkh/tree/v2.4.1
 After=network.target
 ConditionFileIsExecutable=%h/.local/share/fluxibri/tarkh/2.4.1/quanta_core

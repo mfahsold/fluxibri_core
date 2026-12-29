@@ -81,9 +81,12 @@ ALLOWLISTED_UNLOAD_PORTS = frozenset({8090, 8094, 8095, 8096, 8099})
 LOCAL_SERVICE_PORTS: Dict[str, int] = {
     "vision": 8090,
     "image": 8094,
-    "smolswarm": 8095,
+    "code": 8095,
     "pixelart": 8096,
     "unsloth": 8099,
+}
+LEGACY_SERVICE_ALIASES: Dict[str, str] = {
+    "smolswarm": "code",
 }
 PORT_TO_LOCAL_SERVICE: Dict[int, str] = {port: name for name, port in LOCAL_SERVICE_PORTS.items()}
 
@@ -100,15 +103,16 @@ SWAPPABLE_WORKERS: Dict[str, Dict[str, Any]] = {
         "default_kv": 8192,
         "peer_ports": (8094, 8095, 8096, 8099),
     },
-    "smolswarm": {
-        "service": "smolswarm",
-        "label": "com.fluxibri.smolswarm",
+    "code": {
+        "service": "code",
+        "label": "com.fluxibri.code",
+        "legacy_labels": ("com.fluxibri.smolswarm",),
         "display_name": "Local GGUF (llama.cpp)",
         "port": 8095,
         "backend_port": 8295,
         "kind": "gguf",
-        "template": "deploy/hosts/workstation/com.fluxibri.smolswarm.plist.template",
-        "log_name": "fluxibri-smolswarm.log",
+        "template": "deploy/hosts/workstation/com.fluxibri.code.plist.template",
+        "log_name": "fluxibri-code.log",
         "default_kv": 65536,
         "peer_ports": (8090, 8094, 8096, 8099),
     },
@@ -125,6 +129,44 @@ SWAPPABLE_WORKERS: Dict[str, Dict[str, Any]] = {
         "peer_ports": (8090, 8094, 8095, 8096),
     },
 }
+
+
+def _canonical_service_name(name: str) -> str:
+    cleaned = str(name or "").strip()
+    return LEGACY_SERVICE_ALIASES.get(cleaned, cleaned)
+
+
+def _resolve_worker_plist_and_label(
+    spec: Mapping[str, Any],
+    plist_dir: Path,
+) -> Tuple[str, Path]:
+    """Return active ``(label, plist_path)``, falling back to legacy installed plists."""
+    primary_label = str(spec["label"])
+    primary_path = plist_dir / f"{primary_label}.plist"
+    if primary_path.is_file():
+        return primary_label, primary_path
+    for legacy_label in spec.get("legacy_labels", ()):
+        legacy_path = plist_dir / f"{legacy_label}.plist"
+        if legacy_path.is_file():
+            return str(legacy_label), legacy_path
+    return primary_label, primary_path
+
+
+def _find_worker_backup(
+    spec: Mapping[str, Any],
+    backup_dir: Path,
+    active_label: str,
+) -> Optional[Path]:
+    candidates = [active_label, str(spec["label"]), *spec.get("legacy_labels", ())]
+    seen = set()
+    for label in candidates:
+        if label in seen:
+            continue
+        seen.add(label)
+        bak = _plist_backup_path(backup_dir, label)
+        if bak.is_file():
+            return bak
+    return None
 
 _GGUF_SPLIT_RE = re.compile(r"^(.*)-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
 _VISION_COLORS = (
@@ -739,7 +781,7 @@ def collect_inventory(
         "gate": _gate_env_backup_path(resolved_env).is_file(),
     }
     for service_name, spec in SWAPPABLE_WORKERS.items():
-        plist_path = resolved_plist_dir / f"{spec['label']}.plist"
+        active_label, plist_path = _resolve_worker_plist_and_label(spec, resolved_plist_dir)
         plist_info = _read_plist_worker_state(plist_path, spec)
         port = int(spec["port"])
         if port in loopback_running_by_port:
@@ -748,11 +790,11 @@ def collect_inventory(
             running = _passive_loopback_running(port, opener=opener)
         else:
             running = False
-        has_bak = _plist_backup_path(resolved_backup_dir, spec["label"]).is_file()
+        has_bak = _find_worker_backup(spec, resolved_backup_dir, active_label) is not None
         rollback_available[service_name] = has_bak
         local_workers.append({
             "service": service_name,
-            "label": spec["label"],
+            "label": active_label,
             "display_name": spec["display_name"],
             "port": port,
             "kind": spec["kind"],
@@ -1971,7 +2013,7 @@ def unload_local_worker(
     """Unload an idle local Mac on-demand worker via loopback POST /_fluxibri/unload."""
     target_port: Optional[int] = None
     if service:
-        key = str(service).strip()
+        key = _canonical_service_name(service)
         if key not in LOCAL_SERVICE_PORTS:
             raise ModelsControlError(
                 "invalid_service",
@@ -2053,8 +2095,11 @@ def _render_local_worker_plist(
     max_kv_size: int,
     existing_plist: Path,
     repo_root: Path,
+    label_override: Optional[str] = None,
 ) -> str:
+    service = _canonical_service_name(service)
     spec = SWAPPABLE_WORKERS[service]
+    active_label = label_override or spec["label"]
     template_path = repo_root / spec["template"]
     if not template_path.is_file():
         raise ModelsControlError("template_missing", f"Worker template missing: {template_path}")
@@ -2090,7 +2135,7 @@ def _render_local_worker_plist(
 
     if service == "vision":
         replacements = {
-            "@LABEL@": spec["label"],
+            "@LABEL@": active_label,
             "@PROXY_BIN@": proxy_bin,
             "@PORT@": str(spec["port"]),
             "@BACKEND_PORT@": str(spec["backend_port"]),
@@ -2106,14 +2151,14 @@ def _render_local_worker_plist(
             "@WORKDIR@": str(repo_root / "workers/unsloth-text"),
             "@LOG@": log_path,
         }
-    elif service == "smolswarm":
+    elif service == "code":
         llama_bin = shutil.which("llama-server") or "/opt/homebrew/bin/llama-server"
         if "--" in existing_args:
             dash_idx = existing_args.index("--")
             if dash_idx + 1 < len(existing_args):
                 llama_bin = existing_args[dash_idx + 1]
         replacements = {
-            "@LABEL@": spec["label"],
+            "@LABEL@": active_label,
             "@PROXY_BIN@": proxy_bin,
             "@PORT@": str(spec["port"]),
             "@BACKEND_PORT@": str(spec["backend_port"]),
@@ -2128,7 +2173,7 @@ def _render_local_worker_plist(
         }
     else:  # unsloth
         replacements = {
-            "@LABEL@": spec["label"],
+            "@LABEL@": active_label,
             "@PROXY_BIN@": proxy_bin,
             "@PORT@": str(spec["port"]),
             "@BACKEND_PORT@": str(spec["backend_port"]),
@@ -2295,10 +2340,11 @@ def swap_local_worker(
     """Safely hot-swap the local Mac model pack with drain, backup, verify, and rollback."""
     if confirm is not True:
         raise ModelsControlError("confirmation_required", t("models.confirm_required"))
+    service = _canonical_service_name(service)
     if service not in SWAPPABLE_WORKERS:
         raise ModelsControlError(
             "invalid_service",
-            f"Unsupported local worker service: {service!r} (expected vision, smolswarm, or unsloth).",
+            f"Unsupported local worker service: {service!r} (expected vision, code, or unsloth).",
         )
 
     spec = SWAPPABLE_WORKERS[service]
@@ -2340,8 +2386,8 @@ def swap_local_worker(
                 f"{t('models.peer_busy')} ({unload_res.get('detail')})",
             )
 
-    plist_path = resolved_plist_dir / f"{spec['label']}.plist"
-    plist_bak = _plist_backup_path(resolved_backup_dir, spec["label"])
+    active_label, plist_path = _resolve_worker_plist_and_label(spec, resolved_plist_dir)
+    plist_bak = _plist_backup_path(resolved_backup_dir, active_label)
     prior_plist_text = plist_path.read_text(encoding="utf-8") if plist_path.is_file() else None
     prior_alias = _read_plist_worker_state(plist_path, spec)["active_alias"] if prior_plist_text else ""
 
@@ -2355,11 +2401,12 @@ def swap_local_worker(
         max_kv_size=kv_tokens,
         existing_plist=plist_path,
         repo_root=resolved_root,
+        label_override=active_label,
     )
     _atomic_write_text(plist_path, rendered_plist, mode=0o644)
 
     ready = _bootstrap_local_agent(
-        spec["label"],
+        active_label,
         plist_path,
         int(spec["port"]),
         runner=runner,
@@ -2373,7 +2420,7 @@ def swap_local_worker(
         if prior_plist_text is not None:
             _atomic_write_text(plist_path, prior_plist_text, mode=0o644)
             _bootstrap_local_agent(
-                spec["label"],
+                active_label,
                 plist_path,
                 int(spec["port"]),
                 runner=runner,
@@ -2427,7 +2474,7 @@ def swap_local_worker(
             if prior_plist_text is not None:
                 _atomic_write_text(plist_path, prior_plist_text, mode=0o644)
                 _bootstrap_local_agent(
-                    spec["label"],
+                    active_label,
                     plist_path,
                     int(spec["port"]),
                     runner=runner,
@@ -2633,10 +2680,12 @@ def rollback_target(
     """Restore a saved backup for Powergate or a local Mac worker LaunchAgent."""
     if confirm is not True:
         raise ModelsControlError("confirmation_required", t("models.confirm_required"))
+    if target != "gate":
+        target = _canonical_service_name(target)
     if target not in ("gate", *SWAPPABLE_WORKERS):
         raise ModelsControlError(
             "invalid_target",
-            f"Unknown rollback target: {target!r} (expected gate, vision, smolswarm, or unsloth).",
+            f"Unknown rollback target: {target!r} (expected gate, vision, code, or unsloth).",
         )
 
     resolved_gate = normalize_gate_url(gate_url)
@@ -2668,14 +2717,17 @@ def rollback_target(
         detail = "Restored powergate.env from backup and restarted Powergate."
     else:
         spec = SWAPPABLE_WORKERS[target]
-        bak = _plist_backup_path(resolved_backup_dir, spec["label"])
-        if not bak.is_file():
+        active_label, plist_path = _resolve_worker_plist_and_label(spec, resolved_plist_dir)
+        bak = _find_worker_backup(spec, resolved_backup_dir, active_label)
+        if bak is None:
             raise ModelsControlError("no_backup", f"No backup LaunchAgent is available for {target}.")
         try:
             bak_text = bak.read_text(encoding="utf-8")
-            plistlib.loads(bak_text.encode("utf-8"))
+            parsed_bak = plistlib.loads(bak_text.encode("utf-8"))
         except (OSError, ValueError, plistlib.InvalidFileException, ExpatError) as error:
             raise ModelsControlError("invalid_backup", f"Backup plist for {target} is invalid: {error}") from error
+        restore_label = str(parsed_bak.get("Label") or active_label).strip() or active_label
+        restore_path = resolved_plist_dir / f"{restore_label}.plist"
         unload_res = unload_local_worker(
             port=int(spec["port"]),
             gate_url=resolved_gate,
@@ -2684,11 +2736,10 @@ def rollback_target(
         )
         if not unload_res.get("ok"):
             raise ModelsControlError("worker_busy", str(unload_res.get("detail") or "Worker is busy."))
-        plist_path = resolved_plist_dir / f"{spec['label']}.plist"
-        _atomic_write_text(plist_path, bak_text, mode=0o644)
+        _atomic_write_text(restore_path, bak_text, mode=0o644)
         if not _bootstrap_local_agent(
-            spec["label"],
-            plist_path,
+            restore_label,
+            restore_path,
             int(spec["port"]),
             runner=runner,
             opener=opener,
@@ -2846,7 +2897,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_route.add_argument("--json", action="store_true")
 
     p_swap = sub.add_parser("swap", help="Swap an offline local Mac worker pack")
-    p_swap.add_argument("service", choices=("vision", "smolswarm", "unsloth"))
+    p_swap.add_argument("service", choices=("vision", "code", "unsloth", "smolswarm"))
     p_swap.add_argument("pack_id", help="Verified local pack ID (models/... or cached org/repo)")
     p_swap.add_argument("--alias", default="")
     p_swap.add_argument("--max-kv-size", type=int, default=None)
@@ -2856,12 +2907,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_swap.add_argument("--json", action="store_true")
 
     p_unload = sub.add_parser("unload", help="Unload an idle local Mac worker on loopback")
-    p_unload.add_argument("service", choices=tuple(sorted(LOCAL_SERVICE_PORTS)))
+    p_unload.add_argument("service", choices=tuple(sorted((*LOCAL_SERVICE_PORTS, *LEGACY_SERVICE_ALIASES))))
     p_unload.add_argument("--url", default=None)
     p_unload.add_argument("--json", action="store_true")
 
     p_rb = sub.add_parser("rollback", help="Restore a previous powergate.env or local worker backup")
-    p_rb.add_argument("target", choices=("gate", "vision", "smolswarm", "unsloth"))
+    p_rb.add_argument("target", choices=("gate", "vision", "code", "unsloth", "smolswarm"))
     p_rb.add_argument("--confirm", action="store_true")
     p_rb.add_argument("--url", default=None)
     p_rb.add_argument("--json", action="store_true")

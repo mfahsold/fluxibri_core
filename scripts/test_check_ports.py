@@ -114,6 +114,22 @@ class PortCheckTest(unittest.TestCase):
             problems = check_ports.on_demand_problems(root)
             self.assertTrue(any("pi-asr.service must stay resident" in item for item in problems), problems)
 
+    def test_manifest_check_validates_retired_units(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host = root / "deploy" / "hosts" / "x"
+            host.mkdir(parents=True)
+            profile = host / "install.json"
+            profile.write_text("""{
+              "device": "x", "root": "$HOME/fluxibri_core", "scope": "user", "sudo": false,
+              "probe": "true",
+              "retired_units": ["fluxibri-worker@old.service", "legacy-cpu.service"]
+            }""")
+            self.assertEqual(check_ports.manifest_problems(root), [])
+            profile.write_text(profile.read_text().replace("legacy-cpu.service", "bad;rm -rf /"))
+            problems = check_ports.manifest_problems(root)
+            self.assertTrue(any("retired_units must be a list" in item for item in problems), problems)
+
     def test_repository_profiles_and_pi_proxy_paths_are_consistent(self):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual(check_ports.manifest_problems(root), [])

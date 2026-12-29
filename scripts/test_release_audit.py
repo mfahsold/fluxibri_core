@@ -135,17 +135,31 @@ class T14sDeploymentTest(unittest.TestCase):
             "fluxibri-npu-8b.service",
             "fluxibri-qwen4.service",
             "fluxibri-dust.service",
+            "workers/lfm3.json",
+            "workers/npu-8b.json",
+            "workers/qwen4.json",
+            "workers/dust.json",
         ):
             self.assertFalse((t14s_dir / retired).exists(), f"{retired} should be retired")
 
         install = json.loads((t14s_dir / "install.json").read_text(encoding="utf-8"))
         self.assertNotIn("npu_env_flags", install)
+        self.assertNotIn("worker_channels", install)
         self.assertIn(
             "deploy/templates/fluxibri-worker@.service:fluxibri-worker@.service",
             install["units"],
         )
         self.assertEqual(install["worker_profiles_dir"], "deploy/hosts/t14s/workers")
-        self.assertEqual(sorted(install["worker_instances"]), ["dust", "lfm3", "npu-8b", "qwen4"])
+        self.assertEqual(sorted(install["worker_instances"]), ["3d", "cpu", "npu"])
+        self.assertEqual(
+            install["retired_units"],
+            [
+                "fluxibri-worker@lfm3.service",
+                "fluxibri-worker@npu-8b.service",
+                "fluxibri-worker@qwen4.service",
+                "fluxibri-worker@dust.service",
+            ],
+        )
 
         workers_dir = ROOT / install["worker_profiles_dir"]
         profiles = {
@@ -156,27 +170,27 @@ class T14sDeploymentTest(unittest.TestCase):
         for inst, prof in profiles.items():
             self.assertEqual(prof["runtime"], "llama-cpp", inst)
 
-        lfm3 = profiles["lfm3"]
-        lfm3_argv = wp.build_proxy_argv(lfm3)
-        self.assertEqual(lfm3["port"], 8087)
-        self.assertEqual(lfm3["backend_port"], 18087)
-        self.assertEqual(lfm3["alias"], "qwen3.5-4b")
-        self.assertEqual(lfm3["env"]["GGML_HEXAGON_DEVICES"], "3")
-        self.assertIn("--device", lfm3_argv)
-        self.assertIn("HTP0,HTP1,HTP2", lfm3_argv)
-        self.assertTrue(lfm3["proxy_bin"].endswith("fluxibri-on-demand"))
-        self.assertTrue(lfm3["model"].endswith("Qwen3.5-4B-Q4_0.gguf"))
+        npu = profiles["npu"]
+        npu_argv = wp.build_proxy_argv(npu)
+        self.assertEqual(npu["port"], 8087)
+        self.assertEqual(npu["backend_port"], 18087)
+        self.assertEqual(npu["alias"], "qwen3.5-4b")
+        self.assertEqual(npu["env"]["GGML_HEXAGON_DEVICES"], "3")
+        self.assertIn("--device", npu_argv)
+        self.assertIn("HTP0,HTP1,HTP2", npu_argv)
+        self.assertTrue(npu["proxy_bin"].endswith("fluxibri-on-demand"))
+        self.assertTrue(npu["model"].endswith("Qwen3.5-4B-Q4_0.gguf"))
 
-        npu8b = profiles["npu-8b"]
-        npu8b_argv = wp.build_proxy_argv(npu8b)
-        self.assertEqual(npu8b["port"], 8098)
-        self.assertEqual(npu8b["backend_port"], 18098)
-        self.assertEqual(npu8b["idle_seconds"], 180)
-        self.assertEqual(npu8b["alias"], "qwen3.5-9b")
-        self.assertEqual(npu8b["env"]["GGML_HEXAGON_DEVICES"], "4")
-        self.assertIn("HTP0,HTP1,HTP2,HTP3", npu8b_argv)
-        self.assertIn("--reasoning-budget", npu8b_argv)
-        self.assertTrue(npu8b["model"].endswith("Qwen3.5-9B-Q4_K_M.gguf"))
+        cpu = profiles["cpu"]
+        self.assertEqual(cpu["port"], 8089)
+        self.assertEqual(cpu["backend_port"], 18089)
+        self.assertEqual(cpu["alias"], "qwen4-35b-a3b")
+
+        model3d = profiles["3d"]
+        self.assertEqual(model3d["port"], 8096)
+        self.assertEqual(model3d["backend_port"], 18096)
+        self.assertEqual(model3d["alias"], "dust-research-v1-9b")
+        self.assertEqual(model3d["runtime"], "llama-cpp")
 
         # Path checks fail closed (exit 78 via fluxibri-worker@.service) when binary or model is missing.
         with tempfile.TemporaryDirectory() as work:
@@ -185,7 +199,7 @@ class T14sDeploymentTest(unittest.TestCase):
             model = Path(work) / "Qwen3.5-4B-Q4_0.gguf"
             proxy.write_text("#!/bin/sh\n", encoding="utf-8")
             proxy.chmod(0o755)
-            sample = dict(lfm3, proxy_bin=str(proxy), backend_bin=str(binary), model=str(model))
+            sample = dict(npu, proxy_bin=str(proxy), backend_bin=str(binary), model=str(model))
             with self.assertRaises(wp.ProfileError):
                 wp.check_runtime_paths(sample)
             binary.write_text("#!/bin/sh\n", encoding="utf-8")

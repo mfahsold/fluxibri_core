@@ -16,9 +16,9 @@ host's ``install.json``): a unit not derived there cannot be started or
 stopped, and a unit is bound to exactly one channel.  Nothing here grants power
 - a denied /power means no start, however large the demand.
 
-    python3 scripts/channel_lease.py --unit fluxibri-worker@qwen4.service --once
-    python3 scripts/channel_lease.py --unit fluxibri-worker@qwen4.service --interval 60 --idle-minutes 15
-    python3 scripts/channel_lease.py --unit fluxibri-worker@qwen4.service --once --dry-run
+    python3 scripts/channel_lease.py --unit fluxibri-worker@cpu.service --once
+    python3 scripts/channel_lease.py --unit fluxibri-worker@cpu.service --interval 60 --idle-minutes 15
+    python3 scripts/channel_lease.py --unit fluxibri-worker@cpu.service --once --dry-run
 
 Standard library only.
 """

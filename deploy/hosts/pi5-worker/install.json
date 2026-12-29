@@ -7,7 +7,10 @@
   "scope": "user",
   "sudo": false,
   "units": [
-    "deploy/hosts/pi5-worker/fluxibri-tarkh-qwen.service:fluxibri-tarkh-qwen.service"
+    "deploy/hosts/pi5-worker/fluxibri-cpu.service:fluxibri-cpu.service"
+  ],
+  "retired_units": [
+    "fluxibri-tarkh-qwen.service"
   ],
   "probe": "curl -fsS -m 3 http://127.0.0.1:8191/healthz"
 }

@@ -1,19 +1,19 @@
-# T14s Hexagon NPU & ARM64 Workers (`:8087`, `:8098`, `:8089`, `:8096`)
+# T14s Hexagon NPU & ARM64 Workers (`:8087`, `:8089`, `:8096`)
 
 ThinkPad T14s Gen 6 (Snapdragon X Elite, Ubuntu ARM64) running
-`Qwen3.5-4B-Q4_0` (`:8087`, 3-HTP) and `Qwen3.5-9B-Q4_K_M` (`:8098`, 4-HTP) on
-the Qualcomm Hexagon HTP v73 NPU plus on-demand `Qwen4-35B-A3B-AD-IQ2-Quality-v3`
-(`:8089`) and `Dust` (`:8096`) Oryon CPU lanes behind the workstation Powergate
-(`:8091`).
+`Qwen3.5-4B-Q4_0` (`:8087`, 3-HTP) on the Qualcomm Hexagon HTP v73 NPU plus
+on-demand `Qwen4-35B-A3B-AD-IQ2-Quality-v3` (`:8089`) and `Dust` 3D (`:8096`)
+Oryon CPU lanes behind the workstation Powergate (`:8091`). (The earlier 4-HTP
+9B lane `:8098` was retired as Pareto-dominated by `t14s-npu` + `t14s-cpu`.)
 
 ## Role in the Fleet
 
-- **Fast NPU channel:** `t14s-lfm3` (`http://<t14s-host>:8087/v1`, `draw_w: 15.0`,
+- **Fast NPU channel:** `t14s-npu` (`http://<t14s-host>:8087/v1`, `draw_w: 15.0`,
   model `qwen3.5-4b`, 3-HTP `HTP0,HTP1,HTP2`, ~11.1 tok/s decode, ~148–204 tok/s prefill)
-- **9B NPU channel:** `t14s-npu` (`http://<t14s-host>:8098/v1`, `draw_w: 20.0`,
-  model `qwen3.5-9b`, 4-HTP `HTP0,HTP1,HTP2,HTP3`, ~6.8 tok/s decode, ~93–110 tok/s prefill)
 - **35B MoE CPU channel:** `t14s-cpu` (`http://<t14s-host>:8089/v1`, `draw_w: 35.0`,
   model `qwen4-35b-a3b` / `AD-IQ2-Quality-v3`, ~12.9 tok/s decode with thinking enabled)
+- **3D model generation channel:** `t14s-3d` (tunneled loopback `:8097` -> `:8096`,
+  `host_group: "t14s"`, `draw_w: 35.0`, model `dust-research-v1-9b`, `llama-cpp`)
 
 ## Install / Update
 
@@ -40,10 +40,12 @@ the host if cross-compilation is skipped), writes `.fluxibri-release`, installs
 the user-level systemd units (`fluxibri-cdsprpcd.service` and the shared
 `deploy/templates/fluxibri-worker@.service` template) plus the single-source
 declarative JSON worker profiles from `deploy/hosts/t14s/workers/*.json`
-(`fluxibri-worker@{lfm3,npu-8b,qwen4,dust}.service`), reloads
+(`fluxibri-worker@{npu,cpu,3d}.service`), stops and disables any retired legacy
+`fluxibri-worker@{lfm3,npu-8b,qwen4,dust}.service` units before restarting
+`fluxibri-cdsprpcd.service`, reloads
 `systemctl --user`, and probes `http://127.0.0.1:8087/healthz`.
 
-All four worker instances run through `scripts/worker_profile.py exec`, which
+All three worker instances run through `scripts/worker_profile.py exec`, which
 validates the JSON profile under `~/.config/fluxibri/workers/<name>.json` and
 directly `exec`s `%h/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand`
 and `llama-server` without untracked `~/llama.cpp/abmod/*.sh` wrapper scripts —
@@ -54,11 +56,9 @@ Per-instance environment overrides can be placed in
 
 One dedicated user systemd unit (`fluxibri-cdsprpcd.service`) supervises the
 shared Qualcomm FastRPC CDSP daemon (`cdsprpcd`) cleanly under `journald` and
-declares `Wants=fluxibri-worker@lfm3.service fluxibri-worker@npu-8b.service`.
-Because the
-CDSP exposes 11 non-secure 32-bit SMMU context banks (`3,968 MiB` IOVA per
-bank), the 3-HTP 4B lane and 4-HTP 9B lane occupy 7 banks in total and run
-concurrently on Hexagon HTP v73 without IOVA collision.
+declares `Wants=fluxibri-worker@npu.service`. The 3-HTP 4B lane occupies 3 of
+the CDSP's 11 non-secure 32-bit SMMU context banks (`3,968 MiB` IOVA per bank)
+without IOVA collision.
 
 Ensure user lingering is enabled once on the host so the service stays up
 across SSH logouts:
@@ -129,20 +129,15 @@ echo stop  | sudo tee /sys/class/remoteproc/remoteproc1/state
 echo start | sudo tee /sys/class/remoteproc/remoteproc1/state
 ```
 
-## Declarative Multi-Session Hexagon NPU Lanes (`:8087` & `:8098`)
+## Declarative Multi-Session Hexagon NPU Lane (`:8087`)
 
-Both Hexagon lanes (`fluxibri-worker@lfm3.service` on `:8087` -> `:18087` and
-`fluxibri-worker@npu-8b.service` on `:8098` -> `:18098`) declare all
-`GGML_HEXAGON_*` variables and `llama-server` flags in their single-source JSON
-profiles under `deploy/hosts/t14s/workers/`:
+The Hexagon NPU lane (`fluxibri-worker@npu.service` on `:8087` -> `:18087`)
+declares all `GGML_HEXAGON_*` variables and `llama-server` flags in its
+single-source JSON profile under `deploy/hosts/t14s/workers/`:
 
-- `fluxibri-worker@lfm3.service` (`workers/lfm3.json`): `Qwen3.5-4B-Q4_0.gguf`
+- `fluxibri-worker@npu.service` (`workers/npu.json`): `Qwen3.5-4B-Q4_0.gguf`
   (2.5 GiB) sharded across 3 HTP sessions (`GGML_HEXAGON_DEVICES=3`,
   `--device HTP0,HTP1,HTP2 -ts 3,3,2 -sm layer`) with 16,384 context and
-  `--reasoning-budget 0`.
-- `fluxibri-worker@npu-8b.service` (`workers/npu-8b.json`): `Qwen3.5-9B-Q4_K_M.gguf`
-  (5.3 GiB) sharded across 4 HTP sessions (`GGML_HEXAGON_DEVICES=4`,
-  `--device HTP0,HTP1,HTP2,HTP3 -ts 3,3,3,2 -sm layer`) with 16,384 context and
   `--reasoning-budget 0`.
 
 `--no-host` plus `GGML_HEXAGON_HOSTBUF=0` and `GGML_HEXAGON_MBUF=",256M"` keeps
@@ -151,23 +146,22 @@ without multi-HTP layer sharding, 4B+ packs overflow a single bank once KV,
 repack, and compute buffers are mapped.
 
 ```bash
-systemctl --user status fluxibri-cdsprpcd fluxibri-worker@lfm3 fluxibri-worker@npu-8b
+systemctl --user status fluxibri-cdsprpcd fluxibri-worker@npu
 curl -s http://127.0.0.1:8087/healthz
-curl -s http://127.0.0.1:8098/healthz
 ```
 
 ## Health & Logs
 
 ```bash
-systemctl --user status fluxibri-cdsprpcd fluxibri-worker@lfm3
-journalctl --user -u fluxibri-worker@lfm3 -f
+systemctl --user status fluxibri-cdsprpcd fluxibri-worker@npu
+journalctl --user -u fluxibri-worker@npu -f
 curl -s http://127.0.0.1:8087/healthz
 curl -s http://127.0.0.1:8087/v1/models
 ```
 
-## On-demand CPU lane: `Qwen4-35B-A3B-AD-IQ2-Quality-v3` (`:8089`)
+## On-demand CPU & 3D lanes (`:8089`, `:8096`)
 
-`fluxibri-worker@qwen4.service` (`deploy/hosts/t14s/workers/qwen4.json`) runs
+`fluxibri-worker@cpu.service` (`deploy/hosts/t14s/workers/cpu.json`) runs
 the 35B MoE (`AtomicChat AD-IQ2-Quality-v3`, 85.75 % top-1 agreement vs BF16)
 on the Oryon CPU with `--load-mode mmap --lazy-mode on` keeping experts
 lazy-paged. The profile execs `fluxibri-on-demand` on `:8089` directly and
@@ -175,9 +169,15 @@ launches `llama-server` on loopback `:18089` without an intermediate shell
 script. The backend wakes on the first admitted request and stops after 900 s
 idle.
 
+`fluxibri-worker@3d.service` (`deploy/hosts/t14s/workers/3d.json`,
+`runtime: "llama-cpp"`) serves the on-demand Dust 3D research pack on loopback
+`:8096` (`:18096` backend) for Powergate's `t14s-3d` channel.
+
 ```bash
-systemctl --user start fluxibri-worker@qwen4     # stop / status likewise
+systemctl --user start fluxibri-worker@cpu       # stop / status likewise
+systemctl --user start fluxibri-worker@3d        # stop / status likewise
 curl -s http://127.0.0.1:8089/healthz
+curl -s http://127.0.0.1:8096/healthz
 ```
 
 Build flags, memory notes and measured rates are in
@@ -185,9 +185,9 @@ Build flags, memory notes and measured rates are in
 [../../../docs/models.md](../../../docs/models.md).
 
 Role-aware thinking stays enabled by default on `t14s-cpu` (`enable_thinking: true`),
-while the fast Hexagon NPU lanes (`t14s-lfm3`, `t14s-npu`) disable thinking
+while the fast Hexagon NPU lane (`t14s-npu`) disables thinking
 budgets for low-latency responses. Keep the CPU slot at its qualified 8,192
-tokens and the NPU lanes at 16,384 tokens.
+tokens and the NPU lane at 16,384 tokens.
 [Measured limits](../../../docs/models.md#fleet-rollout-check-2026-12-16)
 
 ## GPU Telemetry

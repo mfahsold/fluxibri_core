@@ -101,10 +101,10 @@ class PromotionScriptTest(unittest.TestCase):
         rows = promote.target_specs(profiles)
         names = {(row.device, row.name, row.runtime) for row in rows}
         self.assertIn(("jetson", "qwen3.5-4b", "llama.cpp"), names)
-        self.assertIn(("t14s", "qwen3.5-9b", "llama.cpp"), names)
+        self.assertIn(("t14s", "qwen3.5-4b", "llama.cpp"), names)
         target = promote.resolve_target(
-            "t14s:qwen3.5-9b", profiles, {"t14s": "user@example"})
-        self.assertEqual(target.service, "fluxibri-worker@npu-8b.service")
+            "t14s:qwen3.5-4b", profiles, {"t14s": "user@example"})
+        self.assertEqual(target.service, "fluxibri-worker@npu.service")
         self.assertEqual(target.scope, "user")
         self.assertIn("$HOME", target.path)
         with self.assertRaises(promote.PromotionError):

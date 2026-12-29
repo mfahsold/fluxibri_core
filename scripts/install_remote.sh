@@ -52,6 +52,13 @@ for path in sorted((repo / "deploy" / "hosts").glob("*/install.json")):
             if (source.is_absolute() or ".." in source.parts or ".." in target.parts
                     or not (repo / source).is_file() or not target.name):
                 raise SystemExit("invalid runtime file path in %s" % path.name)
+        retired = data.get("retired_units", [])
+        if not isinstance(retired, list):
+            raise SystemExit("retired_units must be a list in %s" % path.name)
+        for old_unit in retired:
+            if not isinstance(old_unit, str) or not re.fullmatch(
+                    r"[A-Za-z0-9@_.-]+\.(?:service|socket|timer|path)", old_unit, re.ASCII):
+                raise SystemExit("invalid retired_units entry in %s" % path.name)
         print(json.dumps(data, ensure_ascii=False))
         raise SystemExit(0)
 raise SystemExit("unknown device: %s (no deploy/hosts/*/install.json names it)" % device)
@@ -78,6 +85,7 @@ owner_sudo="$sudo"
 [ -n "$root_owner" ] && [ -n "$sudo" ] && owner_sudo="$sudo -u ${root_owner%%:*}"
 files=$(field files)
 units=$(field units)
+retired_units=$(field retired_units)
 worker_instances=$(field worker_instances)
 worker_profiles_dir=$(field worker_profiles_dir)
 env_src=$(field env_source)
@@ -244,6 +252,29 @@ elif [ "$systemd_scope" = "user" ]; then
     remote "mkdir -p \$HOME/.config/fluxibri/workers && cp $src_dir/$worker_profiles_dir/*.json \$HOME/.config/fluxibri/workers/"
   fi
   remote "systemctl --user daemon-reload"
+  if [ -n "$retired_units" ]; then
+    # Drain and disable any retired legacy units BEFORE stopping shared units
+    # (e.g. fluxibri-cdsprpcd.service) or starting renamed replacements.
+    removed_unit_files=0
+    for old_unit in $retired_units; do
+      remote "case \"\$(systemctl --user is-active $old_unit 2>/dev/null || true)\" in active|activating|reloading) systemctl --user stop $old_unit ;; esac && { systemctl --user disable $old_unit 2>/dev/null || true; }"
+      case "$old_unit" in
+        fluxibri-worker@*.service)
+          old_inst=${old_unit#fluxibri-worker@}
+          old_inst=${old_inst%.service}
+          remote "rm -f \$HOME/.config/fluxibri/workers/$old_inst.json"
+          ;;
+        *@*.service) ;;
+        *)
+          remote "rm -f \$HOME/.config/systemd/user/$old_unit"
+          removed_unit_files=1
+          ;;
+      esac
+    done
+    if [ "$removed_unit_files" = 1 ]; then
+      remote "systemctl --user daemon-reload"
+    fi
+  fi
   drained=0
   if [ "$restart" = 1 ] && [ -n "$worker_instances" ] && [ -n "$shared_units" ]; then
     # Drain dependent worker instances before stopping/restarting shared units
@@ -276,6 +307,22 @@ else
     remote "$sudo cp $src_dir/$unit_src /etc/systemd/system/$unit_dst"
   done
   remote "sudo -n systemctl daemon-reload"
+  if [ -n "$retired_units" ]; then
+    removed_unit_files=0
+    for old_unit in $retired_units; do
+      remote "case \"\$(sudo -n systemctl is-active $old_unit 2>/dev/null || true)\" in active|activating|reloading) sudo -n systemctl stop $old_unit ;; esac && { sudo -n systemctl disable $old_unit 2>/dev/null || true; }"
+      case "$old_unit" in
+        *@*.service) ;;
+        *)
+          remote "sudo -n rm -f /etc/systemd/system/$old_unit"
+          removed_unit_files=1
+          ;;
+      esac
+    done
+    if [ "$removed_unit_files" = 1 ]; then
+      remote "sudo -n systemctl daemon-reload"
+    fi
+  fi
   for pair in $units; do
     unit_dst=${pair##*:}
     if [ "$restart" = 1 ]; then

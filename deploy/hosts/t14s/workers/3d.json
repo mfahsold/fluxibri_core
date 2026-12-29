@@ -1,6 +1,6 @@
 {
-  "name": "dust",
-  "runtime": "dust",
+  "name": "3d",
+  "runtime": "llama-cpp",
   "proxy_bin": "~/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand",
   "backend_bin": "~/llama.cpp-vulkan/build/bin/llama-server",
   "working_dir": "~/.local/share/fluxibri/models/dust-research-v1-9b",
@@ -14,8 +14,7 @@
   "start_timeout": 120,
   "release_urls": [
     "http://127.0.0.1:8087/_fluxibri/unload",
-    "http://127.0.0.1:8089/_fluxibri/unload",
-    "http://127.0.0.1:8098/_fluxibri/unload"
+    "http://127.0.0.1:8089/_fluxibri/unload"
   ],
   "args": [
     "--mmproj", "dust-research-v1-9b.mmproj-Q8_0.gguf",

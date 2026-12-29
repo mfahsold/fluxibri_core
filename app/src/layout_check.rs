@@ -305,7 +305,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "circuit_open": false,
                     "latency_ms": 290.0,
                     "enable_thinking": false,
-                    "local_worker_service": "smolswarm",
+                    "local_worker_service": "code",
                     "remote_deploy_hint": null
                 }
             ],
@@ -329,8 +329,8 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "rollback_available": true
                 },
                 {
-                    "service": "smolswarm",
-                    "label": "com.fluxibri.smolswarm",
+                    "service": "code",
+                    "label": "com.fluxibri.code",
                     "display_name": "Local GGUF Worker",
                     "port": 8095,
                     "kind": "gguf",
@@ -361,7 +361,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                 {"id": "compact-9b-q4.gguf", "kind": "gguf", "path": "/models/compact-9b.gguf", "size_gb": 5.6, "verified_weights": true},
                 {"id": "fast-4b-q4.gguf", "kind": "gguf", "path": "/models/fast-4b.gguf", "size_gb": 2.7, "verified_weights": true}
             ],
-            "rollback_available": {"gate": true, "vision": true, "smolswarm": true, "unsloth": false},
+            "rollback_available": {"gate": true, "vision": true, "code": true, "unsloth": false},
             "summary": "Powergate on (solar) · 4 channels (2 warm) · 3 local Mac workers · 4 verified local packs."
         },
         "history": {

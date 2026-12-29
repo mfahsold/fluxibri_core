@@ -1,5 +1,5 @@
 {
-  "name": "qwen4",
+  "name": "cpu",
   "runtime": "llama-cpp",
   "proxy_bin": "~/fluxibri_core/build/cargo.noindex/release/fluxibri-on-demand",
   "backend_bin": "~/.local/lib/fluxibri/llama.cpp/b13146/llama-server",
@@ -13,8 +13,7 @@
   "start_timeout": 180,
   "release_urls": [
     "http://127.0.0.1:8087/_fluxibri/unload",
-    "http://127.0.0.1:8096/_fluxibri/unload",
-    "http://127.0.0.1:8098/_fluxibri/unload"
+    "http://127.0.0.1:8096/_fluxibri/unload"
   ],
   "args": [
     "--jinja", "--load-mode", "mmap", "--lazy-mode", "on",

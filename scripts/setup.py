@@ -83,13 +83,15 @@ PIXELART_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.pixelart.plist
 PIXELART_LOG = Path.home() / "Library/Logs/fluxibri-pixelart.log"
 PIXELART_PORT = 8096
 PIXELART_BACKEND_PORT = 8296
-SMOLSWARM_LABEL = "com.fluxibri.smolswarm"
-SMOLSWARM_PLIST = PLIST_DIR / (SMOLSWARM_LABEL + ".plist")
-SMOLSWARM_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.smolswarm.plist.template"
-SMOLSWARM_LOG = Path.home() / "Library/Logs/fluxibri-smolswarm.log"
-SMOLSWARM_PORT = 8095
-SMOLSWARM_BACKEND_PORT = 8295
-SMOLSWARM_MODEL = REPO / "models/smolswarm-9b/SmolSwarm-9B-Mixed-Q4_K_XL.gguf"
+CODE_LABEL = "com.fluxibri.code"
+CODE_PLIST = PLIST_DIR / (CODE_LABEL + ".plist")
+CODE_TEMPLATE = REPO / "deploy/hosts/workstation/com.fluxibri.code.plist.template"
+CODE_LOG = Path.home() / "Library/Logs/fluxibri-code.log"
+CODE_PORT = 8095
+CODE_BACKEND_PORT = 8295
+CODE_MODEL = REPO / "models/smolswarm-9b/SmolSwarm-9B-Mixed-Q4_K_XL.gguf"
+LEGACY_CODE_LABEL = "com.fluxibri.smolswarm"
+LEGACY_CODE_PLIST = PLIST_DIR / (LEGACY_CODE_LABEL + ".plist")
 IMAGE_PORT = 8094
 UNSLOTH_LABEL = "com.fluxibri.unsloth"
 UNSLOTH_PLIST = PLIST_DIR / (UNSLOTH_LABEL + ".plist")
@@ -564,27 +566,41 @@ def install_local_workers(args):
                 PIXELART_LABEL, local_service_url("127.0.0.1", PIXELART_PORT) + "/healthz",
                 PIXELART_LOG, wait_s=30)
     llama_server = shutil.which("llama-server")
-    if llama_server and SMOLSWARM_MODEL.is_file():
-        render_plist_generic(SMOLSWARM_TEMPLATE, SMOLSWARM_PLIST, {
-            "@LABEL@": SMOLSWARM_LABEL,
+    if llama_server and CODE_MODEL.is_file():
+        render_plist_generic(CODE_TEMPLATE, CODE_PLIST, {
+            "@LABEL@": CODE_LABEL,
             "@PROXY_BIN@": str(REPO / "build/cargo.noindex/release/fluxibri-on-demand"),
             "@PYTHON@": sys.executable,
             "@PROXY@": str(ON_DEMAND_PROXY),
-            "@PORT@": str(SMOLSWARM_PORT),
-            "@BACKEND_PORT@": str(SMOLSWARM_BACKEND_PORT),
+            "@PORT@": str(CODE_PORT),
+            "@BACKEND_PORT@": str(CODE_BACKEND_PORT),
             "@IDLE_SECONDS@": str(idle),
             "@LLAMA_SERVER@": llama_server,
-            "@MODEL@": str(SMOLSWARM_MODEL),
-            "@ALIAS@": "smolswarm-9b",
+            "@MODEL@": str(CODE_MODEL),
+            "@ALIAS@": os.environ.get("FLUXIBRI_CODE_ALIAS", "smolswarm-9b"),
             "@CTX@": "65536",
             "@SLOTS@": "2",
             "@WORKDIR@": str(REPO),
-            "@LOG@": str(SMOLSWARM_LOG),
-        }, SMOLSWARM_LOG, dry=args.dry_run)
-        if not args.dry_run and not getattr(args, "no_start", False):
+            "@LOG@": str(CODE_LOG),
+        }, CODE_LOG, dry=args.dry_run)
+        legacy_ok = True
+        if not getattr(args, "no_start", False) and loaded(LEGACY_CODE_LABEL):
+            uid = os.getuid()
+            run(["launchctl", "bootout", "gui/%d/%s" % (uid, LEGACY_CODE_LABEL)],
+                dry=args.dry_run, check=False)
+            if not args.dry_run and not wait_for_unload(LEGACY_CODE_LABEL):
+                print("%s did not unload before installing %s."
+                      % (LEGACY_CODE_LABEL, CODE_LABEL), file=sys.stderr)
+                status += 1
+                legacy_ok = False
+        if legacy_ok and LEGACY_CODE_PLIST.exists():
+            print("$ rm %s" % LEGACY_CODE_PLIST)
+            if not args.dry_run:
+                LEGACY_CODE_PLIST.unlink()
+        if legacy_ok and not args.dry_run and not getattr(args, "no_start", False):
             status += bootstrap_label(
-                SMOLSWARM_LABEL, local_service_url("127.0.0.1", SMOLSWARM_PORT) + "/healthz",
-                SMOLSWARM_LOG, wait_s=30)
+                CODE_LABEL, local_service_url("127.0.0.1", CODE_PORT) + "/healthz",
+                CODE_LOG, wait_s=30)
     return status
 
 
@@ -937,8 +953,8 @@ def uninstall_gate(args):
     uid = os.getuid()
     status = 0
     for label in (SCHEDULER_LABEL, SESSIOND_LABEL, GATE_LABEL, PLANT_LABEL,
-                  VISION_LABEL, IMAGE_LABEL, PIXELART_LABEL, SMOLSWARM_LABEL,
-                  UNSLOTH_LABEL):
+                  VISION_LABEL, IMAGE_LABEL, PIXELART_LABEL, CODE_LABEL,
+                  LEGACY_CODE_LABEL, UNSLOTH_LABEL):
         if loaded(label):
             run(["launchctl", "bootout", "gui/%d/%s" % (uid, label)],
                 dry=args.dry_run, check=False)

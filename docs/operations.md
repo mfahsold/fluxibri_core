@@ -220,7 +220,7 @@ and disabled.
 After updating the Pi vision worker, run `make install-pi RESTART=1` to
 activate the installed wrapper. Check `/health` and `/v1/models` on `:8082`,
 then send a known image to Powergate using `ax-vision` and check its detection
-and scene classification. Keep `npu` at one Powergate slot. The worker
+and scene classification. Keep `pi-vision` at one Powergate slot. The worker
 overlaps the vendor commands within that reservation.
 
 ## Configuration
@@ -246,9 +246,10 @@ file, so a one-off override stays a one-off.
 | `MODEL_SMALL` / `MODEL_LARGE` | `gemma4-e2b` / `mlx-community/gemma-4-12B-it-4bit` | tier aliases sent upstream; a deployment overrides them and the gate warns when they are unset |
 
 The bridge has its own variables, all documented in
-[harness-acp-bridge.md](harness-acp-bridge.md): `BONSAI_BASE_URL`,
-`BONSAI_MODEL`, `BONSAI_MAX_TOKENS`, `BONSAI_MAX_STEPS`, `BONSAI_TIMEOUT`,
-`BONSAI_CONNECT_ATTEMPTS`.
+[harness-acp-bridge.md](harness-acp-bridge.md): `FLUXIBRI_ACP_BASE_URL`,
+`FLUXIBRI_ACP_MODEL`, `FLUXIBRI_ACP_MAX_TOKENS`, `FLUXIBRI_ACP_MAX_STEPS`,
+`FLUXIBRI_ACP_TIMEOUT`, `FLUXIBRI_ACP_CONNECT_ATTEMPTS` (legacy `BONSAI_*`
+names remain accepted as a silent fallback).
 
 `POLICY_JSON` is validated at startup: unknown keys, unordered thresholds,
 token caps outside 1–4096, or a `battery_floor` above `battery_buffer` all
@@ -404,8 +405,8 @@ correlates routing and worker-start failures without logging prompt content.
 For example:
 
 ```text
-gate.request id=r_1a2b3c4d capability=text job_class=interactive requested=lfm3-1.7b model=lfm3-1.7b channel=t14s-lfm3 tier=large allowed=true surplus_w=9900.0 reason="surplus covers a batch run" max_tokens=512 messages=3 tools=9 stream=false
-gate.forward id=r_1a2b3c4d channel=t14s-lfm3 status=200 stream=false duration_ms=1432
+gate.request id=r_1a2b3c4d capability=text job_class=interactive requested=qwen3.5-4b model=qwen3.5-4b channel=t14s-npu tier=large allowed=true surplus_w=9900.0 reason="surplus covers a batch run" max_tokens=512 messages=3 tools=9 stream=false
+gate.forward id=r_1a2b3c4d channel=t14s-npu status=200 stream=false duration_ms=1432
 ```
 
 `capability` is `text`, `vision` or `voice`; `requested` is what the client
@@ -418,13 +419,14 @@ is never logged - counts (`messages`, `tools`, `image_parts`) stand in for it.
 
 `/channels` also reports each channel's served watt-hours (the ledger) and its
 `wanted` count - requests refused while the channel was cooling down. The
-legacy `scripts/channel_lease.py --unit fluxibri-worker@qwen4.service --once`
+legacy `scripts/channel_lease.py --unit fluxibri-worker@cpu.service --once`
 sidecar remains for operator units that are not wrapped by an on-demand proxy;
 wrapped services start and stop their own backend child process, so
-`fluxibri-worker@qwen4.service` must stay running as the proxy and must not be
+`fluxibri-worker@cpu.service` must stay running as the proxy and must not be
 stopped by an idle lease. The unit whitelist is derived from tracked
-`deploy/hosts/*/workers/*.json` profiles and host `install.json` channel
-mappings; no command-line argument can name an unlisted unit or grant power.
+`deploy/hosts/*/workers/*.json` profiles (`t14s-npu`, `t14s-cpu`, `t14s-3d`
+auto-derived from `npu.json`, `cpu.json`, `3d.json`); no command-line argument
+can name an unlisted unit or grant power.
 
 `circuit_open` is breaker state, not a liveness probe: it stays `false` until
 repeated upstream failures open it. `/channels` may read an on-demand
@@ -2093,13 +2095,13 @@ HOST=user@host bash scripts/build_hexagon.sh -- --hex-only --hex-arch v79
 - The push cleans the target directory (`~/llama.cpp`) before copying: move a
   checkout on the target aside first if it should survive.
 
-### What runs today (2026-12-08)
+### What runs today (2026-12-08, renamed 2026-12-29)
 
-The Hexagon NPU is an active channel: `fluxibri-worker@lfm3.service` (driven by
-the single-source profile `deploy/hosts/t14s/workers/lfm3.json` and
-`deploy/templates/fluxibri-worker@.service`) serves the 3-HTP NPU lane on
-`:8087` (initially qualified with `LFM3-1.7B-QAD-Q4_0`, later updated to
-`Qwen3.5-4B-Q4_0` via the same profile). The last blocker
+The Hexagon NPU is an active channel: `fluxibri-worker@npu.service` (driven by
+the single-source profile `deploy/hosts/t14s/workers/npu.json` and
+`deploy/templates/fluxibri-worker@.service`, formerly `lfm3.json`) serves the
+3-HTP NPU lane on `:8087` (`t14s-npu`, initially qualified with
+`LFM3-1.7B-QAD-Q4_0`, now serving `Qwen3.5-4B-Q4_0`). The last blocker
 was the CDSP Queue Monitor contract between the DSP shell and `libcdsprpc`;
 a patched `libcdsprpc` (Queue Monitor pump, `create_queue2`) closed it. The
 full evidence chain lives in Git history; the dated decisions are in
@@ -2118,14 +2120,16 @@ Stability settings (verified with `llama-bench` and restart loops):
 - `TimeoutStopSec=5` gives a clean DSP teardown on restarts without wedging
   remoteproc.
 
-### Second on-demand NPU lane: Qwen3-8B (2026-12-22)
+### Second on-demand NPU lane: Qwen3-8B (2026-12-22, retired 2026-12-29)
 
-`fluxibri-worker@npu-8b.service` (`:8098`, backend `:18098`, configured in
-`deploy/hosts/t14s/workers/npu-8b.json`) runs the multi-session Hexagon NPU
-lane behind `fluxibri-on-demand` with `GGML_HEXAGON_*` flags declared directly
-in the JSON profile. The model file stays outside Git; the T14s installer
-manages the shared `fluxibri-worker@.service` template and profiles, and a
-first request fails until the model is provisioned.
+The earlier second 4-HTP Hexagon lane (`fluxibri-worker@npu-8b.service`,
+`:8098`, `Qwen3.5-9B-Q4_K_M`) was retired on 2026-12-29 as Pareto-dominated on
+the T14s by `fluxibri-worker@npu.service` (`:8087`, 3-HTP 4B) plus
+`fluxibri-worker@cpu.service` (`:8089`, 35B MoE). `scripts/install_remote.sh`
+drains and disables any lingering legacy `@lfm3`/`@npu-8b`/`@qwen4`/`@dust`
+units before stopping `fluxibri-cdsprpcd.service` and enabling `@npu`, `@cpu`,
+and `@3d`. The multi-session IOVA sizing notes below are retained for hardware
+reference.
 
 The Hexagon backend supports layer splitting across virtual HTP sessions.
 One session has ~3.5 GiB usable 32-bit IOVA space, so 8B packs use three
@@ -2198,13 +2202,13 @@ or a higher generation rate alone is insufficient to qualify that build.
 
 ### The on-demand CPU lane
 
-`fluxibri-worker@qwen4.service` (`:8089`, alias `qwen4-35b-a3b`, configured in
-`deploy/hosts/t14s/workers/qwen4.json`) is an optional user unit for
-`Qwen4-35B-A3B` on the Oryon CPU. Its boot policy belongs to the operator. To
-start a provisioned CPU lane on demand, use:
+`fluxibri-worker@cpu.service` (`:8089`, alias `qwen4-35b-a3b`, configured in
+`deploy/hosts/t14s/workers/cpu.json`, formerly `qwen4.json`) is an optional
+user unit for `Qwen4-35B-A3B` on the Oryon CPU. Its boot policy belongs to the
+operator. To start a provisioned CPU lane on demand, use:
 
 ```bash
-systemctl --user start fluxibri-worker@qwen4      # stop / status likewise
+systemctl --user start fluxibri-worker@cpu        # stop / status likewise
 ```
 
 Its native build enables Vulkan and disables OpenMP (`-DGGML_VULKAN=ON

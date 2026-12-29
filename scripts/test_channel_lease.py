@@ -93,13 +93,15 @@ class LeaseTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             lease.parse_args(["--unit", "rm.service"])
         with self.assertRaises(SystemExit):
-            lease.parse_args(["--unit", "fluxibri-qwen4.service"])
-        parsed = lease.parse_args(["--unit", "fluxibri-worker@qwen4.service"])
-        self.assertEqual(parsed.unit, "fluxibri-worker@qwen4.service")
-        self.assertEqual(lease.UNITS["fluxibri-worker@qwen4.service"], "t14s-cpu")
-        self.assertEqual(lease.UNIT_SPECS["fluxibri-worker@qwen4.service"], ("t14s-cpu", "t14s"))
-        self.assertEqual(lease.UNITS["fluxibri-worker@lfm3.service"], "t14s-lfm3")
-        self.assertEqual(lease.UNITS["fluxibri-worker@npu-8b.service"], "t14s-npu")
+            lease.parse_args(["--unit", "fluxibri-worker@qwen4.service"])
+        with self.assertRaises(SystemExit):
+            lease.parse_args(["--unit", "fluxibri-worker@npu-8b.service"])
+        parsed = lease.parse_args(["--unit", "fluxibri-worker@cpu.service"])
+        self.assertEqual(parsed.unit, "fluxibri-worker@cpu.service")
+        self.assertEqual(lease.UNITS["fluxibri-worker@cpu.service"], "t14s-cpu")
+        self.assertEqual(lease.UNIT_SPECS["fluxibri-worker@cpu.service"], ("t14s-cpu", "t14s"))
+        self.assertEqual(lease.UNITS["fluxibri-worker@npu.service"], "t14s-npu")
+        self.assertEqual(lease.UNITS["fluxibri-worker@3d.service"], "t14s-3d")
 
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
