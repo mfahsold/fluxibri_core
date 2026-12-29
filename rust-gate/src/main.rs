@@ -2928,6 +2928,23 @@ async fn proxy_fallback(
         return proxy_ungated(&req, &data, &id, &body).await;
     }
     if method == "POST" {
+        if !proxy::is_supported_post_path(req.path()) {
+            return response_with(
+                &id,
+                HttpResponse::build(actix_web::http::StatusCode::NOT_FOUND),
+                json!({
+                    "error": {
+                        "type": "unsupported_endpoint",
+                        "code": "unsupported_endpoint",
+                        "message": proxy::UNSUPPORTED_ENDPOINT_MESSAGE,
+                    }
+                }),
+                &[
+                    ("X-Fluxibri-Error-Type", "unsupported_endpoint".to_string()),
+                    ("X-Fluxibri-Error-Code", "unsupported_endpoint".to_string()),
+                ],
+            );
+        }
         return proxy_inference(&req, data, body, &id).await;
     }
     json_error(&id, 405, "bad_request", "method not allowed", &[])
@@ -5635,6 +5652,42 @@ print(json.dumps(out))
                 assert_eq!(p_status, 400);
             }
 
+            // 2b. Pre-proxy unsupported POST path parity (404 unsupported_endpoint, 0 cold wakes).
+            for unsupported_path in ["/v1/messages", "/v1/messages/count_tokens", "/v1/responses"] {
+                let req_body = json!({"model": "text:text-small", "messages": [{"role": "user", "content": "hi"}]})
+                    .to_string();
+                let r_404 = test::call_service(
+                    &app,
+                    test::TestRequest::post()
+                        .uri(unsupported_path)
+                        .insert_header(("Content-Type", "application/json"))
+                        .set_payload(req_body.clone())
+                        .to_request(),
+                )
+                .await;
+                let r_status = r_404.status().as_u16();
+                let r_err_type = r_404.headers().get("X-Fluxibri-Error-Type").unwrap().to_str().unwrap().to_string();
+                let r_err_code = r_404.headers().get("X-Fluxibri-Error-Code").unwrap().to_str().unwrap().to_string();
+                let r_body: Value = test::read_body_json(r_404).await;
+                let p_404 = client
+                    .post(format!("{base}{unsupported_path}"))
+                    .header("Content-Type", "application/json")
+                    .body(req_body)
+                    .send()
+                    .await
+                    .unwrap();
+                let p_status = p_404.status().as_u16();
+                let p_err_type = p_404.headers().get("X-Fluxibri-Error-Type").unwrap().to_str().unwrap().to_string();
+                let p_err_code = p_404.headers().get("X-Fluxibri-Error-Code").unwrap().to_str().unwrap().to_string();
+                let p_body_bytes = p_404.bytes().await.unwrap();
+                let p_body: Value = serde_json::from_slice(&p_body_bytes).unwrap();
+                assert_eq!((r_status, r_err_type.as_str(), r_err_code.as_str(), &r_body),
+                           (404, "unsupported_endpoint", "unsupported_endpoint", &p_body),
+                           "unsupported POST parity mismatch for {unsupported_path} in mode={mode}");
+                assert_eq!((p_status, p_err_type.as_str(), p_err_code.as_str()),
+                           (404, "unsupported_endpoint", "unsupported_endpoint"));
+            }
+
             // 3. Unknown model routing parity in mode=on and mode=off.
             let unknown_body = json!({
                 "model": "nonexistent-model-xyz-99999",
@@ -5729,5 +5782,244 @@ print(json.dumps(out))
             .unwrap();
         let err = read_bounded_body(resp, 1024).await.unwrap_err();
         assert!(err.contains("exceeds"));
+    }
+
+    struct StaticFetcher {
+        payload: Arc<Mutex<Result<Vec<u8>, String>>>,
+        calls: Arc<std::sync::atomic::AtomicUsize>,
+    }
+
+    impl fluxibri_gate::sampler::Fetcher for StaticFetcher {
+        fn fetch<'a>(
+            &'a self,
+            _url: &'a str,
+            _timeout_s: f64,
+        ) -> fluxibri_gate::sampler::FetchFuture<'a> {
+            self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let reply = self.payload.lock().unwrap().clone();
+            Box::pin(async move { reply })
+        }
+    }
+
+    fn state_with_static_fetcher(
+        config: GateConfig,
+        payload: Arc<Mutex<Result<Vec<u8>, String>>>,
+    ) -> (AppState, Arc<std::sync::atomic::AtomicUsize>) {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let mut st = state(config.clone());
+        st.sampler = Arc::new(Sampler::with_fetcher(
+            config.energy_endpoint,
+            config.energy_timeout,
+            config.energy_ttl,
+            config.energy_stale_max,
+            config.policy,
+            Box::new(StaticFetcher {
+                payload,
+                calls: calls.clone(),
+            }),
+        ));
+        (st, calls)
+    }
+
+    #[actix_web::test]
+    async fn green_grid_power_echoes_v2_signals_enforces_co2_veto_and_fails_closed_stale() {
+        let payload = Arc::new(Mutex::new(Ok(serde_json::to_vec(&json!({
+            "pv_w": 0.0,
+            "load_w": 120.0,
+            "battery_soc": 10.0,
+        }))
+        .unwrap())));
+        let channels = json!({
+            "text": {"base": "http://127.0.0.1:18090/v1", "capability": "text"},
+            "vision": {"base": "http://127.0.0.1:18082/v1", "capability": "vision"},
+            "voice": {"base": "http://127.0.0.1:18092/v1", "capability": "voice"},
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "on".into()),
+            ("ENERGY_ENDPOINT".into(), "http://127.0.0.1:9100/energy".into()),
+            ("ENERGY_TTL".into(), "0".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("MODEL_VISION".into(), "vision:vl".into()),
+            ("VOICE_ALIAS".into(), "voice:v".into()),
+            ("POLICY_JSON".into(), r#"{"allow_green_grid": true}"#.into()),
+        ])
+        .unwrap();
+        let (st, _) = state_with_static_fetcher(cfg, payload.clone());
+
+        // v1 snapshot omits the 3 optional v2 keys in /power["signals"].
+        let v1 = power_payload(&st, "interactive").await;
+        assert!(v1["signals"].get("grid_renewable_pct").is_none());
+        assert!(v1["signals"].get("grid_co2_g_kwh").is_none());
+        assert!(v1["signals"].get("surplus_price_eur_kwh").is_none());
+        assert_eq!(v1["decision"]["allowed"], false);
+
+        // Clean negative spot price + low CO2 admits interactive small ("green_grid"),
+        // leaving vision, voice, burst, and background refused.
+        *payload.lock().unwrap() = Ok(serde_json::to_vec(&json!({
+            "pv_w": 0.0,
+            "load_w": 120.0,
+            "battery_soc": 10.0,
+            "spot_price_eur_kwh": -0.05,
+            "co2_g_kwh": 90.0,
+        }))
+        .unwrap());
+        let clean = power_payload(&st, "interactive").await;
+        assert_eq!(clean["signals"]["surplus_price_eur_kwh"], -0.05);
+        assert_eq!(clean["signals"]["grid_co2_g_kwh"], 90.0);
+        assert!(clean["signals"].get("grid_renewable_pct").is_none());
+        assert_eq!(clean["decision"]["allowed"], true);
+        assert_eq!(clean["decision"]["tier"], "small");
+        assert_eq!(clean["decision"]["reason"], "green_grid");
+        assert_eq!(clean["burst"]["allowed"], false);
+        assert_eq!(clean["vision"]["allowed"], false);
+        assert_eq!(clean["voice"]["allowed"], false);
+        let bg = power_payload(&st, "background").await;
+        assert_eq!(bg["decision"]["allowed"], false);
+
+        // CO2 veto overrides negative spot price and high renewable share.
+        *payload.lock().unwrap() = Ok(serde_json::to_vec(&json!({
+            "pv_w": 0.0,
+            "load_w": 120.0,
+            "battery_soc": 10.0,
+            "renewable_share_pct": 95.0,
+            "surplus_price_eur_kwh": -0.05,
+            "carbon_intensity_g_kwh": 200.0,
+        }))
+        .unwrap());
+        let dirty = power_payload(&st, "interactive").await;
+        assert_eq!(dirty["decision"]["allowed"], false);
+
+        // Invalid /energy v2 reading (out-of-range grid_renewable_pct) invalidates snapshot -> stale_signal.
+        *payload.lock().unwrap() = Ok(serde_json::to_vec(&json!({
+            "pv_w": 0.0,
+            "load_w": 120.0,
+            "grid_renewable_pct": 105.0,
+        }))
+        .unwrap());
+        let stale = power_payload(&st, "interactive").await;
+        assert_eq!(stale["decision"]["allowed"], false);
+        assert_eq!(
+            refusal_code(stale["decision"]["reason"].as_str().unwrap()),
+            "stale_signal"
+        );
+
+        // Default allow_green_grid=false refuses clean renewable signal.
+        let default_cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "on".into()),
+            ("ENERGY_ENDPOINT".into(), "http://127.0.0.1:9100/energy".into()),
+            ("ENERGY_TTL".into(), "0".into()),
+        ])
+        .unwrap();
+        let clean_payload = Arc::new(Mutex::new(Ok(serde_json::to_vec(&json!({
+            "pv_w": 0.0,
+            "load_w": 120.0,
+            "grid_renewable_pct": 95.0,
+            "grid_co2_g_kwh": 30.0,
+            "surplus_price_eur_kwh": -0.05,
+        }))
+        .unwrap())));
+        let (default_st, _) = state_with_static_fetcher(default_cfg, clean_payload);
+        let refused = power_payload(&default_st, "interactive").await;
+        assert_eq!(refused["decision"]["allowed"], false);
+    }
+
+    #[actix_web::test]
+    async fn unsupported_post_paths_return_404_pre_proxy_without_waking_workers() {
+        use actix_web::test;
+
+        let upstream = StubServer::start(|_| json_reply(200, json!({"ok": true})));
+        let plant_payload = Arc::new(Mutex::new(Ok(serde_json::to_vec(&json!({
+            "pv_w": 1500.0,
+            "load_w": 100.0,
+        }))
+        .unwrap())));
+        let channels = json!({
+            "text": {
+                "base": upstream.url() + "/v1",
+                "capability": "text",
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "on_demand": true,
+                "models": ["gemma-12b"],
+            }
+        });
+        for mode in ["on", "off"] {
+            let mut pairs = vec![
+                ("POWERGATE_MODE".into(), mode.into()),
+                ("BYPASS_TOKEN".into(), "bypass-secret-1234".into()),
+                ("CHANNELS_JSON".into(), channels.to_string()),
+                ("POLICY_JSON".into(), chat_policy_json()),
+                ("MODEL_SMALL".into(), "text:gemma-12b".into()),
+                ("MODEL_LARGE".into(), "text:gemma-12b".into()),
+            ];
+            if mode == "on" {
+                pairs.push(("ENERGY_ENDPOINT".into(), "http://127.0.0.1:9100/energy".into()));
+            }
+            let cfg = config::config_from_pairs(&pairs).unwrap();
+            let (st, energy_calls) = state_with_static_fetcher(cfg, plant_payload.clone());
+            let app = test::init_service(
+                App::new()
+                    .app_data(web::Data::new(st))
+                    .configure(configure),
+            )
+            .await;
+
+            for path in [
+                "/v1/messages",
+                "/v1/messages/count_tokens",
+                "/v1/responses",
+                "/v1/responses?stream=true",
+                "/v1/completions",
+                "/v1/models",
+            ] {
+                let resp = test::call_service(
+                    &app,
+                    test::TestRequest::post()
+                        .uri(path)
+                        .insert_header(("Content-Type", "application/json"))
+                        .insert_header(("X-Power-Bypass", "bypass-secret-1234"))
+                        .insert_header(("X-Request-ID", "unsupported-check"))
+                        .set_payload(
+                            json!({"model": "text:gemma-12b", "messages": [{"role": "user", "content": "hi"}]})
+                                .to_string(),
+                        )
+                        .to_request(),
+                )
+                .await;
+                assert_eq!(resp.status().as_u16(), 404, "mode={mode} path={path}");
+                assert_eq!(
+                    resp.headers().get("X-Fluxibri-Error-Type").unwrap(),
+                    "unsupported_endpoint"
+                );
+                assert_eq!(
+                    resp.headers().get("X-Fluxibri-Error-Code").unwrap(),
+                    "unsupported_endpoint"
+                );
+                assert_eq!(
+                    resp.headers().get("X-Fluxibri-Request").unwrap(),
+                    "unsupported-check"
+                );
+                let body: Value = test::read_body_json(resp).await;
+                assert_eq!(
+                    body,
+                    json!({
+                        "error": {
+                            "type": "unsupported_endpoint",
+                            "code": "unsupported_endpoint",
+                            "message": proxy::UNSUPPORTED_ENDPOINT_MESSAGE,
+                        }
+                    })
+                );
+            }
+            assert_eq!(
+                energy_calls.load(std::sync::atomic::Ordering::SeqCst),
+                0,
+                "unsupported POST paths must fail before sampling energy"
+            );
+        }
+        assert!(
+            upstream.requests().is_empty(),
+            "unsupported POST paths must never wake or contact upstream workers"
+        );
     }
 }

@@ -173,3 +173,125 @@ class BurstPolicyTest(unittest.TestCase):
             with self.subTest(policy=bad):
                 problems = bad.validate()
                 self.assertTrue(any("burst_min_surplus_w" in p for p in problems), problems)
+
+
+class GreenGridPolicyTest(unittest.TestCase):
+    def test_defaults_and_to_dict_omission(self):
+        policy = Policy()
+        self.assertFalse(policy.allow_green_grid)
+        self.assertEqual(policy.green_grid_min_renewable_pct, 75.0)
+        self.assertEqual(policy.green_grid_max_co2_g_kwh, 150.0)
+        self.assertEqual(policy.green_grid_max_price_eur_kwh, 0.05)
+        self.assertEqual(policy.validate(), [])
+
+        v1 = Signals(pv_w=100.0, load_w=120.0)
+        self.assertEqual(
+            set(v1.to_dict()),
+            {"pv_w", "load_w", "battery_soc", "battery_charge_w", "price_eur_kwh"},
+        )
+        v2 = Signals(pv_w=0.0, grid_renewable_pct=82.5, surplus_price_eur_kwh=-0.05)
+        dumped = v2.to_dict()
+        self.assertEqual(dumped["grid_renewable_pct"], 82.5)
+        self.assertEqual(dumped["surplus_price_eur_kwh"], -0.05)
+        self.assertNotIn("grid_co2_g_kwh", dumped)
+
+    def test_green_grid_is_opt_in_and_admits_clean_renewable_or_surplus_price(self):
+        dark_renewable = Signals(pv_w=0.0, load_w=120.0, battery_soc=10.0, grid_renewable_pct=75.0)
+        self.assertFalse(decide(dark_renewable).allowed)  # default OFF
+
+        enabled = Policy(allow_green_grid=True)
+        admitted = decide(dark_renewable, enabled)
+        self.assertTrue(admitted.allowed)
+        self.assertEqual(admitted.tier, "small")
+        self.assertEqual(admitted.max_tokens, enabled.small_max_tokens)
+        self.assertEqual(admitted.reason, "green_grid")
+
+        # Negative European renewable surplus price qualifies too.
+        dark_neg_price = Signals(
+            pv_w=0.0, load_w=120.0, battery_soc=10.0, surplus_price_eur_kwh=-0.05
+        )
+        admitted_price = decide(dark_neg_price, enabled)
+        self.assertTrue(admitted_price.allowed)
+        self.assertEqual(admitted_price.tier, "small")
+        self.assertEqual(admitted_price.reason, "green_grid")
+
+        # Exact boundary at max price (0.05) admits; 0.051 refuses.
+        self.assertTrue(decide(Signals(pv_w=0.0, surplus_price_eur_kwh=0.05), enabled).allowed)
+        self.assertFalse(decide(Signals(pv_w=0.0, surplus_price_eur_kwh=0.051), enabled).allowed)
+        self.assertFalse(decide(Signals(pv_w=0.0, grid_renewable_pct=74.9), enabled).allowed)
+
+        # Low CO2 alone (no positive renewable or surplus price signal) refuses.
+        self.assertFalse(decide(Signals(pv_w=0.0, grid_co2_g_kwh=20.0), enabled).allowed)
+
+    def test_co2_veto_overrides_negative_spot_price_and_high_renewable_pct(self):
+        enabled = Policy(allow_green_grid=True)
+        dirty_cheap = Signals(
+            pv_w=0.0,
+            load_w=120.0,
+            battery_soc=10.0,
+            grid_renewable_pct=90.0,
+            surplus_price_eur_kwh=-0.08,
+            grid_co2_g_kwh=150.1,
+        )
+        refused = decide(dirty_cheap, enabled)
+        self.assertFalse(refused.allowed)
+        self.assertEqual(refused.tier, "idle")
+
+        # Exact CO2 boundary (150.0) still passes.
+        clean_boundary = Signals(
+            pv_w=0.0,
+            load_w=120.0,
+            battery_soc=10.0,
+            surplus_price_eur_kwh=-0.08,
+            grid_co2_g_kwh=150.0,
+        )
+        admitted = decide(clean_boundary, enabled)
+        self.assertTrue(admitted.allowed)
+        self.assertEqual(admitted.reason, "green_grid")
+
+    def test_precedence_and_non_interactive_invariance_and_stale_fail_closed(self):
+        both = Policy(allow_green_grid=True, allow_cheap_grid=True)
+        # PV surplus beats green_grid.
+        pv_sig = Signals(pv_w=350.0, load_w=120.0, grid_renewable_pct=95.0)
+        self.assertEqual(decide(pv_sig, both).reason, "surplus covers the small model")
+        # Battery buffer beats green_grid.
+        bat_sig = Signals(pv_w=0.0, load_w=120.0, battery_soc=75.0, grid_renewable_pct=95.0)
+        self.assertEqual(decide(bat_sig, both).reason, "battery buffer above threshold")
+        # green_grid beats allow_cheap_grid.
+        gg_sig = Signals(
+            pv_w=0.0, load_w=120.0, battery_soc=10.0,
+            grid_renewable_pct=85.0, price_eur_kwh=0.05,
+        )
+        self.assertEqual(decide(gg_sig, both).reason, "green_grid")
+        # Background, vision, and voice ignore green_grid completely.
+        self.assertFalse(decide(gg_sig, both, job_class="background").allowed)
+        self.assertFalse(decide_vision(gg_sig, both).allowed)
+        self.assertFalse(decide_voice(gg_sig, both).allowed)
+        # Stale always fails closed even with allow_green_grid=True.
+        stale = both.with_signal_freshness(decide(gg_sig, both), stale=True)
+        self.assertFalse(stale.allowed)
+        self.assertEqual(stale.tier, "idle")
+        self.assertEqual(stale.max_tokens, 0)
+        self.assertEqual(refusal_code(stale.reason), "stale_signal")
+
+    def test_green_grid_policy_validation(self):
+        valid = policy_from_json(
+            '{"allow_green_grid": true, "green_grid_min_renewable_pct": 80, '
+            '"green_grid_max_co2_g_kwh": 0, "green_grid_max_price_eur_kwh": -0.02}'
+        )
+        self.assertEqual(valid.validate(), [])
+        for bad in (
+            Policy(allow_green_grid="true"),
+            Policy(allow_green_grid=1),
+            Policy(green_grid_min_renewable_pct=-0.1),
+            Policy(green_grid_min_renewable_pct=100.1),
+            Policy(green_grid_min_renewable_pct=float("nan")),
+            Policy(green_grid_min_renewable_pct=True),
+            Policy(green_grid_max_co2_g_kwh=-1.0),
+            Policy(green_grid_max_co2_g_kwh=float("inf")),
+            Policy(green_grid_max_price_eur_kwh=float("nan")),
+            Policy(green_grid_max_price_eur_kwh=float("-inf")),
+            Policy(green_grid_max_price_eur_kwh=False),
+        ):
+            with self.subTest(policy=bad):
+                self.assertTrue(bad.validate())

@@ -15,6 +15,11 @@ pub const SOC_KEYS: &[&str] = &[
 ];
 pub const CHARGE_KEYS: &[&str] = &["battery_charge_w", "battery_charging_w"];
 pub const PRICE_KEYS: &[&str] = &["price_eur_kwh", "eur_per_kwh", "electricity_price_eur_kwh"];
+pub const GRID_RENEWABLE_KEYS: &[&str] =
+    &["grid_renewable_pct", "renewable_share_pct", "green_grid_pct"];
+pub const GRID_CO2_KEYS: &[&str] =
+    &["grid_co2_g_kwh", "co2_g_kwh", "carbon_intensity_g_kwh"];
+pub const SURPLUS_PRICE_KEYS: &[&str] = &["surplus_price_eur_kwh", "spot_price_eur_kwh"];
 pub const TIME_KEYS: &[&str] = &["ts", "timestamp", "updated_at", "time"];
 pub const CENT_PRICE_KEYS: &[&str] = &["price_cents"];
 
@@ -92,6 +97,9 @@ pub fn signals_from(payload: &Value) -> Result<Signals, String> {
         )?
         .unwrap_or(defaults.battery_charge_w),
         price_eur_kwh: price,
+        grid_renewable_pct: signal_value(map, GRID_RENEWABLE_KEYS, None, Some(0.0), Some(100.0))?,
+        grid_co2_g_kwh: signal_value(map, GRID_CO2_KEYS, None, Some(0.0), None)?,
+        surplus_price_eur_kwh: signal_value(map, SURPLUS_PRICE_KEYS, None, None, None)?,
     };
     if !(signals.pv_w - signals.load_w - signals.battery_charge_w).is_finite() {
         return Err("measurements do not yield a finite surplus".into());
@@ -316,6 +324,57 @@ mod tests {
             json!({"ts": "inf"}),
         ] {
             assert!(sample_timestamp(&bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn decodes_energy_v2_aliases_and_rejects_invalid_values() {
+        let s1 = signals_from(&json!({
+            "pv_w": 0,
+            "grid_renewable_pct": 82.4,
+            "grid_co2_g_kwh": 95.0,
+            "surplus_price_eur_kwh": -0.05,
+        }))
+        .unwrap();
+        assert_eq!(s1.grid_renewable_pct, Some(82.4));
+        assert_eq!(s1.grid_co2_g_kwh, Some(95.0));
+        assert_eq!(s1.surplus_price_eur_kwh, Some(-0.05));
+
+        let s2 = signals_from(&json!({
+            "pv_w": 0,
+            "renewable_share_pct": 78,
+            "green_grid_pct": 40,
+            "co2_g_kwh": 110,
+            "carbon_intensity_g_kwh": 200,
+            "spot_price_eur_kwh": -0.02,
+        }))
+        .unwrap();
+        assert_eq!(s2.grid_renewable_pct, Some(78.0));
+        assert_eq!(s2.grid_co2_g_kwh, Some(110.0));
+        assert_eq!(s2.surplus_price_eur_kwh, Some(-0.02));
+
+        let s3 = signals_from(&json!({
+            "pv_w": 0,
+            "green_grid_pct": 100.0,
+            "carbon_intensity_g_kwh": 0.0,
+        }))
+        .unwrap();
+        assert_eq!(s3.grid_renewable_pct, Some(100.0));
+        assert_eq!(s3.grid_co2_g_kwh, Some(0.0));
+        assert_eq!(s3.surplus_price_eur_kwh, None);
+
+        for bad in [
+            json!({"pv_w": 0, "grid_renewable_pct": -0.1}),
+            json!({"pv_w": 0, "grid_renewable_pct": 100.1}),
+            json!({"pv_w": 0, "grid_renewable_pct": "nan"}),
+            json!({"pv_w": 0, "grid_renewable_pct": true}),
+            json!({"pv_w": 0, "renewable_share_pct": null}),
+            json!({"pv_w": 0, "grid_co2_g_kwh": -1}),
+            json!({"pv_w": 0, "co2_g_kwh": "inf"}),
+            json!({"pv_w": 0, "surplus_price_eur_kwh": "nan"}),
+            json!({"pv_w": 0, "spot_price_eur_kwh": false}),
+        ] {
+            assert!(signals_from(&bad).is_err(), "{bad}");
         }
     }
 }

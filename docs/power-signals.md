@@ -1,7 +1,7 @@
 ---
 title: Connect a solar meter and battery to Powergate
 description: Send solar production, household load and battery readings to Fluxibri. See how Powergate calculates surplus for local AI inference.
-updated: 2026-12-27
+updated: 2026-12-29
 search:
   boost: 1.3
 ---
@@ -47,13 +47,20 @@ charge, 120 W house load, 0 % battery, no price). These aliases are accepted:
 | battery | `battery_soc`, `battery_percent`, `soc`, `battery_state_percent` |
 | battery charging | `battery_charge_w`, `battery_charging_w` |
 | price | `price_eur_kwh`, `eur_per_kwh`, `electricity_price_eur_kwh`, or `price_cents` |
+| renewable grid share (v2, optional) | `grid_renewable_pct`, `renewable_share_pct`, `green_grid_pct` |
+| grid carbon intensity (v2, optional) | `grid_co2_g_kwh`, `co2_g_kwh`, `carbon_intensity_g_kwh` |
+| surplus / spot price (v2, optional) | `surplus_price_eur_kwh`, `spot_price_eur_kwh` |
 
 Send the key your exporter reports. If several aliases are present, the gate
 uses the first listed alias. Each provided measurement must be finite.
-Production, household load and battery charging must be nonnegative, and
-battery state of charge must be within 0–100 percent. A missing optional
-measurement uses its documented default. An invalid measurement invalidates
-the snapshot.
+Production, household load, battery charging, and `grid_co2_g_kwh` must be
+nonnegative; battery state of charge and `grid_renewable_pct` must be within
+0–100 percent; `surplus_price_eur_kwh` accepts any finite number including
+negative European renewable surplus prices (for example `-0.05`). A missing
+optional measurement uses its documented default (or stays absent for the
+three `/energy` v2 grid fields, which `GET /power["signals"]` echoes only when
+present). An invalid measurement (non-finite, boolean, wrong type, or
+out-of-range) invalidates the snapshot immediately and fails closed.
 
 `make check-exporter URL=http://host:9100/energy` applies this table to a real
 endpoint and prints the decision the gate would take.
@@ -69,11 +76,12 @@ free power, so it is subtracted before anything else happens.
 
 ## Tiers
 
-The table gives the default interactive text thresholds. The cheap-tariff
-path requires a price signal and `allow_cheap_grid`, which defaults to
-false. Background jobs wait for the batch threshold. Vision and voice have
-their own surplus thresholds, independent of the text battery and tariff
-paths.
+The table gives the default interactive text thresholds. The opt-in
+green-grid path (`allow_green_grid`, default `false`) runs after PV surplus
+and battery buffer and before the cheap-tariff path (`allow_cheap_grid`, also
+default `false`). Background jobs wait for the batch threshold. Vision, voice,
+and burst have their own surplus thresholds, independent of the text battery,
+green-grid, and tariff paths.
 
 | Surplus | Tier | Model | `max_tokens` |
 |---|---|---|---|
@@ -81,8 +89,24 @@ paths.
 | ≥ 450 W | large | large | 512 |
 | ≥ 100 W | small | small | 256 |
 | below, battery ≥ 70 % | small | small | 256 |
+| below, clean green grid and `allow_green_grid` | small (`reason: "green_grid"`) | small | 256 |
 | below, cheap tariff and `allow_cheap_grid` | small | small | 256 |
 | otherwise | idle | — | `503` |
+
+Green-grid admission (`POLICY_JSON` fields: `allow_green_grid` default
+`false`, `green_grid_min_renewable_pct` default `75.0` in `[0, 100]`,
+`green_grid_max_co2_g_kwh` default `150.0` `>= 0`, and
+`green_grid_max_price_eur_kwh` default `0.05` finite with negatives allowed)
+is strictly fail-closed:
+
+- Requires at least one positive grid signal:
+  `grid_renewable_pct >= green_grid_min_renewable_pct` **or**
+  `surplus_price_eur_kwh <= green_grid_max_price_eur_kwh`.
+- Enforces the CO₂ veto: whenever `grid_co2_g_kwh` is present, it must
+  satisfy `grid_co2_g_kwh <= green_grid_max_co2_g_kwh`; a high-CO₂ grid is
+  never admitted even at a negative spot price.
+- Stale or missing signals always fail closed (`stale_signal`), even when
+  `allow_green_grid` is `true`.
 
 Tune with `POLICY_JSON`, from the repository root:
 

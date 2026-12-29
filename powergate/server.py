@@ -109,6 +109,19 @@ WARM_PROBE_CACHE_S = 1.0
 CONTEXT_COUNT_TIMEOUT_S = 5
 MODEL_LOADING_RETRY_S = 5
 MAX_COUNT_REPLY_BYTES = 4096
+UNSUPPORTED_ENDPOINT_MESSAGE = (
+    "Unsupported endpoint; Powergate serves /v1/chat/completions, "
+    "/v1/models, /v1/images/*, and /v1/session*."
+)
+
+
+def is_supported_post_path(path):
+    """True for the documented POST routes handled by Powergate."""
+    return (
+        path == CHAT_COMPLETIONS_PATH
+        or is_image_path(path)
+        or path in ("/v1/session", "/v1/session/renew", "/v1/session/end")
+    )
 
 
 class WarmProbe:
@@ -718,7 +731,7 @@ class Handler(BaseHTTPRequestHandler):
             payload = {
                 "mode": self.settings.mode,
                 "source": reading.source,
-                "signals": signals.__dict__,
+                "signals": signals.to_dict(),
                 "decision": decision.__dict__,
                 "burst": {
                     "allowed": burst_allowed,
@@ -897,6 +910,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.begin_request()
         path = self.path_and_query(self.path)[0]
+        if not is_supported_post_path(path):
+            received = self.read_body()
+            if received is None:
+                return
+            return self.send_json(
+                404,
+                {"error": {
+                    "type": "unsupported_endpoint",
+                    "code": "unsupported_endpoint",
+                    "message": UNSUPPORTED_ENDPOINT_MESSAGE,
+                }},
+                {
+                    "X-Fluxibri-Error-Type": "unsupported_endpoint",
+                    "X-Fluxibri-Error-Code": "unsupported_endpoint",
+                },
+            )
         task = self.headers.get("X-Fluxibri-Task")
         if task is not None and path != CHAT_COMPLETIONS_PATH:
             return self.reject_body(400, "X-Fluxibri-Task requires POST chat completions")

@@ -1592,7 +1592,9 @@ class ModelPoolTest(unittest.TestCase):
         self.addCleanup(gate.close)
         plain = {"model": "cold:tiny", "messages": [{"role": "user", "content": "ping"}]}
         self.assertEqual(gate.get("/channels")[0], 200)
-        self.assertEqual(gate.request("/v1/completions", plain)[0], 400)
+        status, _, error = gate.request("/v1/completions", plain)
+        self.assertEqual((status, error["error"]["type"], error["error"]["code"]),
+                         (404, "unsupported_endpoint", "unsupported_endpoint"))
         status, _, error = gate.post(dict(plain, tools=[]))
         self.assertEqual((status, error["error"]["type"]), (400, "unsupported_capability"))
         self.assertEqual(STATE["requests"], [])
@@ -3440,3 +3442,244 @@ class WindowFeasibilityTest(unittest.TestCase):
         status, _headers, data = handler.read_upstream(OversizedUpstream(), channel)
         self.assertEqual(status, 502)
         self.assertIn(b"32 MiB", data)
+
+
+class M2GreenGridAndPreProxyTest(unittest.TestCase):
+    """Socket-free unit and HTTP handler tests for /energy v2 and pre-proxy 404."""
+
+    def _invoke(self, settings, method, path, body=b"", headers=None, reading=None):
+        import io
+        from email.message import Message
+        import server
+
+        class FakeSampler:
+            def __init__(self, snap):
+                self.snap = snap
+                self.calls = 0
+
+            def snapshot(self):
+                self.calls += 1
+                return self.snap
+
+            def forecast(self, _threshold=None):
+                return ({"w_per_min": None, "samples": 0}, None, None)
+
+        sampler = FakeSampler(reading or server.PowerReading(server.Signals(), age=0.0))
+        handler = object.__new__(server.Handler)
+        handler.settings = settings
+        handler.sampler = sampler
+        handler.reservations = server.Reservations()
+        handler.energy = server.EnergyMeter()
+        handler.circuits = server.Circuits()
+        handler.ledger = server.ChannelLedger()
+        handler.latencies = server.LatencyTracker()
+        handler.warm_probe = server.WarmProbe()
+        handler.active_requests = {}
+        handler.wanted = {}
+        handler.command = method
+        handler.path = path
+        handler.request_version = "HTTP/1.1"
+        handler.client_address = ("127.0.0.1", 12345)
+        handler.close_connection = False
+        msg = Message()
+        if body:
+            msg["Content-Length"] = str(len(body))
+        for k, v in (headers or {}).items():
+            msg[k] = v
+        handler.headers = msg
+        handler.rfile = io.BytesIO(body)
+        handler.wfile = io.BytesIO()
+        captured = {}
+
+        def send_json(status, payload, extra_headers=None):
+            captured["status"] = status
+            captured["body"] = payload
+            captured["headers"] = {
+                "X-Fluxibri-Request": getattr(handler, "request_id", ""),
+                **(extra_headers or {}),
+            }
+
+        handler.send_json = send_json
+        if method == "POST":
+            handler.do_POST()
+        else:
+            handler.do_GET()
+        return captured, sampler
+
+    def test_telemetry_v2_aliases_ranges_and_sampler_invalidation(self):
+        import policy
+        import server
+        import telemetry
+
+        # Canonical keys and negative surplus price.
+        s1 = telemetry.signals_from({
+            "pv_w": 0, "grid_renewable_pct": 82.5,
+            "grid_co2_g_kwh": 95.0, "surplus_price_eur_kwh": -0.05,
+        })
+        self.assertEqual((s1.grid_renewable_pct, s1.grid_co2_g_kwh, s1.surplus_price_eur_kwh),
+                         (82.5, 95.0, -0.05))
+        # Alias priority order.
+        s2 = telemetry.signals_from({
+            "pv_w": 0, "renewable_share_pct": 78, "green_grid_pct": 40,
+            "co2_g_kwh": 110, "carbon_intensity_g_kwh": 220,
+            "spot_price_eur_kwh": -0.01,
+        })
+        self.assertEqual((s2.grid_renewable_pct, s2.grid_co2_g_kwh, s2.surplus_price_eur_kwh),
+                         (78.0, 110.0, -0.01))
+        s3 = telemetry.signals_from({
+            "pv_w": 0, "green_grid_pct": 100.0, "carbon_intensity_g_kwh": 0.0,
+        })
+        self.assertEqual((s3.grid_renewable_pct, s3.grid_co2_g_kwh, s3.surplus_price_eur_kwh),
+                         (100.0, 0.0, None))
+        # Invalid values fail closed.
+        for bad in (
+            {"pv_w": 0, "grid_renewable_pct": 100.1},
+            {"pv_w": 0, "grid_renewable_pct": -0.1},
+            {"pv_w": 0, "grid_renewable_pct": "nan"},
+            {"pv_w": 0, "grid_renewable_pct": True},
+            {"pv_w": 0, "renewable_share_pct": "bad"},
+            {"pv_w": 0, "grid_co2_g_kwh": -0.1},
+            {"pv_w": 0, "co2_g_kwh": "inf"},
+            {"pv_w": 0, "surplus_price_eur_kwh": "nan"},
+            {"pv_w": 0, "spot_price_eur_kwh": False},
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    telemetry.signals_from(bad)
+
+        # Invalid v2 reading invalidates Sampler immediately (fail-closed).
+        sampler = server.Sampler("http://127.0.0.1:9100/energy", 1.0, 0.0, policy.Policy())
+
+        class Reply:
+            def __init__(self, blob):
+                self.blob = blob
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def read(self, _n=-1):
+                return self.blob
+
+        bad_blob = json.dumps({"pv_w": 1200, "grid_renewable_pct": 105}).encode("utf-8")
+        with mock.patch.object(server.config.network, "open_endpoint", return_value=Reply(bad_blob)):
+            reading = sampler.snapshot()
+        self.assertTrue(reading.stale)
+        self.assertIn("grid_renewable_pct", reading.error)
+
+    def test_power_echoes_present_v2_signals_and_enforces_co2_veto_and_stale(self):
+        import config
+        import server
+
+        settings = config.load({
+            "POWERGATE_MODE": "on",
+            "ENERGY_ENDPOINT": "http://127.0.0.1:9100/energy",
+            "MODEL_VISION": "vision:vl",
+            "VOICE_ALIAS": "voice:v",
+            "CHANNELS_JSON": json.dumps({
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text"},
+                "vision": {"base": "http://127.0.0.1:8082/v1", "capability": "vision"},
+                "voice": {"base": "http://127.0.0.1:8092/v1", "capability": "voice"},
+            }),
+            "POLICY_JSON": json.dumps({"allow_green_grid": True}),
+        })
+        # v1 snapshot omits all 3 optional v2 keys.
+        v1_res, _ = self._invoke(
+            settings, "GET", "/power",
+            reading=server.PowerReading(server.Signals(pv_w=0.0, load_w=120.0), age=1.0),
+        )
+        self.assertEqual(v1_res["status"], 200)
+        for key in ("grid_renewable_pct", "grid_co2_g_kwh", "surplus_price_eur_kwh"):
+            self.assertNotIn(key, v1_res["body"]["signals"])
+        self.assertFalse(v1_res["body"]["decision"]["allowed"])
+
+        # Clean negative spot price admits interactive small with reason "green_grid",
+        # while vision, voice, burst, and background remain refused.
+        clean = server.PowerReading(
+            server.Signals(pv_w=0.0, load_w=120.0, surplus_price_eur_kwh=-0.05, grid_co2_g_kwh=90.0),
+            age=1.0,
+        )
+        res, _ = self._invoke(settings, "GET", "/power", reading=clean)
+        self.assertEqual(res["body"]["signals"]["surplus_price_eur_kwh"], -0.05)
+        self.assertEqual(res["body"]["signals"]["grid_co2_g_kwh"], 90.0)
+        self.assertNotIn("grid_renewable_pct", res["body"]["signals"])
+        self.assertTrue(res["body"]["decision"]["allowed"])
+        self.assertEqual(res["body"]["decision"]["tier"], "small")
+        self.assertEqual(res["body"]["decision"]["reason"], "green_grid")
+        self.assertFalse(res["body"]["burst"]["allowed"])
+        self.assertFalse(res["body"]["vision"]["allowed"])
+        self.assertFalse(res["body"]["voice"]["allowed"])
+
+        bg, _ = self._invoke(settings, "GET", "/power?class=background", reading=clean)
+        self.assertFalse(bg["body"]["decision"]["allowed"])
+
+        # CO2 veto overrides negative spot price.
+        dirty = server.PowerReading(
+            server.Signals(pv_w=0.0, load_w=120.0, surplus_price_eur_kwh=-0.05, grid_co2_g_kwh=200.0),
+            age=1.0,
+        )
+        dirty_res, _ = self._invoke(settings, "GET", "/power", reading=dirty)
+        self.assertFalse(dirty_res["body"]["decision"]["allowed"])
+
+        # Stale green-grid signal fails closed even with allow_green_grid=True.
+        stale = server.PowerReading(
+            server.Signals(pv_w=0.0, load_w=120.0, grid_renewable_pct=95.0, grid_co2_g_kwh=40.0),
+            age=60.0, stale=True, error="exporter sample is older than ENERGY_STALE_MAX",
+        )
+        stale_res, _ = self._invoke(settings, "GET", "/power", reading=stale)
+        self.assertFalse(stale_res["body"]["decision"]["allowed"])
+        self.assertEqual(server.refusal_code(stale_res["body"]["decision"]["reason"]), "stale_signal")
+
+        # Default allow_green_grid=False refuses even clean renewable grid.
+        default_settings = config.load({
+            "POWERGATE_MODE": "on",
+            "ENERGY_ENDPOINT": "http://127.0.0.1:9100/energy",
+        })
+        def_res, _ = self._invoke(default_settings, "GET", "/power", reading=clean)
+        self.assertFalse(def_res["body"]["decision"]["allowed"])
+
+    def test_unsupported_post_paths_fail_pre_proxy_with_zero_upstream_or_sampler_calls(self):
+        import config
+        import server
+
+        for mode in ("on", "off"):
+            env = {
+                "POWERGATE_MODE": mode,
+                "BYPASS_TOKEN": "bypass-secret-1234",
+                "CHANNELS_JSON": json.dumps({
+                    "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text",
+                             "on_demand": True, "models": ["gemma"]},
+                }),
+            }
+            if mode == "on":
+                env["ENERGY_ENDPOINT"] = "http://127.0.0.1:9100/energy"
+            settings = config.load(env)
+            for path in (
+                "/v1/messages",
+                "/v1/messages/count_tokens",
+                "/v1/responses",
+                "/v1/responses?stream=true",
+                "/v1/completions",
+                "/v1/models",
+            ):
+                with self.subTest(mode=mode, path=path):
+                    body = json.dumps({"model": "gemma", "messages": [{"role": "user", "content": "hi"}]}).encode()
+                    with mock.patch.object(server.Handler, "proxy", side_effect=AssertionError("proxy must not run")):
+                        res, sampler = self._invoke(
+                            settings, "POST", path, body=body,
+                            headers={"X-Power-Bypass": "bypass-secret-1234"},
+                        )
+                    self.assertEqual(res["status"], 404)
+                    self.assertEqual(sampler.calls, 0)
+                    self.assertEqual(res["body"], {
+                        "error": {
+                            "type": "unsupported_endpoint",
+                            "code": "unsupported_endpoint",
+                            "message": server.UNSUPPORTED_ENDPOINT_MESSAGE,
+                        }
+                    })
+                    self.assertEqual(res["headers"]["X-Fluxibri-Error-Type"], "unsupported_endpoint")
+                    self.assertEqual(res["headers"]["X-Fluxibri-Error-Code"], "unsupported_endpoint")
+                    self.assertTrue(res["headers"]["X-Fluxibri-Request"])

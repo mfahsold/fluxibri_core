@@ -12,6 +12,28 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **M2 Powergate `/energy` v2 renewable grid signals, green-grid policy with CO₂ veto, and pre-proxy unsupported POST hardening (Python↔Rust parity).**
+  Extended the `/energy` snapshot contract (`powergate/telemetry.py`,
+  `rust-gate/src/telemetry.rs`, `scripts/exporter_check.py`) with three
+  optional, strictly validated, fail-closed grid fields
+  (`grid_renewable_pct` / `renewable_share_pct` / `green_grid_pct` in
+  `[0, 100]`, `grid_co2_g_kwh` / `co2_g_kwh` / `carbon_intensity_g_kwh`
+  `>= 0`, and `surplus_price_eur_kwh` / `spot_price_eur_kwh` finite including
+  negative European renewable surplus prices), echoed in `GET /power["signals"]`
+  only when present. Added four validated `POLICY_JSON` fields
+  (`allow_green_grid=false` default, `green_grid_min_renewable_pct=75.0`,
+  `green_grid_max_co2_g_kwh=150.0`, `green_grid_max_price_eur_kwh=0.05`) in
+  `powergate/policy.py`, `rust-gate/src/policy.rs`, and
+  `verification/Powergate.lean` admitting fresh `interactive` `small` text
+  (`reason="green_grid"`) after PV surplus and battery buffer and before
+  `allow_cheap_grid` while enforcing the CO₂ veto and stale fail-closed rules
+  (leaving vision, voice, burst, and background surplus rules unchanged).
+  Hardened `POST` routing (`powergate/server.py`, `rust-gate/src/proxy.rs`,
+  `rust-gate/src/main.rs`) to reject unsupported paths (including
+  `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses`, and
+  `/v1/completions`) pre-proxy with HTTP `404` `unsupported_endpoint` and
+  `X-Fluxibri-Error-Type`/`X-Fluxibri-Error-Code` headers before admission or
+  waking any cold `on_demand` worker.
 - **Strategic focus, 3-Tier architecture boundary, M1–M4 milestone plan, and documentation hygiene.**
   Refocused `README.md`, `docs/index.md` (GitHub Pages), `docs/vision.md`,
   `docs/architecture.md`, `docs/prd.md`, and `docs/decisions.md` around

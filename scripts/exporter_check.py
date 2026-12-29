@@ -135,6 +135,12 @@ def main(argv=None):
     print("  battery_charge  %8g W" % signals.battery_charge_w)
     if signals.price_eur_kwh is not None:
         print("  price           %8g EUR/kWh" % signals.price_eur_kwh)
+    if signals.grid_renewable_pct is not None:
+        print("  grid_renewable  %8g %%" % signals.grid_renewable_pct)
+    if signals.grid_co2_g_kwh is not None:
+        print("  grid_co2        %8g g/kWh" % signals.grid_co2_g_kwh)
+    if signals.surplus_price_eur_kwh is not None:
+        print("  surplus_price   %8g EUR/kWh" % signals.surplus_price_eur_kwh)
     print("  surplus         %8g W" % surplus_w(signals, policy))
     verdict = "allow %s" % decision.tier if decision.allowed else "refuse: " + decision.reason
     print("  decision        %s" % verdict)

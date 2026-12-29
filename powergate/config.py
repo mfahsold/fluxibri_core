@@ -925,6 +925,13 @@ def describe(settings: Settings) -> str:
            policy.background_retry_after_s, policy.low_production_w),
         "  battery         floor %g %%, buffer %g %%"
         % (policy.battery_floor, policy.battery_buffer),
+        "  green grid      %s" % (
+            "enabled (renewable >= %g %%, price <= %g EUR/kWh, co2 <= %g g/kWh)"
+            % (policy.green_grid_min_renewable_pct,
+               policy.green_grid_max_price_eur_kwh,
+               policy.green_grid_max_co2_g_kwh)
+            if policy.allow_green_grid else "disabled"
+        ),
         "  budget          %g Wh/day background"
         % policy.background_energy_budget_wh if policy.background_energy_budget_wh
         else "  budget          none (power thresholds only)",

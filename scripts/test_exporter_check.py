@@ -102,5 +102,41 @@ class ExporterCheckTest(unittest.TestCase):
         self.assertIn("the gate decided 'small'", result.stderr)
 
 
+class ExporterCheckV2UnitTest(unittest.TestCase):
+    """Socket-free validation tests for /energy v2 renewable grid fields."""
+
+    @classmethod
+    def setUpClass(cls):
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import exporter_check
+        cls.mod = exporter_check
+
+    def test_accepts_v2_fields_aliases_and_negative_surplus_price_without_unused_warnings(self):
+        for payload in (
+            {"pv_w": 0, "grid_renewable_pct": 82.4, "grid_co2_g_kwh": 95.0, "surplus_price_eur_kwh": -0.05},
+            {"pv_w": 0, "renewable_share_pct": 75, "co2_g_kwh": 120, "spot_price_eur_kwh": 0.02},
+            {"pv_w": 0, "green_grid_pct": 100.0, "carbon_intensity_g_kwh": 0.0},
+        ):
+            with self.subTest(payload=payload):
+                problems, warnings = self.mod.validate(payload, 30.0, 10.0)
+                self.assertEqual(problems, [])
+                self.assertEqual(warnings, [])
+
+    def test_rejects_invalid_v2_ranges_and_types(self):
+        for bad, expected in (
+            ({"pv_w": 0, "grid_renewable_pct": 100.1}, "grid_renewable_pct"),
+            ({"pv_w": 0, "grid_renewable_pct": -0.1}, "grid_renewable_pct"),
+            ({"pv_w": 0, "grid_renewable_pct": True}, "grid_renewable_pct"),
+            ({"pv_w": 0, "grid_co2_g_kwh": -1}, "grid_co2_g_kwh"),
+            ({"pv_w": 0, "surplus_price_eur_kwh": "nan"}, "surplus_price_eur_kwh"),
+            ({"pv_w": 0, "spot_price_eur_kwh": False}, "spot_price_eur_kwh"),
+        ):
+            with self.subTest(bad=bad):
+                problems, _warnings = self.mod.validate(bad, 30.0, 10.0)
+                self.assertTrue(problems)
+                self.assertIn(expected, problems[0])
+
+
 if __name__ == "__main__":
     unittest.main()

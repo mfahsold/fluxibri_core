@@ -4,7 +4,8 @@
 use fluxibri_gate::config::config_from_pairs;
 use fluxibri_gate::policy::Signals;
 use fluxibri_gate::proxy::{
-    is_model_loading, response_outcome, upstream_url, validate_chat_completions_body,
+    is_model_loading, is_supported_post_path, response_outcome, upstream_url,
+    validate_chat_completions_body, UNSUPPORTED_ENDPOINT_MESSAGE,
 };
 use fluxibri_gate::routing::{select_route, CHAT_COMPLETIONS_PATH};
 use serde_json::{json, Value};
@@ -294,4 +295,61 @@ print(json.dumps(out))
     // - X-Power-Bypass (!metered) passes through verbatim to the default "text" channel.
     assert_eq!(rust_results[5]["channel"], "text");
     assert_eq!(rust_results[5]["served_model"], "nonexistent-model-xyz-99999");
+}
+
+#[test]
+fn supported_post_paths_and_message_match_python() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
+    let paths = vec![
+        "/v1/chat/completions",
+        "/v1/images/generations",
+        "/v1/images/edits",
+        "/v1/images/sprite-sheet",
+        "/v1/session",
+        "/v1/session/renew",
+        "/v1/session/end",
+        "/v1/messages",
+        "/v1/messages/count_tokens",
+        "/v1/responses",
+        "/v1/completions",
+        "/v1/models",
+        "/v1/session/other",
+        "/unknown",
+    ];
+    let script = r#"import json, sys
+sys.path.insert(0, "powergate")
+import server
+paths = json.load(sys.stdin)
+print(json.dumps({
+    "message": server.UNSUPPORTED_ENDPOINT_MESSAGE,
+    "supported": [server.is_supported_post_path(p) for p in paths],
+}))
+"#;
+    let mut child = Command::new("python3")
+        .current_dir(root)
+        .arg("-c")
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(serde_json::to_string(&paths).unwrap().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "Python supported POST path reference failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reference["message"], UNSUPPORTED_ENDPOINT_MESSAGE);
+    let rust_supported: Vec<bool> = paths.iter().map(|p| is_supported_post_path(p)).collect();
+    assert_eq!(json!(rust_supported), reference["supported"]);
 }

@@ -13,6 +13,26 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
+## 2026-12-29 — Powergate M2 `/energy` v2 renewable grid signals and pre-proxy unsupported POST rejection
+
+- **Shape.**
+  1. **`/energy` v2 optional renewable grid signals (`powergate/telemetry.py`, `rust-gate/src/telemetry.rs`, `powergate/policy.py`, `rust-gate/src/policy.rs`, `scripts/exporter_check.py`):**
+     - Adds three strictly validated, optional fields to `Signals` while preserving 100% v1 payload backwards compatibility:
+       - `grid_renewable_pct` (aliases: `grid_renewable_pct`, `renewable_share_pct`, `green_grid_pct`): finite float in `[0.0, 100.0]`.
+       - `grid_co2_g_kwh` (aliases: `grid_co2_g_kwh`, `co2_g_kwh`, `carbon_intensity_g_kwh`): finite float `>= 0.0`.
+       - `surplus_price_eur_kwh` (aliases: `surplus_price_eur_kwh`, `spot_price_eur_kwh`): finite float (negative European renewable surplus prices allowed).
+     - Any non-finite value, boolean, wrong type, or out-of-range reading invalidates the snapshot immediately (fail-closed). `GET /power["signals"]` echoes present v2 fields and omits absent ones so existing v1 golden shapes stay unchanged.
+  2. **Opt-in green-grid admission with CO₂ veto (`powergate/policy.py`, `rust-gate/src/policy.rs`, `verification/Powergate.lean`):**
+     - Adds four validated `POLICY_JSON` fields: `allow_green_grid` (`false` default), `green_grid_min_renewable_pct` (`75.0`, `[0, 100]`), `green_grid_max_co2_g_kwh` (`150.0`, `>= 0`), and `green_grid_max_price_eur_kwh` (`0.05`, finite, negative allowed).
+     - Evaluated for fresh `interactive` text only, after PV surplus and battery buffer and before `allow_cheap_grid`: requires at least one positive signal (`grid_renewable_pct >= min` or `surplus_price_eur_kwh <= max`) **and** enforces the CO₂ veto (`grid_co2_g_kwh <= max` whenever present), granting `tier="small"`, `max_tokens=small_max_tokens`, `reason="green_grid"`. Stale signals always fail closed (`stale_signal`); vision, voice, burst, and background keep existing surplus rules unchanged.
+     - Extends the Lean 4 formal model (`verification/Powergate.lean` and `verification/check_powergate.py`) with `GreenGridPolicy`, `GreenGridSignal`, CO₂ veto theorems, and stale fail-closed invariance.
+  3. **Pre-proxy unsupported `POST` rejection (`powergate/server.py`, `rust-gate/src/proxy.rs`, `rust-gate/src/main.rs`):**
+     - Rejects unsupported `POST` paths (such as `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses`, `/v1/completions`) before signal sampling, admission, leasing, or waking any `on_demand` worker with HTTP `404`, JSON `{"error": {"type": "unsupported_endpoint", "code": "unsupported_endpoint", "message": "Unsupported endpoint; Powergate serves /v1/chat/completions, /v1/models, /v1/images/*, and /v1/session*."}}`, and headers `X-Fluxibri-Error-Type: unsupported_endpoint` / `X-Fluxibri-Error-Code: unsupported_endpoint`.
+     - Supported routes (`/v1/chat/completions`, `/v1/models`, `/v1/images/*`, `/v1/session*`) remain untouched.
+- **Why.** Renters and grid-tied households need clean renewable grid signals with a hard carbon-intensity veto rather than relying solely on price tariffs, and external coding harnesses probing Anthropic `/v1/messages` or OpenAI `/v1/responses` endpoints must never wake cold standby workers only to fail downstream.
+- **Boundary.** Loopback-only, stdlib-only Python, `--locked` Rust (`Cargo.lock` unchanged), zero new ports, zero cloud fallback, 100% Python↔Rust contract parity.
+- **Verification.** `powergate/test_policy.py`, `powergate/test_config.py`, `powergate/test_server.py`, `scripts/test_exporter_check.py`, `rust-gate` unit/HTTP tests, `rust-gate/tests/{policy,telemetry,proxy}_parity.rs`, and `make verify-local`.
+
 ## 2026-12-29 — Core focus boundary (3-Tier model) and M1-M4 milestone sequencing
 
 - **Shape.**

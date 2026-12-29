@@ -665,3 +665,43 @@ class ChannelTest(unittest.TestCase):
             with self.subTest(raw_json=raw_json):
                 with self.assertRaisesRegex(config.ConfigError, "burst_min_surplus_w"):
                     self.load({"POLICY_JSON": raw_json})
+
+    def test_green_grid_policy_fields_validated_in_policy_json(self):
+        defaults = self.load({}).policy
+        self.assertFalse(defaults.allow_green_grid)
+        self.assertEqual(defaults.green_grid_min_renewable_pct, 75.0)
+        self.assertEqual(defaults.green_grid_max_co2_g_kwh, 150.0)
+        self.assertEqual(defaults.green_grid_max_price_eur_kwh, 0.05)
+        self.assertIn("green grid      disabled", config.describe(self.load({})))
+
+        enabled = self.load({
+            "POLICY_JSON": json.dumps({
+                "allow_green_grid": True,
+                "green_grid_min_renewable_pct": 80.5,
+                "green_grid_max_co2_g_kwh": 120,
+                "green_grid_max_price_eur_kwh": -0.02,
+            })
+        })
+        self.assertTrue(enabled.policy.allow_green_grid)
+        self.assertEqual(enabled.policy.green_grid_min_renewable_pct, 80.5)
+        self.assertEqual(enabled.policy.green_grid_max_co2_g_kwh, 120)
+        self.assertEqual(enabled.policy.green_grid_max_price_eur_kwh, -0.02)
+        self.assertIn("green grid      enabled", config.describe(enabled))
+
+        for raw_json, key in (
+            ('{"allow_green_grid": "true"}', "allow_green_grid"),
+            ('{"allow_green_grid": 1}', "allow_green_grid"),
+            ('{"green_grid_min_renewable_pct": -0.1}', "green_grid_min_renewable_pct"),
+            ('{"green_grid_min_renewable_pct": 100.1}', "green_grid_min_renewable_pct"),
+            ('{"green_grid_min_renewable_pct": NaN}', "green_grid_min_renewable_pct"),
+            ('{"green_grid_min_renewable_pct": true}', "green_grid_min_renewable_pct"),
+            ('{"green_grid_max_co2_g_kwh": -0.1}', "green_grid_max_co2_g_kwh"),
+            ('{"green_grid_max_co2_g_kwh": Infinity}', "green_grid_max_co2_g_kwh"),
+            ('{"green_grid_max_price_eur_kwh": NaN}', "green_grid_max_price_eur_kwh"),
+            ('{"green_grid_max_price_eur_kwh": -Infinity}', "green_grid_max_price_eur_kwh"),
+            ('{"green_grid_max_price_eur_kwh": "0.05"}', "green_grid_max_price_eur_kwh"),
+            ('{"green_grid_unknown": 1}', "unknown policy keys"),
+        ):
+            with self.subTest(raw_json=raw_json):
+                with self.assertRaisesRegex(config.ConfigError, key):
+                    self.load({"POLICY_JSON": raw_json})

@@ -5,6 +5,15 @@
 
 pub const MAX_REQUEST_BODY_BYTES: usize = 32 * 1024 * 1024;
 pub const MODEL_LOADING_RETRY_S: u32 = 5;
+pub const UNSUPPORTED_ENDPOINT_MESSAGE: &str =
+    "Unsupported endpoint; Powergate serves /v1/chat/completions, /v1/models, /v1/images/*, and /v1/session*.";
+
+/// True for the documented POST routes handled by Powergate.
+pub fn is_supported_post_path(path: &str) -> bool {
+    path == crate::routing::CHAT_COMPLETIONS_PATH
+        || crate::routing::is_image_path(path)
+        || matches!(path, "/v1/session" | "/v1/session/renew" | "/v1/session/end")
+}
 
 /// Validate a `POST /v1/chat/completions` JSON request body before routing,
 /// acquiring a lease, or waking an upstream worker.
@@ -197,5 +206,31 @@ mod tests {
         assert!(!trailing_sse_done(&pending));
         assert!(trailing_sse_done(b"data: [DONE]"));
         assert!(!trailing_sse_done(b"event: done"));
+    }
+
+    #[test]
+    fn supported_post_paths_reject_unsupported_v1_endpoints() {
+        for allowed in [
+            "/v1/chat/completions",
+            "/v1/images/generations",
+            "/v1/images/edits",
+            "/v1/images/sprite-sheet",
+            "/v1/session",
+            "/v1/session/renew",
+            "/v1/session/end",
+        ] {
+            assert!(is_supported_post_path(allowed), "{allowed}");
+        }
+        for rejected in [
+            "/v1/messages",
+            "/v1/messages/count_tokens",
+            "/v1/responses",
+            "/v1/completions",
+            "/v1/models",
+            "/v1/session/unknown",
+            "/unknown",
+        ] {
+            assert!(!is_supported_post_path(rejected), "{rejected}");
+        }
     }
 }

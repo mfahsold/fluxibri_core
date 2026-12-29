@@ -12,13 +12,16 @@ from typing import Dict, List, Optional, Tuple
 
 @dataclass(frozen=True)
 class Signals:
-    """One snapshot of the balcony plant.
+    """One snapshot of the balcony plant and optional grid signals.
 
-    pv_w            current PV production in watts
-    load_w          current house consumption in watts
-    battery_soc     state of charge in percent (0 when there is no battery)
-    battery_charge_w  power currently going into the battery, watts
-    price_eur_kwh   grid price, when a tariff feed exists
+    pv_w                   current PV production in watts
+    load_w                 current house consumption in watts
+    battery_soc            state of charge in percent (0 when there is no battery)
+    battery_charge_w       power currently going into the battery, watts
+    price_eur_kwh          grid price, when a tariff feed exists
+    grid_renewable_pct     optional renewable grid share in percent (0-100)
+    grid_co2_g_kwh         optional grid carbon intensity in g CO2/kWh (>= 0)
+    surplus_price_eur_kwh  optional renewable surplus / spot price in EUR/kWh (negative allowed)
     """
 
     pv_w: float = 0.0
@@ -26,6 +29,26 @@ class Signals:
     battery_soc: float = 0.0
     battery_charge_w: float = 0.0
     price_eur_kwh: Optional[float] = None
+    grid_renewable_pct: Optional[float] = None
+    grid_co2_g_kwh: Optional[float] = None
+    surplus_price_eur_kwh: Optional[float] = None
+
+    def to_dict(self) -> Dict[str, Optional[float]]:
+        """Serialize for /power, omitting absent /energy v2 optional fields."""
+        data: Dict[str, Optional[float]] = {
+            "pv_w": self.pv_w,
+            "load_w": self.load_w,
+            "battery_soc": self.battery_soc,
+            "battery_charge_w": self.battery_charge_w,
+            "price_eur_kwh": self.price_eur_kwh,
+        }
+        if self.grid_renewable_pct is not None:
+            data["grid_renewable_pct"] = self.grid_renewable_pct
+        if self.grid_co2_g_kwh is not None:
+            data["grid_co2_g_kwh"] = self.grid_co2_g_kwh
+        if self.surplus_price_eur_kwh is not None:
+            data["surplus_price_eur_kwh"] = self.surplus_price_eur_kwh
+        return data
 
 
 @dataclass(frozen=True)
@@ -41,6 +64,10 @@ class Policy:
     battery_buffer: float = 70.0
     cheap_price_eur_kwh: float = 0.15
     allow_cheap_grid: bool = False
+    allow_green_grid: bool = False
+    green_grid_min_renewable_pct: float = 75.0
+    green_grid_max_co2_g_kwh: float = 150.0
+    green_grid_max_price_eur_kwh: float = 0.05
     # A voice session is a continuous draw for minutes, not a completion.
     # Battery and cheap-grid allowances deliberately do not apply there.
     voice_min_surplus_w: float = 300.0
@@ -135,6 +162,14 @@ class Policy:
                 problems.append("%s must be between 1 and 32768, got %d" % (name, value))
         if self.cheap_price_eur_kwh < 0:
             problems.append("cheap_price_eur_kwh must be >= 0")
+        if not 0 <= self.green_grid_min_renewable_pct <= 100:
+            problems.append(
+                "green_grid_min_renewable_pct must be a percentage 0-100, got %g"
+                % self.green_grid_min_renewable_pct)
+        if self.green_grid_max_co2_g_kwh < 0:
+            problems.append(
+                "green_grid_max_co2_g_kwh must be >= 0, got %g"
+                % self.green_grid_max_co2_g_kwh)
         for name in ("voice_min_surplus_w", "voice_draw_w", "voice_quality_draw_w",
                      "voice_quality_min_surplus_w", "vision_min_surplus_w",
                      "burst_min_surplus_w", "low_production_w"):
@@ -215,6 +250,28 @@ def surplus_w(signals: Signals, policy: Policy) -> float:
     return signals.pv_w - signals.load_w - signals.battery_charge_w - policy.reserve_w
 
 
+def green_grid_admitted(signals: Signals, policy: Policy) -> bool:
+    """True when opt-in green-grid admission passes with CO2 veto enforced."""
+    if not policy.allow_green_grid:
+        return False
+    has_renewable = (
+        signals.grid_renewable_pct is not None
+        and signals.grid_renewable_pct >= policy.green_grid_min_renewable_pct
+    )
+    has_surplus_price = (
+        signals.surplus_price_eur_kwh is not None
+        and signals.surplus_price_eur_kwh <= policy.green_grid_max_price_eur_kwh
+    )
+    if not (has_renewable or has_surplus_price):
+        return False
+    if (
+        signals.grid_co2_g_kwh is not None
+        and signals.grid_co2_g_kwh > policy.green_grid_max_co2_g_kwh
+    ):
+        return False
+    return True
+
+
 def decide(
     signals: Signals,
     policy: Optional[Policy] = None,
@@ -256,6 +313,8 @@ def decide(
         return allow("small", policy.small_max_tokens, "surplus covers the small model")
     if signals.battery_soc >= policy.battery_buffer:
         return allow("small", policy.small_max_tokens, "battery buffer above threshold")
+    if green_grid_admitted(signals, policy):
+        return allow("small", policy.small_max_tokens, "green_grid")
     if (
         policy.allow_cheap_grid
         and signals.price_eur_kwh is not None

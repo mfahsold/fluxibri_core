@@ -1,7 +1,7 @@
 ---
 title: OpenAI-compatible local AI API and harness contract
 description: Connect any agent harness or client to Fluxibri's local Powergate gateway, handle Retry-After refusals, and integrate tools, documents, workspaces, and household memory.
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 <div class="fx-page-hero" markdown>
@@ -66,6 +66,7 @@ the scheduling answer, already timed by `Retry-After`.
 | `X-Fluxibri-Channel` | response header | Identifies the chosen backend channel even when multiple channels advertise the same model name. |
 | model rewrite & `max_tokens` cap | request body | Expect the served model to differ from the requested alias; Powergate lowers `max_tokens` under the tier ceiling and never allows a caller to raise it. Unconfigured/unknown text model names (e.g. `gpt-4` or arbitrary client defaults) intentionally fall back to the granted tier's configured model (`MODEL_SMALL`/`MODEL_LARGE`) identically in `mode=on` (under surplus) and `mode=off` (development supply), while dark/stale `mode=on` still refuses `503`. Only explicit `X-Power-Bypass` passes an unconfigured model through verbatim to the default `text` channel. Specialist capabilities (`image`, `model3d`, and `voice` on chat) fail closed (`400`/`503`). |
 | `POST /v1/chat/completions` body | pre-proxy validation | Send a valid JSON object containing a non-empty `messages` array of JSON objects. Malformed JSON, non-object roots, and missing, non-array, empty, or non-object-entry `messages` return `400` (`error.type=bad_request`) before signal sampling, route selection, leasing, or waking any `on_demand` worker. |
+| Unsupported `POST` paths (`404` `unsupported_endpoint`) | pre-proxy route guard | Powergate serves `POST /v1/chat/completions`, `POST /v1/images/*`, `POST /v1/session*`, and `GET /v1/models` (plus `GET /v1/session/<id>`). Unmatched `POST` paths such as `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses`, or `/v1/completions` are rejected pre-proxy with HTTP `404`, JSON `error.type=unsupported_endpoint` / `error.code=unsupported_endpoint`, and headers `X-Fluxibri-Error-Type` / `X-Fluxibri-Error-Code` before admission or waking any cold `on_demand` worker. |
 | `stream: true` | chat request | Forwarded line by line until `[DONE]`. If upstream closes early, Powergate emits an SSE error and updates channel health. Buffered worker responses retain their content type; pre-dispatch refusals use JSON + `Retry-After`; client disconnect closes upstream. |
 | channel `params` & `headers` | `CHANNELS_JSON` | Merged as upstream request defaults; **caller body/header fields always win**. Thinking-model channels set `num_predict` high enough for reasoning + answer within the cap; configured `headers` stay redacted from `/channels`. |
 | HTTP request body | transport | Send one `Content-Length` up to 32 MiB (`413` above the bound, `400` for unsupported framing). |
@@ -80,7 +81,10 @@ the scheduling answer, already timed by `Retry-After`.
 Three records cover everything Powergate exposes:
 
 - **`Signals`** — `pv_w, load_w, battery_soc, battery_charge_w, price_eur_kwh`
-  (the plant snapshot; see [power-signals.md](power-signals.md)).
+  plus optional `/energy` v2 grid fields (`grid_renewable_pct`,
+  `grid_co2_g_kwh`, `surplus_price_eur_kwh`, omitted from
+  `GET /power["signals"]` when absent; see
+  [power-signals.md](power-signals.md)).
 - **`Decision`** — `allowed, tier, model, max_tokens, reason, retry_after_s,
   surplus_w, job_class` (plus `seconds` on voice grants). One per `/power`
   class and one per proxied request; always an answer, never a reservation.
@@ -111,8 +115,10 @@ point-slope horizon estimates miss roughly 1–2 times in 3 under passing clouds
 ## Job classes
 
 - **interactive** — Something is waiting (chat, voice, an editor). Runs on
-  surplus, the battery-buffer allowance, or cheap tariff. Battery is never
-  spent on background work.
+  surplus, the battery-buffer allowance, opt-in green-grid admission
+  (`allow_green_grid` with CO₂ veto, `reason: "green_grid"`), or opt-in cheap
+  tariff. Battery, green-grid, and cheap-tariff exceptions are never spent on
+  background work, vision, voice, or burst.
 - **background** — Nothing is waiting (queued tasks, nightly digests). Runs
   only when surplus covers `batch_threshold_w` (the floor of work that can
   wait, not a fourth tier), carrying the longer `Retry-After`. When

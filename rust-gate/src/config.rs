@@ -1581,4 +1581,39 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn green_grid_policy_fields_validated_in_policy_json() {
+        let cfg = config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            (
+                "POLICY_JSON".into(),
+                r#"{"allow_green_grid":true,"green_grid_min_renewable_pct":80.5,"green_grid_max_co2_g_kwh":120,"green_grid_max_price_eur_kwh":-0.02}"#.into(),
+            ),
+        ])
+        .unwrap();
+        assert!(cfg.policy.allow_green_grid);
+        assert_eq!(cfg.policy.green_grid_min_renewable_pct, 80.5);
+        assert_eq!(cfg.policy.green_grid_max_co2_g_kwh, 120.0);
+        assert_eq!(cfg.policy.green_grid_max_price_eur_kwh, -0.02);
+
+        for invalid in [
+            r#"{"allow_green_grid":"true"}"#,
+            r#"{"allow_green_grid":1}"#,
+            r#"{"green_grid_min_renewable_pct":-0.1}"#,
+            r#"{"green_grid_min_renewable_pct":100.1}"#,
+            r#"{"green_grid_max_co2_g_kwh":-0.1}"#,
+            r#"{"green_grid_max_price_eur_kwh":"0.05"}"#,
+            r#"{"green_grid_unknown":1}"#,
+        ] {
+            assert!(
+                config_from_pairs(&[
+                    ("POWERGATE_MODE".into(), "off".into()),
+                    ("POLICY_JSON".into(), invalid.into()),
+                ])
+                .is_err(),
+                "{invalid}"
+            );
+        }
+    }
 }

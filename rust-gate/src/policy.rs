@@ -11,6 +11,12 @@ pub struct Signals {
     pub battery_soc: f64,
     pub battery_charge_w: f64,
     pub price_eur_kwh: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid_renewable_pct: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid_co2_g_kwh: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surplus_price_eur_kwh: Option<f64>,
 }
 
 impl Default for Signals {
@@ -21,6 +27,9 @@ impl Default for Signals {
             battery_soc: 0.0,
             battery_charge_w: 0.0,
             price_eur_kwh: None,
+            grid_renewable_pct: None,
+            grid_co2_g_kwh: None,
+            surplus_price_eur_kwh: None,
         }
     }
 }
@@ -39,6 +48,10 @@ pub struct Policy {
     pub battery_buffer: f64,
     pub cheap_price_eur_kwh: f64,
     pub allow_cheap_grid: bool,
+    pub allow_green_grid: bool,
+    pub green_grid_min_renewable_pct: f64,
+    pub green_grid_max_co2_g_kwh: f64,
+    pub green_grid_max_price_eur_kwh: f64,
     pub voice_min_surplus_w: f64,
     pub voice_draw_w: f64,
     pub voice_max_minutes: u32,
@@ -68,6 +81,10 @@ impl Default for Policy {
             battery_buffer: 70.0,
             cheap_price_eur_kwh: 0.15,
             allow_cheap_grid: false,
+            allow_green_grid: false,
+            green_grid_min_renewable_pct: 75.0,
+            green_grid_max_co2_g_kwh: 150.0,
+            green_grid_max_price_eur_kwh: 0.05,
             voice_min_surplus_w: 300.0,
             voice_draw_w: 20.0,
             voice_max_minutes: 10,
@@ -97,6 +114,9 @@ impl Policy {
             self.battery_floor,
             self.battery_buffer,
             self.cheap_price_eur_kwh,
+            self.green_grid_min_renewable_pct,
+            self.green_grid_max_co2_g_kwh,
+            self.green_grid_max_price_eur_kwh,
             self.voice_min_surplus_w,
             self.voice_draw_w,
             self.voice_quality_draw_w,
@@ -148,6 +168,12 @@ impl Policy {
         }
         if self.cheap_price_eur_kwh < 0.0 {
             problems.push("cheap_price_eur_kwh must be >= 0".into());
+        }
+        if !(0.0..=100.0).contains(&self.green_grid_min_renewable_pct) {
+            problems.push("green_grid_min_renewable_pct must be a percentage 0-100".into());
+        }
+        if self.green_grid_max_co2_g_kwh < 0.0 {
+            problems.push("green_grid_max_co2_g_kwh must be >= 0".into());
         }
         for (name, value) in [
             ("voice_min_surplus_w", self.voice_min_surplus_w),
@@ -355,6 +381,29 @@ impl Policy {
         }
     }
 
+    /// True when opt-in green-grid admission passes with CO2 veto enforced.
+    pub fn green_grid_admitted(&self, signals: &Signals) -> bool {
+        if !self.allow_green_grid {
+            return false;
+        }
+        let has_renewable = signals
+            .grid_renewable_pct
+            .is_some_and(|pct| pct >= self.green_grid_min_renewable_pct);
+        let has_surplus_price = signals
+            .surplus_price_eur_kwh
+            .is_some_and(|price| price <= self.green_grid_max_price_eur_kwh);
+        if !(has_renewable || has_surplus_price) {
+            return false;
+        }
+        if signals
+            .grid_co2_g_kwh
+            .is_some_and(|co2| co2 > self.green_grid_max_co2_g_kwh)
+        {
+            return false;
+        }
+        true
+    }
+
     pub fn decide(&self, signals: &Signals, job_class: &str) -> Decision {
         self.decide_with_models(signals, job_class, &Models::default())
     }
@@ -384,12 +433,22 @@ impl Policy {
             self.battery_floor,
             self.battery_buffer,
             self.cheap_price_eur_kwh,
+            self.green_grid_min_renewable_pct,
+            self.green_grid_max_co2_g_kwh,
+            self.green_grid_max_price_eur_kwh,
             self.low_production_w,
             surplus,
         ]
         .iter()
         .all(|value| value.is_finite())
             && signals.price_eur_kwh.is_none_or(f64::is_finite)
+            && signals
+                .grid_renewable_pct
+                .is_none_or(|value| value.is_finite() && (0.0..=100.0).contains(&value))
+            && signals
+                .grid_co2_g_kwh
+                .is_none_or(|value| value.is_finite() && value >= 0.0)
+            && signals.surplus_price_eur_kwh.is_none_or(f64::is_finite)
             // Mirrors the physical ranges checked by Python telemetry.
             // Freshness and exporter validation are separate, not done here.
             && signals.pv_w >= 0.0
@@ -403,6 +462,8 @@ impl Policy {
             && (0.0..=100.0).contains(&self.battery_floor)
             && (self.battery_floor..=100.0).contains(&self.battery_buffer)
             && self.cheap_price_eur_kwh >= 0.0
+            && (0.0..=100.0).contains(&self.green_grid_min_renewable_pct)
+            && self.green_grid_max_co2_g_kwh >= 0.0
             && self.low_production_w >= 0.0
             && [
                 self.small_max_tokens,
@@ -500,6 +561,15 @@ impl Policy {
                 &models.small,
                 self.small_max_tokens,
                 "battery buffer above threshold",
+                0,
+            )
+        } else if self.green_grid_admitted(signals) {
+            decision(
+                true,
+                "small",
+                &models.small,
+                self.small_max_tokens,
+                "green_grid",
                 0,
             )
         } else if self.allow_cheap_grid
@@ -814,6 +884,7 @@ mod tests {
             battery_soc: 80.0,
             battery_charge_w: 0.0,
             price_eur_kwh: Some(-0.2),
+            ..Default::default()
         };
         for invalid in [
             Signals {
@@ -924,6 +995,123 @@ mod tests {
             r#"{"burst_min_surplus_w": []}"#,
         ] {
             assert!(serde_json::from_str::<Policy>(bad_json).is_err(), "{bad_json}");
+        }
+    }
+
+    #[test]
+    fn green_grid_policy_admission_co2_veto_and_validation() {
+        let defaults = Policy::default();
+        assert!(!defaults.allow_green_grid);
+        assert_eq!(defaults.green_grid_min_renewable_pct, 75.0);
+        assert_eq!(defaults.green_grid_max_co2_g_kwh, 150.0);
+        assert_eq!(defaults.green_grid_max_price_eur_kwh, 0.05);
+
+        // v1 serialization omits absent v2 fields; present fields appear.
+        let v1_json = serde_json::to_value(Signals::default()).unwrap();
+        assert!(v1_json.get("grid_renewable_pct").is_none());
+        assert!(v1_json.get("grid_co2_g_kwh").is_none());
+        assert!(v1_json.get("surplus_price_eur_kwh").is_none());
+        let v2_json = serde_json::to_value(Signals {
+            grid_renewable_pct: Some(85.0),
+            surplus_price_eur_kwh: Some(-0.05),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(v2_json["grid_renewable_pct"], 85.0);
+        assert_eq!(v2_json["surplus_price_eur_kwh"], -0.05);
+        assert!(v2_json.get("grid_co2_g_kwh").is_none());
+
+        let dark_clean = Signals {
+            pv_w: 0.0,
+            load_w: 120.0,
+            battery_soc: 10.0,
+            surplus_price_eur_kwh: Some(-0.05),
+            grid_co2_g_kwh: Some(120.0),
+            ..Default::default()
+        };
+        assert!(!defaults.decide(&dark_clean, "interactive").allowed);
+
+        let enabled = Policy {
+            allow_green_grid: true,
+            ..Default::default()
+        };
+        let admitted = enabled.decide(&dark_clean, "interactive");
+        assert!(admitted.allowed);
+        assert_eq!(admitted.tier, "small");
+        assert_eq!(admitted.max_tokens, enabled.small_max_tokens);
+        assert_eq!(admitted.reason, "green_grid");
+        assert!(!enabled.decide(&dark_clean, "background").allowed);
+        assert!(!enabled.decide_vision(&dark_clean, "vision").allowed);
+        assert!(!enabled.decide_voice(&dark_clean, "voice").allowed);
+
+        // CO2 veto overrides negative spot price and high renewable share.
+        let dirty = Signals {
+            grid_renewable_pct: Some(95.0),
+            surplus_price_eur_kwh: Some(-0.10),
+            grid_co2_g_kwh: Some(150.1),
+            ..dark_clean.clone()
+        };
+        assert!(!enabled.decide(&dirty, "interactive").allowed);
+
+        // CO2-only without positive renewable or surplus price refuses.
+        let co2_only = Signals {
+            pv_w: 0.0,
+            load_w: 120.0,
+            grid_co2_g_kwh: Some(30.0),
+            ..Default::default()
+        };
+        assert!(!enabled.decide(&co2_only, "interactive").allowed);
+
+        // Direct invalid v2 signals fail closed.
+        for invalid in [
+            Signals {
+                grid_renewable_pct: Some(100.1),
+                ..Default::default()
+            },
+            Signals {
+                grid_renewable_pct: Some(-1.0),
+                ..Default::default()
+            },
+            Signals {
+                grid_co2_g_kwh: Some(-0.1),
+                ..Default::default()
+            },
+            Signals {
+                surplus_price_eur_kwh: Some(f64::NAN),
+                ..Default::default()
+            },
+        ] {
+            assert!(!enabled.decide(&invalid, "interactive").allowed);
+        }
+
+        // Policy validation rejects out-of-range and non-finite bounds.
+        let neg_max_price: Policy =
+            serde_json::from_str(r#"{"allow_green_grid":true,"green_grid_max_price_eur_kwh":-0.02}"#)
+                .unwrap();
+        assert!(neg_max_price.validate().is_empty());
+        for bad in [
+            Policy {
+                green_grid_min_renewable_pct: -0.1,
+                ..Default::default()
+            },
+            Policy {
+                green_grid_min_renewable_pct: 100.1,
+                ..Default::default()
+            },
+            Policy {
+                green_grid_min_renewable_pct: f64::NAN,
+                ..Default::default()
+            },
+            Policy {
+                green_grid_max_co2_g_kwh: -0.1,
+                ..Default::default()
+            },
+            Policy {
+                green_grid_max_price_eur_kwh: f64::INFINITY,
+                ..Default::default()
+            },
+        ] {
+            assert!(!bad.validate().is_empty());
         }
     }
 }

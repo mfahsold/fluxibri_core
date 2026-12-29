@@ -58,15 +58,26 @@ fn telemetry_decoding_matches_python() {
         json!({"pv_w": 100, "battery_soc": 101}),
         json!({"pv_w": 100, "battery_soc": "nan"}),
         json!({"pv_w": 100, "load_w": "bad"}),
+        // /energy v2 renewable grid fields, alias priority, negative surplus prices, and failures.
+        json!({"pv_w": 0, "grid_renewable_pct": 82.4, "grid_co2_g_kwh": 95.0, "surplus_price_eur_kwh": -0.05}),
+        json!({"pv_w": 0, "renewable_share_pct": 78, "green_grid_pct": 40, "co2_g_kwh": 110, "carbon_intensity_g_kwh": 220, "spot_price_eur_kwh": -0.01}),
+        json!({"pv_w": 0, "green_grid_pct": "100", "carbon_intensity_g_kwh": 0}),
+        json!({"pv_w": 0, "grid_renewable_pct": -0.1}),
+        json!({"pv_w": 0, "grid_renewable_pct": 100.1}),
+        json!({"pv_w": 0, "grid_renewable_pct": "nan"}),
+        json!({"pv_w": 0, "grid_renewable_pct": true}),
+        json!({"pv_w": 0, "grid_co2_g_kwh": -0.1}),
+        json!({"pv_w": 0, "co2_g_kwh": "inf"}),
+        json!({"pv_w": 0, "surplus_price_eur_kwh": "nan"}),
+        json!({"pv_w": 0, "spot_price_eur_kwh": false}),
     ];
     let script = r#"import json,sys
 sys.path.insert(0, "powergate")
-from dataclasses import asdict
 from telemetry import signals_from
 out=[]
 for payload in json.load(sys.stdin):
     try:
-        out.append({"ok": asdict(signals_from(payload))})
+        out.append({"ok": signals_from(payload).to_dict()})
     except ValueError:
         out.append({"err": True})
 print(json.dumps(out))
