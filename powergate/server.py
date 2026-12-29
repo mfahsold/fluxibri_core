@@ -110,10 +110,141 @@ WARM_PROBE_CACHE_S = 1.0
 CONTEXT_COUNT_TIMEOUT_S = 5
 MODEL_LOADING_RETRY_S = 5
 MAX_COUNT_REPLY_BYTES = 4096
+MAX_TRACE_ID_LEN = 64
+MAX_TOKEN_COUNT = (1 << 64) - 1
+MAX_SSE_INSPECT_LINE_BYTES = 65_536
+_SAFE_ID_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
+_ASCII_WS_BYTES = b" \t\r\n\x0c"
 UNSUPPORTED_ENDPOINT_MESSAGE = (
     "Unsupported endpoint; Powergate serves /v1/chat/completions, "
     "/v1/models, /v1/images/*, and /v1/session*."
 )
+
+
+def sanitize_trace_id(supplied: Optional[str] = "") -> Optional[str]:
+    """Validate optional X-Fluxibri-Trace: ASCII [A-Za-z0-9._-], max 64 chars."""
+    if supplied is None or not isinstance(supplied, str):
+        return None
+    value = supplied.strip(" \t")
+    if _SAFE_ID_RE.fullmatch(value):
+        return value
+    return None
+
+
+def effective_trace_id(supplied: Optional[str], req_id: str) -> str:
+    """Return validated caller trace_id, falling back to the gate request_id."""
+    return sanitize_trace_id(supplied) or req_id
+
+
+def _nonneg_u64(value) -> Optional[int]:
+    if type(value) is int and 0 <= value <= MAX_TOKEN_COUNT:
+        return value
+    return None
+
+
+def extract_json_usage(data: bytes):
+    """Extract optional (prompt_tokens, completion_tokens) from OpenAI JSON bytes."""
+    if not data:
+        return None, None
+    trimmed = data.strip(_ASCII_WS_BYTES)
+    if not trimmed.startswith(b"{") or b'"usage"' not in trimmed:
+        return None, None
+    try:
+        payload = json.loads(trimmed.decode("utf-8"), parse_constant=_reject_json_constant)
+    except (UnicodeDecodeError, ValueError):
+        return None, None
+    if not isinstance(payload, dict):
+        return None, None
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        return None, None
+    return (
+        _nonneg_u64(usage.get("prompt_tokens")),
+        _nonneg_u64(usage.get("completion_tokens")),
+    )
+
+
+def _sse_data_payload(raw: bytes) -> Optional[bytes]:
+    trimmed = raw.strip(_ASCII_WS_BYTES)
+    if not trimmed.startswith(b"data:"):
+        return None
+    return trimmed[5:].strip(_ASCII_WS_BYTES)
+
+
+class SseInspector:
+    """Bounded line-by-line SSE inspector (<= 64 KiB, zero full-body buffering)."""
+
+    def __init__(self):
+        self._pending = bytearray()
+        self._overflow = False
+        self.saw_done = False
+        self.saw_data = False
+        self.prompt_tokens: Optional[int] = None
+        self.completion_tokens: Optional[int] = None
+
+    @property
+    def usage(self):
+        return (self.prompt_tokens, self.completion_tokens)
+
+    def _inspect_line(self, raw: bytes):
+        payload = _sse_data_payload(raw)
+        if payload is None:
+            return
+        if payload == b"[DONE]":
+            self.saw_done = True
+            return
+        if payload:
+            self.saw_data = True
+            prompt_tok, completion_tok = extract_json_usage(payload)
+            if prompt_tok is not None:
+                self.prompt_tokens = prompt_tok
+            if completion_tok is not None:
+                self.completion_tokens = completion_tok
+
+    def feed(self, chunk: bytes):
+        if not chunk:
+            return
+        pos = 0
+        length = len(chunk)
+        while pos < length:
+            nl = chunk.find(b"\n", pos)
+            if nl == -1:
+                part = chunk[pos:]
+                if not self._overflow:
+                    if len(self._pending) + len(part) <= MAX_SSE_INSPECT_LINE_BYTES:
+                        self._pending.extend(part)
+                    else:
+                        room = MAX_SSE_INSPECT_LINE_BYTES - len(self._pending)
+                        if room > 0:
+                            self._pending.extend(part[:room])
+                        if _sse_data_payload(bytes(self._pending)):
+                            self.saw_data = True
+                        self._pending.clear()
+                        self._overflow = True
+                break
+            part = chunk[pos:nl]
+            if not self._overflow:
+                if len(self._pending) + len(part) <= MAX_SSE_INSPECT_LINE_BYTES:
+                    if self._pending:
+                        self._pending.extend(part)
+                        self._inspect_line(bytes(self._pending))
+                    else:
+                        self._inspect_line(part)
+                else:
+                    room = MAX_SSE_INSPECT_LINE_BYTES - len(self._pending)
+                    if room > 0:
+                        self._pending.extend(part[:room])
+                    if _sse_data_payload(bytes(self._pending)):
+                        self.saw_data = True
+            self._pending.clear()
+            self._overflow = False
+            pos = nl + 1
+
+    def finish(self):
+        if not self._overflow and self._pending:
+            self._inspect_line(bytes(self._pending))
+        self._pending.clear()
+        self._overflow = False
 
 
 def is_supported_post_path(path):
@@ -657,6 +788,7 @@ class Handler(BaseHTTPRequestHandler):
     def begin_request(self):
         """Every request gets one id, echoed in the answer and in the log."""
         self.request_id = request_id(self.headers.get("X-Request-ID", ""))
+        self.trace_id = sanitize_trace_id(self.headers.get("X-Fluxibri-Trace", ""))
 
     def send_json(self, status, body, extra_headers=None):
         blob = json.dumps(body).encode("utf-8")
@@ -665,6 +797,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(blob)))
         if getattr(self, "request_id", ""):
             self.send_header("X-Fluxibri-Request", self.request_id)
+        if getattr(self, "trace_id", None):
+            self.send_header("X-Fluxibri-Trace", self.trace_id)
         for key, value in (extra_headers or {}).items():
             self.send_header(key, value)
         self.end_headers()
@@ -1418,6 +1552,8 @@ class Handler(BaseHTTPRequestHandler):
         elif route.pool:
             headers["X-Power-Model"] = routed
         headers["X-Fluxibri-Request"] = self.request_id
+        if getattr(self, "trace_id", None):
+            headers["X-Fluxibri-Trace"] = self.trace_id
         headers["X-Fluxibri-Channel"] = channel.name
         if route.warm is not None:
             headers["X-Fluxibri-Warm"] = "true" if route.warm else "false"
@@ -1462,7 +1598,11 @@ class Handler(BaseHTTPRequestHandler):
             if entry is not None:
                 entry["phase"] = "generating"
         outcome = self.response_outcome(status, data)
-        self.finish_forward(channel, metered, job_class, started, status, False, outcome)
+        prompt_tokens, completion_tokens = (
+            extract_json_usage(data) if 200 <= status < 300 else (None, None)
+        )
+        self.finish_forward(channel, metered, job_class, started, status, False, outcome,
+                            prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
         return self.emit(status, resp_headers, data, headers)
 
     def check_context(self, payload, channel):
@@ -1530,7 +1670,8 @@ class Handler(BaseHTTPRequestHandler):
         return None, None
 
     def finish_forward(self, channel, metered, job_class, started, status, streaming,
-                       outcome, first_data_ms=None):
+                       outcome, first_data_ms=None, prompt_tokens=None,
+                       completion_tokens=None):
         seconds = time.monotonic() - started
         if outcome == "model_loading":
             self.circuits.record_loading(channel.name, started)
@@ -1546,9 +1687,12 @@ class Handler(BaseHTTPRequestHandler):
             self.ledger.charge(channel.name, channel.draw_w, seconds)
             if job_class == "background":
                 self.energy.charge(channel.draw_w * seconds / 3600.0)
-        gate_log("gate.forward", id=self.request_id, channel=channel.name,
+        gate_log("gate.forward", id=self.request_id,
+                 trace_id=effective_trace_id(getattr(self, "trace_id", None), self.request_id),
+                 channel=channel.name,
                  status=status, stream=streaming, outcome=outcome,
-                 first_data_ms=first_data_ms, duration_ms=round(seconds * 1000))
+                 first_data_ms=first_data_ms, duration_ms=round(seconds * 1000),
+                 prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
 
     def route(self, model):
         channel_name, upstream_model = self.settings.route_for(model)
@@ -1561,19 +1705,22 @@ class Handler(BaseHTTPRequestHandler):
         for key, value in self.headers.items():
             if key.lower() in ("host", "content-length", "connection",
                                "x-required-tier", "x-power-bypass", "x-fluxibri-task",
-                               "x-request-id", "x-fluxibri-request"):
+                               "x-request-id", "x-fluxibri-request", "x-fluxibri-trace"):
                 continue
             sent.add(key.lower())
             request.add_header(key, value)
         # A keyed upstream gets its header from the channel when the caller
         # does not supply one. The gate never returns the configured key.
         for key, value in (channel.headers or {}).items():
-            if key.lower() not in sent and key.lower() not in ("x-request-id", "x-fluxibri-request"):
+            if key.lower() not in sent and key.lower() not in (
+                    "x-request-id", "x-fluxibri-request", "x-fluxibri-trace"):
                 request.add_header(key, value)
         # The gate's validated correlation ID owns both headers across every
         # attempt, regardless of caller or configured upstream header values.
         request.add_header("X-Request-ID", self.request_id)
         request.add_header("X-Fluxibri-Request", self.request_id)
+        if getattr(self, "trace_id", None):
+            request.add_header("X-Fluxibri-Trace", self.trace_id)
         return request
 
     @staticmethod
@@ -1603,13 +1750,17 @@ class Handler(BaseHTTPRequestHandler):
         # Some workers signal a cold model in a FastAPI-style JSON detail.
         # Expose that exact state in a header too, without treating arbitrary
         # 503s or failed starts as a model that is still loading.
+        extra_headers = dict(extra_headers)
+        if getattr(self, "trace_id", None) and not any(
+                key.lower() == "x-fluxibri-trace" for key in extra_headers):
+            extra_headers["X-Fluxibri-Trace"] = self.trace_id
         if self.is_model_loading(status, data):
-            extra_headers = {**extra_headers, "X-Fluxibri-Error-Code": "model_loading"}
+            extra_headers["X-Fluxibri-Error-Code"] = "model_loading"
         self.send_response(status)
         overridden = {key.lower() for key in extra_headers}
         for key, value in resp_headers:
             if key.lower() in overridden or key.lower() in (
-                    "transfer-encoding", "connection", "content-length"):
+                    "transfer-encoding", "connection", "content-length", "x-fluxibri-trace"):
                 continue
             self.send_header(key, value)
         for key, value in extra_headers.items():
@@ -1633,10 +1784,15 @@ class Handler(BaseHTTPRequestHandler):
         if response.headers.get_content_type() != "text/event-stream" or response.status >= 400:
             status, headers, data = self.read_upstream(response, channel)
             outcome = self.response_outcome(status, data)
-            self.finish_forward(channel, metered, job_class, started, status, False, outcome)
+            prompt_tokens, completion_tokens = (
+                extract_json_usage(data) if 200 <= status < 300 else (None, None)
+            )
+            self.finish_forward(channel, metered, job_class, started, status, False, outcome,
+                                prompt_tokens=prompt_tokens, completion_tokens=completion_tokens)
             return self.emit(status, headers, data, extra_headers)
 
         outcome, first_data_ms, done = None, None, False
+        inspector = SseInspector()
         try:
             self.send_response(response.status)
             self.send_header("Content-Type", "text/event-stream")
@@ -1655,6 +1811,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not line:
                     outcome = "upstream_truncated"
                     break
+                inspector.feed(line)
                 stripped = line.strip()
                 if stripped.startswith(b"data:"):
                     data = stripped[5:].strip()
@@ -1675,8 +1832,12 @@ class Handler(BaseHTTPRequestHandler):
             outcome = outcome or "client_closed"
         finally:
             response.close()
+            inspector.finish()
+            prompt_tokens, completion_tokens = inspector.usage
             self.finish_forward(channel, metered, job_class, started, response.status,
-                                True, outcome, first_data_ms=first_data_ms)
+                                True, outcome, first_data_ms=first_data_ms,
+                                prompt_tokens=prompt_tokens,
+                                completion_tokens=completion_tokens)
 
     @staticmethod
     def upstream_error(channel, detail):

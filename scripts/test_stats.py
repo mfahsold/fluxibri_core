@@ -482,6 +482,49 @@ class StatsTest(unittest.TestCase):
         self.assertIn("http_403 1", rendered)
         self.assertIn("EdgeEver log 1", rendered)
 
+    def test_gate_forward_token_counts_aggregate_and_stay_backwards_compatible(self):
+        # Legacy gate logs without token fields emit zero counts and no tokens line.
+        legacy = self.report()
+        self.assertEqual(legacy["upstream"]["tokens"], {
+            "prompt": 0, "completion": 0, "total": 0,
+            "requests_with_usage": 0, "by_channel": {},
+        })
+        self.assertNotIn("    tokens", stats.render(legacy))
+
+        # Modern logs with optional trace_id and prompt/completion tokens aggregate cleanly.
+        self.gate.write_text(
+            "2026-12-10T10:00:00Z gate.forward id=r_1 trace_id=tr-1 channel=mac-text "
+            "status=200 stream=true outcome=complete first_data_ms=30 duration_ms=500 "
+            "prompt_tokens=120 completion_tokens=45\n"
+            "2026-12-10T10:00:01Z gate.forward id=r_2 trace_id=r_2 channel=mac-text "
+            "status=200 stream=false outcome=complete duration_ms=200 "
+            "prompt_tokens=80 completion_tokens=20\n"
+            "2026-12-10T10:00:02Z gate.forward id=r_3 trace_id=tr-2 channel=rocm "
+            "status=200 stream=true outcome=complete duration_ms=900 "
+            "prompt_tokens=300 completion_tokens=100\n"
+            "2026-12-10T10:00:03Z gate.forward id=r_4 trace_id=r_4 channel=rocm "
+            "status=200 stream=false outcome=complete duration_ms=150\n"
+            "2026-12-10T10:00:04Z gate.forward id=r_5 trace_id=r_5 channel=rocm "
+            "status=200 stream=false outcome=complete duration_ms=100 "
+            "prompt_tokens=bad completion_tokens=-5\n",
+            encoding="utf-8",
+        )
+        report = self.report()
+        self.assertEqual(report["upstream"]["tokens"], {
+            "prompt": 500,
+            "completion": 165,
+            "total": 665,
+            "requests_with_usage": 3,
+            "by_channel": {
+                "mac-text": {"prompt": 200, "completion": 65, "total": 265, "requests": 2},
+                "rocm": {"prompt": 300, "completion": 100, "total": 400, "requests": 1},
+            },
+        })
+        rendered = stats.render(report)
+        self.assertIn("665 total (500 prompt · 165 completion · 3 req)", rendered)
+        self.assertIn("mac-text 265 (200/65)", rendered)
+        self.assertIn("rocm 400 (300/100)", rendered)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,7 @@
 //!
 //! Usage: cargo run -- --experimental --bind 127.0.0.1 --port 18091
 
+use actix_web::http::header::{HeaderName as ActixHeaderName, HeaderValue as ActixHeaderValue};
 use actix_web::{middleware, web, App, HttpRequest, HttpResponse, HttpServer};
 use fluxibri_gate::circuits::Circuits;
 use fluxibri_gate::config::{self, GateConfig};
@@ -147,6 +148,27 @@ fn request_id(req: &HttpRequest) -> String {
     } else {
         format!("r_{}", random_hex(4))
     }
+}
+
+fn request_trace_id(req: &HttpRequest) -> Option<String> {
+    let supplied = req
+        .headers()
+        .get("X-Fluxibri-Trace")
+        .and_then(|value| value.to_str().ok());
+    proxy::sanitize_trace_id(supplied)
+}
+
+fn attach_trace_header(mut response: HttpResponse, trace: Option<&str>) -> HttpResponse {
+    if let Some(trace_id) = trace {
+        if !response.headers().contains_key("X-Fluxibri-Trace") {
+            if let Ok(value) = ActixHeaderValue::from_str(trace_id) {
+                response
+                    .headers_mut()
+                    .insert(ActixHeaderName::from_static("x-fluxibri-trace"), value);
+            }
+        }
+    }
+    response
 }
 
 fn bypass_matches(req: &HttpRequest, config: &GateConfig) -> bool {
@@ -404,14 +426,18 @@ fn payload_string(payload: &Option<Value>, key: &str) -> String {
 
 async fn healthz(req: HttpRequest, data: web::Data<AppState>) -> HttpResponse {
     let id = request_id(&req);
-    send_json(
-        &id,
-        200,
-        json!({
-            "status": "ok",
-            "mode": data.config.mode,
-            "image": data.config.channel_for_capability("image").is_some(),
-        }),
+    let trace = request_trace_id(&req);
+    attach_trace_header(
+        send_json(
+            &id,
+            200,
+            json!({
+                "status": "ok",
+                "mode": data.config.mode,
+                "image": data.config.channel_for_capability("image").is_some(),
+            }),
+        ),
+        trace.as_deref(),
     )
 }
 
@@ -573,12 +599,13 @@ async fn power(
     query: web::Query<HashMap<String, String>>,
 ) -> HttpResponse {
     let id = request_id(&req);
+    let trace = request_trace_id(&req);
     let wanted = query
         .get("class")
         .map(String::as_str)
         .unwrap_or("interactive");
-    if wanted != "interactive" && wanted != "background" {
-        return send_json(
+    let response = if wanted != "interactive" && wanted != "background" {
+        send_json(
             &id,
             400,
             json!({
@@ -587,9 +614,11 @@ async fn power(
                     "message": "class must be interactive or background",
                 }
             }),
-        );
-    }
-    send_json(&id, 200, power_payload(&data, wanted).await)
+        )
+    } else {
+        send_json(&id, 200, power_payload(&data, wanted).await)
+    };
+    attach_trace_header(response, trace.as_deref())
 }
 
 fn expired_session(id: &str, grant_id: &str) -> HttpResponse {
@@ -647,6 +676,15 @@ fn revoked_session(id: &str, decision: &Decision, error: &str) -> HttpResponse {
 }
 
 async fn session_start(
+    req: HttpRequest,
+    data: web::Data<AppState>,
+    body: web::Bytes,
+) -> HttpResponse {
+    let trace = request_trace_id(&req);
+    attach_trace_header(session_start_inner(req, data, body).await, trace.as_deref())
+}
+
+async fn session_start_inner(
     req: HttpRequest,
     data: web::Data<AppState>,
     body: web::Bytes,
@@ -881,6 +919,15 @@ async fn session_renew(
     data: web::Data<AppState>,
     body: web::Bytes,
 ) -> HttpResponse {
+    let trace = request_trace_id(&req);
+    attach_trace_header(session_renew_inner(req, data, body).await, trace.as_deref())
+}
+
+async fn session_renew_inner(
+    req: HttpRequest,
+    data: web::Data<AppState>,
+    body: web::Bytes,
+) -> HttpResponse {
     let id = request_id(&req);
     let payload = parse_body(&body);
     let grant_id = payload_string(&payload, "grant_id");
@@ -956,6 +1003,7 @@ async fn session_end(
     body: web::Bytes,
 ) -> HttpResponse {
     let id = request_id(&req);
+    let trace = request_trace_id(&req);
     let payload = parse_body(&body);
     let grant_id = payload_string(&payload, "grant_id");
     let released = data.reservations.end_voice(&grant_id);
@@ -968,7 +1016,10 @@ async fn session_end(
             ("released".into(), bool_text(released)),
         ],
     );
-    send_json(&id, 200, json!({"ok": true, "released": released}))
+    attach_trace_header(
+        send_json(&id, 200, json!({"ok": true, "released": released})),
+        trace.as_deref(),
+    )
 }
 
 async fn session_status(
@@ -977,8 +1028,9 @@ async fn session_status(
     grant_id: web::Path<String>,
 ) -> HttpResponse {
     let id = request_id(&req);
-    let Some(grant) = data.reservations.voice_grant(&grant_id) else {
-        return send_json(
+    let trace = request_trace_id(&req);
+    let response = match data.reservations.voice_grant(&grant_id) {
+        None => send_json(
             &id,
             410,
             json!({
@@ -987,19 +1039,20 @@ async fn session_status(
                     "message": "no such grant or expired",
                 }
             }),
-        );
+        ),
+        Some(grant) => send_json(
+            &id,
+            200,
+            json!({
+                "alive": true,
+                "capability": "voice",
+                "model": grant.model,
+                "seconds_left": grant.seconds_left(),
+                "tts_tier": grant.tts_tier,
+            }),
+        ),
     };
-    send_json(
-        &id,
-        200,
-        json!({
-            "alive": true,
-            "capability": "voice",
-            "model": grant.model,
-            "seconds_left": grant.seconds_left(),
-            "tts_tier": grant.tts_tier,
-        }),
-    )
+    attach_trace_header(response, trace.as_deref())
 }
 
 async fn warm_channel_states(data: &AppState) -> HashMap<String, bool> {
@@ -1172,12 +1225,20 @@ async fn channel_inventory(data: &AppState) -> Value {
 
 async fn channels(req: HttpRequest, data: web::Data<AppState>) -> HttpResponse {
     let id = request_id(&req);
-    send_json(&id, 200, channel_inventory(&data).await)
+    let trace = request_trace_id(&req);
+    attach_trace_header(
+        send_json(&id, 200, channel_inventory(&data).await),
+        trace.as_deref(),
+    )
 }
 
 async fn network(req: HttpRequest, data: web::Data<AppState>) -> HttpResponse {
     let id = request_id(&req);
-    send_json(&id, 200, data.config.network_profile.active())
+    let trace = request_trace_id(&req);
+    attach_trace_header(
+        send_json(&id, 200, data.config.network_profile.active()),
+        trace.as_deref(),
+    )
 }
 
 fn header_value(req: &HttpRequest, name: &str) -> Option<String> {
@@ -1202,6 +1263,45 @@ impl Drop for ReservationGuard {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn build_forward_log_fields(
+    request_id: &str,
+    trace_id: &str,
+    channel: &str,
+    status: u16,
+    streaming: bool,
+    outcome: &str,
+    first_data_ms: Option<f64>,
+    duration_ms: i64,
+    usage: proxy::TokenUsage,
+) -> Vec<(String, String)> {
+    let mut fields = vec![
+        ("id".to_string(), request_id.to_string()),
+        ("trace_id".to_string(), trace_id.to_string()),
+        ("channel".to_string(), channel.to_string()),
+        ("status".to_string(), status.to_string()),
+        ("stream".to_string(), bool_text(streaming)),
+        ("outcome".to_string(), outcome.to_string()),
+    ];
+    if let Some(first_data) = first_data_ms {
+        fields.push((
+            "first_data_ms".to_string(),
+            format!("{}", first_data.round() as i64),
+        ));
+    }
+    fields.push(("duration_ms".to_string(), duration_ms.to_string()));
+    if let Some(prompt_tokens) = usage.prompt_tokens {
+        fields.push(("prompt_tokens".to_string(), prompt_tokens.to_string()));
+    }
+    if let Some(completion_tokens) = usage.completion_tokens {
+        fields.push((
+            "completion_tokens".to_string(),
+            completion_tokens.to_string(),
+        ));
+    }
+    fields
+}
+
 struct FinishContext {
     circuits: Arc<Circuits>,
     energy: Arc<EnergyMeter>,
@@ -1213,9 +1313,11 @@ struct FinishContext {
     started: Instant,
     attempt: Option<u64>,
     request_id: String,
+    trace_id: String,
     streaming: bool,
     first_data_ms: Option<f64>,
     status: u16,
+    usage: proxy::TokenUsage,
     done: bool,
 }
 
@@ -1256,23 +1358,17 @@ impl FinishContext {
                     .charge(self.channel.draw_w * seconds / 3600.0);
             }
         }
-        let mut fields = vec![
-            ("id".to_string(), self.request_id.clone()),
-            ("channel".to_string(), self.channel.name.clone()),
-            ("status".to_string(), self.status.to_string()),
-            ("stream".to_string(), bool_text(self.streaming)),
-            ("outcome".to_string(), outcome.to_string()),
-        ];
-        if let Some(first_data) = self.first_data_ms {
-            fields.push((
-                "first_data_ms".to_string(),
-                format!("{}", first_data.round() as i64),
-            ));
-        }
-        fields.push((
-            "duration_ms".to_string(),
-            format!("{}", (seconds * 1000.0).round() as i64),
-        ));
+        let fields = build_forward_log_fields(
+            &self.request_id,
+            &self.trace_id,
+            &self.channel.name,
+            self.status,
+            self.streaming,
+            outcome,
+            self.first_data_ms,
+            (seconds * 1000.0).round() as i64,
+            self.usage,
+        );
         gate_log("gate.forward", &fields);
     }
 }
@@ -1292,10 +1388,12 @@ fn finish_forward(
     started: Instant,
     attempt: Option<u64>,
     request_id: &str,
+    trace_id: &str,
     streaming: bool,
     first_data_ms: Option<f64>,
     status: u16,
     outcome: &str,
+    usage: proxy::TokenUsage,
 ) {
     let mut context = FinishContext {
         circuits: data.circuits.clone(),
@@ -1308,9 +1406,11 @@ fn finish_forward(
         started,
         attempt,
         request_id: request_id.to_string(),
+        trace_id: trace_id.to_string(),
         streaming,
         first_data_ms,
         status,
+        usage,
         done: false,
     };
     context.finish(outcome);
@@ -1322,6 +1422,7 @@ fn power_headers(
     metered: bool,
     data: &AppState,
     request_id: &str,
+    trace_id: Option<&str>,
 ) -> Vec<(String, String)> {
     let mut headers = Vec::new();
     if let Some(decision) = &route.decision {
@@ -1337,6 +1438,9 @@ fn power_headers(
         headers.push(("X-Power-Model".into(), route.served_model.clone()));
     }
     headers.push(("X-Fluxibri-Request".into(), request_id.to_string()));
+    if let Some(trace) = trace_id {
+        headers.push(("X-Fluxibri-Trace".into(), trace.to_string()));
+    }
     if let Some(channel) = &route.channel {
         headers.push(("X-Fluxibri-Channel".into(), channel.name.clone()));
     }
@@ -1407,7 +1511,7 @@ fn emit_buffered(
         if overridden.contains(&lower)
             || matches!(
                 lower.as_str(),
-                "transfer-encoding" | "connection" | "content-length"
+                "transfer-encoding" | "connection" | "content-length" | "x-fluxibri-trace"
             )
         {
             continue;
@@ -1435,6 +1539,7 @@ fn build_upstream_headers(
         "x-fluxibri-task",
         "x-request-id",
         "x-fluxibri-request",
+        "x-fluxibri-trace",
     ];
     let mut sent: HashSet<String> = HashSet::new();
     for (name, value) in req.headers() {
@@ -1456,6 +1561,7 @@ fn build_upstream_headers(
             if sent.contains(&lower)
                 || lower == "x-request-id"
                 || lower == "x-fluxibri-request"
+                || lower == "x-fluxibri-trace"
             {
                 continue;
             }
@@ -1474,6 +1580,14 @@ fn build_upstream_headers(
         if let (Ok(name), Ok(value)) = (
             HeaderName::from_bytes(key.as_bytes()),
             HeaderValue::from_str(value),
+        ) {
+            map.insert(name, value);
+        }
+    }
+    if let Some(trace_id) = request_trace_id(req) {
+        if let (Ok(name), Ok(value)) = (
+            HeaderName::from_bytes(b"X-Fluxibri-Trace"),
+            HeaderValue::from_str(&trace_id),
         ) {
             map.insert(name, value);
         }
@@ -1808,8 +1922,7 @@ fn augment_models_list(
 
 struct StreamState {
     response: reqwest::Response,
-    pending: Vec<u8>,
-    saw_done: bool,
+    sse: proxy::SseInspector,
     finished: bool,
     ctx: FinishContext,
     guard: Option<ReservationGuard>,
@@ -2097,7 +2210,9 @@ async fn proxy_inference(
     data: web::Data<AppState>,
     body: web::Bytes,
     id: &str,
+    trace: Option<&str>,
 ) -> HttpResponse {
+    let effective_trace = proxy::effective_trace_id(trace, id);
     let path = req.path().to_string();
     let query = req.query_string().to_string();
     let full_path = if query.is_empty() {
@@ -2557,7 +2672,7 @@ async fn proxy_inference(
             base: channel.base.clone(),
             draw_w: channel.draw_w,
         };
-        let mut extra_headers = power_headers(&chosen, &job_class, metered, &data, id);
+        let mut extra_headers = power_headers(&chosen, &job_class, metered, &data, id, trace);
         if !failed_bases.is_empty() {
             set_header(
                 &mut extra_headers,
@@ -2622,10 +2737,12 @@ async fn proxy_inference(
                         started,
                         attempt,
                         id,
+                        &effective_trace,
                         false,
                         None,
                         rejection.status,
                         &rejection.kind,
+                        proxy::TokenUsage::default(),
                     );
                     drop(guard);
                     if !context_fitted && rejection.kind == "context_window" {
@@ -2696,10 +2813,12 @@ async fn proxy_inference(
                     started,
                     attempt,
                     id,
+                    &effective_trace,
                     false,
                     None,
                     502,
                     "upstream_error",
+                    proxy::TokenUsage::default(),
                 );
                 drop(guard);
                 if has_pool_fallback {
@@ -2758,15 +2877,16 @@ async fn proxy_inference(
                 started,
                 attempt,
                 request_id: id.to_string(),
+                trace_id: effective_trace.clone(),
                 streaming: true,
                 first_data_ms: None,
                 status,
+                usage: proxy::TokenUsage::default(),
                 done: false,
             };
             let state = StreamState {
                 response,
-                pending: Vec::new(),
-                saw_done: false,
+                sse: proxy::SseInspector::default(),
                 finished: false,
                 ctx,
                 guard: Some(guard),
@@ -2782,20 +2902,18 @@ async fn proxy_inference(
                             state.ctx.first_data_ms =
                                 Some(state.ctx.started.elapsed().as_secs_f64() * 1000.0);
                         }
-                        if proxy::feed_sse_done(&mut state.pending, &chunk) {
-                            state.saw_done = true;
-                        }
+                        state.sse.feed(&chunk);
+                        state.ctx.usage = state.sse.usage;
                         Some((
                             Ok::<web::Bytes, actix_web::Error>(web::Bytes::from(chunk.to_vec())),
                             state,
                         ))
                     }
                     Ok(None) => {
-                        if proxy::trailing_sse_done(&state.pending) {
-                            state.saw_done = true;
-                        }
+                        state.sse.finish();
+                        state.ctx.usage = state.sse.usage;
                         state.finished = true;
-                        let outcome = if state.saw_done {
+                        let outcome = if state.sse.saw_done {
                             "complete"
                         } else {
                             "upstream_truncated"
@@ -2859,10 +2977,12 @@ async fn proxy_inference(
                     started,
                     attempt,
                     id,
+                    &effective_trace,
                     false,
                     None,
                     502,
                     "upstream_error",
+                    proxy::TokenUsage::default(),
                 );
                 drop(guard);
                 if has_pool_fallback {
@@ -2880,6 +3000,11 @@ async fn proxy_inference(
             }
         };
         let outcome = proxy::response_outcome(status, &bytes);
+        let usage = if (200..300).contains(&status) {
+            proxy::extract_json_usage(&bytes)
+        } else {
+            proxy::TokenUsage::default()
+        };
         finish_forward(
             &data,
             &channel,
@@ -2888,10 +3013,12 @@ async fn proxy_inference(
             started,
             attempt,
             id,
+            &effective_trace,
             false,
             None,
             status,
             outcome,
+            usage,
         );
         drop(guard);
         if (((502..=504).contains(&status) && outcome == "upstream_error")
@@ -2915,6 +3042,19 @@ async fn proxy_fallback(
     req: HttpRequest,
     data: web::Data<AppState>,
     body: web::Bytes,
+) -> HttpResponse {
+    let trace = request_trace_id(&req);
+    attach_trace_header(
+        proxy_fallback_inner(req, data, body, trace.as_deref()).await,
+        trace.as_deref(),
+    )
+}
+
+async fn proxy_fallback_inner(
+    req: HttpRequest,
+    data: web::Data<AppState>,
+    body: web::Bytes,
+    trace: Option<&str>,
 ) -> HttpResponse {
     let id = request_id(&req);
     let method = req.method().as_str().to_string();
@@ -2951,7 +3091,7 @@ async fn proxy_fallback(
                 ],
             );
         }
-        return proxy_inference(&req, data, body, &id).await;
+        return proxy_inference(&req, data, body, &id, trace).await;
     }
     json_error(&id, 405, "bad_request", "method not allowed", &[])
 }
@@ -6147,5 +6287,155 @@ print(json.dumps(out))
             upstream.requests().is_empty(),
             "unsupported POST paths must never wake or contact upstream workers"
         );
+    }
+
+    #[test]
+    fn forward_log_fields_include_trace_id_and_optional_tokens() {
+        let with_usage = build_forward_log_fields(
+            "r_1234abcd",
+            "trace.abc-1",
+            "mac-text",
+            200,
+            true,
+            "complete",
+            Some(42.4),
+            1250,
+            proxy::TokenUsage {
+                prompt_tokens: Some(120),
+                completion_tokens: Some(35),
+            },
+        );
+        let map: HashMap<String, String> = with_usage.into_iter().collect();
+        assert_eq!(map.get("id").map(String::as_str), Some("r_1234abcd"));
+        assert_eq!(map.get("trace_id").map(String::as_str), Some("trace.abc-1"));
+        assert_eq!(map.get("prompt_tokens").map(String::as_str), Some("120"));
+        assert_eq!(map.get("completion_tokens").map(String::as_str), Some("35"));
+        assert_eq!(map.get("first_data_ms").map(String::as_str), Some("42"));
+        assert_eq!(map.get("duration_ms").map(String::as_str), Some("1250"));
+
+        let fallback = proxy::effective_trace_id(None, "r_deadbeef");
+        let without_usage = build_forward_log_fields(
+            "r_deadbeef",
+            &fallback,
+            "mac-text",
+            200,
+            false,
+            "complete",
+            None,
+            100,
+            proxy::TokenUsage::default(),
+        );
+        let map2: HashMap<String, String> = without_usage.into_iter().collect();
+        assert_eq!(map2.get("trace_id").map(String::as_str), Some("r_deadbeef"));
+        assert!(!map2.contains_key("prompt_tokens"));
+        assert!(!map2.contains_key("completion_tokens"));
+    }
+
+    #[actix_web::test]
+    async fn trace_header_is_sanitized_echoed_forwarded_and_never_spoofed() {
+        use actix_web::test;
+
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("UPSTREAM_BASE".into(), "http://127.0.0.1:18090/v1".into()),
+        ])
+        .unwrap();
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(state(cfg)))
+                .configure(configure),
+        )
+        .await;
+
+        // Valid X-Fluxibri-Trace (with OWS) is trimmed and echoed on responses.
+        let ok_resp = test::call_service(
+            &app,
+            test::TestRequest::get()
+                .uri("/healthz")
+                .insert_header(("X-Request-ID", "req-1"))
+                .insert_header(("X-Fluxibri-Trace", "  trace_42.run-1  "))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(ok_resp.status().as_u16(), 200);
+        assert_eq!(ok_resp.headers().get("X-Fluxibri-Request").unwrap(), "req-1");
+        assert_eq!(
+            ok_resp.headers().get("X-Fluxibri-Trace").unwrap(),
+            "trace_42.run-1"
+        );
+
+        // Also echoed on error responses (404 unsupported endpoint / 400 bad body).
+        let err_resp = test::call_service(
+            &app,
+            test::TestRequest::post()
+                .uri("/v1/chat/completions")
+                .insert_header(("Content-Type", "application/json"))
+                .insert_header(("X-Fluxibri-Trace", "err-trace.9"))
+                .set_payload("{}")
+                .to_request(),
+        )
+        .await;
+        assert_eq!(err_resp.status().as_u16(), 400);
+        assert_eq!(
+            err_resp.headers().get("X-Fluxibri-Trace").unwrap(),
+            "err-trace.9"
+        );
+
+        // Invalid or absent X-Fluxibri-Trace is ignored and never echoed.
+        for bad in ["bad trace!", "too/many/slashes", &"x".repeat(65)] {
+            let resp = test::call_service(
+                &app,
+                test::TestRequest::get()
+                    .uri("/healthz")
+                    .insert_header(("X-Fluxibri-Trace", bad))
+                    .to_request(),
+            )
+            .await;
+            assert_eq!(resp.status().as_u16(), 200);
+            assert!(
+                resp.headers().get("X-Fluxibri-Trace").is_none(),
+                "invalid trace {bad:?} must not be echoed"
+            );
+        }
+
+        // build_upstream_headers forwards valid trace, strips invalid trace & channel overrides.
+        let mut channel_headers = HashMap::new();
+        channel_headers.insert("X-Fluxibri-Trace".to_string(), "channel-spoof".to_string());
+        let channel = config::Channel {
+            name: "text".into(),
+            base: "http://127.0.0.1:18090/v1".into(),
+            capability: "text".into(),
+            headers: Some(channel_headers),
+            ..config::Channel::default()
+        };
+        let valid_req = test::TestRequest::post()
+            .uri("/v1/chat/completions")
+            .insert_header(("X-Fluxibri-Trace", "  caller-trace_7 "))
+            .to_http_request();
+        let forwarded = build_upstream_headers(&valid_req, &channel, "req-7");
+        assert_eq!(
+            forwarded.get("X-Fluxibri-Trace").and_then(|v| v.to_str().ok()),
+            Some("caller-trace_7")
+        );
+
+        let invalid_req = test::TestRequest::post()
+            .uri("/v1/chat/completions")
+            .insert_header(("X-Fluxibri-Trace", "prompt leak with spaces"))
+            .to_http_request();
+        let stripped = build_upstream_headers(&invalid_req, &channel, "req-8");
+        assert!(stripped.get("X-Fluxibri-Trace").is_none());
+
+        // emit_buffered strips upstream-spoofed X-Fluxibri-Trace when caller sent none.
+        let buffered = emit_buffered(
+            "req-9",
+            200,
+            &[
+                ("Content-Type".into(), "application/json".into()),
+                ("X-Fluxibri-Trace".into(), "upstream-spoof".into()),
+            ],
+            br#"{"ok":true}"#.to_vec(),
+            &[],
+        );
+        assert!(buffered.headers().get("X-Fluxibri-Trace").is_none());
     }
 }

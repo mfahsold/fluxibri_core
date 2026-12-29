@@ -270,6 +270,24 @@ def _duration(value):
     return value if math.isfinite(value) and value >= 0 else None
 
 
+def _nonneg_int(value):
+    if isinstance(value, bool) or value is None:
+        return None
+    text = str(value).strip()
+    if not text or not (text.isascii() and text.isdigit()):
+        return None
+    return int(text)
+
+
+def _path_exists(path) -> bool:
+    if not path:
+        return False
+    try:
+        return Path(path).exists()
+    except OSError:
+        return False
+
+
 def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
               labels_path=None, ask_paths=(), edgeever_paths=()):
     report = {
@@ -280,7 +298,9 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
                      "pool_peers": {},
                      "refused_reasons": {}, "named_kept": 0, "named_rejected": 0},
         "upstream": {"count": 0, "statuses": {}, "by_channel": {},
-                     "outcomes": {}, "latency_ms": {}, "first_data_ms": {}, "estimated_wh": {}},
+                     "outcomes": {}, "latency_ms": {}, "first_data_ms": {}, "estimated_wh": {},
+                     "tokens": {"prompt": 0, "completion": 0, "total": 0,
+                                "requests_with_usage": 0, "by_channel": {}}},
         "voice_sessions": {"started": 0, "renewed": 0, "ended": 0,
                            "refused": 0, "unconfirmed": 0},
         "turns": {"count": 0, "asr_ms": [], "brain_ms": [], "total_ms": [],
@@ -344,6 +364,23 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
                 upstream["latency_ms"].setdefault(channel, []).append(duration)
             if first_data is not None:
                 upstream["first_data_ms"].setdefault(channel, []).append(first_data)
+            prompt_tok = _nonneg_int(fields.get("prompt_tokens"))
+            completion_tok = _nonneg_int(fields.get("completion_tokens"))
+            if prompt_tok is not None or completion_tok is not None:
+                tokens = upstream["tokens"]
+                p_val = prompt_tok or 0
+                c_val = completion_tok or 0
+                tokens["requests_with_usage"] += 1
+                tokens["prompt"] += p_val
+                tokens["completion"] += c_val
+                tokens["total"] += p_val + c_val
+                ch_tokens = tokens["by_channel"].setdefault(
+                    channel, {"prompt": 0, "completion": 0, "total": 0, "requests": 0}
+                )
+                ch_tokens["prompt"] += p_val
+                ch_tokens["completion"] += c_val
+                ch_tokens["total"] += p_val + c_val
+                ch_tokens["requests"] += 1
         elif event == "gate.session":
             sessions = report["voice_sessions"]
             action = fields.get("action", "")
@@ -385,7 +422,7 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
 
     ask_existing = []
     for path in (ask_paths or ()):
-        if path and Path(path).exists():
+        if _path_exists(path):
             ask_existing.append(str(path))
             for row in read_rows([Path(path)]):
                 if row.get("event") == "ask.done" and _inside(parse_ts(row.get("ts")), cutoff):
@@ -430,7 +467,7 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
     ee_durations = []
     ee = report["edgeever"]
     for path in (edgeever_paths or ()):
-        if path and Path(path).exists():
+        if _path_exists(path):
             edgeever_existing.append(str(path))
             for row in read_rows([Path(path)]):
                 if not _inside(parse_ts(row.get("ts")), cutoff):
@@ -464,8 +501,8 @@ def summarize(gate_paths, voice_paths, records, cutoff=None, url="",
         ee["duration_ms_p50"] = round(float(statistics.median(ee_durations)), 1)
 
     report["sources"].update({
-        "gate_log": [str(path) for path in gate_paths if path and path.exists()],
-        "voice_log": [str(path) for path in voice_paths if path.exists()],
+        "gate_log": [str(path) for path in gate_paths if _path_exists(path)],
+        "voice_log": [str(path) for path in voice_paths if _path_exists(path)],
         "ask_log": ask_existing,
         "edgeever_log": edgeever_existing,
         "records": len(records),
@@ -568,6 +605,18 @@ def render(report) -> str:
             "%s %.3f Wh / %d req" % (
                 channel, wh, upstream["by_channel"].get(channel, 0))
             for channel, wh in sorted(upstream["estimated_wh"].items())))
+    tokens = upstream.get("tokens") or {}
+    if tokens.get("requests_with_usage"):
+        lines.append(
+            "    tokens             %d total (%d prompt · %d completion · %d req)"
+            % (tokens["total"], tokens["prompt"], tokens["completion"],
+               tokens["requests_with_usage"])
+        )
+        if tokens.get("by_channel"):
+            lines.append("      by channel       " + " · ".join(
+                "%s %d (%d/%d)" % (
+                    channel, row["total"], row["prompt"], row["completion"])
+                for channel, row in sorted(tokens["by_channel"].items())))
     lines.append("  Voice                %d grants · %d renewed · %d ended · %d refused · %d unconfirmed"
                  % (sessions["started"], sessions["renewed"], sessions["ended"],
                     sessions["refused"], sessions["unconfirmed"]))

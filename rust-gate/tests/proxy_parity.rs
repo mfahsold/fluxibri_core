@@ -4,8 +4,9 @@
 use fluxibri_gate::config::config_from_pairs;
 use fluxibri_gate::policy::Signals;
 use fluxibri_gate::proxy::{
-    is_model_loading, is_supported_post_path, response_outcome, upstream_url,
-    validate_chat_completions_body, UNSUPPORTED_ENDPOINT_MESSAGE,
+    effective_trace_id, extract_json_usage, is_model_loading, is_supported_post_path,
+    response_outcome, sanitize_trace_id, upstream_url, validate_chat_completions_body,
+    SseInspector, MAX_SSE_INSPECT_LINE_BYTES, UNSUPPORTED_ENDPOINT_MESSAGE,
 };
 use fluxibri_gate::routing::{select_route, CHAT_COMPLETIONS_PATH};
 use serde_json::{json, Value};
@@ -352,4 +353,208 @@ print(json.dumps({
     assert_eq!(reference["message"], UNSUPPORTED_ENDPOINT_MESSAGE);
     let rust_supported: Vec<bool> = paths.iter().map(|p| is_supported_post_path(p)).collect();
     assert_eq!(json!(rust_supported), reference["supported"]);
+}
+
+#[test]
+fn trace_id_sanitization_matches_python() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
+    let max_ok = "a".repeat(64);
+    let too_long = "a".repeat(65);
+    let cases: Vec<Option<String>> = vec![
+        None,
+        Some("".into()),
+        Some("   \t  ".into()),
+        Some("trace-1".into()),
+        Some("  trace_01.AB-cd\t ".into()),
+        Some(max_ok),
+        Some(too_long),
+        Some("has space".into()),
+        Some("bad/slash".into()),
+        Some("bad:colon".into()),
+        Some("bad\r\nX-Inject: 1".into()),
+        Some("bad\n".into()),
+        Some("bad\x1f".into()),
+        Some("bad!".into()),
+        Some("tr\u{00e4}ce".into()),
+        Some("prompt text with secret".into()),
+    ];
+    let script = r#"import json, sys
+sys.path.insert(0, "powergate")
+import server
+cases = json.load(sys.stdin)
+out = []
+for raw in cases:
+    out.append({
+        "sanitized": server.sanitize_trace_id(raw),
+        "effective": server.effective_trace_id(raw, "r_fallback"),
+    })
+print(json.dumps(out))
+"#;
+    let mut child = Command::new("python3")
+        .current_dir(root)
+        .arg("-c")
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(serde_json::to_string(&cases).unwrap().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "Python trace_id reference failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let rust_results: Vec<Value> = cases
+        .iter()
+        .map(|raw| {
+            json!({
+                "sanitized": sanitize_trace_id(raw.as_deref()),
+                "effective": effective_trace_id(raw.as_deref(), "r_fallback"),
+            })
+        })
+        .collect();
+    assert_eq!(json!(rust_results), reference);
+}
+
+#[test]
+fn json_and_sse_usage_extraction_matches_python() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
+    let json_cases: Vec<Vec<u8>> = vec![
+        b"".to_vec(),
+        b"{}".to_vec(),
+        b"[]".to_vec(),
+        b"not json".to_vec(),
+        vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a],
+        br#"{"usage":null}"#.to_vec(),
+        br#"{"usage":{"prompt_tokens":12,"completion_tokens":4,"total_tokens":16}}"#.to_vec(),
+        br#"  {"usage":{"prompt_tokens":0,"completion_tokens":0}}  "#.to_vec(),
+        br#"{"usage":{"prompt_tokens":18446744073709551615,"completion_tokens":1}}"#.to_vec(),
+        br#"{"usage":{"prompt_tokens":18446744073709551616,"completion_tokens":1}}"#.to_vec(),
+        br#"{"usage":{"prompt_tokens":-1,"completion_tokens":5}}"#.to_vec(),
+        br#"{"usage":{"prompt_tokens":12.0,"completion_tokens":4.5}}"#.to_vec(),
+        br#"{"usage":{"prompt_tokens":true,"completion_tokens":false}}"#.to_vec(),
+        br#"{"usage":{"prompt_tokens":"12","completion_tokens":null}}"#.to_vec(),
+        br#"{"usage":{"prompt_tokens":NaN,"completion_tokens":3}}"#.to_vec(),
+        br#"{"usage":{"prompt_tokens":42}}"#.to_vec(),
+        br#"{"choices":[{"message":{"content":"secret prompt"}}],"usage":{"prompt_tokens":9,"completion_tokens":3}}"#.to_vec(),
+    ];
+    let mut huge_line = b"data: {\"choices\":[{\"delta\":{\"content\":\"".to_vec();
+    huge_line.extend(std::iter::repeat_n(b'a', MAX_SSE_INSPECT_LINE_BYTES + 64));
+    huge_line.extend_from_slice(b"\"}}]}\n\n");
+
+    let sse_streams: Vec<Vec<Vec<u8>>> = vec![
+        vec![
+            b"data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}],\"usage\":null}\n\n".to_vec(),
+            b"data: {\"id\":\"c1\",\"object\":\"chat.completion.chunk\",\"choices\":[],\"usa".to_vec(),
+            b"ge\":{\"prompt_tokens\":21,\"completion_tokens\":8,\"total_tokens\":29}}\n\n".to_vec(),
+            b"data: [DO".to_vec(),
+            b"NE]\n\n".to_vec(),
+        ],
+        vec![
+            b"data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n".to_vec(),
+            b"data: [DONE]\n\n".to_vec(),
+        ],
+        vec![
+            huge_line,
+            b"data: {\"choices\":[],\"usage\":{\"prompt_tokens\":77,\"completion_tokens\":13}}\n\n".to_vec(),
+            b"data: [DONE]".to_vec(),
+        ],
+        vec![
+            b"data: {\"choices\":[{\"delta\":{\"content\":\"cut\"}}]}\n\n".to_vec(),
+        ],
+    ];
+    let py_input = json!({
+        "json_cases": json_cases.iter().map(|bytes| {
+            bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        }).collect::<Vec<_>>(),
+        "sse_streams": sse_streams.iter().map(|chunks| {
+            chunks.iter().map(|bytes| {
+                bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+            }).collect::<Vec<_>>()
+        }).collect::<Vec<_>>(),
+    });
+    let script = r#"import json, sys
+sys.path.insert(0, "powergate")
+import server
+data = json.load(sys.stdin)
+json_out = []
+for hex_raw in data["json_cases"]:
+    p, c = server.extract_json_usage(bytes.fromhex(hex_raw))
+    json_out.append({"prompt_tokens": p, "completion_tokens": c})
+sse_out = []
+for chunks in data["sse_streams"]:
+    insp = server.SseInspector()
+    for hex_chunk in chunks:
+        insp.feed(bytes.fromhex(hex_chunk))
+    insp.finish()
+    sse_out.append({
+        "saw_done": insp.saw_done,
+        "saw_data": insp.saw_data,
+        "prompt_tokens": insp.prompt_tokens,
+        "completion_tokens": insp.completion_tokens,
+    })
+print(json.dumps({"json": json_out, "sse": sse_out}))
+"#;
+    let mut child = Command::new("python3")
+        .current_dir(root)
+        .arg("-c")
+        .arg(script)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(serde_json::to_string(&py_input).unwrap().as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "Python usage reference failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let reference: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let rust_json: Vec<Value> = json_cases
+        .iter()
+        .map(|raw| {
+            let usage = extract_json_usage(raw);
+            json!({
+                "prompt_tokens": usage.prompt_tokens,
+                "completion_tokens": usage.completion_tokens,
+            })
+        })
+        .collect();
+    assert_eq!(json!(rust_json), reference["json"]);
+    let rust_sse: Vec<Value> = sse_streams
+        .iter()
+        .map(|chunks| {
+            let mut insp = SseInspector::default();
+            for chunk in chunks {
+                insp.feed(chunk);
+            }
+            insp.finish();
+            json!({
+                "saw_done": insp.saw_done,
+                "saw_data": insp.saw_data,
+                "prompt_tokens": insp.usage.prompt_tokens,
+                "completion_tokens": insp.usage.completion_tokens,
+            })
+        })
+        .collect();
+    assert_eq!(json!(rust_sse), reference["sse"]);
 }

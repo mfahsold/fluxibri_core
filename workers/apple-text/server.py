@@ -36,6 +36,48 @@ MAX_BODY_BYTES = 32 * 1024 * 1024
 CLIENT_SOCKET_TIMEOUT_S = 60.0
 
 
+def normalize_stream_options(value):
+    """Return whether the caller requested a final SSE usage chunk."""
+    if value is None:
+        return False
+    if not isinstance(value, dict):
+        raise ValueError("stream_options must be an object")
+    include_usage = value.get("include_usage")
+    if include_usage is None:
+        return False
+    if not isinstance(include_usage, bool):
+        raise ValueError("stream_options.include_usage must be a boolean")
+    return include_usage
+
+
+def _extract_response_usage(response):
+    prompt_tokens = getattr(response, "prompt_tokens", None)
+    completion_tokens = getattr(response, "generation_tokens", None)
+    if completion_tokens is None:
+        completion_tokens = getattr(response, "completion_tokens", None)
+    prompt_val = (
+        prompt_tokens
+        if type(prompt_tokens) is int and prompt_tokens >= 0
+        else None
+    )
+    completion_val = (
+        completion_tokens
+        if type(completion_tokens) is int and completion_tokens >= 0
+        else None
+    )
+    return prompt_val, completion_val
+
+
+def _build_usage(prompt_tokens, completion_tokens):
+    prompt_count = max(0, int(prompt_tokens))
+    completion_count = max(0, int(completion_tokens))
+    return {
+        "prompt_tokens": prompt_count,
+        "completion_tokens": completion_count,
+        "total_tokens": prompt_count + completion_count,
+    }
+
+
 class Engine27:
     """Bonsai 2.5 27B text pack via mlx-lm, one generation at a time."""
 
@@ -72,18 +114,39 @@ class Engine27:
             messages=messages, add_generation_prompt=True, enable_thinking=self.think,
         )
 
-    def stream(self, messages, max_tokens, temperature):
+    def stream_with_usage(self, messages, max_tokens, temperature):
         prompt = self._prompt(messages)
         sampler = self.make_sampler(
             temp=temperature if temperature is not None else 0.2,
             top_p=0.95, top_k=20, min_p=0.0,
         )
+        prompt_tokens = None
+        completion_tokens = None
+        pieces = []
         with self.lock:
             for response in self.stream_generate(
                 self.model, self.tokenizer, prompt, max_tokens=max_tokens,
                 sampler=sampler, logits_processors=self.processors,
             ):
-                yield response.text
+                p_tok, c_tok = _extract_response_usage(response)
+                if p_tok is not None:
+                    prompt_tokens = p_tok
+                if c_tok is not None:
+                    completion_tokens = c_tok
+                text = getattr(response, "text", str(response))
+                if completion_tokens is None and text:
+                    pieces.append(text)
+                yield text, None
+        if prompt_tokens is None:
+            prompt_tokens = self.count(prompt)
+        if completion_tokens is None:
+            completion_tokens = self.count("".join(pieces))
+        yield "", _build_usage(prompt_tokens, completion_tokens)
+
+    def stream(self, messages, max_tokens, temperature):
+        for piece, _usage in self.stream_with_usage(messages, max_tokens, temperature):
+            if piece:
+                yield piece
 
     def count(self, text):
         try:
@@ -113,11 +176,14 @@ class Engine9(Engine27):
         self.lock = threading.Lock()
         self.ready = True
 
-    def stream(self, messages, max_tokens, temperature):
+    def stream_with_usage(self, messages, max_tokens, temperature):
         prompt = self.apply_chat_template(
             self.processor, self.model.config, messages[-1]["content"],
             num_images=0, enable_thinking=self.think,
         )
+        prompt_tokens = None
+        completion_tokens = None
+        pieces = []
         with self.lock:
             for response in self.stream_generate(
                 self.model, self.processor, prompt, image=None,
@@ -125,7 +191,20 @@ class Engine9(Engine27):
                 temperature=temperature if temperature is not None else 0.2,
                 top_p=0.95, top_k=20,
             ):
-                yield getattr(response, "text", str(response))
+                p_tok, c_tok = _extract_response_usage(response)
+                if p_tok is not None:
+                    prompt_tokens = p_tok
+                if c_tok is not None:
+                    completion_tokens = c_tok
+                text = getattr(response, "text", str(response))
+                if completion_tokens is None and text:
+                    pieces.append(text)
+                yield text, None
+        if prompt_tokens is None:
+            prompt_tokens = self.count(prompt)
+        if completion_tokens is None:
+            completion_tokens = self.count("".join(pieces))
+        yield "", _build_usage(prompt_tokens, completion_tokens)
 
     def count(self, text):
         try:
@@ -245,19 +324,34 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"error": {"message": "invalid max_tokens"}}, status=400)
             return
         temperature = body.get("temperature")
+        try:
+            include_usage = normalize_stream_options(body.get("stream_options"))
+        except ValueError as error:
+            self._send_json({"error": {"message": str(error)}}, status=400)
+            return
         engine = self.registry.get(model_name)
         stream = bool(body.get("stream"))
         started = time.perf_counter()
         if not stream:
-            pieces = list(engine.stream(messages, max_tokens, temperature))
+            pieces = []
+            usage = None
+            for piece, chunk_usage in self._iter_engine(engine, messages, max_tokens, temperature):
+                if chunk_usage is not None:
+                    usage = chunk_usage
+                if piece:
+                    pieces.append(piece)
             answer = "".join(pieces).strip()
             if not answer:
                 self._send_json(
                     {"error": {"message": "empty answer; raise max_tokens"}}, status=502,
                 )
                 return
-            prompt_tokens = engine.count(json.dumps(messages))
-            completion_tokens = engine.count(answer)
+            if usage is None:
+                usage = _build_usage(
+                    engine.count(json.dumps(messages)),
+                    engine.count(answer),
+                )
+            completion_tokens = usage["completion_tokens"]
             self._send_json({
                 "id": "chatcmpl-bonsai",
                 "object": "chat.completion",
@@ -268,11 +362,7 @@ class Handler(BaseHTTPRequestHandler):
                     "message": {"role": "assistant", "content": answer},
                     "finish_reason": "stop",
                 }],
-                "usage": {
-                    "prompt_tokens": prompt_tokens,
-                    "completion_tokens": completion_tokens,
-                    "total_tokens": prompt_tokens + completion_tokens,
-                },
+                "usage": usage,
             })
             sys.stderr.write(
                 "[bonsai-serve] %s: %d tok in %.1fs (%.1f tok/s)\n"
@@ -281,31 +371,66 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
         # stream=True: OpenAI-style server-sent events
+        created = int(time.time())
+        chunk_id = "chatcmpl-bonsai"
         self.send_response(200)
         self.send_header("content-type", "text/event-stream")
         self.send_header("cache-control", "no-cache")
+        self.send_header("connection", "close")
+        self.close_connection = True
         self.end_headers()
-        chunk = {
-            "id": "chatcmpl-bonsai", "object": "chat.completion.chunk",
-            "created": int(time.time()), "model": engine.name,
+        role_chunk = {
+            "id": chunk_id, "object": "chat.completion.chunk",
+            "created": created, "model": engine.name,
             "choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}],
         }
-        self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\n\n")
-        for piece in engine.stream(messages, max_tokens, temperature):
+        self.wfile.write(b"data: " + json.dumps(role_chunk).encode("utf-8") + b"\n\n")
+        usage = None
+        for piece, chunk_usage in self._iter_engine(engine, messages, max_tokens, temperature):
+            if chunk_usage is not None:
+                usage = chunk_usage
             if not piece:
                 continue
-            chunk = {
-                "id": "chatcmpl-bonsai", "object": "chat.completion.chunk",
-                "created": int(time.time()), "model": engine.name,
+            delta_chunk = {
+                "id": chunk_id, "object": "chat.completion.chunk",
+                "created": created, "model": engine.name,
                 "choices": [{"index": 0, "delta": {"content": piece}, "finish_reason": None}],
             }
-            self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\n\n")
+            self.wfile.write(b"data: " + json.dumps(delta_chunk).encode("utf-8") + b"\n\n")
             self.wfile.flush()
-        chunk["choices"][0]["delta"] = {}
-        chunk["choices"][0]["finish_reason"] = "stop"
-        self.wfile.write(b"data: " + json.dumps(chunk).encode() + b"\n\n")
+        finish_chunk = {
+            "id": chunk_id, "object": "chat.completion.chunk",
+            "created": created, "model": engine.name,
+            "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+        }
+        self.wfile.write(b"data: " + json.dumps(finish_chunk).encode("utf-8") + b"\n\n")
+        if include_usage:
+            if usage is None:
+                usage = _build_usage(engine.count(json.dumps(messages)), 0)
+            usage_chunk = {
+                "id": chunk_id, "object": "chat.completion.chunk",
+                "created": created, "model": engine.name,
+                "choices": [],
+                "usage": usage,
+            }
+            self.wfile.write(b"data: " + json.dumps(usage_chunk).encode("utf-8") + b"\n\n")
         self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
+
+    @staticmethod
+    def _iter_engine(engine, messages, max_tokens, temperature):
+        if hasattr(engine, "stream_with_usage"):
+            yield from engine.stream_with_usage(messages, max_tokens, temperature)
+            return
+        pieces = []
+        for piece in engine.stream(messages, max_tokens, temperature):
+            if piece:
+                pieces.append(piece)
+            yield piece, None
+        yield "", _build_usage(
+            engine.count(json.dumps(messages)),
+            engine.count("".join(pieces)),
+        )
 
 
 def parse_args(argv):

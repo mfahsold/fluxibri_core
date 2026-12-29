@@ -90,6 +90,20 @@ def normalize_stop(value: Any) -> Tuple[str, ...]:
     raise RequestError("stop must be a string or list of strings")
 
 
+def normalize_stream_options(value: Any) -> bool:
+    """Return whether the caller requested a final SSE usage chunk."""
+    if value is None:
+        return False
+    if not isinstance(value, Mapping):
+        raise RequestError("stream_options must be an object")
+    include_usage = value.get("include_usage")
+    if include_usage is None:
+        return False
+    if not isinstance(include_usage, bool):
+        raise RequestError("stream_options.include_usage must be a boolean")
+    return include_usage
+
+
 def _chain(first: StreamUpdate, rest: Iterable[StreamUpdate]) -> Iterable[StreamUpdate]:
     yield first
     yield from rest
@@ -666,6 +680,7 @@ class Handler(BaseHTTPRequestHandler):
                 tools = None
             normalized_tools = normalize_tools(tools)
             stream = bool(body.get("stream", False))
+            include_usage = normalize_stream_options(body.get("stream_options"))
             raw_max = body.get("max_tokens", body.get("max_completion_tokens", 1024))
             if isinstance(raw_max, bool) or not isinstance(raw_max, int) or raw_max <= 0:
                 raise RequestError("max_tokens must be a positive integer", code="invalid_max_tokens")
@@ -695,13 +710,15 @@ class Handler(BaseHTTPRequestHandler):
                     top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
                     chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
                 )
-                self._stream_buffered(result_for_log, normalized_tools)
+                self._stream_buffered(result_for_log, normalized_tools,
+                                      include_usage=include_usage)
                 return
             if stream:
                 self._stream_live(
                     messages, max_tokens=max_tokens, temperature=temperature,
                     top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
                     chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
+                    include_usage=include_usage,
                 )
                 return
             completion = self.server.engine.generate(
@@ -782,8 +799,25 @@ class Handler(BaseHTTPRequestHandler):
             }],
         }
 
+    def _usage_chunk(self, completion: Completion) -> Dict[str, Any]:
+        prompt_tokens = max(0, int(completion.prompt_tokens))
+        completion_tokens = max(0, int(completion.completion_tokens))
+        return {
+            "id": self._current_id,
+            "object": "chat.completion.chunk",
+            "created": self._created,
+            "model": self.server.model_name,
+            "choices": [],
+            "usage": {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": prompt_tokens + completion_tokens,
+            },
+        }
+
     def _stream_live(self, messages, *, max_tokens, temperature, top_p, top_k, stop,
-                     tools, chat_template_kwargs, logit_bias=None):
+                     tools, chat_template_kwargs, logit_bias=None,
+                     include_usage: bool = False):
         started = time.perf_counter()
         final: Optional[Completion] = None
         stream_kwargs = dict(
@@ -816,6 +850,8 @@ class Handler(BaseHTTPRequestHandler):
             if final is None:
                 final = Completion("", "stop", 0, 0)
             self._sse_write(self._chunk(delta={}, finish_reason=final.finish_reason))
+            if include_usage:
+                self._sse_write(self._usage_chunk(final))
             self.wfile.write(b"data: [DONE]\n\n")
             self.wfile.flush()
             self._log_completion("stream", started, final)
@@ -830,7 +866,8 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 pass
 
-    def _stream_buffered(self, completion: Completion, tools):
+    def _stream_buffered(self, completion: Completion, tools, *,
+                         include_usage: bool = False):
         content, tool_calls = self._parse_tool_calls(completion.text, tools)
         if not content.strip() and not tool_calls:
             raise RequestError("model returned an empty answer", status=502,
@@ -850,6 +887,8 @@ class Handler(BaseHTTPRequestHandler):
             self._sse_write(self._chunk(delta={"tool_calls": deltas}))
         finish_reason = "tool_calls" if tool_calls else completion.finish_reason
         self._sse_write(self._chunk(delta={}, finish_reason=finish_reason))
+        if include_usage:
+            self._sse_write(self._usage_chunk(completion))
         self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
         self._log_completion("stream_tools", time.perf_counter(), completion)
