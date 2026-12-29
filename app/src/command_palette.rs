@@ -1025,6 +1025,7 @@ impl CommandPalette {
         }
     }
 
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
     pub fn set_query(&mut self, query: &str) {
         self.search.setStringValue(&string(query));
         self.on_query_changed();

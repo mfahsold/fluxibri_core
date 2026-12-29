@@ -482,6 +482,7 @@ impl DropzoneOverlay {
         view
     }
 
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
     pub(crate) fn is_visible(&self) -> bool {
         self.ivars().visible.get()
     }
