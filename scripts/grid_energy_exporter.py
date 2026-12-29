@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Stdlib-only renewable grid /energy v2 exporter for Powergate.
 
-Fetches community grid signals (Fraunhofer Energy-Charts, aWATTar) and/or a
-local evcc meter, merges them into Powergate's /energy v2 JSON contract, and
-serves them over loopback HTTP (default 127.0.0.1:9102).
+Fetches community grid signals (Fraunhofer Energy-Charts, Bundesnetzagentur
+SMARD, aWATTar) and/or a local evcc meter, merges them into Powergate's /energy
+v2 JSON contract, and serves them over loopback HTTP (default 127.0.0.1:9102).
 
 Fail-closed by construction:
 - Pure parsers take explicit ``now_s`` and ``max_age_s`` (no I/O, no clocks).
@@ -17,15 +17,20 @@ Fail-closed by construction:
 
 Powergate staleness alignment:
 - Powergate defaults to ``ENERGY_STALE_MAX=30`` for fast local meters.
-- Because Energy-Charts publishes 15-minute slots (up to 899 s old) and this
-  exporter caches aWATTar/evcc readings for ``--cache-s 300``, set
+- Because Energy-Charts and SMARD publish 15-minute slots (up to 899 s old) and
+  this exporter caches aWATTar/evcc readings for ``--cache-s 300``, set
   ``ENERGY_STALE_MAX=900`` (matching ``--max-age-s 900``) alongside
   ``POLICY_JSON='{"allow_green_grid": true}'`` when wiring Powergate to this
-  exporter.
+  exporter (or ``3600`` when consuming hourly SMARD price feeds).
 
 Examples:
     python3 scripts/grid_energy_exporter.py \\
         --energy-charts-country de --awattar-region de
+
+    python3 scripts/grid_energy_exporter.py \\
+        --smard-renewable-url https://www.smard.de/app/chart_data/... \\
+        --smard-total-url https://www.smard.de/app/chart_data/... \\
+        --smard-price-url https://www.smard.de/app/chart_data/... --once
 
     python3 scripts/grid_energy_exporter.py \\
         --evcc-url http://127.0.0.1:7070/api/state \\
@@ -368,6 +373,127 @@ def parse_evcc(
     return out
 
 
+def _extract_smard_past_series(
+    payload: Any,
+    now: float,
+    name: str,
+) -> Dict[float, Any]:
+    """Validate a SMARD chart_data JSON payload and keep entries with ``ts <= now``."""
+    if not isinstance(payload, Mapping):
+        raise ValueError("%s: expected a JSON object" % name)
+    series = payload.get("series")
+    if not isinstance(series, list) or not series:
+        raise ValueError("%s: missing or empty series list" % name)
+
+    past: Dict[float, Any] = {}
+    for idx, entry in enumerate(series):
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            raise ValueError(
+                "%s: series[%d] must be a [timestamp, value] pair" % (name, idx)
+            )
+        ts = parse_timestamp_s(entry[0], "%s.series[%d].ts" % (name, idx))
+        if ts > now:
+            continue
+        val = entry[1]
+        if ts in past:
+            prev = past[ts]
+            if isinstance(prev, bool) != isinstance(val, bool) or prev != val:
+                raise ValueError("%s: conflicting duplicate timestamp %g" % (name, ts))
+        past[ts] = val
+    return past
+
+
+def parse_smard_renewable_share(
+    ren_payload: Any,
+    total_payload: Any,
+    now_s: float,
+    max_age_s: float = DEFAULT_MAX_AGE_S,
+) -> Dict[str, Any]:
+    """Parse two SMARD ``series`` payloads into ``grid_renewable_pct`` + ``ts``.
+
+    Computes ``min(100.0, ren / total * 100.0)`` at the latest aligned non-null
+    bucket with ``ts <= now_s`` within ``max_age_s``. Trailing ``null`` buckets
+    (standard in SMARD weekly JSON chunks) and future slots are skipped cleanly;
+    non-finite values, booleans, negative renewable output, zero or negative
+    total load/generation, and stale timestamps fail closed with ``ValueError``.
+    """
+    now, max_age = _validate_clock_bounds(now_s, max_age_s)
+    ren_past = _extract_smard_past_series(ren_payload, now, "smard-renewable")
+    total_past = _extract_smard_past_series(total_payload, now, "smard-total")
+    if not ren_past or not total_past:
+        raise ValueError("smard-renewable: no sample at or before now_s")
+
+    for ts in sorted(set(ren_past) | set(total_past), reverse=True):
+        raw_ren = ren_past.get(ts)
+        raw_total = total_past.get(ts)
+        # Validate non-null values at newer buckets first so corrupt data is
+        # never hidden behind a trailing null on the peer series.
+        ren_val: Optional[float] = None
+        if raw_ren is not None:
+            ren_val = finite_float(raw_ren, "smard-renewable.value", minimum=0.0)
+        total_val: Optional[float] = None
+        if raw_total is not None:
+            total_val = finite_float(raw_total, "smard-total.value")
+            if total_val <= 0.0:
+                raise ValueError(
+                    "smard-total.value: must be > 0, got %g" % total_val
+                )
+        if ren_val is None or total_val is None:
+            continue
+        if now - ts > max_age:
+            raise ValueError(
+                "smard-renewable: latest aligned sample is %.0fs old (max %gs)"
+                % (now - ts, max_age)
+            )
+        pct = round(min(100.0, (ren_val / total_val) * 100.0), 2)
+        if pct == 0.0:
+            pct = 0.0
+        return {
+            "grid_renewable_pct": pct,
+            "ts": int(ts),
+        }
+
+    raise ValueError("smard-renewable: no aligned non-null sample at or before now_s")
+
+
+def parse_smard_price(
+    payload: Any,
+    now_s: float,
+    max_age_s: float = DEFAULT_MAX_AGE_S,
+) -> Dict[str, Any]:
+    """Parse a SMARD day-ahead wholesale price ``series`` (EUR/MWh) into EUR/kWh.
+
+    Selects the latest non-null bucket with ``ts <= now_s`` within ``max_age_s``
+    and converts EUR/MWh to EUR/kWh (preserving negative wholesale prices).
+    Trailing ``null`` buckets and future day-ahead slots are skipped cleanly;
+    non-finite values, booleans, and stale timestamps fail closed.
+    """
+    now, max_age = _validate_clock_bounds(now_s, max_age_s)
+    past = _extract_smard_past_series(payload, now, "smard-price")
+    if not past:
+        raise ValueError("smard-price: no sample at or before now_s")
+
+    for ts in sorted(past, reverse=True):
+        raw_val = past[ts]
+        if raw_val is None:
+            continue
+        price_mwh = finite_float(raw_val, "smard-price.value")
+        if now - ts > max_age:
+            raise ValueError(
+                "smard-price: latest sample is %.0fs old (max %gs)"
+                % (now - ts, max_age)
+            )
+        price_kwh = round(price_mwh / 1000.0, 6)
+        if price_kwh == 0.0:
+            price_kwh = 0.0
+        return {
+            "surplus_price_eur_kwh": price_kwh,
+            "ts": int(ts),
+        }
+
+    raise ValueError("smard-price: no non-null sample at or before now_s")
+
+
 def merge_readings(
     readings: Sequence[Mapping[str, Any]],
     *,
@@ -512,10 +638,14 @@ def fetch_json(
 # Fail-closed TTL cache & source orchestration
 # ---------------------------------------------------------------------------
 
+SUPPORTED_SOURCES = ("evcc", "energy-charts", "smard-renewable", "awattar", "smard-price")
+
+
 @dataclass(frozen=True)
 class SourceSpec:
     name: str
     url: str
+    total_url: str = ""
 
 
 @dataclass
@@ -539,6 +669,8 @@ def _parse_source(
         return _parse_awattar_with_expiry(payload, now_s, max_age_s=max_age_s)
     if name == "evcc":
         return parse_evcc(payload, now_s, max_age_s=max_age_s), None
+    if name == "smard-price":
+        return parse_smard_price(payload, now_s, max_age_s=max_age_s), None
     raise ValueError("unknown source %r" % (name,))
 
 
@@ -564,9 +696,21 @@ class GridEnergyCache:
             raise ValueError("cache_s must not exceed max_age_s")
         self.timeout_s = finite_float(timeout_s, "timeout_s", minimum=0.01, maximum=MAX_TIMEOUT_S)
         self.default_load_w = finite_float(default_load_w, "default_load_w", minimum=0.0)
-        self.sources: Tuple[SourceSpec, ...] = tuple(
-            SourceSpec(spec.name, validate_upstream_url(spec.url)) for spec in sources
-        )
+        validated_sources: List[SourceSpec] = []
+        for spec in sources:
+            if spec.name not in SUPPORTED_SOURCES:
+                raise ValueError("unknown source %r" % (spec.name,))
+            clean_url = validate_upstream_url(spec.url)
+            if spec.name == "smard-renewable":
+                if not spec.total_url:
+                    raise ValueError("smard-renewable requires total_url")
+                clean_total = validate_upstream_url(spec.total_url)
+                validated_sources.append(SourceSpec(spec.name, clean_url, clean_total))
+            else:
+                if spec.total_url:
+                    raise ValueError("total_url is only valid for smard-renewable")
+                validated_sources.append(SourceSpec(spec.name, clean_url))
+        self.sources: Tuple[SourceSpec, ...] = tuple(validated_sources)
         if len({spec.name for spec in self.sources}) != len(self.sources):
             raise ValueError("duplicate source names are not allowed")
         self._fetcher = fetcher
@@ -610,11 +754,25 @@ class GridEnergyCache:
             for spec in self.sources:
                 entry = self._entries[spec.name]
                 if not self._entry_fresh(entry, now):
+                    redacted_target = redact_url(spec.url)
                     try:
-                        raw = self._fetcher(spec.url, self.timeout_s)
-                        reading, valid_until = _parse_source(
-                            spec.name, raw, now, self.max_age_s
-                        )
+                        if spec.name == "smard-renewable":
+                            ren_raw = self._fetcher(spec.url, self.timeout_s)
+                            redacted_target = redact_url(spec.total_url)
+                            total_raw = self._fetcher(spec.total_url, self.timeout_s)
+                            redacted_target = "%s, %s" % (
+                                redact_url(spec.url),
+                                redact_url(spec.total_url),
+                            )
+                            reading = parse_smard_renewable_share(
+                                ren_raw, total_raw, now, max_age_s=self.max_age_s
+                            )
+                            valid_until: Optional[float] = None
+                        else:
+                            raw = self._fetcher(spec.url, self.timeout_s)
+                            reading, valid_until = _parse_source(
+                                spec.name, raw, now, self.max_age_s
+                            )
                         reading_ts = int(reading["ts"])
                         if entry.last_ts is not None and reading_ts < entry.last_ts:
                             raise ValueError(
@@ -626,12 +784,12 @@ class GridEnergyCache:
                         entry.reading = None
                         entry.fetched_at = None
                         entry.valid_until = None
-                        entry.last_error = "%s (%s)" % (exc, redact_url(spec.url))
+                        entry.last_error = "%s (%s)" % (exc, redacted_target)
                     except (OSError, urllib.error.URLError, http.client.HTTPException) as exc:
                         # Transient transport errors retain a prior snapshot only within max_age_s.
                         entry.last_error = "%s (%s)" % (
                             type(exc).__name__,
-                            redact_url(spec.url),
+                            redacted_target,
                         )
                         if not self._entry_usable(entry, now):
                             entry.reading = None
@@ -767,6 +925,21 @@ def build_sources_from_args(args: argparse.Namespace) -> List[SourceSpec]:
     if ec_url:
         sources.append(SourceSpec("energy-charts", validate_upstream_url(ec_url)))
 
+    smard_ren_url = args.smard_renewable_url
+    smard_total_url = args.smard_total_url
+    if bool(smard_ren_url) != bool(smard_total_url):
+        raise ValueError(
+            "--smard-renewable-url/--smard-url and --smard-total-url must be specified together"
+        )
+    if smard_ren_url and smard_total_url:
+        sources.append(
+            SourceSpec(
+                "smard-renewable",
+                validate_upstream_url(smard_ren_url),
+                total_url=validate_upstream_url(smard_total_url),
+            )
+        )
+
     if args.awattar_url and args.awattar_region:
         raise ValueError("specify only one of --awattar-url or --awattar-region")
     aw_url = args.awattar_url
@@ -778,9 +951,15 @@ def build_sources_from_args(args: argparse.Namespace) -> List[SourceSpec]:
     if aw_url:
         sources.append(SourceSpec("awattar", validate_upstream_url(aw_url)))
 
+    if args.smard_price_url:
+        sources.append(
+            SourceSpec("smard-price", validate_upstream_url(args.smard_price_url))
+        )
+
     if not sources:
         raise ValueError(
             "configure at least one source (--energy-charts-url/--energy-charts-country, "
+            "--smard-renewable-url + --smard-total-url, --smard-price-url, "
             "--awattar-url/--awattar-region, or --evcc-url)"
         )
     return sources
@@ -804,9 +983,10 @@ def build_parser() -> argparse.ArgumentParser:
         ),
         epilog=(
             "Powergate alignment: Powergate defaults to ENERGY_STALE_MAX=30 for fast "
-            "local meters. When consuming 15-minute Energy-Charts slots or 300s cached "
-            "aWATTar/evcc readings from this exporter, set ENERGY_STALE_MAX=900 "
-            "(matching --max-age-s 900) and POLICY_JSON='{\"allow_green_grid\": true}'."
+            "local meters. When consuming 15-minute Energy-Charts/SMARD slots or 300s "
+            "cached aWATTar/evcc readings from this exporter, set ENERGY_STALE_MAX=900 "
+            "(matching --max-age-s 900; or 3600 for hourly SMARD price feeds) and "
+            "POLICY_JSON='{\"allow_green_grid\": true}'."
         ),
     )
     parser.add_argument("--host", default=DEFAULT_HOST,
@@ -819,6 +999,13 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Fraunhofer Energy-Charts /ren_share_forecast or /signal URL")
     parser.add_argument("--energy-charts-country", default="",
                         help="shorthand Energy-Charts country code (e.g. de, at, fr)")
+    parser.add_argument("--smard-renewable-url", "--smard-url", dest="smard_renewable_url",
+                        default="",
+                        help="Bundesnetzagentur SMARD renewable generation series URL (pair with --smard-total-url)")
+    parser.add_argument("--smard-total-url", default="",
+                        help="Bundesnetzagentur SMARD total load/generation series URL (pair with --smard-renewable-url)")
+    parser.add_argument("--smard-price-url", default="",
+                        help="Bundesnetzagentur SMARD day-ahead wholesale price series URL (EUR/MWh)")
     parser.add_argument("--awattar-url", default="",
                         help="aWATTar /v1/marketdata URL")
     parser.add_argument("--awattar-region", default="", choices=("", "de", "at"),

@@ -1,7 +1,7 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-27
+updated: 2026-12-29
 ---
 
 <div class="fx-page-hero" markdown>
@@ -50,6 +50,59 @@ below record the exact host, runtime, pack, and measurements.
 > remain documented below for historical measurements. **Ollama cannot serve
 > ternary Bonsai GGUFs** — it loads the tensors and emits gibberish instead of
 > failing. Always use a ternary-capable `llama.cpp` build or MLX.
+
+## Live 8-lane realistic dev & PM benchmark (2026-12-29)
+
+Measured sequentially (`concurrency=1`) on **2026-12-29** at checkout `HEAD`
+`b9c53e5f6` through the workstation Rust Powergate with `POWERGATE_MODE=off`
+(`source=development`, simulated `9900 W` surplus), `temperature=0`,
+`max_tokens=1024`, SSE streaming, and `--suppress-thinking`
+(`reasoning_budget_tokens=0`). To respect the 16 GiB workstation memory
+ceiling, all other local Mac workers were unloaded via `session.sock` before
+and after each Apple Silicon lane (`smolswarm` and `text`) and on exit cleanup.
+**Hardware rail energy (`Wh/req`) remains OPEN** — this campaign used
+development supply simulation without electrical rail telemetry.
+
+Five deterministic tasks were scored per lane after one cold-start warm-up
+request:
+
+- **T1 (Python bugfix):** fail-closed admission helper evaluated against 6
+  isolated unit tests.
+- **T2 (Security/leak code review):** recall `>= 3/4` seeded security and
+  resource-leak defects in structured JSON.
+- **T3 (Pure/impure SoC refactor):** AST purity check + wrapper delegation +
+  5 behavioral tests.
+- **T4 (Software PM DAG):** strict JSON 4-week milestone DAG (`<= 4w`
+  makespan, acyclic, valid critical path).
+- **T5 (Native tool calling):** exact OpenAI `tools` call (`read_file`,
+  `finish_reason=tool_calls`).
+
+| Lane & model (host / runtime / ctx) | Cold TTFT | Warm TTFT avg | Warm decode | Pass | Weighted score | Task breakdown |
+|---|---:|---:|---:|---:|---:|---|
+| `t14s-cpu` · `qwen4-35b-a3b` (ThinkPad T14s Oryon CPU, 8K) | 10.2 s | 13.2 s | 13.3 tok/s | **4/5** | 4.00 / 5.00 | T1 6/6, T2 4/4, T3 5/5, T4 FAIL (`finish_reason=length` at 1024 tok), T5 PASS native |
+| `t14s-lfm3` · `qwen3.5-4b` (ThinkPad T14s 3-HTP NPU, 16K) | 2.3 s | 1.54 s | 11.2 tok/s | **3/5** | **4.33 / 5.00** | T1 5/6, T2 2/4, T3 5/5, T4 PASS, T5 PASS native (highest weighted score) |
+| `rocm` · `qwen3.5-9b-unimerge` (RX 7900 XT GPU, 16K) | 4.4 s | **322 ms** | **73.9 tok/s** | **3/5** | 4.07 / 5.00 | T1 4/6, T2 4/4, T3 2/5, T4 PASS, T5 PASS native |
+| `smolswarm` · `smolswarm-9b` (Apple M2 Pro 16 GB, **32K**) | 12.2 s | 2.67 s | 24.4 tok/s | **3/5** | 3.82 / 5.00 | T1 1/6, T2 3/4, T3 5/5, T4 0.90 (`critical_path_is_longest`), T5 PASS native |
+| `t14s-npu` · `qwen3.5-9b` (ThinkPad T14s 4-HTP NPU, 16K) | 5.7 s | 2.58 s | 6.8 tok/s | **3/5** | 3.35 / 5.00 | T1 0/6, T2 3/4, T3 3/5, T4 PASS, T5 PASS native (Pareto-dominated on `t14s` by `t14s-lfm3` + `t14s-cpu`) |
+| `text` · `mlx-community/gemma-4-12B-it-4bit` (Apple M2 Pro 16 GB MLX, 8K) | 20.9 s | 3.82 s | 16.9 tok/s (est) | **2/5** | 3.33 / 5.00 | T1 5/6, T2 2/4, T3 syntax err, T4 PASS, T5 PASS native |
+| `jetson` · `qwen3.5-2b-unimerge` (Orin Nano CUDA, 8K) | 34.1 s | 671 ms | 30.8 tok/s | **2/5** | 2.25 / 5.00 | T1 0/6, T2 1/4, T3 FAIL, T4 PASS, T5 PASS native |
+| `pi-worker` · `qwen4-35b-a3b-tarkh` (RPi 5 CPU, 4K) | 2.5 s | 24.3 s | 11.2 tok/s | **2/5** | 2.08 / 5.00 | T1 2/6, T2 3/4, T3 syntax err, T4 PASS, T5 HTTP `400 unsupported_capability` in 2 ms |
+
+**Empirical routing & policy takeaways:**
+
+- **Raise large completion cap (`large_max_tokens: 4096`):** `t14s-cpu` passed
+  every code, review, refactor, and native tool task cleanly (T1 6/6, T2 4/4,
+  T3 5/5, T5 PASS) and missed T4 solely by hitting `finish_reason=length` at
+  the 1,024-token benchmark cap.
+- **`code` pool priority (`rocm -> smolswarm -> t14s-lfm3 -> t14s-cpu`):**
+  `rocm` leads interactive speed (322 ms warm TTFT, 73.9 tok/s, 4.07/5.00),
+  `smolswarm` provides the 32K Apple Silicon fallback with clean SoC
+  refactoring (5/5) and native tools, `t14s-lfm3` delivers the top weighted
+  score (4.33/5.00) at 16K on low-draw 3-HTP NPU, and `t14s-cpu` provides the
+  highest exact pass count (4/5) for difficult fixes. `t14s-npu` is
+  Pareto-dominated on the ThinkPad T14s by `t14s-lfm3` + `t14s-cpu`.
+- **Evidence gap:** per-request rail energy (`Wh/req`) across all 8 lanes
+  under metered solar/grid supply remains **OPEN** (tracked under M2/M3).
 
 ## Context and KV budget (2026-12-16)
 

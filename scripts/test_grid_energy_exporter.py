@@ -106,8 +106,11 @@ def _make_stub_handler(state):
                 "/energy-charts": ("ec_status", "ec_body"),
                 "/awattar": ("aw_status", "aw_body"),
                 "/evcc": ("evcc_status", "evcc_body"),
+                "/smard-ren": ("smard_ren_status", "smard_ren_body"),
+                "/smard-total": ("smard_total_status", "smard_total_body"),
+                "/smard-price": ("smard_price_status", "smard_price_body"),
             }
-            if path not in mapping:
+            if path not in mapping or mapping[path][0] not in state:
                 self.send_response(404)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
@@ -351,6 +354,225 @@ class EvccParserTest(unittest.TestCase):
                     exp.parse_evcc(payload, now_s=NOW, max_age_s=900)
 
 
+class SmardParserTest(unittest.TestCase):
+    def test_parses_valid_renewable_share_and_skips_trailing_null_and_future_buckets(self):
+        ren_payload = {
+            "meta_data": {"version": 1},
+            "series": [
+                [int((NOW - 1800) * 1000), 2800.0],
+                [int((NOW - 900) * 1000), 3296.0],
+                [int(NOW * 1000), None],
+                [int((NOW + 900) * 1000), None],
+            ],
+        }
+        total_payload = {
+            "meta_data": {"version": 1},
+            "series": [
+                [int((NOW - 1800) * 1000), 4000.0],
+                [int((NOW - 900) * 1000), 4000.0],
+                [int(NOW * 1000), None],
+                [int((NOW + 900) * 1000), None],
+            ],
+        }
+        reading = exp.parse_smard_renewable_share(ren_payload, total_payload, NOW, 900)
+        self.assertEqual(
+            reading,
+            {"grid_renewable_pct": 82.4, "ts": int(NOW - 900)},
+        )
+
+    def test_skips_asymmetric_trailing_null_and_clamps_net_export_above_load(self):
+        # Renewable series published NOW while total series still has trailing null at NOW.
+        ren_payload = {
+            "series": [
+                [int((NOW - 900) * 1000), 5200.0],
+                [int(NOW * 1000), 5300.0],
+            ]
+        }
+        total_payload = {
+            "series": [
+                [int((NOW - 900) * 1000), 4800.0],
+                [int(NOW * 1000), None],
+            ]
+        }
+        reading = exp.parse_smard_renewable_share(
+            ren_payload, total_payload, now_s=NOW, max_age_s=900
+        )
+        self.assertEqual(
+            reading,
+            {"grid_renewable_pct": 100.0, "ts": int(NOW - 900)},
+        )
+
+        # Zero renewable generation with positive total is a valid 0.0% share.
+        zero_ren = exp.parse_smard_renewable_share(
+            {"series": [[int(NOW * 1000), 0.0]]},
+            {"series": [[int(NOW * 1000), 4000.0]]},
+            now_s=NOW,
+            max_age_s=900,
+        )
+        self.assertEqual(zero_ren, {"grid_renewable_pct": 0.0, "ts": int(NOW)})
+
+    def test_rejects_zero_or_negative_total_and_negative_renewable_fail_closed(self):
+        bad_pairs = [
+            # Zero total at latest aligned bucket (never fall back to older valid bucket).
+            (
+                {"series": [[int((NOW - 900) * 1000), 3000.0], [int(NOW * 1000), 3000.0]]},
+                {"series": [[int((NOW - 900) * 1000), 4000.0], [int(NOW * 1000), 0.0]]},
+            ),
+            # Negative total.
+            (
+                {"series": [[int(NOW * 1000), 3000.0]]},
+                {"series": [[int(NOW * 1000), -50.0]]},
+            ),
+            # Negative renewable generation.
+            (
+                {"series": [[int(NOW * 1000), -1.0]]},
+                {"series": [[int(NOW * 1000), 4000.0]]},
+            ),
+            # Zero total even when renewable slot is trailing null.
+            (
+                {"series": [[int((NOW - 900) * 1000), 3000.0], [int(NOW * 1000), None]]},
+                {"series": [[int((NOW - 900) * 1000), 4000.0], [int(NOW * 1000), 0.0]]},
+            ),
+        ]
+        for ren_payload, total_payload in bad_pairs:
+            with self.subTest(ren=ren_payload, total=total_payload):
+                with self.assertRaises(ValueError):
+                    exp.parse_smard_renewable_share(
+                        ren_payload, total_payload, now_s=NOW, max_age_s=900
+                    )
+
+    def test_rejects_nan_inf_bool_and_malformed_smard_renewable_payloads(self):
+        bad_values = [float("nan"), float("inf"), float("-inf"), True, False, "high"]
+        for bad in bad_values:
+            with self.subTest(bad_ren=bad):
+                with self.assertRaises(ValueError):
+                    exp.parse_smard_renewable_share(
+                        {"series": [[int((NOW - 900) * 1000), 3000.0], [int(NOW * 1000), bad]]},
+                        {"series": [[int((NOW - 900) * 1000), 4000.0], [int(NOW * 1000), 4000.0]]},
+                        now_s=NOW,
+                        max_age_s=900,
+                    )
+            with self.subTest(bad_total=bad):
+                with self.assertRaises(ValueError):
+                    exp.parse_smard_renewable_share(
+                        {"series": [[int((NOW - 900) * 1000), 3000.0], [int(NOW * 1000), 3000.0]]},
+                        {"series": [[int((NOW - 900) * 1000), 4000.0], [int(NOW * 1000), bad]]},
+                        now_s=NOW,
+                        max_age_s=900,
+                    )
+            with self.subTest(bad_ren_with_null_peer=bad):
+                with self.assertRaises(ValueError):
+                    exp.parse_smard_renewable_share(
+                        {"series": [[int((NOW - 900) * 1000), 3000.0], [int(NOW * 1000), bad]]},
+                        {"series": [[int((NOW - 900) * 1000), 4000.0], [int(NOW * 1000), None]]},
+                        now_s=NOW,
+                        max_age_s=900,
+                    )
+
+        malformed = [
+            ({}, {"series": [[int(NOW * 1000), 4000.0]]}),
+            ([], {"series": [[int(NOW * 1000), 4000.0]]}),
+            ({"series": []}, {"series": [[int(NOW * 1000), 4000.0]]}),
+            ({"series": [[int(NOW * 1000)]]}, {"series": [[int(NOW * 1000), 4000.0]]}),
+            (
+                {"series": [[int(NOW * 1000), 1000.0], [int(NOW * 1000), 2000.0]]},
+                {"series": [[int(NOW * 1000), 4000.0]]},
+            ),
+        ]
+        for ren_payload, total_payload in malformed:
+            with self.subTest(malformed=ren_payload):
+                with self.assertRaises(ValueError):
+                    exp.parse_smard_renewable_share(
+                        ren_payload, total_payload, now_s=NOW, max_age_s=900
+                    )
+
+    def test_rejects_stale_future_only_disjoint_and_all_null_renewable_series(self):
+        # Stale aligned sample (> max_age_s).
+        with self.assertRaises(ValueError):
+            exp.parse_smard_renewable_share(
+                {"series": [[int((NOW - 901) * 1000), 3000.0], [int(NOW * 1000), None]]},
+                {"series": [[int((NOW - 901) * 1000), 4000.0], [int(NOW * 1000), None]]},
+                now_s=NOW,
+                max_age_s=900,
+            )
+        # Future-only samples.
+        with self.assertRaises(ValueError):
+            exp.parse_smard_renewable_share(
+                {"series": [[int((NOW + 900) * 1000), 3000.0]]},
+                {"series": [[int((NOW + 900) * 1000), 4000.0]]},
+                now_s=NOW,
+                max_age_s=900,
+            )
+        # Disjoint timestamps between renewable and total series.
+        with self.assertRaises(ValueError):
+            exp.parse_smard_renewable_share(
+                {"series": [[int((NOW - 600) * 1000), 3000.0]]},
+                {"series": [[int((NOW - 300) * 1000), 4000.0]]},
+                now_s=NOW,
+                max_age_s=900,
+            )
+        # All-null past buckets.
+        with self.assertRaises(ValueError):
+            exp.parse_smard_renewable_share(
+                {"series": [[int((NOW - 300) * 1000), None], [int(NOW * 1000), None]]},
+                {"series": [[int((NOW - 300) * 1000), None], [int(NOW * 1000), None]]},
+                now_s=NOW,
+                max_age_s=900,
+            )
+
+    def test_parses_smard_price_preserves_negative_price_and_skips_trailing_null_and_future(self):
+        payload = {
+            "meta_data": {"version": 1},
+            "series": [
+                [int((NOW - 1800) * 1000), 42.3],
+                [int((NOW - 900) * 1000), -15.5],
+                [int(NOW * 1000), None],
+                [int((NOW + 3600) * 1000), 98.7],
+            ],
+        }
+        reading = exp.parse_smard_price(payload, now_s=NOW, max_age_s=900)
+        self.assertEqual(
+            reading,
+            {"surplus_price_eur_kwh": -0.0155, "ts": int(NOW - 900)},
+        )
+
+        # Positive price and negative-zero normalization.
+        pos = exp.parse_smard_price(
+            {"series": [[int(NOW * 1000), 42.3]]}, now_s=NOW, max_age_s=900
+        )
+        self.assertEqual(pos, {"surplus_price_eur_kwh": 0.0423, "ts": int(NOW)})
+
+        zero = exp.parse_smard_price(
+            {"series": [[int(NOW * 1000), -0.0]]}, now_s=NOW, max_age_s=900
+        )
+        self.assertEqual(zero, {"surplus_price_eur_kwh": 0.0, "ts": int(NOW)})
+
+    def test_smard_price_rejects_stale_nan_bool_and_empty_series(self):
+        with self.assertRaises(ValueError):
+            exp.parse_smard_price(
+                {"series": [[int((NOW - 901) * 1000), -10.0], [int(NOW * 1000), None]]},
+                now_s=NOW,
+                max_age_s=900,
+            )
+        for bad in (float("nan"), float("inf"), float("-inf"), True, "free"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    exp.parse_smard_price(
+                        {"series": [[int((NOW - 300) * 1000), 10.0], [int(NOW * 1000), bad]]},
+                        now_s=NOW,
+                        max_age_s=900,
+                    )
+        for empty in (
+            {},
+            {"series": []},
+            {"series": [[int((NOW + 900) * 1000), 10.0]]},
+            {"series": [[int(NOW * 1000), None]]},
+        ):
+            with self.subTest(empty=empty):
+                with self.assertRaises(ValueError):
+                    exp.parse_smard_price(empty, now_s=NOW, max_age_s=900)
+
+
 class MergeAndValidationTest(unittest.TestCase):
     def test_grid_only_merge_for_renters_sets_explicit_zero_pv(self):
         ec = {"grid_renewable_pct": 82.4, "ts": int(NOW - 120)}
@@ -434,12 +656,48 @@ class MergeAndValidationTest(unittest.TestCase):
                 "--energy-charts-country", "de",
                 "--once",
             ],
+            ["--smard-renewable-url", "http://127.0.0.1:9999/smard-ren", "--once"],
+            ["--smard-url", "http://127.0.0.1:9999/smard-ren", "--once"],
+            ["--smard-total-url", "http://127.0.0.1:9999/smard-total", "--once"],
         ):
             with self.subTest(argv=argv):
                 stderr = io.StringIO()
                 with contextlib.redirect_stderr(stderr):
                     rc = exp.main(argv)
                 self.assertEqual(rc, 2)
+
+        # --smard-url alias resolves cleanly alongside --smard-total-url and --smard-price-url.
+        parsed = exp.build_parser().parse_args([
+            "--smard-url", "http://127.0.0.1:9999/smard-ren",
+            "--smard-total-url", "http://127.0.0.1:9999/smard-total",
+            "--smard-price-url", "http://127.0.0.1:9999/smard-price",
+        ])
+        specs = exp.build_sources_from_args(parsed)
+        self.assertEqual(
+            specs,
+            [
+                exp.SourceSpec(
+                    "smard-renewable",
+                    "http://127.0.0.1:9999/smard-ren",
+                    total_url="http://127.0.0.1:9999/smard-total",
+                ),
+                exp.SourceSpec("smard-price", "http://127.0.0.1:9999/smard-price"),
+            ],
+        )
+
+        # GridEnergyCache validates SMARD total_url requirements upfront.
+        with self.assertRaises(ValueError):
+            exp.GridEnergyCache([exp.SourceSpec("smard-renewable", "http://127.0.0.1:9999/ren")])
+        with self.assertRaises(ValueError):
+            exp.GridEnergyCache([
+                exp.SourceSpec(
+                    "smard-price",
+                    "http://127.0.0.1:9999/price",
+                    total_url="http://127.0.0.1:9999/unused",
+                )
+            ])
+        with self.assertRaises(ValueError):
+            exp.GridEnergyCache([exp.SourceSpec("unknown-source", "http://127.0.0.1:9999/x")])
 
 
 class FailClosedCacheTest(unittest.TestCase):
@@ -750,6 +1008,110 @@ class FailClosedCacheTest(unittest.TestCase):
         self.assertEqual(ec_err3, {})
         self.assertEqual(ec_snap3["ts"], int(NOW + 120))
 
+    def test_smard_cache_merges_share_and_negative_price_and_fails_closed(self):
+        clock = {"now": NOW}
+        state = {
+            "ren": {
+                "series": [
+                    [int((NOW - 900) * 1000), 3200.0],
+                    [int(NOW * 1000), None],
+                ]
+            },
+            "total": {
+                "series": [
+                    [int((NOW - 900) * 1000), 4000.0],
+                    [int(NOW * 1000), None],
+                ]
+            },
+            "price": {
+                "series": [
+                    [int((NOW - 900) * 1000), -25.0],
+                    [int(NOW * 1000), None],
+                ]
+            },
+            "total_fail": False,
+        }
+
+        def fake_fetch(url, _timeout):
+            if "/smard-ren" in url:
+                return state["ren"]
+            if "/smard-total" in url:
+                if state["total_fail"]:
+                    raise urllib.error.URLError("smard total down")
+                return state["total"]
+            if "/smard-price" in url:
+                return state["price"]
+            raise AssertionError("unexpected url %s" % url)
+
+        sources = [
+            exp.SourceSpec(
+                "smard-renewable",
+                "http://user:secret@127.0.0.1:9999/smard-ren?token=rensecret",
+                total_url="http://user:secret@127.0.0.1:9999/smard-total?token=totsecret",
+            ),
+            exp.SourceSpec(
+                "smard-price",
+                "http://127.0.0.1:9999/smard-price",
+            ),
+        ]
+
+        # Cold start fails closed if total series is unreachable (and redacts credentials/query).
+        state["total_fail"] = True
+        cold = exp.GridEnergyCache(
+            sources, cache_s=60, max_age_s=900, fetcher=fake_fetch, clock=lambda: clock["now"]
+        )
+        cold_snap, cold_err = cold.snapshot()
+        self.assertIsNone(cold_snap)
+        self.assertIn("smard-renewable", cold_err)
+        self.assertNotIn("secret", cold_err["smard-renewable"])
+        self.assertNotIn("totsecret", cold_err["smard-renewable"])
+
+        # Healthy fetch merges renewable share + negative wholesale price with pv_w=0.0.
+        state["total_fail"] = False
+        cache = exp.GridEnergyCache(
+            sources, cache_s=60, max_age_s=900, fetcher=fake_fetch, clock=lambda: clock["now"]
+        )
+        snap1, err1 = cache.snapshot()
+        self.assertEqual(err1, {})
+        self.assertEqual(
+            snap1,
+            {
+                "pv_w": 0.0,
+                "load_w": 120.0,
+                "battery_soc": 0.0,
+                "battery_charge_w": 0.0,
+                "grid_renewable_pct": 80.0,
+                "surplus_price_eur_kwh": -0.025,
+                "ts": int(NOW - 900),
+            },
+        )
+
+        # Zero total in refreshed bucket fails closed immediately (never reuses prior 80.0%).
+        clock["now"] = NOW + 61
+        state["ren"] = {"series": [[int(NOW * 1000), 3400.0]]}
+        state["total"] = {"series": [[int(NOW * 1000), 0.0]]}
+        state["price"] = {"series": [[int(NOW * 1000), -18.0]]}
+        snap2, err2 = cache.snapshot()
+        self.assertIsNone(snap2)
+        self.assertIn("smard-renewable", err2)
+        self.assertNotIn("rensecret", err2["smard-renewable"])
+        self.assertNotIn("totsecret", err2["smard-renewable"])
+
+        # Recover cleanly at ts=NOW, then verify backwards timestamp rollback fails closed.
+        state["total"] = {"series": [[int(NOW * 1000), 4000.0]]}
+        clock["now"] = NOW + 65
+        snap3, err3 = cache.snapshot()
+        self.assertEqual(err3, {})
+        self.assertEqual(snap3["grid_renewable_pct"], 85.0)
+        self.assertEqual(snap3["ts"], int(NOW))
+
+        clock["now"] = NOW + 130
+        state["ren"] = {"series": [[int((NOW - 300) * 1000), 3000.0]]}
+        state["total"] = {"series": [[int((NOW - 300) * 1000), 4000.0]]}
+        snap4, err4 = cache.snapshot()
+        self.assertIsNone(snap4)
+        self.assertIn("backwards", err4.get("smard-renewable", ""))
+
 
 class HttpHandlerWireAndFetchContractTest(unittest.TestCase):
     """Unconditional wire-level HTTP handler, fetch_json, and --once CLI tests (zero network)."""
@@ -783,6 +1145,33 @@ class HttpHandlerWireAndFetchContractTest(unittest.TestCase):
                     "batteryPower": 0.0,
                     "tariffGrid": 0.18,
                     "tariffCo2": 95.0,
+                }
+            ).encode("utf-8"),
+            "smard_ren_status": 200,
+            "smard_ren_body": json.dumps(
+                {
+                    "series": [
+                        [int((NOW - 900) * 1000), 3296.0],
+                        [int(NOW * 1000), None],
+                    ]
+                }
+            ).encode("utf-8"),
+            "smard_total_status": 200,
+            "smard_total_body": json.dumps(
+                {
+                    "series": [
+                        [int((NOW - 900) * 1000), 4000.0],
+                        [int(NOW * 1000), None],
+                    ]
+                }
+            ).encode("utf-8"),
+            "smard_price_status": 200,
+            "smard_price_body": json.dumps(
+                {
+                    "series": [
+                        [int((NOW - 900) * 1000), -18.5],
+                        [int(NOW * 1000), None],
+                    ]
                 }
             ).encode("utf-8"),
         }
@@ -991,6 +1380,80 @@ class HttpHandlerWireAndFetchContractTest(unittest.TestCase):
                 ])
             self.assertEqual(rc, 1)
             self.assertEqual(json.loads(stderr.getvalue())["error"], "stale_upstream")
+
+    def test_wire_http_smard_handler_and_cli_once_mode(self):
+        with mock.patch.object(http.client, "HTTPConnection", self.bound_conn_cls):
+            cache = exp.GridEnergyCache(
+                [
+                    exp.SourceSpec(
+                        "smard-renewable",
+                        "http://127.0.0.1:9999/smard-ren",
+                        total_url="http://127.0.0.1:9999/smard-total",
+                    ),
+                    exp.SourceSpec("smard-price", "http://127.0.0.1:9999/smard-price"),
+                ],
+                cache_s=60,
+                max_age_s=900,
+                timeout_s=2.0,
+                clock=lambda: self.clock["now"],
+            )
+            handler_cls = exp.make_handler(cache)
+
+            status, _headers, body = _dispatch_handler_over_socketpair(handler_cls, "GET", "/energy")
+            self.assertEqual(status, 200)
+            self.assertEqual(
+                body,
+                {
+                    "pv_w": 0.0,
+                    "load_w": 120.0,
+                    "battery_soc": 0.0,
+                    "battery_charge_w": 0.0,
+                    "grid_renewable_pct": 82.4,
+                    "surplus_price_eur_kwh": -0.0185,
+                    "ts": int(NOW - 900),
+                },
+            )
+
+            # Corrupt zero total on refresh -> HTTP 503 stale_upstream immediately.
+            self.state["smard_total_body"] = json.dumps(
+                {"series": [[int(NOW * 1000), 0.0]]}
+            ).encode("utf-8")
+            self.state["smard_ren_body"] = json.dumps(
+                {"series": [[int(NOW * 1000), 3200.0]]}
+            ).encode("utf-8")
+            self.clock["now"] = NOW + 61
+            status, _headers, body = _dispatch_handler_over_socketpair(handler_cls, "GET", "/energy")
+            self.assertEqual(status, 503)
+            self.assertEqual(body, {"error": "stale_upstream"})
+
+            # CLI --once mode with --smard-url alias + --smard-total-url + --smard-price-url.
+            live_now = int(time.time())
+            self.state["smard_ren_body"] = json.dumps(
+                {"series": [[(live_now - 300) * 1000, 3600.0], [live_now * 1000, None]]}
+            ).encode("utf-8")
+            self.state["smard_total_body"] = json.dumps(
+                {"series": [[(live_now - 300) * 1000, 4000.0], [live_now * 1000, None]]}
+            ).encode("utf-8")
+            self.state["smard_price_body"] = json.dumps(
+                {"series": [[(live_now - 300) * 1000, -10.0], [live_now * 1000, None]]}
+            ).encode("utf-8")
+
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                rc = exp.main([
+                    "--smard-url", "http://127.0.0.1:9999/smard-ren",
+                    "--smard-total-url", "http://127.0.0.1:9999/smard-total",
+                    "--smard-price-url", "http://127.0.0.1:9999/smard-price",
+                    "--once",
+                    "--timeout", "2",
+                ])
+            self.assertEqual(rc, 0, stderr.getvalue())
+            payload = json.loads(stdout.getvalue())
+            self.assertEqual(payload["pv_w"], 0.0)
+            self.assertEqual(payload["grid_renewable_pct"], 90.0)
+            self.assertEqual(payload["surplus_price_eur_kwh"], -0.01)
+            self.assertEqual(payload["ts"], live_now - 300)
 
 
 class LoopbackTcpHttpTest(unittest.TestCase):

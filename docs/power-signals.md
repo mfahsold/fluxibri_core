@@ -138,10 +138,26 @@ whether work can run. Background jobs use `background_retry_after_s` (900 s).
 
 `scripts/grid_energy_exporter.py` is a stdlib-only `/energy` v2 loopback
 exporter (default `127.0.0.1:9102`, optional standalone process) that merges
-Fraunhofer Energy-Charts (`--energy-charts-country de`), aWATTar spot prices
-(`--awattar-region de|at`), and an optional local `evcc` meter (`--evcc-url`).
-In grid-only renter mode it emits explicit `pv_w: 0.0`; in hybrid mode it
-combines local PV/load/battery/CO₂ readings with public grid signals.
+Fraunhofer Energy-Charts (`--energy-charts-country de`), Bundesnetzagentur
+SMARD (`--smard-renewable-url` / `--smard-url` + `--smard-total-url`, and
+optional `--smard-price-url`), aWATTar spot prices (`--awattar-region de|at`),
+and an optional local `evcc` meter (`--evcc-url`). In grid-only renter mode it
+emits explicit `pv_w: 0.0`; in hybrid mode it combines local
+PV/load/battery/CO₂ readings with public grid signals.
+
+For SMARD `chart_data` JSON endpoints (`{"series": [[ts_ms, value], ...]}`):
+
+- `--smard-renewable-url` (alias `--smard-url`) and `--smard-total-url` must be
+  paired together; the exporter matches the latest aligned non-null bucket
+  `<= now` within `--max-age-s` and emits `grid_renewable_pct`
+  (`min(100.0, ren / total * 100.0)` so net-export periods against domestic
+  load clamp cleanly at `100.0`, while `ren < 0` or `total <= 0` fail closed).
+- `--smard-price-url` parses a SMARD day-ahead wholesale price series in
+  EUR/MWh (`value / 1000.0` -> `surplus_price_eur_kwh`, preserving negative
+  prices).
+- Trailing `null` buckets (standard in weekly SMARD chunks) and future slots
+  are skipped cleanly; non-finite values (`NaN`, `Infinity`), booleans,
+  corrupt pairs, and stale or backwards timestamps fail closed immediately.
 
 Every configured upstream must succeed, keep monotonic `ts`, and stay within
 `--max-age-s` (default `900` s). If any configured upstream fails, returns
@@ -149,15 +165,23 @@ malformed or backwards-timestamped data, or goes stale, `GET /energy` fails
 closed with HTTP `503 {"error": "stale_upstream"}` so CO₂ veto fields
 (`grid_co2_g_kwh`) and local meter values are never silently dropped.
 
-Because Energy-Charts publishes 15-minute slots (`unix_seconds` can be up to
-899 s old) and cached aWATTar/`evcc` readings retain their source `ts` across
-`--cache-s 300`, Powergate's default `ENERGY_STALE_MAX=30` will reject them as
-stale. Set **`ENERGY_STALE_MAX=900`** (matching `--max-age-s 900`) and enable
-`allow_green_grid` when pairing Powergate with this exporter:
+Because Energy-Charts and quarter-hour SMARD series publish 15-minute slots
+(up to 899 s old) and cached aWATTar/`evcc` readings retain their source `ts`
+across `--cache-s 300`, Powergate's default `ENERGY_STALE_MAX=30` will reject
+them as stale. Set **`ENERGY_STALE_MAX=900`** (matching `--max-age-s 900`, or
+`3600` when consuming hourly SMARD price feeds) and enable `allow_green_grid`
+when pairing Powergate with this exporter:
 
 ```bash
+# Fraunhofer Energy-Charts + aWATTar
 python3 scripts/grid_energy_exporter.py \
   --energy-charts-country de --awattar-region de
+
+# Bundesnetzagentur SMARD (renewable generation / total load + day-ahead price)
+python3 scripts/grid_energy_exporter.py \
+  --smard-renewable-url https://www.smard.de/app/chart_data/<ren_filter>/DE/<ren_series>.json \
+  --smard-total-url https://www.smard.de/app/chart_data/<total_filter>/DE/<total_series>.json \
+  --smard-price-url https://www.smard.de/app/chart_data/4169/DE/<price_series>.json
 
 ENERGY_ENDPOINT=http://127.0.0.1:9102/energy \
   ENERGY_STALE_MAX=900 \
