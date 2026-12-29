@@ -3,11 +3,14 @@ use crate::map::{MapExcerpt, Scene, places_button};
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{AllocAnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::{
+    AllocAnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message,
+    define_class, msg_send, sel,
+};
 use objc2_app_kit::*;
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSMutableAttributedString, NSNumber, NSPoint, NSRange, NSRect,
-    NSRectEdge, NSSize, NSString, NSURL,
+    NSArray, NSAttributedString, NSDictionary, NSMutableAttributedString, NSNumber, NSPoint,
+    NSRange, NSRect, NSRectEdge, NSSize, NSString, NSURL,
 };
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
@@ -295,7 +298,6 @@ pub(crate) fn scroll_text_view(
 #[derive(Default)]
 pub struct CanvasState {
     backdrop: bool,
-    drag_active: bool,
 }
 
 define_class!(
@@ -318,19 +320,6 @@ define_class!(
             if state.backdrop {
                 draw_neon_backdrop(self, bounds);
             }
-            if state.drag_active {
-                NSGraphicsContext::saveGraphicsState_class();
-                if let Some(grad) = pearlescent_gradient(0.08, 0.78) {
-                    let inset_bounds = rect(
-                        4.0,
-                        6.0,
-                        (bounds.size.width - 8.0).max(0.0),
-                        (bounds.size.height - 10.0).max(0.0),
-                    );
-                    draw_gradient_ring(inset_bounds, 12.0, 2.5, &grad, 18.0);
-                }
-                NSGraphicsContext::restoreGraphicsState_class();
-            }
         }
 
         #[unsafe(method(viewDidChangeEffectiveAppearance))]
@@ -346,8 +335,7 @@ define_class!(
         #[unsafe(method(draggingEntered:))]
         fn drag_entered(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> NSDragOperation {
             if crate::can_drop() && dropped_path(&sender.draggingPasteboard()).is_some() {
-                self.ivars().borrow_mut().drag_active = true;
-                self.setNeedsDisplay(true);
+                crate::set_dropzone_visible(true);
                 NSDragOperation::Copy
             } else {
                 NSDragOperation::None
@@ -356,28 +344,17 @@ define_class!(
 
         #[unsafe(method(draggingExited:))]
         fn drag_exited(&self, _: Option<&ProtocolObject<dyn NSDraggingInfo>>) {
-            let mut state = self.ivars().borrow_mut();
-            if state.drag_active {
-                state.drag_active = false;
-                drop(state);
-                self.setNeedsDisplay(true);
-            }
+            crate::set_dropzone_visible(false);
         }
 
         #[unsafe(method(draggingEnded:))]
         fn drag_ended(&self, _: &ProtocolObject<dyn NSDraggingInfo>) {
-            let mut state = self.ivars().borrow_mut();
-            if state.drag_active {
-                state.drag_active = false;
-                drop(state);
-                self.setNeedsDisplay(true);
-            }
+            crate::set_dropzone_visible(false);
         }
 
         #[unsafe(method(performDragOperation:))]
         fn drop_file(&self, sender: &ProtocolObject<dyn NSDraggingInfo>) -> bool {
-            self.ivars().borrow_mut().drag_active = false;
-            self.setNeedsDisplay(true);
+            crate::set_dropzone_visible(false);
             dropped_path(&sender.draggingPasteboard()).is_some_and(crate::drop_file)
         }
     }
@@ -394,10 +371,7 @@ impl Canvas {
 
     /// Root window canvas with the Neon Pop-Melt blended rainbow aura and top spectrum bar.
     pub(crate) fn new_backdrop(frame: NSRect, mtm: MainThreadMarker) -> Retained<Self> {
-        let state = RefCell::new(CanvasState {
-            backdrop: true,
-            drag_active: false,
-        });
+        let state = RefCell::new(CanvasState { backdrop: true });
         unsafe { msg_send![super(Self::alloc(mtm).set_ivars(state)), initWithFrame: frame] }
     }
 
@@ -410,6 +384,276 @@ impl Canvas {
     pub fn enable_drop(&self) {
         self.registerForDraggedTypes(&NSArray::from_slice(&[unsafe { NSPasteboardTypeFileURL }]));
     }
+}
+
+pub(crate) struct DropzoneOverlayState {
+    visible: Cell<bool>,
+    icon: Retained<NSImageView>,
+    title: Retained<NSTextField>,
+    subtitle: Retained<NSTextField>,
+}
+
+define_class!(
+    #[unsafe(super(NSView, NSResponder, objc2_foundation::NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = DropzoneOverlayState]
+    pub(crate) struct DropzoneOverlay;
+
+    impl DropzoneOverlay {
+        #[unsafe(method(isFlipped))]
+        fn flipped(&self) -> bool { true }
+
+        // Pass pointer/drag hit testing through to the owning Canvas so NSDraggingDestination never flickers.
+        #[unsafe(method(hitTest:))]
+        fn hit_test(&self, _: NSPoint) -> *mut NSView {
+            std::ptr::null_mut()
+        }
+
+        #[unsafe(method(setFrameSize:))]
+        fn set_frame_size(&self, size: NSSize) {
+            let _: () = unsafe { msg_send![super(self), setFrameSize: size] };
+            self.layout_children();
+        }
+
+        #[unsafe(method(viewDidChangeEffectiveAppearance))]
+        fn appearance_changed(&self) {
+            self.setNeedsDisplay(true);
+        }
+
+        #[unsafe(method(viewDidChangeBackingProperties))]
+        fn backing_changed(&self) {
+            self.setNeedsDisplay(true);
+        }
+
+        #[unsafe(method(drawRect:))]
+        fn draw_rect(&self, _: NSRect) {
+            draw_dropzone_overlay(self);
+        }
+    }
+);
+
+impl DropzoneOverlay {
+    pub(crate) fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let icon = NSImageView::new(mtm);
+        icon.setImageScaling(NSImageScaling::ScaleProportionallyUpOrDown);
+        if let Some(base) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+            &string("arrow.down.doc.fill"),
+            Some(&string("Drop file to attach")),
+        ) {
+            let config = NSImageSymbolConfiguration::configurationWithPointSize_weight_scale(
+                24.0,
+                unsafe { NSFontWeightSemibold },
+                NSImageSymbolScale::Large,
+            );
+            let configured = base.imageWithSymbolConfiguration(&config).unwrap_or(base);
+            icon.setImage(Some(&configured));
+        }
+        icon.setContentTintColor(Some(&link_color()));
+
+        let title = label("Drop file to attach to Ask", 15.0, true, mtm);
+        title.setAlignment(NSTextAlignment::Center);
+        title.setTextColor(Some(&NSColor::labelColor()));
+
+        let subtitle = label(
+            "Images, PDFs, or text documents from approved folders",
+            12.0,
+            false,
+            mtm,
+        );
+        subtitle.setAlignment(NSTextAlignment::Center);
+        subtitle.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        subtitle.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+
+        let state = DropzoneOverlayState {
+            visible: Cell::new(false),
+            icon: icon.clone(),
+            title: title.clone(),
+            subtitle: subtitle.clone(),
+        };
+        let view: Retained<Self> =
+            unsafe { msg_send![super(Self::alloc(mtm).set_ivars(state)), initWithFrame: NSRect::ZERO] };
+        view.setWantsLayer(true);
+        view.setHidden(true);
+        view.setAlphaValue(0.0);
+        description(&view, "Drop file to attach to Ask");
+        view.addSubview(&icon);
+        view.addSubview(&title);
+        view.addSubview(&subtitle);
+        view
+    }
+
+    pub(crate) fn is_visible(&self) -> bool {
+        self.ivars().visible.get()
+    }
+
+    pub(crate) fn card_rect_in(bounds: NSRect) -> NSRect {
+        let card_w = (bounds.size.width - 48.0).clamp(240.0, 404.0).min((bounds.size.width - 24.0).max(160.0));
+        let card_h = 172.0_f64.min((bounds.size.height - 40.0).max(120.0));
+        let x = ((bounds.size.width - card_w) / 2.0).floor().max(12.0);
+        let y = ((bounds.size.height - card_h) / 2.0).floor().max(12.0);
+        rect(x, y, card_w, card_h)
+    }
+
+    fn layout_children(&self) {
+        let bounds = self.bounds();
+        let card = Self::card_rect_in(bounds);
+        let state = self.ivars();
+        let cx = card.origin.x + card.size.width / 2.0;
+        let inner_w = (card.size.width - 44.0).max(120.0);
+        let content_top = card.origin.y + ((card.size.height - 102.0) / 2.0).max(16.0);
+        state
+            .icon
+            .setFrame(rect((cx - 18.0).floor(), content_top + 6.0, 36.0, 36.0));
+        state.title.setFrame(rect(
+            card.origin.x + 22.0,
+            content_top + 56.0,
+            inner_w,
+            22.0,
+        ));
+        state.subtitle.setFrame(rect(
+            card.origin.x + 22.0,
+            content_top + 80.0,
+            inner_w,
+            18.0,
+        ));
+    }
+
+    pub(crate) fn set_visible(&self, visible: bool, animate: bool) {
+        let prev = self.ivars().visible.replace(visible);
+        if prev == visible && self.isHidden() == !visible {
+            return;
+        }
+        let can_animate = animate
+            && !reduce_motion()
+            && self.window().is_some_and(|w| w.isVisible());
+        if visible {
+            self.layout_children();
+            self.setHidden(false);
+            self.setNeedsDisplay(true);
+            if can_animate {
+                NSAnimationContext::runAnimationGroup(&RcBlock::new(
+                    |context: std::ptr::NonNull<NSAnimationContext>| unsafe {
+                        context.as_ref().setDuration(crate::theme::FAST_SECONDS);
+                        let animator: Retained<AnyObject> = msg_send![self, animator];
+                        let _: () = msg_send![&*animator, setAlphaValue: 1.0_f64];
+                    },
+                ));
+            } else {
+                self.setAlphaValue(1.0);
+            }
+        } else if can_animate {
+            let anim_overlay = self.retain();
+            let done_overlay = self.retain();
+            NSAnimationContext::runAnimationGroup_completionHandler(
+                &RcBlock::new(move |context: std::ptr::NonNull<NSAnimationContext>| unsafe {
+                    context.as_ref().setDuration(crate::theme::FAST_SECONDS);
+                    let animator: Retained<AnyObject> = msg_send![&*anim_overlay, animator];
+                    let _: () = msg_send![&*animator, setAlphaValue: 0.0_f64];
+                }),
+                Some(&RcBlock::new(move || {
+                    if !done_overlay.ivars().visible.get() {
+                        done_overlay.setHidden(true);
+                    }
+                })),
+            );
+        } else {
+            self.setAlphaValue(0.0);
+            self.setHidden(true);
+        }
+    }
+}
+
+fn draw_dropzone_overlay(view: &DropzoneOverlay) {
+    use crate::theme::*;
+    let bounds = view.bounds();
+    if bounds.size.width <= 4.0 || bounds.size.height <= 4.0 {
+        return;
+    }
+    NSGraphicsContext::saveGraphicsState_class();
+    let dark = is_dark(view);
+    let flat = reduce_transparency();
+    let contrast = increase_contrast();
+    let white = Rgb(1.0, 1.0, 1.0);
+
+    // 1. Frosted studio scrim over the window.
+    let scrim = if dark {
+        themed(INK, if flat { 0.94 } else { 0.62 })
+    } else {
+        themed(PAPER, if flat { 0.94 } else { 0.78 })
+    };
+    scrim.setFill();
+    NSBezierPath::bezierPathWithRect(bounds).fill();
+
+    // 2. Centered glossy drop card with opaque frosted fill so background text never bleeds through.
+    let card = DropzoneOverlay::card_rect_in(bounds);
+    let r = 18.0;
+    let card_path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(card, r, r);
+
+    NSGraphicsContext::saveGraphicsState_class();
+    card_path.addClip();
+    let base = if dark {
+        mix_rgb(INK_2, PAPER, 0.055)
+    } else {
+        mix_rgb(PAPER, white, 0.96)
+    };
+    themed(base, 0.995).setFill();
+    card_path.fill();
+    if !flat {
+        if let Some(tint) = gradient(&[
+            (CYAN, if dark { 0.10 } else { 0.055 }),
+            (VIOLET, if dark { 0.12 } else { 0.065 }),
+        ]) {
+            tint.drawInBezierPath_angle(&card_path, 24.0);
+        }
+        draw_gloss_lacquer(card, r, 1.5, dark, 0.05);
+    }
+    NSGraphicsContext::restoreGraphicsState_class();
+
+    // 3. Outer subtle rim + inner crisp dashed VIOLET/CYAN dropzone border.
+    let outer_a = if contrast { 0.90 } else if dark { 0.34 } else { 0.28 };
+    if let Some(grad) = gradient(&[(CYAN, outer_a), (VIOLET, outer_a)]) {
+        draw_gradient_ring(card, r, if contrast { 1.8 } else { 1.1 }, &grad, 18.0);
+    }
+    let dash_rect = rect(
+        card.origin.x + 10.0,
+        card.origin.y + 10.0,
+        (card.size.width - 20.0).max(0.0),
+        (card.size.height - 20.0).max(0.0),
+    );
+    let dash_path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(dash_rect, 11.0, 11.0);
+    let pattern: [f64; 2] = [7.0, 5.0];
+    unsafe { dash_path.setLineDash_count_phase(pattern.as_ptr(), 2, 0.0) };
+    dash_path.setLineCapStyle(NSLineCapStyle::Round);
+    dash_path.setLineWidth(if contrast { 2.4 } else { 1.8 });
+    let dash_color = if dark {
+        themed(mix_rgb(CYAN, VIOLET, 0.35), if contrast { 0.98 } else { 0.84 })
+    } else {
+        themed(mix_rgb(VIOLET, CYAN, 0.28), if contrast { 0.95 } else { 0.78 })
+    };
+    dash_color.setStroke();
+    dash_path.stroke();
+
+    // 4. Glowing circular badge behind the SF Symbol icon.
+    let cx = card.origin.x + card.size.width / 2.0;
+    let content_top = card.origin.y + ((card.size.height - 102.0) / 2.0).max(16.0);
+    let badge_rect = rect((cx - 26.0).floor(), content_top - 2.0, 52.0, 52.0);
+    let badge_path = NSBezierPath::bezierPathWithOvalInRect(badge_rect);
+    let badge_fill = if dark {
+        themed(mix_rgb(CYAN, VIOLET, 0.45), 0.16)
+    } else {
+        themed(mix_rgb(VIOLET, CYAN, 0.40), 0.11)
+    };
+    badge_fill.setFill();
+    badge_path.fill();
+    badge_path.setLineWidth(1.0);
+    themed(
+        if dark { CYAN } else { VIOLET },
+        if contrast { 0.85 } else { 0.38 },
+    )
+    .setStroke();
+    badge_path.stroke();
+
+    NSGraphicsContext::restoreGraphicsState_class();
 }
 
 pub(crate) fn draw_neon_backdrop(view: &NSView, bounds: NSRect) {
@@ -425,30 +669,30 @@ pub(crate) fn draw_neon_backdrop(view: &NSView, bounds: NSRect) {
         themed(if dark { INK } else { PAPER }, 1.0).setFill();
         NSBezierPath::bezierPathWithRect(bounds).fill();
     } else if dark {
-        // Deep obsidian-graphite vertical studio canvas (#0C0F16 -> #121622).
-        let bottom = mix_rgb(INK, INK_2, 0.78);
+        // Deep obsidian studio canvas so elevated smoked-glass cards read with crisp separation.
+        let bottom = mix_rgb(INK, INK_2, 0.45);
         if let Some(base) = gradient(&[(INK, 1.0), (bottom, 1.0)]) {
             base.drawInRect_angle(bounds, 90.0);
         } else {
             themed(INK, 1.0).setFill();
             NSBezierPath::bezierPathWithRect(bounds).fill();
         }
-        // Single ultra-subtle cool studio top ambient sheen (<= 6%).
+        // Subtle cool studio top ambient bloom (<= 6.5%).
         let sheen = mix_rgb(CYAN, VIOLET, 0.50);
-        draw_radial_field(sheen, 0.055, NSPoint::new(w * 0.50, 0.0), w.max(h) * 0.58);
+        draw_radial_field(sheen, 0.062, NSPoint::new(w * 0.50, 0.0), w.max(h) * 0.56);
     } else {
-        // Clean pearl-alabaster vertical studio canvas (#F8F9FC -> #F1F3F9).
-        let top = mix_rgb(PAPER, white, 0.35);
-        let bottom = mix_rgb(PAPER, INK, 0.032);
+        // Clean pearl-alabaster studio canvas so elevated porcelain cards lift cleanly.
+        let top = mix_rgb(PAPER, white, 0.18);
+        let bottom = mix_rgb(PAPER, INK, 0.042);
         if let Some(base) = gradient(&[(top, 1.0), (bottom, 1.0)]) {
             base.drawInRect_angle(bounds, 90.0);
         } else {
             themed(PAPER, 1.0).setFill();
             NSBezierPath::bezierPathWithRect(bounds).fill();
         }
-        // Single ultra-subtle cool top ambient light bloom (<= 4%).
+        // Single ultra-subtle cool top ambient light bloom (<= 3.8%).
         let sheen = mix_rgb(CYAN, VIOLET, 0.45);
-        draw_radial_field(sheen, 0.035, NSPoint::new(w * 0.50, 0.0), w.max(h) * 0.60);
+        draw_radial_field(sheen, 0.036, NSPoint::new(w * 0.50, 0.0), w.max(h) * 0.60);
     }
 
     // Ultra-delicate pearlescent glass specular hairline along the top window edge.
@@ -499,10 +743,28 @@ pub(crate) enum NeonStyle {
     Waiting,
     /// Refined coral-rose glass glaze (refusal / offline / error banner).
     Refusal,
-    /// Neutral monochrome porcelain / smoked obsidian glass pill (composer, dropdowns, idle rows).
+    /// Neutral monochrome porcelain / smoked obsidian glass pill (composer, dropdowns, active chrome).
     Chrome,
+    /// Whisper-light frosted glass strip for secondary idle chrome (e.g. slim idle voice bar).
+    QuietStrip,
+    /// Sleek cool-tinted glass pill (`12 pt` radius) for feedback notices.
+    NoticePill,
+    /// Opaque elevated studio-glass modal card (Command Palette) preventing background bleed-through.
+    PaletteCard,
     /// Sculpted floating 3D active tab pill with bright lacquer dome and subtle accent edge.
     TabPill,
+}
+
+/// Semantic gradient tone for the `2.5 pt` bottom-edge telemetry micro-gauge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MeterTone {
+    Solar,
+    Waiting,
+    Dev,
+    Budget,
+    BudgetWarn,
+    BudgetHigh,
+    Refusal,
 }
 
 pub(crate) struct NeonSurfaceState {
@@ -513,7 +775,7 @@ pub(crate) struct NeonSurfaceState {
     focused: bool,
     hovered: bool,
     border_width: f64,
-    meter: Option<f64>,
+    meter: Option<(f64, MeterTone)>,
 }
 
 define_class!(
@@ -660,15 +922,22 @@ impl NeonSurface {
         self.setNeedsDisplay(true);
     }
 
-    /// Optional 0.0..=1.0 glossy 3D cylindrical rainbow spectrum bar along the bottom edge.
-    pub(crate) fn set_meter(&self, share: Option<f64>) {
-        let share = share.map(|v| v.clamp(0.0, 1.0)).filter(|v| *v > 0.0);
+    /// Optional 0.0..=1.0 `2.5 pt` semantic telemetry micro-gauge along the bottom inner edge.
+    pub(crate) fn set_micro_gauge(&self, gauge: Option<(f64, MeterTone)>) {
+        let gauge = gauge
+            .map(|(v, tone)| (v.clamp(0.0, 1.0), tone))
+            .filter(|(v, _)| *v > 0.0);
         let mut state = self.ivars().borrow_mut();
-        if state.meter != share {
-            state.meter = share;
+        if state.meter != gauge {
+            state.meter = gauge;
             drop(state);
             self.setNeedsDisplay(true);
         }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn set_meter(&self, share: Option<f64>) {
+        self.set_micro_gauge(share.map(|v| (v, MeterTone::Solar)));
     }
 
     pub(crate) fn enable_hover(&self) {
@@ -688,13 +957,19 @@ fn sync_surface_shadow(view: &NSView, state: &NeonSurfaceState) {
     let lifted = (state.hovered || state.focused) && !reduce_motion();
     let shadow = NSShadow::new();
     match state.style {
-        NeonStyle::TabPill => {
+        NeonStyle::QuietStrip => {
+            if view.shadow().is_some() {
+                view.setShadow(None);
+            }
+            return;
+        }
+        NeonStyle::TabPill | NeonStyle::NoticePill => {
             shadow.setShadowOffset(NSSize::new(0.0, -1.5));
             shadow.setShadowBlurRadius(if lifted { 7.5 } else { 5.0 });
             let color = if dark {
-                themed(INK, 0.68)
+                themed(INK, if state.style == NeonStyle::TabPill { 0.68 } else { 0.44 })
             } else {
-                themed(INK, 0.11)
+                themed(INK, if state.style == NeonStyle::TabPill { 0.11 } else { 0.065 })
             };
             shadow.setShadowColor(Some(&color));
         }
@@ -702,11 +977,11 @@ fn sync_surface_shadow(view: &NSView, state: &NeonSurfaceState) {
             shadow.setShadowOffset(NSSize::new(0.0, if lifted { -3.5 } else { -2.5 }));
             shadow.setShadowBlurRadius(if lifted { 12.0 } else { 8.0 });
             let color = if state.focused {
-                themed(if dark { CYAN } else { VIOLET }, if dark { 0.24 } else { 0.16 })
+                themed(if dark { CYAN } else { VIOLET }, if dark { 0.28 } else { 0.18 })
             } else if dark {
-                themed(INK, if lifted { 0.62 } else { 0.46 })
+                themed(INK, if lifted { 0.66 } else { 0.50 })
             } else {
-                themed(INK, if lifted { 0.11 } else { 0.065 })
+                themed(INK, if lifted { 0.12 } else { 0.07 })
             };
             shadow.setShadowColor(Some(&color));
         }
@@ -715,7 +990,7 @@ fn sync_surface_shadow(view: &NSView, state: &NeonSurfaceState) {
 }
 
 /// Smooth curved upper porcelain/obsidian glass dome + 1 pt top specular rim + subtle bottom bevel.
-fn draw_gloss_lacquer(card_rect: NSRect, radius: f64, bw: f64, dark: bool, boost: f64) {
+pub(crate) fn draw_gloss_lacquer(card_rect: NSRect, radius: f64, bw: f64, dark: bool, boost: f64) {
     use crate::theme::*;
     let x0 = card_rect.origin.x;
     let y0 = card_rect.origin.y;
@@ -948,100 +1223,129 @@ fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {
     card_path.addClip();
     let base_rgb = if dark {
         match state.style {
-            NeonStyle::TabPill => mix_rgb(INK_2, white, 0.065),
-            NeonStyle::UserBubble => mix_rgb(INK_2, glacier, 0.14),
-            _ => mix_rgb(INK, INK_2, 0.88),
+            NeonStyle::TabPill => mix_rgb(INK_2, white, 0.095),
+            NeonStyle::UserBubble => mix_rgb(INK_2, glacier, 0.18),
+            NeonStyle::AssistantBubble => mix_rgb(INK_2, PAPER, 0.052),
+            NeonStyle::PaletteCard => mix_rgb(INK_2, PAPER, 0.042),
+            NeonStyle::QuietStrip => mix_rgb(INK, INK_2, 0.72),
+            NeonStyle::NoticePill => mix_rgb(INK_2, glacier, 0.09),
+            _ => mix_rgb(INK_2, PAPER, 0.036),
         }
     } else {
         match state.style {
             NeonStyle::TabPill => white,
-            NeonStyle::UserBubble => mix_rgb(PAPER, white, 0.82),
-            _ => mix_rgb(PAPER, white, 0.88),
+            NeonStyle::UserBubble => mix_rgb(PAPER, white, 0.88),
+            NeonStyle::AssistantBubble => mix_rgb(PAPER, white, 0.94),
+            NeonStyle::PaletteCard => mix_rgb(PAPER, white, 0.98),
+            NeonStyle::QuietStrip => mix_rgb(PAPER, white, 0.56),
+            NeonStyle::NoticePill => mix_rgb(PAPER, glacier, 0.048),
+            _ => mix_rgb(PAPER, white, 0.90),
         }
     };
     let base_alpha = if flat {
-        0.99
+        0.995
     } else if dark {
         match state.style {
-            NeonStyle::TabPill => 0.96,
-            _ => 0.91,
+            NeonStyle::PaletteCard => 0.995,
+            NeonStyle::TabPill => 0.98,
+            NeonStyle::QuietStrip => 0.76,
+            NeonStyle::AssistantBubble | NeonStyle::UserBubble => 0.95,
+            _ => 0.93,
         }
     } else {
         match state.style {
-            NeonStyle::TabPill => 0.98,
-            _ => 0.95,
+            NeonStyle::PaletteCard => 0.995,
+            NeonStyle::TabPill => 0.99,
+            NeonStyle::QuietStrip => 0.78,
+            NeonStyle::AssistantBubble => 0.98,
+            _ => 0.96,
         }
     };
     themed(base_rgb, base_alpha).setFill();
     card_path.fill();
 
     if !flat {
-        let boost = if state.hovered { 0.02 } else { 0.0 } + if state.focused { 0.025 } else { 0.0 };
+        let boost = if state.hovered { 0.025 } else { 0.0 } + if state.focused { 0.03 } else { 0.0 };
         let p = state.phase;
         let tint: Option<(Vec<(Rgb, f64)>, f64)> = match (state.style, dark) {
             (NeonStyle::UserBubble, true) => Some((
-                vec![(VIOLET, 0.11 + boost), (CYAN, 0.06 + boost)],
+                vec![(VIOLET, 0.13 + boost), (CYAN, 0.075 + boost)],
                 90.0,
             )),
             (NeonStyle::UserBubble, false) => Some((
-                vec![(glacier, 0.075 + boost), (CYAN, 0.035 + boost)],
+                vec![(glacier, 0.088 + boost), (CYAN, 0.04 + boost)],
                 90.0,
             )),
             // Resting porcelain / smoked obsidian glass cards stay pure & calm without loud washes.
-            (NeonStyle::AssistantBubble | NeonStyle::Chrome, true) => {
-                if boost > 0.0 {
-                    Some((vec![(white, boost), (white, 0.0)], 90.0))
+            (NeonStyle::AssistantBubble | NeonStyle::Chrome | NeonStyle::PaletteCard, true) => {
+                if boost > 0.0 && state.style != NeonStyle::PaletteCard {
+                    Some((vec![(mix_rgb(CYAN, VIOLET, 0.5), boost * 1.15), (white, 0.0)], 90.0))
                 } else {
                     None
                 }
             }
-            (NeonStyle::AssistantBubble | NeonStyle::Chrome, false) => None,
+            (NeonStyle::AssistantBubble | NeonStyle::Chrome | NeonStyle::PaletteCard, false) => {
+                if state.focused && state.style != NeonStyle::PaletteCard {
+                    Some((vec![(glacier, 0.035), (white, 0.0)], 90.0))
+                } else {
+                    None
+                }
+            }
+            (NeonStyle::QuietStrip, _) => None,
+            (NeonStyle::NoticePill, true) => Some((
+                vec![(CYAN, 0.065), (VIOLET, 0.075)],
+                12.0,
+            )),
+            (NeonStyle::NoticePill, false) => Some((
+                vec![(VIOLET, 0.042), (CYAN, 0.028)],
+                12.0,
+            )),
             (NeonStyle::TabPill, true) => Some((
-                vec![(CYAN, 0.07 + boost), (VIOLET, 0.08 + boost)],
+                vec![(CYAN, 0.08 + boost), (VIOLET, 0.09 + boost)],
                 16.0,
             )),
             (NeonStyle::TabPill, false) => Some((
-                vec![(glacier, 0.03 + boost), (white, 0.0)],
+                vec![(glacier, 0.035 + boost), (white, 0.0)],
                 90.0,
             )),
             (NeonStyle::Rainbow, true) => Some((
                 vec![
-                    (CYAN, 0.08 + 0.03 * state.glow + boost),
-                    (VIOLET, 0.09 + 0.03 * state.glow),
-                    (PINK, 0.06 + 0.02 * state.glow),
+                    (CYAN, 0.09 + 0.03 * state.glow + boost),
+                    (VIOLET, 0.10 + 0.03 * state.glow),
+                    (PINK, 0.065 + 0.02 * state.glow),
                 ],
                 20.0 + p * 360.0,
             )),
             (NeonStyle::Rainbow, false) => Some((
                 vec![
-                    (CYAN, 0.045 + 0.02 * state.glow + boost),
-                    (VIOLET, 0.05 + 0.02 * state.glow),
-                    (PINK, 0.035 + 0.015 * state.glow),
+                    (CYAN, 0.05 + 0.02 * state.glow + boost),
+                    (VIOLET, 0.055 + 0.02 * state.glow),
+                    (PINK, 0.038 + 0.015 * state.glow),
                 ],
                 20.0 + p * 360.0,
             )),
             (NeonStyle::Solar, true) => Some((
-                vec![(LIME, 0.11 + boost), (CYAN, 0.06)],
+                vec![(LIME, 0.12 + boost), (CYAN, 0.065)],
                 12.0,
             )),
             (NeonStyle::Solar, false) => Some((
-                vec![(LIME, 0.065 + boost), (CYAN, 0.03), (white, 0.0)],
+                vec![(LIME, 0.07 + boost), (CYAN, 0.032), (white, 0.0)],
                 12.0,
             )),
             (NeonStyle::Waiting, true) => Some((
-                vec![(YELLOW, 0.11 + boost), (ORANGE, 0.07)],
+                vec![(YELLOW, 0.12 + boost), (ORANGE, 0.075)],
                 14.0,
             )),
             (NeonStyle::Waiting, false) => Some((
-                vec![(YELLOW, 0.075 + boost), (ORANGE, 0.035), (white, 0.0)],
+                vec![(YELLOW, 0.08 + boost), (ORANGE, 0.038), (white, 0.0)],
                 14.0,
             )),
             (NeonStyle::Refusal, true) => Some((
-                vec![(PINK, 0.12 + boost), (VIOLET, 0.05)],
+                vec![(PINK, 0.13 + boost), (VIOLET, 0.055)],
                 14.0,
             )),
             (NeonStyle::Refusal, false) => Some((
-                vec![(PINK, 0.07 + boost), (ORANGE, 0.025), (white, 0.0)],
+                vec![(PINK, 0.075 + boost), (ORANGE, 0.028), (white, 0.0)],
                 14.0,
             )),
         };
@@ -1052,53 +1356,107 @@ fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {
         }
 
         // Tactile 3D curved porcelain/obsidian glass upper dome + top specular rim + bottom bevel.
-        draw_gloss_lacquer(
-            card_rect,
-            r,
-            bw,
-            dark,
-            if state.hovered { 0.04 } else { 0.0 }
-                + if state.style == NeonStyle::TabPill { 0.05 } else { 0.0 },
-        );
+        let gloss_boost = match state.style {
+            NeonStyle::QuietStrip => -0.05,
+            NeonStyle::TabPill => 0.06 + if state.hovered { 0.03 } else { 0.0 },
+            _ => {
+                (if state.hovered { 0.045 } else { 0.0 })
+                    + if state.focused { 0.04 } else { 0.0 }
+            }
+        };
+        draw_gloss_lacquer(card_rect, r, bw, dark, gloss_boost);
+
+        // Magic UI-inspired luminous specular top-edge glint on focused composer or hovered cards.
+        if (state.focused || (state.hovered && state.style != NeonStyle::QuietStrip))
+            && card_rect.size.width > 2.0 * r + 16.0
+        {
+            let glint_x = card_rect.origin.x + r.max(10.0);
+            let glint_w = (card_rect.size.width - 2.0 * r.max(10.0)).max(0.0);
+            let glint_h = if state.focused { 1.5 } else { 1.0 };
+            let glint_a = if state.focused {
+                if dark { 0.72 } else { 0.56 }
+            } else if dark {
+                0.38
+            } else {
+                0.28
+            };
+            if let Some(glint) = gradient(&[
+                (CYAN, 0.0),
+                (CYAN, glint_a * 0.85),
+                (VIOLET, glint_a),
+                (CYAN, glint_a * 0.85),
+                (CYAN, 0.0),
+            ]) {
+                glint.drawInRect_angle(
+                    rect(glint_x, card_rect.origin.y + bw, glint_w, glint_h),
+                    0.0,
+                );
+            }
+        }
     }
 
-    // 2. Optional sleek glossy 3D cylindrical glass meter along the bottom edge.
-    if let Some(share) = state.meter {
-        let track_x = card_rect.origin.x + 12.0;
-        let track_w = (card_rect.size.width - 24.0).max(0.0);
-        let track_h = if card_rect.size.height >= 34.0 {
-            5.0
-        } else {
-            4.0
-        };
-        let track_y = card_rect.origin.y + card_rect.size.height - track_h - 4.0;
+    // 2. Crisp 2.5 pt ECharts-inspired rounded hairline micro-gauge along the bottom inner edge.
+    if let Some((share, tone)) = state.meter {
+        let inset_x = r.max(10.0);
+        let track_x = card_rect.origin.x + inset_x;
+        let track_w = (card_rect.size.width - 2.0 * inset_x).max(0.0);
+        let track_h = 2.5;
+        let track_y = card_rect.origin.y + card_rect.size.height - track_h - 1.5;
         if track_w > 8.0 && track_y > card_rect.origin.y {
-            draw_3d_spectrum_bar(rect(track_x, track_y, track_w, track_h), share, dark);
+            draw_micro_gauge(rect(track_x, track_y, track_w, track_h), share, tone, dark);
         }
     }
     NSGraphicsContext::restoreGraphicsState_class();
 
     // 3. Crisp glass hairline border (neutral on resting cards, subtle semantic/accent on high-signal).
-    let hover_bump: f64 = if state.hovered { 0.10 } else { 0.0 };
+    let hover_bump: f64 = if state.hovered { 0.12 } else { 0.0 };
     let p = state.phase;
     let (border_grad, angle) = if state.focused {
-        let a = if contrast { 0.96 } else { 0.78 };
+        let a = if contrast { 0.98 } else if dark { 0.86 } else { 0.80 };
         (gradient(&[(CYAN, a), (VIOLET, a), (CYAN, a * 0.92)]), 14.0)
+    } else if state.hovered
+        && !contrast
+        && matches!(state.style, NeonStyle::AssistantBubble | NeonStyle::Chrome)
+    {
+        let a = if dark { 0.42 } else { 0.36 };
+        (gradient(&[(CYAN, a * 0.9), (VIOLET, a), (CYAN, a * 0.85)]), 14.0)
     } else {
         match state.style {
-            NeonStyle::AssistantBubble | NeonStyle::Chrome => {
+            NeonStyle::QuietStrip => {
+                if contrast {
+                    let c = if dark { PAPER } else { INK };
+                    (gradient(&[(c, 0.70), (c, 0.70)]), 90.0)
+                } else if dark {
+                    let a = if state.hovered { 0.18 } else { 0.11 };
+                    (gradient(&[(white, a), (white, a * 0.65)]), 90.0)
+                } else {
+                    let a = if state.hovered { 0.24 } else { 0.15 };
+                    (gradient(&[(slate_light, a), (slate_light, a * 1.15)]), 90.0)
+                }
+            }
+            NeonStyle::NoticePill => {
+                if contrast {
+                    let c = if dark { PAPER } else { INK };
+                    (gradient(&[(c, 0.82), (c, 0.82)]), 90.0)
+                } else if dark {
+                    (gradient(&[(CYAN, 0.28), (VIOLET, 0.26)]), 12.0)
+                } else {
+                    (gradient(&[(VIOLET, 0.24), (CYAN, 0.22)]), 12.0)
+                }
+            }
+            NeonStyle::AssistantBubble | NeonStyle::Chrome | NeonStyle::PaletteCard => {
                 if contrast {
                     let c = if dark { PAPER } else { INK };
                     (gradient(&[(c, 0.80), (c, 0.80)]), 90.0)
                 } else if dark {
-                    // Top-lit frosted smoked-glass bevel hairline.
-                    let top_a = (0.19 + hover_bump).min(0.40);
-                    let bot_a = (0.09 + hover_bump * 0.5).min(0.24);
+                    // Crisp top-lit frosted smoked-glass bevel hairline.
+                    let top_a = (0.24 + hover_bump).min(0.46);
+                    let bot_a = (0.11 + hover_bump * 0.5).min(0.28);
                     (gradient(&[(white, top_a), (white, bot_a)]), 90.0)
                 } else {
                     // Clean cool-slate studio glass hairline.
                     let top_a = (0.22 + hover_bump).min(0.44);
-                    let bot_a = (0.32 + hover_bump).min(0.52);
+                    let bot_a = (0.34 + hover_bump).min(0.54);
                     (gradient(&[(slate_light, top_a), (slate_light, bot_a)]), 90.0)
                 }
             }
@@ -1106,17 +1464,17 @@ fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {
                 let a = if contrast {
                     0.90
                 } else if dark {
-                    (0.42 + hover_bump).min(0.62)
+                    (0.48 + hover_bump).min(0.68)
                 } else {
-                    (0.34 + hover_bump).min(0.54)
+                    (0.36 + hover_bump).min(0.56)
                 };
-                (gradient(&[(glacier, a), (VIOLET, a * 0.85)]), 90.0)
+                (gradient(&[(glacier, a), (VIOLET, a * 0.88)]), 90.0)
             }
             NeonStyle::TabPill => {
                 let a = if contrast {
                     0.94
                 } else if dark {
-                    (0.50 + hover_bump).min(0.72)
+                    (0.52 + hover_bump).min(0.74)
                 } else {
                     (0.42 + hover_bump).min(0.62)
                 };
@@ -1126,37 +1484,86 @@ fn draw_neon_surface(view: &NSView, state: &NeonSurfaceState) {
                 let a = if contrast {
                     0.95
                 } else if dark {
-                    (0.58 + 0.16 * state.glow + hover_bump).min(0.84)
+                    (0.60 + 0.16 * state.glow + hover_bump).min(0.86)
                 } else {
                     (0.48 + 0.14 * state.glow + hover_bump).min(0.74)
                 };
                 (pearlescent_gradient(p, a), 18.0 + p * 360.0)
             }
             NeonStyle::Solar => {
-                let a = if contrast { 0.92 } else if dark { 0.52 + hover_bump } else { 0.46 + hover_bump };
-                (gradient(&[(LIME, a.min(1.0)), (CYAN, (a * 0.82).min(1.0))]), 14.0)
+                let a = if contrast { 0.92 } else if dark { 0.54 + hover_bump } else { 0.46 + hover_bump };
+                (gradient(&[(LIME, a.min(1.0)), (CYAN, (a * 0.84).min(1.0))]), 14.0)
             }
             NeonStyle::Waiting => {
-                let a = if contrast { 0.92 } else if dark { 0.54 + hover_bump } else { 0.48 + hover_bump };
-                (gradient(&[(YELLOW, a.min(1.0)), (ORANGE, (a * 0.85).min(1.0))]), 14.0)
+                let a = if contrast { 0.92 } else if dark { 0.56 + hover_bump } else { 0.48 + hover_bump };
+                (gradient(&[(YELLOW, a.min(1.0)), (ORANGE, (a * 0.86).min(1.0))]), 14.0)
             }
             NeonStyle::Refusal => {
-                let a = if contrast { 0.92 } else if dark { 0.56 + hover_bump } else { 0.48 + hover_bump };
-                (gradient(&[(PINK, a.min(1.0)), (ORANGE, (a * 0.78).min(1.0))]), 14.0)
+                let a = if contrast { 0.92 } else if dark { 0.58 + hover_bump } else { 0.48 + hover_bump };
+                (gradient(&[(PINK, a.min(1.0)), (ORANGE, (a * 0.80).min(1.0))]), 14.0)
             }
         }
     };
     if state.focused
         && !flat
-        && let Some(halo) = gradient(&[(CYAN, 0.16), (VIOLET, 0.18)])
+        && let Some(halo) = gradient(&[(CYAN, 0.20), (VIOLET, 0.22)])
     {
-        draw_gradient_ring(bounds, r + 0.5, bw + 1.8, &halo, 14.0);
+        draw_gradient_ring(bounds, r + 0.5, bw + 2.0, &halo, 14.0);
     }
     if let Some(grad) = border_grad {
         draw_gradient_ring(card_rect, r, bw, &grad, angle);
     }
 
     NSGraphicsContext::restoreGraphicsState_class();
+}
+
+/// Crisp `2.5 pt` rounded hairline telemetry micro-gauge along a card's bottom inner edge.
+fn draw_micro_gauge(bounds: NSRect, fraction: f64, tone: MeterTone, dark: bool) {
+    use crate::theme::*;
+    let w = bounds.size.width;
+    let h = bounds.size.height;
+    if w <= 6.0 || h <= 1.0 {
+        return;
+    }
+    let r = h / 2.0;
+    let track = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(bounds, r, r);
+    themed(
+        if dark { PAPER } else { INK },
+        if dark { 0.11 } else { 0.085 },
+    )
+    .setFill();
+    track.fill();
+
+    let share = fraction.clamp(0.0, 1.0);
+    if share <= 0.0 {
+        return;
+    }
+    let fill_w = (w * share).clamp(h.max(6.0), w);
+    let fill_rect = rect(bounds.origin.x, bounds.origin.y, fill_w, h);
+    let fill_path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(fill_rect, r, r);
+    let (a, b) = match tone {
+        MeterTone::Solar => (LIME, CYAN),
+        MeterTone::Waiting => (YELLOW, ORANGE),
+        MeterTone::Dev => (CYAN, VIOLET),
+        MeterTone::Budget => (CYAN, VIOLET),
+        MeterTone::BudgetWarn => (YELLOW, ORANGE),
+        MeterTone::BudgetHigh => (PINK, ORANGE),
+        MeterTone::Refusal => (PINK, VIOLET),
+    };
+    let alpha = if dark { 0.94 } else { 0.88 };
+    if let Some(grad) = gradient(&[(a, alpha), (b, alpha)]) {
+        grad.drawInBezierPath_angle(&fill_path, 0.0);
+    }
+    if !reduce_transparency() && fill_w > 12.0 {
+        let tip_w = (fill_w * 0.08).clamp(3.0, 10.0);
+        let tip = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(
+            rect(fill_rect.origin.x + fill_w - tip_w, fill_rect.origin.y, tip_w, h),
+            r,
+            r,
+        );
+        themed(Rgb(1.0, 1.0, 1.0), if dark { 0.16 } else { 0.14 }).setFill();
+        tip.fill();
+    }
 }
 
 pub(crate) struct NeonTabBarState {
@@ -1592,7 +1999,7 @@ fn draw_neon_tab_track(bar: &NeonTabBar, state: &NeonTabBarState) {
     NSGraphicsContext::restoreGraphicsState_class();
 }
 
-fn draw_gradient_ring(
+pub(crate) fn draw_gradient_ring(
     bounds: NSRect,
     radius: f64,
     border_width: f64,
@@ -1677,11 +2084,7 @@ fn line_height(field: &NSTextField) -> f64 {
         .ceil()
 }
 
-pub fn set_rich_text(field: &NSTextField, text: &str, size: f64) {
-    field.setAttributedStringValue(&rich_attributed(text, size));
-}
-
-fn add_attribute(
+pub(crate) fn add_attribute(
     attributed: &NSMutableAttributedString,
     key: &objc2_foundation::NSAttributedStringKey,
     value: &AnyObject,
@@ -1773,59 +2176,126 @@ fn style_color(style: &crate::markdown::InlineStyle, block: &crate::markdown::Bl
     }
 }
 
-fn paragraph_style(kind: &crate::markdown::BlockKind, first: bool) -> Retained<NSMutableParagraphStyle> {
+fn hanging_tab_stop(location: f64) -> Retained<NSTextTab> {
+    let options: Retained<NSDictionary<NSTextTabOptionKey, AnyObject>> = NSDictionary::new();
+    unsafe {
+        NSTextTab::initWithTextAlignment_location_options(
+            NSTextTab::alloc(),
+            NSTextAlignment::Left,
+            location,
+            &options,
+        )
+    }
+}
+
+fn paragraph_style(
+    kind: &crate::markdown::BlockKind,
+    first: bool,
+    last: bool,
+    prev: Option<&crate::markdown::BlockKind>,
+    next: Option<&crate::markdown::BlockKind>,
+) -> Retained<NSMutableParagraphStyle> {
     let style = NSMutableParagraphStyle::new();
     style.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
-    style.setLineSpacing(2.0);
+    style.setLineSpacing(3.0);
+    let after = |space: f64| if last { 0.0 } else { space };
     match kind {
         crate::markdown::BlockKind::Paragraph => {
-            style.setParagraphSpacing(6.0);
+            style.setParagraphSpacing(after(8.0));
         }
         crate::markdown::BlockKind::Heading(_) => {
-            style.setLineSpacing(1.0);
-            style.setParagraphSpacing(4.0);
-            style.setParagraphSpacingBefore(if first { 0.0 } else { 7.0 });
+            style.setLineSpacing(1.5);
+            style.setParagraphSpacing(after(5.0));
+            style.setParagraphSpacingBefore(if first { 0.0 } else { 10.0 });
         }
         crate::markdown::BlockKind::List {
             depth,
+            ordered,
             marker_chars,
         } => {
-            let indent = 5.0 + *depth as f64 * 14.0;
+            let indent = 4.0 + *depth as f64 * 16.0;
+            let marker_width = if *ordered {
+                18.0 + (marker_chars.saturating_sub(3) as f64) * 8.0
+            } else {
+                16.0
+            };
+            let head_indent = indent + marker_width;
             style.setFirstLineHeadIndent(indent);
-            style.setHeadIndent(indent + *marker_chars as f64 * 7.0);
-            style.setLineSpacing(1.5);
-            style.setParagraphSpacing(3.0);
+            style.setHeadIndent(head_indent);
+            let tab = hanging_tab_stop(head_indent);
+            style.setTabStops(Some(&NSArray::from_slice(&[tab.as_ref()])));
+            style.setLineSpacing(2.5);
+            let next_is_list = matches!(next, Some(crate::markdown::BlockKind::List { .. }));
+            style.setParagraphSpacing(after(if next_is_list { 5.0 } else { 9.0 }));
         }
         crate::markdown::BlockKind::Quote => {
-            style.setFirstLineHeadIndent(8.0);
-            style.setHeadIndent(8.0);
-            style.setParagraphSpacing(4.0);
+            let indent = 4.0;
+            let head_indent = 18.0;
+            style.setFirstLineHeadIndent(indent);
+            style.setHeadIndent(head_indent);
+            let tab = hanging_tab_stop(head_indent);
+            style.setTabStops(Some(&NSArray::from_slice(&[tab.as_ref()])));
+            style.setLineSpacing(2.5);
+            let next_is_quote = matches!(next, Some(crate::markdown::BlockKind::Quote));
+            style.setParagraphSpacing(after(if next_is_quote { 4.0 } else { 8.0 }));
         }
         crate::markdown::BlockKind::Code => {
-            style.setFirstLineHeadIndent(4.0);
-            style.setHeadIndent(4.0);
-            style.setLineSpacing(0.5);
-            style.setParagraphSpacing(0.0);
+            style.setFirstLineHeadIndent(6.0);
+            style.setHeadIndent(6.0);
+            style.setLineSpacing(1.5);
+            let prev_is_code = matches!(prev, Some(crate::markdown::BlockKind::Code));
+            let next_is_code = matches!(next, Some(crate::markdown::BlockKind::Code));
+            style.setParagraphSpacingBefore(if first || prev_is_code { 0.0 } else { 4.0 });
+            style.setParagraphSpacing(after(if next_is_code { 0.0 } else { 8.0 }));
         }
         crate::markdown::BlockKind::Rule => {
             style.setAlignment(NSTextAlignment::Center);
             style.setLineSpacing(0.0);
-            style.setParagraphSpacing(6.0);
-            style.setParagraphSpacingBefore(if first { 0.0 } else { 2.0 });
+            style.setParagraphSpacing(after(8.0));
+            style.setParagraphSpacingBefore(if first { 0.0 } else { 4.0 });
         }
         crate::markdown::BlockKind::Table => {
             style.setFirstLineHeadIndent(0.0);
             style.setHeadIndent(0.0);
-            style.setLineSpacing(0.5);
-            style.setParagraphSpacing(0.0);
+            style.setLineSpacing(1.5);
+            let next_is_table = matches!(next, Some(crate::markdown::BlockKind::Table));
+            style.setParagraphSpacing(after(if next_is_table { 2.0 } else { 8.0 }));
         }
         crate::markdown::BlockKind::DisplayMath => {
             style.setAlignment(NSTextAlignment::Center);
-            style.setParagraphSpacing(6.0);
-            style.setParagraphSpacingBefore(if first { 0.0 } else { 2.0 });
+            style.setParagraphSpacing(after(8.0));
+            style.setParagraphSpacingBefore(if first { 0.0 } else { 4.0 });
         }
     }
     style
+}
+
+fn plain_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
+    let attributed = NSMutableAttributedString::from_nsstring(&string(text));
+    let length = attributed.length();
+    if length == 0 {
+        return attributed.into_super();
+    }
+    let all = NSRange::new(0, length);
+    let font = NSFont::systemFontOfSize(size);
+    let color = NSColor::labelColor();
+    let style = NSMutableParagraphStyle::new();
+    style.setLineBreakMode(NSLineBreakMode::ByWordWrapping);
+    style.setLineSpacing(2.5);
+    add_attribute(&attributed, unsafe { NSFontAttributeName }, font.as_ref(), all);
+    add_attribute(
+        &attributed,
+        unsafe { NSForegroundColorAttributeName },
+        color.as_ref(),
+        all,
+    );
+    add_attribute(
+        &attributed,
+        unsafe { NSParagraphStyleAttributeName },
+        style.as_ref(),
+        all,
+    );
+    attributed.into_super()
 }
 
 fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
@@ -1842,7 +2312,7 @@ fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
     struct Paragraph {
         range: NSRange,
         kind: crate::markdown::BlockKind,
-        first: bool,
+        index: usize,
     }
     let mut pieces: Vec<Piece> = Vec::new();
     let mut paragraphs: Vec<Paragraph> = Vec::new();
@@ -1869,7 +2339,7 @@ fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
             paragraphs.push(Paragraph {
                 range: NSRange::new(start, end - start),
                 kind: block.kind.clone(),
-                first: index == 0,
+                index,
             });
         }
     }
@@ -1951,7 +2421,19 @@ fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
         }
     }
     for paragraph in &paragraphs {
-        let style = paragraph_style(&paragraph.kind, paragraph.first);
+        let prev = paragraph
+            .index
+            .checked_sub(1)
+            .and_then(|idx| blocks.get(idx))
+            .map(|b| &b.kind);
+        let next = blocks.get(paragraph.index + 1).map(|b| &b.kind);
+        let style = paragraph_style(
+            &paragraph.kind,
+            paragraph.index == 0,
+            paragraph.index + 1 == total_blocks,
+            prev,
+            next,
+        );
         add_attribute(
             &attributed,
             unsafe { NSParagraphStyleAttributeName },
@@ -1960,6 +2442,68 @@ fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
         );
     }
     attributed.into_super()
+}
+
+/// Non-editable, selectable, transparent `NSTextView` using TextKit 1 (`NSLayoutManager` +
+/// `NSTextContainer`) so multi-paragraph Markdown hanging indents and bounding heights are exact.
+fn bubble_text_view(mtm: MainThreadMarker) -> Retained<NSTextView> {
+    let view = NSTextView::new(mtm);
+    view.setEditable(false);
+    view.setSelectable(true);
+    view.setDrawsBackground(false);
+    view.setRichText(true);
+    view.setImportsGraphics(false);
+    view.setHorizontallyResizable(false);
+    view.setVerticallyResizable(false);
+    view.setFocusRingType(NSFocusRingType::None);
+    view.setTextContainerInset(NSSize::new(0.0, 0.0));
+    // Accessing `layoutManager()` initializes TextKit 1 consistently across macOS versions.
+    let _ = unsafe { view.layoutManager() };
+    if let Some(container) = unsafe { view.textContainer() } {
+        container.setLineFragmentPadding(0.0);
+        container.setWidthTracksTextView(false);
+        container.setContainerSize(NSSize::new(CONTENT, 1_000_000.0));
+    }
+    view
+}
+
+fn set_bubble_text(view: &NSTextView, text: &str, rich: bool, size: f64) {
+    let attributed = if rich {
+        rich_attributed(text, size)
+    } else {
+        plain_attributed(text, size)
+    };
+    if let Some(storage) = unsafe { view.textStorage() } {
+        storage.setAttributedString(&attributed);
+    }
+}
+
+fn measure_text_view_natural_width(view: &NSTextView) -> f64 {
+    let (Some(layout), Some(container)) =
+        (unsafe { view.layoutManager() }, unsafe { view.textContainer() })
+    else {
+        return 120.0;
+    };
+    container.setContainerSize(NSSize::new(1_000_000.0, 1_000_000.0));
+    layout.ensureLayoutForTextContainer(&container);
+    layout.usedRectForTextContainer(&container).size.width.ceil()
+}
+
+fn measure_text_view_height(view: &NSTextView, width: f64) -> f64 {
+    let width = width.max(20.0);
+    let (Some(layout), Some(container)) =
+        (unsafe { view.layoutManager() }, unsafe { view.textContainer() })
+    else {
+        return 20.0;
+    };
+    container.setContainerSize(NSSize::new(width, 1_000_000.0));
+    layout.ensureLayoutForTextContainer(&container);
+    layout
+        .usedRectForTextContainer(&container)
+        .size
+        .height
+        .ceil()
+        .max(18.0)
 }
 
 pub fn wrapping_height(field: &NSTextField, width: f64) -> f64 {
@@ -1972,9 +2516,13 @@ pub fn wrapping_height(field: &NSTextField, width: f64) -> f64 {
     measured.max(line).ceil() + 3.0
 }
 
+const NOTICE_PILL_PAD_X: f64 = 12.0;
+const NOTICE_PILL_PAD_Y: f64 = 4.0;
+
 /// A separate line for feedback, expanding with wrapped text and scrolling
 /// when a backend supplies more detail than fits in a compact window.
 pub struct Notice {
+    pub(crate) surface: Option<Retained<NeonSurface>>,
     pub scroll: Retained<NSScrollView>,
     document: Retained<Canvas>,
     text: Retained<NSTextField>,
@@ -1984,6 +2532,20 @@ pub struct Notice {
 
 impl Notice {
     pub fn new(mtm: MainThreadMarker) -> Self {
+        Self::build(false, mtm)
+    }
+
+    /// Top-level feedback banner wrapped in a sleek subtle tinted glass pill (`12 pt` radius).
+    pub fn new_banner(mtm: MainThreadMarker) -> Self {
+        Self::build(true, mtm)
+    }
+
+    fn build(pill: bool, mtm: MainThreadMarker) -> Self {
+        let surface = pill.then(|| {
+            let s = NeonSurface::new(NeonStyle::NoticePill, 12.0, mtm);
+            s.setHidden(true);
+            s
+        });
         let scroll = NSScrollView::new(mtm);
         scroll.setDrawsBackground(false);
         scroll.contentView().setDrawsBackground(false);
@@ -1997,11 +2559,20 @@ impl Notice {
         document.addSubview(&text);
         scroll.setDocumentView(Some(&document));
         Self {
+            surface,
             scroll,
             document,
             text,
             height: 0.0,
             pending_reveal: Cell::new(false),
+        }
+    }
+
+    fn padding(&self) -> (f64, f64) {
+        if self.surface.is_some() {
+            (NOTICE_PILL_PAD_X, NOTICE_PILL_PAD_Y)
+        } else {
+            (0.0, 0.0)
         }
     }
 
@@ -2013,18 +2584,25 @@ impl Notice {
         line_height(&self.text)
     }
 
+    pub fn vertical_padding(&self) -> f64 {
+        2.0 * self.padding().1
+    }
+
     pub fn set(&mut self, message: &str, width: f64) -> bool {
         self.set_visible(message, width, 3.0 * self.line_advance(), true)
     }
 
     pub fn set_limited(&mut self, message: &str, width: f64, available: f64, reset: bool) {
         let line = self.line_advance();
-        let lines = ((available - 3.0) / line).floor().max(1.0);
+        let inner_available = (available - self.vertical_padding()).max(line + 3.0);
+        let lines = ((inner_available - 3.0) / line).floor().max(1.0);
         self.set_visible(message, width, lines * line, reset);
     }
 
     fn set_visible(&mut self, message: &str, width: f64, visible: f64, reset: bool) -> bool {
         let previous = self.height;
+        let (pad_x, pad_y) = self.padding();
+        let inner_w = (width - 2.0 * pad_x).max(40.0);
         let clip = self.scroll.contentView();
         let offset = clip.bounds().origin;
         let message = message.trim();
@@ -2034,15 +2612,29 @@ impl Notice {
             .setToolTip((!message.is_empty()).then_some(&*text));
         let measured = if message.is_empty() {
             0.0
+        } else if self.surface.is_some() {
+            (wrapping_height(&self.text, inner_w) - 2.0).max(self.line_advance())
         } else {
-            wrapping_height(&self.text, width)
+            wrapping_height(&self.text, inner_w)
         };
         // Show complete initial lines and a native scroller for further detail.
         let overflow = measured > visible + 3.5;
-        self.height = if overflow { visible } else { measured };
+        let inner_h = if overflow { visible } else { measured };
+        self.height = if inner_h == 0.0 {
+            0.0
+        } else {
+            inner_h + 2.0 * pad_y
+        };
         self.scroll.setHasVerticalScroller(overflow);
-        self.scroll.setHidden(self.height == 0.0);
-        let origin = self.scroll.frame().origin;
+        let hidden = self.height == 0.0;
+        self.scroll.setHidden(hidden);
+        if let Some(surface) = &self.surface {
+            surface.setHidden(hidden);
+        }
+        let origin = self
+            .surface
+            .as_ref()
+            .map_or_else(|| self.scroll.frame().origin, |s| s.frame().origin);
         self.place(origin.x, origin.y, width);
         let bottom = (self.document.frame().size.height - clip.bounds().size.height).max(0.0);
         clip.scrollToPoint(if reset {
@@ -2066,15 +2658,25 @@ impl Notice {
     }
 
     pub fn place(&self, x: f64, y: f64, width: f64) {
-        self.scroll.setFrame(rect(x, y, width, self.height));
+        let (pad_x, pad_y) = self.padding();
+        if let Some(surface) = &self.surface {
+            surface.setFrame(rect(x, y, width, self.height));
+        }
+        let inner_w = (width - 2.0 * pad_x).max(1.0);
+        let inner_h = (self.height - 2.0 * pad_y).max(0.0);
+        self.scroll
+            .setFrame(rect(x + pad_x, y + pad_y, inner_w, inner_h));
         if self.height == 0.0 {
             return;
         }
-        let width = self.scroll.contentSize().width.max(1.0);
-        let height = wrapping_height(&self.text, width);
-        self.document.setFrameSize(NSSize::new(width, height));
-        self.text.setFrame(rect(0.0, 0.0, width, height));
+        let content_w = self.scroll.contentSize().width.max(1.0);
+        let content_h = wrapping_height(&self.text, content_w);
+        self.document.setFrameSize(NSSize::new(content_w, content_h));
+        self.text.setFrame(rect(0.0, 0.0, content_w, content_h));
         if self.pending_reveal.replace(false) {
+            if let Some(surface) = &self.surface {
+                fade_and_slide(surface, 5.0);
+            }
             fade_and_slide(&self.scroll, 5.0);
         }
     }
@@ -2760,6 +3362,7 @@ impl ActivityCard {
         self.budget.setStringValue(&string(""));
         self.budget.setHidden(true);
         self.voice.clear();
+        self.surface.set_micro_gauge(None);
         self.surface.set_phase(0.0);
         self.surface.set_glow(0.8);
         self.surface.setHidden(false);
@@ -2798,6 +3401,7 @@ impl ActivityCard {
         self.budget_state = None;
         self.budget.setStringValue(&string(""));
         self.budget.setHidden(true);
+        self.surface.set_micro_gauge(None);
         self.pending_reveal.set(false);
         self.set_animating(false);
         self.surface.setHidden(true);
@@ -3073,6 +3677,24 @@ impl ActivityCard {
                     if self.surplus_w.is_none() && parsed.power_surplus_w.is_some() {
                         self.surplus_w = parsed.power_surplus_w;
                     }
+                    let gauge = parsed
+                        .usage_pct
+                        .or_else(|| {
+                            (parsed.context_window > 0).then(|| {
+                                (parsed.used_tokens as f64 * 100.0) / parsed.context_window as f64
+                            })
+                        })
+                        .map(|pct| {
+                            let tone = if pct >= 85.0 {
+                                MeterTone::BudgetHigh
+                            } else if pct >= 65.0 {
+                                MeterTone::BudgetWarn
+                            } else {
+                                MeterTone::Budget
+                            };
+                            ((pct / 100.0).clamp(0.04, 1.0), tone)
+                        });
+                    self.surface.set_micro_gauge(gauge);
                     self.budget_state = Some(parsed);
                 }
             }
@@ -3340,6 +3962,7 @@ pub fn description(field: &NSView, title: &str) {
 
 pub(crate) struct NeonButtonState {
     hovered: Cell<bool>,
+    ghost: Cell<bool>,
 }
 
 define_class!(
@@ -3352,8 +3975,11 @@ define_class!(
         #[unsafe(method(drawRect:))]
         fn draw_rect(&self, dirty: NSRect) {
             let hovered = self.ivars().hovered.get();
+            let ghost = self.ivars().ghost.get();
             if self.isEnabled() && self.bezelColor().is_some() {
                 draw_neon_primary_button(self, hovered);
+            } else if ghost {
+                draw_neon_ghost_button(self, hovered);
             } else if self.isBordered() {
                 draw_neon_secondary_button(self, hovered);
             } else {
@@ -3449,6 +4075,7 @@ impl NeonButton {
     fn new(mtm: MainThreadMarker) -> Retained<Self> {
         let state = NeonButtonState {
             hovered: Cell::new(false),
+            ghost: Cell::new(false),
         };
         let button: Retained<Self> =
             unsafe { msg_send![super(Self::alloc(mtm).set_ivars(state)), initWithFrame: NSRect::ZERO] };
@@ -3459,9 +4086,39 @@ impl NeonButton {
     }
 }
 
+/// Toggle quiet borderless/ghost rendering for inline composer icon controls (`📎`, `3D`)
+/// so they sit cleanly inside the unified glossy composer capsule without stacked borders.
+pub(crate) fn set_ghost_button(button: &NSButton, ghost: bool) {
+    use objc2_foundation::NSObjectProtocol;
+    if button.isKindOfClass(NeonButton::class()) {
+        let neon = unsafe { &*(button as *const NSButton as *const NeonButton) };
+        if neon.ivars().ghost.replace(ghost) != ghost {
+            sync_button_shadow(button, neon.ivars().hovered.get());
+            NSView::setNeedsDisplay(button, true);
+        }
+    }
+}
+
+fn button_is_ghost(button: &NSButton) -> bool {
+    use objc2_foundation::NSObjectProtocol;
+    if button.isKindOfClass(NeonButton::class()) {
+        let neon = unsafe { &*(button as *const NSButton as *const NeonButton) };
+        neon.ivars().ghost.get()
+    } else {
+        false
+    }
+}
+
 fn sync_button_shadow(button: &NSButton, hovered: bool) {
     use crate::theme::*;
-    if !button.isEnabled() || !button.isBordered() || reduce_transparency() || increase_contrast() {
+    let ghost = button_is_ghost(button);
+    let active_toggle = button.state() == NSControlStateValueOn;
+    if !button.isEnabled()
+        || !button.isBordered()
+        || (ghost && !active_toggle)
+        || reduce_transparency()
+        || increase_contrast()
+    {
         if button.shadow().is_some() {
             button.setShadow(None);
         }
@@ -3490,6 +4147,77 @@ fn sync_button_shadow(button: &NSButton, hovered: bool) {
         shadow.setShadowColor(Some(&color));
     }
     button.setShadow(Some(&shadow));
+}
+
+/// Quiet borderless ghost control inside the composer capsule: clean at rest, frosted glass pill
+/// on hover, and luminous `VIOLET`/`CYAN` studio pill when toggled active (e.g. `3D` mode).
+fn draw_neon_ghost_button(button: &NSButton, hovered: bool) {
+    use crate::theme::*;
+    let bounds = button.bounds();
+    if bounds.size.width <= 4.0 || bounds.size.height <= 4.0 {
+        return;
+    }
+    let enabled = button.isEnabled();
+    let active_toggle = button.state() == NSControlStateValueOn;
+    let pressed = button.isHighlighted();
+    let dark = is_dark(button);
+    let flat = reduce_transparency();
+    let contrast = increase_contrast();
+    let white = Rgb(1.0, 1.0, 1.0);
+
+    let pill_rect = rect(
+        bounds.origin.x + 1.0,
+        bounds.origin.y + 2.5,
+        (bounds.size.width - 2.0).max(0.0),
+        (bounds.size.height - 5.0).max(0.0),
+    );
+    let r = (pill_rect.size.height / 2.0).min(11.0);
+    let path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(pill_rect, r, r);
+
+    NSGraphicsContext::saveGraphicsState_class();
+    if active_toggle && enabled {
+        NSGraphicsContext::saveGraphicsState_class();
+        path.addClip();
+        let fill = if dark {
+            themed(mix_rgb(INK_2, VIOLET, 0.24), if flat { 0.98 } else { 0.88 })
+        } else {
+            themed(mix_rgb(PAPER, VIOLET, 0.12), if flat { 0.98 } else { 0.92 })
+        };
+        fill.setFill();
+        path.fill();
+        if !flat
+            && let Some(tint) = gradient(&[(CYAN, if dark { 0.16 } else { 0.10 }), (VIOLET, if dark { 0.18 } else { 0.12 })])
+        {
+            tint.drawInBezierPath_angle(&path, 16.0);
+        }
+        NSGraphicsContext::restoreGraphicsState_class();
+        let a = if contrast { 0.92 } else if dark { 0.68 } else { 0.56 };
+        if let Some(grad) = gradient(&[(CYAN, a), (VIOLET, a)]) {
+            draw_gradient_ring(pill_rect, r, if contrast { 1.6 } else { 1.15 }, &grad, 16.0);
+        }
+    } else if (hovered || pressed) && enabled {
+        let wash = if dark {
+            themed(white, if pressed { 0.14 } else { 0.085 })
+        } else {
+            themed(INK, if pressed { 0.10 } else { 0.055 })
+        };
+        wash.setFill();
+        path.fill();
+        if contrast {
+            path.setLineWidth(1.2);
+            themed(if dark { PAPER } else { INK }, 0.72).setStroke();
+            path.stroke();
+        }
+    } else if contrast && enabled {
+        path.setLineWidth(1.1);
+        themed(if dark { PAPER } else { INK }, 0.45).setStroke();
+        path.stroke();
+    }
+    NSGraphicsContext::restoreGraphicsState_class();
+
+    if let Some(cell) = button.cell() {
+        cell.drawInteriorWithFrame_inView(bounds, button);
+    }
 }
 
 /// Cohesive 3D studio-glossy primary capsule (deep sapphire-indigo/cerulean, or refined coral-rose
@@ -4298,10 +5026,10 @@ const BUBBLE_ACTION_HEIGHT: f64 = 20.0;
 const BUBBLE_ACTION_GAP: f64 = 2.0;
 const BUBBLE_PAD_X: f64 = 16.0;
 const BUBBLE_PAD_TOP: f64 = 11.0;
-const BUBBLE_PAD_BOTTOM: f64 = 12.0;
+const BUBBLE_PAD_BOTTOM: f64 = 10.0;
 const BUBBLE_GAP: f64 = 14.0;
-const TIMELINE_TOP_PAD: f64 = 12.0;
-const TIMELINE_BOTTOM_PAD: f64 = 10.0;
+pub(crate) const TIMELINE_TOP_PAD: f64 = 14.0;
+const TIMELINE_BOTTOM_PAD: f64 = 12.0;
 
 pub struct Timeline {
     pub scroll: Retained<NSScrollView>,
@@ -4319,7 +5047,7 @@ struct Bubble {
     canvas: Retained<Canvas>,
     heading: Retained<NSTextField>,
     attachment_label: Option<Retained<NSTextField>>,
-    body: Retained<NSTextField>,
+    body: Retained<NSTextView>,
     user: bool,
     has_attachment: bool,
     is_draft: bool,
@@ -4476,7 +5204,7 @@ impl Timeline {
             let speaker_ns = string(speaker);
             bubble.heading.setStringValue(&speaker_ns);
             bubble.heading.setToolTip(Some(&speaker_ns));
-            set_rich_text(&bubble.body, trimmed, 14.0);
+            set_bubble_text(&bubble.body, trimmed, true, 14.0);
             bubble.raw_text.clear();
             bubble.raw_text.push_str(trimmed);
             bubble.copy_text.clear();
@@ -4525,12 +5253,8 @@ impl Timeline {
         let follow = user || is_draft || self.near_end();
         let heading = label(speaker, 11.0, true, mtm);
         let rich = !user;
-        let body = wrapping_text("", 14.0, mtm);
-        if rich {
-            set_rich_text(&body, text, 14.0);
-        } else {
-            body.setStringValue(&string(text));
-        }
+        let body = bubble_text_view(mtm);
+        set_bubble_text(&body, text, rich, 14.0);
 
         let inline_w = inline_width_for(self.content_width);
         let width = Bubble::measure_width(user, attachment.is_some(), &body, &heading, inline_w);
@@ -4631,11 +5355,7 @@ impl Timeline {
         let inline_w = inline_width_for(self.content_width);
         let y = self.bubbles[idx].y;
         let bubble = &mut self.bubbles[idx];
-        if bubble.rich {
-            set_rich_text(&bubble.body, text, 14.0);
-        } else {
-            bubble.body.setStringValue(&string(text));
-        }
+        set_bubble_text(&bubble.body, text, bubble.rich, 14.0);
         bubble.raw_text.clear();
         bubble.raw_text.push_str(text);
         bubble.copy_text.clear();
@@ -4692,7 +5412,24 @@ impl Timeline {
     pub fn last_rendered_text(&self) -> Option<String> {
         self.bubbles
             .last()
-            .map(|bubble| bubble.body.attributedStringValue().string().to_string())
+            .map(|bubble| bubble.body.string().to_string())
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn last_body_frame(&self) -> Option<NSRect> {
+        self.bubbles.last().map(|bubble| bubble.body.frame())
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn last_actions_bottom(&self) -> Option<f64> {
+        self.bubbles
+            .last()
+            .map(|bubble| bubble.share.frame().max().y)
+    }
+
+    #[cfg(debug_assertions)]
+    pub fn first_card_frame(&self) -> Option<NSRect> {
+        self.bubbles.first().map(|bubble| bubble.card.frame())
     }
 
     #[cfg(debug_assertions)]
@@ -4859,7 +5596,7 @@ impl Bubble {
     fn measure_width(
         user: bool,
         has_attachment: bool,
-        body: &NSTextField,
+        body: &NSTextView,
         heading: &NSTextField,
         inline_w: f64,
     ) -> f64 {
@@ -4873,7 +5610,7 @@ impl Bubble {
             if has_attachment {
                 limit
             } else {
-                let text_width = body.cell().map_or(limit, |cell| cell.cellSize().width);
+                let text_width = measure_text_view_natural_width(body);
                 (text_width.max(heading.fittingSize().width) + 2.0 * BUBBLE_PAD_X + 6.0)
                     .ceil()
                     .clamp(92.0, limit)
@@ -4922,11 +5659,11 @@ impl Bubble {
 
     fn layout(&mut self) -> f64 {
         let width = (self.width - 2.0 * BUBBLE_PAD_X).max(40.0);
-        let text_height = wrapping_height(&self.body, width);
+        let text_height = measure_text_view_height(&self.body, width);
         let mut content_bottom = if self.is_draft {
             self.offset + text_height + 2.0
         } else {
-            let action_y = self.offset + text_height + 4.0;
+            let action_y = self.offset + text_height + 6.0;
             let share_x = self.width - BUBBLE_PAD_X - BUBBLE_ACTION_WIDTH;
             let copy_x = share_x - BUBBLE_ACTION_GAP - BUBBLE_ACTION_WIDTH;
             self.copy
@@ -5262,9 +5999,13 @@ mod tests {
     fn theme_text_pairs_meet_wcag_aa_contrast() {
         use crate::theme::*;
         let white = Rgb(1.0, 1.0, 1.0);
-        let dark_card = mix_rgb(INK, INK_2, 0.88);
-        let light_card = mix_rgb(PAPER, white, 0.88);
+        let dark_card = mix_rgb(INK_2, PAPER, 0.052);
+        let light_card = mix_rgb(PAPER, white, 0.94);
         let glacier = mix_rgb(VIOLET, CYAN, 0.40);
+        let dark_notice = composite_over(VIOLET, 0.075, mix_rgb(INK_2, glacier, 0.09));
+        let light_notice = composite_over(VIOLET, 0.042, mix_rgb(PAPER, glacier, 0.048));
+        let dark_quiet = mix_rgb(INK, INK_2, 0.72);
+        let light_quiet = mix_rgb(PAPER, white, 0.56);
 
         // Primary studio-glossy CTA pills (sapphire-indigo/cerulean & coral-rose stop, rest & pressed).
         let indigo_a = mix_rgb(VIOLET, INK, 0.36);
@@ -5294,8 +6035,8 @@ mod tests {
         let dark_ok = mix_rgb(LIME, PAPER, 0.22);
         let light_err = mix_rgb(PINK, INK, 0.30);
         let dark_err = mix_rgb(PINK, PAPER, 0.24);
-        let light_user_bg = composite_over(glacier, 0.08, mix_rgb(PAPER, white, 0.82));
-        let dark_user_bg = composite_over(VIOLET, 0.11, mix_rgb(INK_2, glacier, 0.14));
+        let light_user_bg = composite_over(glacier, 0.088, mix_rgb(PAPER, white, 0.88));
+        let dark_user_bg = composite_over(VIOLET, 0.13, mix_rgb(INK_2, glacier, 0.18));
         assert!(
             contrast_ratio(light_ok, light_user_bg) >= 4.5,
             "light status-ok checkmark on light bubble must meet WCAG AA"
@@ -5311,6 +6052,24 @@ mod tests {
         assert!(
             contrast_ratio(dark_err, dark_card) >= 4.5,
             "dark error badge on dark card must meet WCAG AA"
+        );
+
+        // Notice pill & quiet voice strip contrast in Light and Dark.
+        assert!(
+            contrast_ratio(INK, light_notice) >= 4.5,
+            "ink text on light notice pill must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(PAPER, dark_notice) >= 4.5,
+            "paper text on dark notice pill must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(INK, light_quiet) >= 4.5,
+            "ink text on light quiet strip must meet WCAG AA"
+        );
+        assert!(
+            contrast_ratio(PAPER, dark_quiet) >= 4.5,
+            "paper text on dark quiet strip must meet WCAG AA"
         );
 
         // Link color on light & dark cards.

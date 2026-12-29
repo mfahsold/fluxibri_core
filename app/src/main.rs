@@ -1,5 +1,6 @@
 #![allow(non_snake_case)]
 mod answer_sources;
+mod command_palette;
 mod dossier_settings;
 mod latex;
 #[cfg(debug_assertions)]
@@ -21,7 +22,7 @@ mod views;
 use block2::RcBlock;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::*;
 use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol, NSUserDefaults};
 use serde_json::{Value, json};
@@ -73,6 +74,41 @@ pub fn drop_file(path: PathBuf) -> bool {
         app.request_attachment(path)
     })
     .unwrap_or(false)
+}
+
+pub fn set_dropzone_visible(visible: bool) {
+    with_app(|app| app.set_dropzone_visible(visible, true));
+}
+
+pub fn close_palette() {
+    with_app(|app| app.close_palette(true));
+}
+
+pub fn palette_query_changed() {
+    with_app(|app| app.palette.on_query_changed());
+}
+
+pub fn palette_move(delta: isize) {
+    with_app(|app| app.palette.move_selection(delta));
+}
+
+pub fn palette_hover(index: usize) {
+    with_app(|app| app.palette.hover_index(index));
+}
+
+pub fn palette_confirm() {
+    let tag = with_app(|app| app.palette.selected_tag()).flatten();
+    if let Some(tag) = tag {
+        palette_execute(tag);
+    }
+}
+
+pub fn palette_execute(tag: isize) {
+    with_app(|app| {
+        app.close_palette(false);
+        let target = app.delegate.clone();
+        app.action(tag, &target);
+    });
 }
 
 pub fn show_map(scene: Arc<map::Scene>) {
@@ -313,10 +349,47 @@ const SYSTEM_OVERVIEW: isize = 40;
 const WORKSPACE_PANEL: isize = 45;
 const MODELS_SETTINGS: isize = 50;
 const MIC_PREFERENCE: &str = "VoiceInput";
-const VOICE_IDLE_HEIGHT: f64 = 44.0;
+const APPEARANCE_PREFERENCE: &str = "fluxibri.appearance";
+const VOICE_IDLE_HEIGHT: f64 = 34.0;
 const RECEIPT_COMPOSER_HEIGHT: f64 = 44.0;
 const ATTACHMENT_TRAY_HEIGHT: f64 = 44.0;
 const COMPOSER_PAD_X: f64 = 8.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AppearanceMode {
+    System = 0,
+    Light = 1,
+    Dark = 2,
+}
+
+impl AppearanceMode {
+    fn from_pref(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "light" => Self::Light,
+            "dark" => Self::Dark,
+            _ => Self::System,
+        }
+    }
+
+    fn from_defaults() -> Self {
+        NSUserDefaults::standardUserDefaults()
+            .stringForKey(&string(APPEARANCE_PREFERENCE))
+            .map(|value| Self::from_pref(&value.to_string()))
+            .unwrap_or(Self::System)
+    }
+
+    fn pref_value(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    fn as_i32(self) -> i32 {
+        self as i32
+    }
+}
 
 #[derive(Clone, Copy)]
 struct LayoutMetrics {
@@ -716,6 +789,7 @@ impl VoicePhase {
 
 struct App {
     mtm: MainThreadMarker,
+    delegate: Retained<Delegate>,
     socket: PathBuf,
     status_item: Retained<NSStatusItem>,
     window: Retained<NSWindow>,
@@ -743,10 +817,12 @@ struct App {
     energy_mode: Option<String>,
     energy_simulated: bool,
     energy_burst: Option<session::BurstState>,
+    energy_tone: EnergyTone,
     cluster_summary: Option<ClusterSummary>,
     menu_voice_active: std::cell::Cell<bool>,
     navigation: Retained<views::NeonTabBar>,
     new_chat: Retained<NSButton>,
+    palette_button: Retained<NSButton>,
     more_surface: Retained<views::NeonSurface>,
     records_surface: Retained<views::NeonSurface>,
     notes_surface: Retained<views::NeonSurface>,
@@ -781,6 +857,10 @@ struct App {
     copy: Retained<NSButton>,
     more: Retained<NSPopUpButton>,
     memory_option: Retained<NSMenuItem>,
+    appearance_mode: AppearanceMode,
+    appearance_items: [Retained<NSMenuItem>; 3],
+    dropzone: Retained<views::DropzoneOverlay>,
+    palette: command_palette::CommandPalette,
     records: Retained<NSPopUpButton>,
     refresh: Retained<NSButton>,
     notes: Retained<NSPopUpButton>,
@@ -856,6 +936,20 @@ impl App {
                 }
             }
             edit.addItem(&NSMenuItem::separatorItem(mtm));
+            let palette_item = edit.addItemWithTitle_action_keyEquivalent(
+                &string("Command Palette…"),
+                Some(sel!(workspaceMenuAction:)),
+                &string("k"),
+            );
+            palette_item.setTag(command_palette::COMMAND_PALETTE);
+            palette_item.setTarget(Some(target.as_ref()));
+            let new_chat_item = edit.addItemWithTitle_action_keyEquivalent(
+                &string("New Conversation"),
+                Some(sel!(workspaceMenuAction:)),
+                &string("n"),
+            );
+            new_chat_item.setTag(NEW_CHAT);
+            new_chat_item.setTarget(Some(target.as_ref()));
             let copy_answer = edit.addItemWithTitle_action_keyEquivalent(
                 &string("Copy Last Answer"),
                 Some(sel!(workspaceMenuAction:)),
@@ -869,6 +963,20 @@ impl App {
             let holder =
                 menu.addItemWithTitle_action_keyEquivalent(&string("Window"), None, &string(""));
             holder.setSubmenu(Some(&windows));
+            for (name, tag, key) in [
+                ("Ask", command_palette::TAB_ASK, "1"),
+                ("Conversations", command_palette::TAB_CONVERSATIONS, "2"),
+                ("Tasks", command_palette::TAB_TASKS, "3"),
+            ] {
+                let item = windows.addItemWithTitle_action_keyEquivalent(
+                    &string(name),
+                    Some(sel!(workspaceMenuAction:)),
+                    &string(key),
+                );
+                item.setTag(tag);
+                item.setTarget(Some(target.as_ref()));
+            }
+            windows.addItem(&NSMenuItem::separatorItem(mtm));
             for (name, action, key) in [
                 ("Close Window", sel!(performClose:), "w"),
                 ("Minimize", sel!(performMiniaturize:), "m"),
@@ -945,10 +1053,25 @@ impl App {
             mtm,
         );
         description(&new_chat, "New conversation");
-        new_chat.setToolTip(Some(&string("New conversation")));
+        new_chat.setToolTip(Some(&string("New conversation (⌘N)")));
         root.addSubview(&new_chat);
 
-        let voice_card = views::NeonSurface::new(views::NeonStyle::Chrome, 16.0, mtm);
+        let palette_button = button(
+            "⌘K",
+            None,
+            command_palette::COMMAND_PALETTE,
+            target.as_ref(),
+            mtm,
+        );
+        palette_button.setFont(Some(&NSFont::monospacedDigitSystemFontOfSize_weight(
+            11.5,
+            unsafe { NSFontWeightMedium },
+        )));
+        description(&palette_button, "Command Palette");
+        palette_button.setToolTip(Some(&string("Command Palette (⌘K)")));
+        root.addSubview(&palette_button);
+
+        let voice_card = views::NeonSurface::new(views::NeonStyle::QuietStrip, 14.0, mtm);
         voice_card.setFrame(rect(INSET, 120.0, WIDTH - 2.0 * INSET, VOICE_IDLE_HEIGHT));
         voice_card.enable_hover();
         root.addSubview(&voice_card);
@@ -1037,8 +1160,9 @@ impl App {
         root.addSubview(&input);
 
         let attach = button("", Some("paperclip"), ATTACH, target.as_ref(), mtm);
+        views::set_ghost_button(&attach, true);
         description(&attach, "Attach a local file");
-        attach.setToolTip(Some(&string("Attach a local file")));
+        attach.setToolTip(Some(&string("Attach a local file (⌘O)")));
         attach.setKeyEquivalent(&string("o"));
         attach.setKeyEquivalentModifierMask(NSEventModifierFlags::Command);
         let remove = button("", Some("xmark"), REMOVE, target.as_ref(), mtm);
@@ -1079,11 +1203,24 @@ impl App {
             "Use saved memories for the next typed question. Read-only.",
         )));
         memory_option.setTag(ASK_SAVED_MEMORIES);
+        let appearance_system = NSMenuItem::new(mtm);
+        appearance_system.setTitle(&string("System"));
+        appearance_system.setTag(command_palette::APPEARANCE_SYSTEM);
+        let appearance_light = NSMenuItem::new(mtm);
+        appearance_light.setTitle(&string("Light"));
+        appearance_light.setTag(command_palette::APPEARANCE_LIGHT);
+        let appearance_dark = NSMenuItem::new(mtm);
+        appearance_dark.setTitle(&string("Dark"));
+        appearance_dark.setTag(command_palette::APPEARANCE_DARK);
         if let Some(menu) = more.menu() {
             let settings = NSMenu::new(mtm);
             settings.setAutoenablesItems(false);
             let settings_item = NSMenuItem::new(mtm);
             settings_item.setTitle(&string("Settings"));
+            let appearance_menu = NSMenu::new(mtm);
+            appearance_menu.setAutoenablesItems(false);
+            let appearance_item = NSMenuItem::new(mtm);
+            appearance_item.setTitle(&string("Appearance"));
             unsafe {
                 memory_option.setTarget(Some(target.as_ref()));
                 memory_option.setAction(Some(sel!(workspaceMenuAction:)));
@@ -1108,8 +1245,17 @@ impl App {
                 settings.addItem(&network);
                 settings_item.setSubmenu(Some(&settings));
                 menu.addItem(&settings_item);
+
+                for item in [&appearance_system, &appearance_light, &appearance_dark] {
+                    item.setTarget(Some(target.as_ref()));
+                    item.setAction(Some(sel!(workspaceMenuAction:)));
+                    appearance_menu.addItem(item);
+                }
+                appearance_item.setSubmenu(Some(&appearance_menu));
+                menu.addItem(&appearance_item);
             }
             for (title, tag) in [
+                ("Command Palette…", command_palette::COMMAND_PALETTE),
                 ("Getting started", GETTING_STARTED),
                 ("Workspace (EdgeEver)…", WORKSPACE_PANEL),
                 ("System overview…", SYSTEM_OVERVIEW),
@@ -1126,6 +1272,7 @@ impl App {
                 menu.addItem(&item);
             }
         }
+        let appearance_items = [appearance_system, appearance_light, appearance_dark];
         root.addSubview(&more);
         let refresh = button("", Some("arrow.clockwise"), REFRESH, target.as_ref(), mtm);
         description(&refresh, "Refresh");
@@ -1150,7 +1297,10 @@ impl App {
         root.addSubview(&preview_kind);
         let activity = ActivityCard::new(mtm);
         root.addSubview(&activity.surface);
-        let notice = Notice::new(mtm);
+        let notice = Notice::new_banner(mtm);
+        if let Some(surface) = &notice.surface {
+            root.addSubview(surface);
+        }
         root.addSubview(&notice.scroll);
 
         let records_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 12.0, mtm);
@@ -1178,8 +1328,15 @@ impl App {
         description(&notes, "Open a saved note");
         let socket = configured_socket();
         let model3d = model3d::Workspace::new(&root, target.as_ref(), mtm);
+        views::set_ghost_button(&model3d.button, true);
+        let dropzone = views::DropzoneOverlay::new(mtm);
+        root.addSubview(&dropzone);
+        let palette = command_palette::CommandPalette::new(mtm);
+        root.addSubview(palette.view());
+        let saved_appearance = AppearanceMode::from_defaults();
         let mut app = Self {
             mtm,
+            delegate: target.retain(),
             socket,
             status_item,
             window,
@@ -1207,10 +1364,12 @@ impl App {
             energy_mode: None,
             energy_simulated: false,
             energy_burst: None,
+            energy_tone: EnergyTone::Checking,
             cluster_summary: None,
             menu_voice_active: std::cell::Cell::new(false),
             navigation,
             new_chat,
+            palette_button,
             more_surface,
             records_surface,
             notes_surface,
@@ -1245,6 +1404,10 @@ impl App {
             copy,
             more,
             memory_option,
+            appearance_mode: saved_appearance,
+            appearance_items,
+            dropzone,
+            palette,
             records,
             refresh,
             notes,
@@ -1286,6 +1449,7 @@ impl App {
             map_preview_loading: false,
             pending_map_preview: None,
         };
+        app.apply_appearance(saved_appearance, false);
         app.set_energy(
             "Checking Fluxibri…",
             "",
@@ -1488,11 +1652,97 @@ impl App {
         self.column().1
     }
 
+    fn command_context(&self) -> command_palette::CommandContext {
+        command_palette::CommandContext {
+            voice_active: self.voice.is_some(),
+            model3d_mode: self.model3d.mode,
+            model3d_available: self.model3d.available,
+            memory_only: self.memory_only,
+            active_tab: match self.tab {
+                Tab::Ask => 0,
+                Tab::Conversations => 1,
+                Tab::Tasks => 2,
+            },
+            appearance_mode: self.appearance_mode as u8,
+        }
+    }
+
+    pub(crate) fn open_palette(&mut self, animate: bool) {
+        let ctx = self.command_context();
+        self.palette.open(&ctx, self.width, self.height, animate);
+    }
+
+    pub(crate) fn close_palette(&mut self, animate: bool) {
+        if self.palette.is_open() {
+            self.palette.close(animate);
+            self.focus();
+        }
+    }
+
+    fn toggle_palette(&mut self) {
+        if self.palette.is_open() {
+            self.close_palette(true);
+        } else {
+            self.open_palette(true);
+        }
+    }
+
+    pub(crate) fn set_dropzone_visible(&self, visible: bool, animate: bool) {
+        self.dropzone.setFrame(rect(0.0, 0.0, self.width, self.height));
+        self.dropzone.set_visible(visible, animate);
+    }
+
+    pub(crate) fn apply_appearance(&mut self, mode: AppearanceMode, persist: bool) {
+        self.appearance_mode = mode;
+        if persist {
+            let prefs = NSUserDefaults::standardUserDefaults();
+            let key = string(APPEARANCE_PREFERENCE);
+            let value = string(mode.pref_value());
+            unsafe {
+                prefs.setObject_forKey(Some(value.as_ref()), &key);
+            }
+        }
+        let native = NSApplication::sharedApplication(self.mtm);
+        let appearance = match mode {
+            AppearanceMode::System => None,
+            AppearanceMode::Light => {
+                NSAppearance::appearanceNamed(unsafe { NSAppearanceNameAqua })
+            }
+            AppearanceMode::Dark => {
+                NSAppearance::appearanceNamed(unsafe { NSAppearanceNameDarkAqua })
+            }
+        };
+        native.setAppearance(appearance.as_deref());
+        for (idx, item) in self.appearance_items.iter().enumerate() {
+            item.setState(if idx == mode as usize {
+                NSControlStateValueOn
+            } else {
+                NSControlStateValueOff
+            });
+        }
+        // Sync open EdgeEver workspace window live when native library exposes the symbol.
+        type WorkspaceAppearanceFn = unsafe extern "C" fn(i32);
+        if let Ok(ptr) = session::native_symbol(c"fluxibri_workspace_set_appearance") {
+            let func: WorkspaceAppearanceFn =
+                unsafe { std::mem::transmute::<*mut c_void, WorkspaceAppearanceFn>(ptr) };
+            unsafe { func(mode.as_i32()) };
+        }
+        for window in native.windows().iter() {
+            if let Some(view) = window.contentView() {
+                view.setNeedsDisplay(true);
+            }
+        }
+        self.root.setNeedsDisplay(true);
+        for child in self.root.subviews().iter() {
+            child.setNeedsDisplay(true);
+        }
+    }
+
     fn metrics(&self) -> LayoutMetrics {
         let t = ((self.height - 350.0) / 90.0).clamp(0.0, 1.0);
         let lerp = |a: f64, b: f64| (a + (b - a) * t).round();
-        let titlebar_y = lerp(28.0, views::TITLEBAR_INSET);
-        let energy_h = lerp(30.0, 38.0);
+        let titlebar_y = lerp(26.0, views::TITLEBAR_INSET);
+        let energy_h = lerp(28.0, 38.0);
         let v_gap = lerp(6.0, 12.0);
         let workspace_y = titlebar_y + energy_h + v_gap;
         let nav_h = lerp(28.0, 34.0);
@@ -1504,8 +1754,8 @@ impl App {
             nav_h,
             voice_top,
             v_gap,
-            voice_idle_h: lerp(38.0, 44.0),
-            voice_detail_h: lerp(48.0, 54.0),
+            voice_idle_h: lerp(32.0, 34.0),
+            voice_detail_h: lerp(44.0, 48.0),
             voice_active_h: lerp(66.0, 74.0),
             composer_pad: lerp(3.0, 6.0),
             bottom_inset: lerp(16.0, 20.0),
@@ -1625,6 +1875,7 @@ impl App {
             } else {
                 0.0
             };
+            let pad = self.notice.vertical_padding();
             let available = (notice_bottom
                 - card_y
                 - min_timeline
@@ -1632,7 +1883,10 @@ impl App {
                 - tray_height
                 - activity_block
                 - m.v_gap)
-                .clamp(self.notice.line_advance() + 3.0, 3.0 * self.notice.line_advance() + 3.0);
+                .clamp(
+                    self.notice.line_advance() + pad + 3.0,
+                    3.0 * self.notice.line_advance() + pad + 3.0,
+                );
             self.notice
                 .set_limited(&self.notice_text, content, available, false);
         }
@@ -1740,9 +1994,15 @@ impl App {
         self.more_surface.setFrame(more_frame);
         self.more.setFrame(more_frame);
         let mut nav_right = more_x - GAP;
+        let palette_w = button_width(&self.palette_button).clamp(36.0, 46.0);
+        let palette_x = nav_right - palette_w;
+        self.palette_button
+            .setFrame(rect(palette_x, m.workspace_y, palette_w, m.nav_h));
+        self.palette_button.setEnabled(true);
+        nav_right = palette_x - GAP;
         self.new_chat.setHidden(!ask);
         if ask {
-            let new_w = button_width(&self.new_chat).max(36.0);
+            let new_w = button_width(&self.new_chat).max(32.0);
             let new_x = nav_right - new_w;
             self.new_chat
                 .setFrame(rect(new_x, m.workspace_y, new_w, m.nav_h));
@@ -1818,12 +2078,14 @@ impl App {
         self.cancel.setHidden(!editor || (!clarifying && !memory));
         self.cancel.setEnabled(free);
         if clarifying && editor {
+            views::set_ghost_button(&self.cancel, false);
             self.cancel.setTitle(&string("Cancel"));
             self.cancel.setImagePosition(NSCellImagePosition::NoImage);
             description(&self.cancel, "Cancel clarification");
             self.cancel.setToolTip(None);
             compose.trailing(&self.cancel);
         } else if memory && editor {
+            views::set_ghost_button(&self.cancel, true);
             self.cancel.setTitle(&string(""));
             self.cancel.setImagePosition(NSCellImagePosition::ImageOnly);
             description(&self.cancel, "Return to Ask");
@@ -1986,6 +2248,8 @@ impl App {
             CONTROL_HEIGHT - 2.0,
         ));
         self.show_voice();
+        self.dropzone.setFrame(rect(0.0, 0.0, self.width, self.height));
+        self.palette.layout(self.width, self.height);
     }
 
     fn update_send_state(&self) {
@@ -2106,7 +2370,7 @@ impl App {
         self.voice_card.set_style(if active {
             views::NeonStyle::Rainbow
         } else {
-            views::NeonStyle::Chrome
+            views::NeonStyle::QuietStrip
         });
         let m = self.metrics();
         let voice_top = m.voice_top;
@@ -2115,7 +2379,7 @@ impl App {
         self.voice_card
             .setFrame(rect(left, voice_top, content, height));
         let voice_left = left + 12.0;
-        let voice_right = left + content - 12.0;
+        let voice_right = left + content - 10.0;
         let action_width = button_width(&self.microphone).max(114.0);
         let button_left = voice_right - action_width;
         let stage_width = button_left - GAP - voice_left;
@@ -2155,7 +2419,7 @@ impl App {
             voice_left - 3.0,
             voice_top
                 + if idle_detail.is_some() {
-                    6.0
+                    4.0
                 } else {
                     (height - 24.0) / 2.0
                 },
@@ -2164,7 +2428,7 @@ impl App {
         ));
         self.voice_status.setFrame(rect(
             voice_left,
-            voice_top + if active { active_pad + 20.0 } else { 29.0 },
+            voice_top + if active { active_pad + 20.0 } else { 25.0 },
             title_width,
             17.0,
         ));
@@ -2217,6 +2481,22 @@ impl App {
     }
 
     fn action(&mut self, tag: isize, target: &Delegate) {
+        if tag == command_palette::COMMAND_PALETTE {
+            self.toggle_palette();
+            return;
+        }
+        if tag == command_palette::APPEARANCE_SYSTEM {
+            self.apply_appearance(AppearanceMode::System, true);
+            return;
+        }
+        if tag == command_palette::APPEARANCE_LIGHT {
+            self.apply_appearance(AppearanceMode::Light, true);
+            return;
+        }
+        if tag == command_palette::APPEARANCE_DARK {
+            self.apply_appearance(AppearanceMode::Dark, true);
+            return;
+        }
         if tag == photo::CLOSE {
             self.close_booth();
             return;
@@ -2333,8 +2613,33 @@ impl App {
         }
         match tag {
             SEND => self.send(target),
-            NEW_CHAT if self.tab == Tab::Ask => {
+            NEW_CHAT => {
+                if self.tab != Tab::Ask {
+                    self.navigation.setSelectedSegment(0);
+                    self.change_tab();
+                }
                 self.reset_ask_conversation();
+            }
+            command_palette::TAB_ASK => {
+                if self.tab != Tab::Ask {
+                    self.navigation.setSelectedSegment(0);
+                    self.change_tab();
+                }
+            }
+            command_palette::TAB_CONVERSATIONS => {
+                if self.tab != Tab::Conversations {
+                    self.navigation.setSelectedSegment(1);
+                    self.change_tab();
+                }
+            }
+            command_palette::TAB_TASKS => {
+                if self.tab != Tab::Tasks {
+                    self.navigation.setSelectedSegment(2);
+                    self.change_tab();
+                }
+            }
+            command_palette::OPEN_PHOTO_BOOTH => {
+                self.open_booth(target);
             }
             ATTACH if self.can_attach() || self.tab == Tab::Tasks => self.choose(),
             REMOVE => {
@@ -2436,12 +2741,35 @@ impl App {
         }
     }
 
+    fn energy_micro_gauge(&self) -> Option<(f64, views::MeterTone)> {
+        if self.energy_tone == EnergyTone::Development {
+            return Some((1.0, views::MeterTone::Dev));
+        }
+        let tone = match self.energy_tone {
+            EnergyTone::Available => views::MeterTone::Solar,
+            EnergyTone::Waiting => views::MeterTone::Waiting,
+            EnergyTone::Unavailable => views::MeterTone::Refusal,
+            EnergyTone::Development => views::MeterTone::Dev,
+            EnergyTone::Checking => return None,
+        };
+        if let (Some(solar), Some(surplus)) = (self.energy_pv_w, self.energy_surplus_w)
+            && solar.is_finite()
+            && surplus.is_finite()
+            && solar > 0.0
+        {
+            return Some(((surplus / solar).clamp(0.05, 1.0), tone));
+        }
+        if let Some(soc) = self.energy_battery_soc
+            && soc.is_finite()
+            && soc > 0.0
+        {
+            return Some(((soc / 100.0).clamp(0.05, 1.0), tone));
+        }
+        None
+    }
+
     fn energy_has_meter(&self) -> bool {
-        matches!(
-            (self.energy_pv_w, self.energy_surplus_w),
-            (Some(solar), Some(surplus))
-                if solar.is_finite() && surplus.is_finite() && solar > 0.0 && surplus > 0.0
-        )
+        self.energy_micro_gauge().is_some()
     }
 
     fn energy_burst_ready(&self) -> bool {
@@ -2455,10 +2783,11 @@ impl App {
         let right = left + content;
         let bar_y = m.titlebar_y;
         let bar_h = m.energy_h;
+        let centered_y = bar_y + ((bar_h - 18.0) / 2.0).floor().max(3.0);
         let row_y = if self.energy_has_meter() {
-            bar_y + if bar_h >= 34.0 { 5.5 } else { 3.5 }
+            (centered_y - 1.0).max(bar_y + 3.0)
         } else {
-            bar_y + ((bar_h - 18.0) / 2.0).floor().max(3.0)
+            centered_y
         };
         self.energy_bar.setFrame(rect(left, bar_y, content, bar_h));
         self.energy_logo
@@ -2579,17 +2908,9 @@ impl App {
         }
     }
 
-    /// Surplus share of solar output, computed directly from structured power telemetry.
-    fn update_energy_meter(&self, pv_w: Option<f64>, surplus_w: Option<f64>) {
-        let share = match (pv_w, surplus_w) {
-            (Some(solar), Some(surplus))
-                if solar.is_finite() && surplus.is_finite() && solar > 0.0 =>
-            {
-                Some((surplus / solar).clamp(0.0, 1.0))
-            }
-            _ => None,
-        };
-        self.energy_bar.set_meter(share);
+    /// Crisp `2.5 pt` bottom-edge micro-gauge driven directly from structured telemetry.
+    fn update_energy_meter(&self) {
+        self.energy_bar.set_micro_gauge(self.energy_micro_gauge());
     }
 
     fn apply_energy_theme(&self, tone: EnergyTone) {
@@ -2628,9 +2949,10 @@ impl App {
         self.energy_mode = None;
         self.energy_simulated = false;
         self.energy_burst = None;
+        self.energy_tone = tone;
         self.energy.setStringValue(&string(title));
         self.apply_energy_theme(tone);
-        self.update_energy_meter(pv_w, surplus_w);
+        self.update_energy_meter();
         self.relayout_energy();
         self.refresh_energy_tooltip();
     }
@@ -2645,9 +2967,10 @@ impl App {
         self.energy_mode = summary.mode;
         self.energy_simulated = summary.simulated;
         self.energy_burst = summary.burst;
+        self.energy_tone = summary.tone;
         self.energy.setStringValue(&string(summary.title));
         self.apply_energy_theme(summary.tone);
-        self.update_energy_meter(summary.pv_w, summary.surplus_w);
+        self.update_energy_meter();
         self.relayout_energy();
         self.refresh_energy_tooltip();
     }
@@ -3365,11 +3688,11 @@ impl App {
                 let target_url = if !note_url.is_empty() { note_url } else { base_url };
                 let memo_id = info["note_memo"].as_str().unwrap_or("").trim();
                 let label = if reachable {
-                    "Live · EdgeEver verbunden"
+                    "Live · Connected"
                 } else if configured {
-                    "Offline · EdgeEver nicht erreichbar"
+                    "Offline · Unreachable"
                 } else {
-                    "Nicht konfiguriert · Setup-Anleitung"
+                    "Not configured · Setup guide"
                 };
                 workspace_panel::open(target_url, memo_id, label, reachable);
                 self.feedback(if reachable {

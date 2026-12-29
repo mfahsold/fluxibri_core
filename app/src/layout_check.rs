@@ -537,8 +537,29 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     app.layout();
     let voice_action = app.microphone.frame();
     fit_button(&app.microphone)?;
+    fit_button(&app.palette_button)?;
     fit_label(&app.energy)?;
     fit_label(&app.energy_values)?;
+    if app.palette_button.frame().min().x < app.new_chat.frame().max().x + crate::GAP - 0.5
+        || app.more.frame().min().x < app.palette_button.frame().max().x + crate::GAP - 0.5
+        || (app.palette_button.frame().origin.y - app.navigation.frame().origin.y).abs() > 0.5
+    {
+        return Err("The top ⌘K button must align cleanly between New chat and More.".into());
+    }
+    if let Some(surface) = &app.notice.surface {
+        let sf = surface.frame();
+        let sc = app.notice.scroll.frame();
+        if surface.isHidden()
+            || sc.min().x < sf.min().x
+            || sc.max().x > sf.max().x + 0.5
+            || sc.min().y < sf.min().y
+            || sc.max().y > sf.max().y + 0.5
+        {
+            return Err("Notice glass pill surface must wrap the notice scroll view cleanly.".into());
+        }
+    } else {
+        return Err("Main workspace Notice must use the glass pill banner.".into());
+    }
     if !app.voice_title.isHidden()
         || !app.voice_status.isHidden()
         || (app.voice_card.frame().size.height - app.voice_card_height()).abs() > 0.5
@@ -1599,8 +1620,196 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
             return Err("3D actions must fit in the reserved narrow card area.".into());
         }
     }
+    // Verify rich bulleted Markdown Ask bubble (tight bottom padding, zero dead void, crisp hanging indents,
+    // top border unclipped), plus Command Palette (⌘K), Dropzone overlay, and Appearance switcher.
+    let mut elevated = App::new(&delegate, mtm, 640.0);
+    elevated.model3d.available = true;
+    elevated.receive(Incoming::Status(Ok(json!({
+        "model3d": true,
+        "setup": {"pi_runner_available": true},
+        "power": {
+            "reachable": true,
+            "mode": "on",
+            "source": "exporter",
+            "signals": {"pv_w": 2240.0, "battery_soc": 86.0},
+            "decision": {"allowed": true, "surplus_w": 1610.0},
+            "burst": {"allowed": true, "min_surplus_w": 500.0},
+            "voice": {"allowed": true}
+        },
+        "system": {
+            "cluster": {
+                "ok": true,
+                "totals": {
+                    "devices": 6,
+                    "online": 4,
+                    "busy": 0,
+                    "standby": 2,
+                    "offline": 0,
+                    "inflight": 0,
+                    "total_slots": 8
+                }
+            }
+        }
+    }))));
+    elevated.live.append(
+        "You",
+        "Summarize how Fluxibri handles solar power, local routing, and offline voice.",
+        true,
+        None,
+        mtm,
+    );
+    let bullet_reply = "### Household Solar Architecture\n\n\
+        Fluxibri coordinates every local request against live photovoltaic surplus before dispatching to hardware:\n\n\
+        - **Single admission authority:** Powergate evaluates solar generation, household load, and battery state before granting inference capacity so uncertain telemetry always fails closed.\n\
+        - **Dynamic local routing:** Active workers register hardware capabilities and context windows automatically without hardcoding model names or falling back to cloud APIs.\n\
+        - **Composable voice pipeline:** Speech recognition, language reasoning, and speech synthesis stay separate and cancel cleanly on barge-in without interrupting durable note writes.\n\n\
+        1. **Metered surplus check:** Verifies real-time watts and burst headroom before admitting heavy tasks.\n\
+        2. **Graceful queueing:** Holds non-urgent background tasks until solar surplus returns.\n\n\
+        > Everything remains private on your local network unless you explicitly invoke web research.";
+    elevated.handle_reply(
+        Request::Ask,
+        json!({
+            "exit_code": 0,
+            "receipt": {
+                "answer": bullet_reply,
+                "served_model": "large-12b",
+                "served_channel": "gpu-box",
+                "elapsed_ms": 1800
+            }
+        }),
+    );
+    elevated.input.setStringValue(&string("Check battery trend for tonight"));
+    elevated.layout();
+    let bullet_rendered = elevated
+        .live
+        .last_rendered_text()
+        .ok_or("Bulleted Markdown bubble produced no rendered text.")?;
+    for required in ["•\t", "1.\t", "2.\t", "▍\t"] {
+        if !bullet_rendered.contains(required) {
+            return Err(format!(
+                "Bulleted Markdown bubble lost hanging-indent tab marker {required:?}."
+            ));
+        }
+    }
+    for raw_syntax in ["**", "### "] {
+        if bullet_rendered.contains(raw_syntax) {
+            return Err(format!("Raw Markdown syntax {raw_syntax:?} leaked into bubble."));
+        }
+    }
+    let first_card = elevated
+        .live
+        .first_card_frame()
+        .ok_or("First bubble missing in bulleted timeline.")?;
+    if (first_card.origin.y - crate::views::TIMELINE_TOP_PAD).abs() > 0.5 {
+        return Err("First bubble must start at TIMELINE_TOP_PAD (14 pt) so its top rim is never clipped.".into());
+    }
+    let last_card = elevated
+        .live
+        .last_card_frame()
+        .ok_or("Bulleted assistant bubble missing.")?;
+    let body_frame = elevated
+        .live
+        .last_body_frame()
+        .ok_or("Bulleted assistant body missing.")?;
+    let actions_bottom = elevated
+        .live
+        .last_actions_bottom()
+        .ok_or("Bulleted assistant actions missing.")?;
+    elevated.live.check_last_actions(bullet_reply)?;
+    let bottom_margin = last_card.size.height - actions_bottom;
+    let body_to_actions = actions_bottom - 20.0 - body_frame.max().y;
+    if !(8.0..=14.0).contains(&bottom_margin) || !(4.0..=10.0).contains(&body_to_actions) {
+        return Err(format!(
+            "Assistant bubble bottom spacing drifted (body_to_actions={body_to_actions:.1}, bottom_margin={bottom_margin:.1})."
+        ));
+    }
+    if body_frame.size.height > 440.0 {
+        return Err(format!(
+            "Bulleted assistant bubble height looks overestimated ({:.1} pt).",
+            body_frame.size.height
+        ));
+    }
+    snapshot(&elevated.root, output, "ask-bullets.png", false, mtm)?;
+    snapshot(&elevated.root, output, "ask-bullets-dark.png", true, mtm)?;
+
+    elevated.set_size(crate::MIN_WIDTH, 520.0);
+    fit_button(&elevated.palette_button)?;
+    elevated.navigation.check_tabs_fit()?;
+    snapshot(&elevated.root, output, "ask-bullets-narrow.png", false, mtm)?;
+    elevated.set_size(1440.0, 900.0);
+    fit_button(&elevated.palette_button)?;
+    snapshot(&elevated.root, output, "ask-bullets-wide-dark.png", true, mtm)?;
+    elevated.set_size(crate::WIDTH, 640.0);
+
+    // Command Palette (⌘K) overlay geometry, fuzzy filtering, and Light + Dark snapshots.
+    elevated.open_palette(false);
+    if !elevated.palette.is_open() || elevated.palette.view().isHidden() {
+        return Err("Command Palette did not open.".into());
+    }
+    let pal_card = elevated.palette.card_frame();
+    if pal_card.origin.x < 8.0
+        || pal_card.max().x > elevated.width - 8.0
+        || pal_card.origin.y < 16.0
+        || pal_card.max().y > elevated.height - 12.0
+    {
+        return Err("Command Palette card overflowed the standard window bounds.".into());
+    }
+    snapshot(&elevated.root, output, "command-palette.png", false, mtm)?;
+    snapshot(&elevated.root, output, "command-palette-dark.png", true, mtm)?;
+
+    elevated.palette.set_query("dark");
+    let hits = elevated.palette.filtered_titles();
+    if hits.first().map(String::as_str) != Some("Theme: Dark") {
+        return Err(format!("Command Palette fuzzy query 'dark' returned {hits:?}."));
+    }
+    elevated.set_size(crate::MIN_WIDTH, 480.0);
+    let narrow_pal = elevated.palette.card_frame();
+    if narrow_pal.origin.x < 8.0
+        || narrow_pal.max().x > crate::MIN_WIDTH - 8.0
+        || narrow_pal.max().y > 480.0 - 8.0
+    {
+        return Err("Command Palette card overflowed the narrow 456 pt window bounds.".into());
+    }
+    snapshot(&elevated.root, output, "command-palette-narrow.png", true, mtm)?;
+    elevated.set_size(crate::WIDTH, 640.0);
+    elevated.close_palette(false);
+    if elevated.palette.is_open() || !elevated.palette.view().isHidden() {
+        return Err("Closing Command Palette must hide the overlay cleanly.".into());
+    }
+
+    // Drag-and-Drop Dropzone overlay in Light + Dark.
+    elevated.set_dropzone_visible(true, false);
+    if !elevated.dropzone.is_visible() || elevated.dropzone.isHidden() {
+        return Err("Dropzone overlay did not become visible.".into());
+    }
+    snapshot(&elevated.root, output, "dropzone.png", false, mtm)?;
+    snapshot(&elevated.root, output, "dropzone-dark.png", true, mtm)?;
+    elevated.set_dropzone_visible(false, false);
+    if elevated.dropzone.is_visible() || !elevated.dropzone.isHidden() {
+        return Err("Hiding Dropzone overlay must clear visibility cleanly.".into());
+    }
+
+    // Dynamic Theme Switcher checkmarks (non-persisting so user defaults stay untouched).
+    for (mode, expected_idx) in [
+        (crate::AppearanceMode::Light, 1usize),
+        (crate::AppearanceMode::Dark, 2usize),
+        (crate::AppearanceMode::System, 0usize),
+    ] {
+        elevated.apply_appearance(mode, false);
+        for (idx, item) in elevated.appearance_items.iter().enumerate() {
+            let expected = if idx == expected_idx {
+                NSControlStateValueOn
+            } else {
+                NSControlStateValueOff
+            };
+            if item.state() != expected {
+                return Err("Appearance submenu checkmarks did not track the active theme.".into());
+            }
+        }
+    }
+
     println!(
-        "AppKit layout checks passed for Ask, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, 3D design, Network Settings, and Models & Benchmarks."
+        "AppKit layout checks passed for Ask, bulleted Markdown, Command Palette (⌘K), Dropzone, Theme Switcher, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, 3D design, Network Settings, and Models & Benchmarks."
     );
     Ok(())
 }

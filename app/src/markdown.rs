@@ -23,7 +23,11 @@ pub struct InlineStyle {
 pub enum BlockKind {
     Paragraph,
     Heading(u8),
-    List { depth: usize, marker_chars: usize },
+    List {
+        depth: usize,
+        ordered: bool,
+        marker_chars: usize,
+    },
     Quote,
     Code,
     Rule,
@@ -170,7 +174,7 @@ pub fn parse(input: &str) -> Vec<Block> {
                 ..InlineStyle::default()
             };
             let mut spans = Vec::new();
-            push_span(&mut spans, "▍  ", &bar_style);
+            push_span(&mut spans, "▍\t", &bar_style);
             parse_inline_into(content.trim_end(), style, &mut spans);
             blocks.push(Block {
                 kind: BlockKind::Quote,
@@ -185,9 +189,9 @@ pub fn parse(input: &str) -> Vec<Block> {
         if let Some(marker) = list_marker(leading_content) {
             let depth = (leading / 2).min(4);
             let marker_text = if marker.ordered {
-                format!("{}.  ", marker.ordinal)
+                format!("{}.\t", marker.ordinal)
             } else {
-                "•  ".to_string()
+                "•\t".to_string()
             };
             let marker_chars = marker_text.chars().count();
             let mut spans = Vec::new();
@@ -205,6 +209,7 @@ pub fn parse(input: &str) -> Vec<Block> {
             blocks.push(Block {
                 kind: BlockKind::List {
                     depth,
+                    ordered: marker.ordered,
                     marker_chars,
                 },
                 spans,
@@ -786,14 +791,33 @@ mod tests {
     }
 
     #[test]
-    fn list_markers_are_accented_without_tinting_item_body() {
-        let blocks = parse("- First item\n2. Second item");
+    fn list_markers_use_hanging_indent_tabs_without_tinting_item_body() {
+        let blocks = parse("- First item\n  continues neatly\n12. Second item");
         assert_eq!(blocks.len(), 2);
-        for block in &blocks {
-            assert!(matches!(block.kind, BlockKind::List { .. }));
-            assert!(block.spans[0].style.accent);
-            assert!(!block.spans[1].style.accent);
-        }
+        assert_eq!(
+            blocks[0].kind,
+            BlockKind::List {
+                depth: 0,
+                ordered: false,
+                marker_chars: 2,
+            }
+        );
+        assert_eq!(blocks[0].spans[0].text, "•\t");
+        assert!(blocks[0].spans[0].style.accent);
+        assert!(!blocks[0].spans[1].style.accent);
+        assert_eq!(blocks[0].spans[1].text, "First item continues neatly");
+
+        assert_eq!(
+            blocks[1].kind,
+            BlockKind::List {
+                depth: 0,
+                ordered: true,
+                marker_chars: 4,
+            }
+        );
+        assert_eq!(blocks[1].spans[0].text, "12.\t");
+        assert!(blocks[1].spans[0].style.accent);
+        assert!(!blocks[1].spans[1].style.accent);
     }
 
     #[test]
