@@ -1,7 +1,7 @@
 ---
 title: Editor (ACP) and MCP bridges
 description: Run a local model behind Powergate from an ACP editor, or read Fluxibri power, queue, and shared 3D status from an MCP client.
-updated: 2026-12-27
+updated: 2026-12-29
 search:
   boost: 1.4
 ---
@@ -56,6 +56,58 @@ contents, task prompts, host paths, and persona details. The server supports
 the `2026-07-28` stdio discovery flow and the `2025-11-25`, `2025-06-18`, and
 `2024-11-05` initialization flows
 ([MCP stdio specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio)).
+
+### Google Antigravity (`agy` CLI & Python SDK)
+
+1. **Expose live power & queue status to `agy` and `/swarm` via MCP:** Start
+   `fluxibri-sessiond` (`fluxibri service start`) with `fluxibri` on `PATH`,
+   then add the portable stdio entry below to workspace `.agents/mcp_config.json`
+   (project scope) or `~/.gemini/config/mcp_config.json` (global scope):
+
+```json
+{
+  "mcpServers": {
+    "fluxibri": {
+      "command": "fluxibri",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+   Verify the connection inside `agy` with `/mcp`. Both interactive `agy`
+   sessions and `/swarm` workers can then read `fluxibri_status` and
+   `fluxibri_queue` without waking cold workers or embedding host-specific user
+   paths.
+
+2. **Run 100%-local solar-gated agents via the Antigravity Python SDK:** Point
+   `LocalOpenAIAgentConfig` at Powergate's loopback OpenAI endpoint using a
+   logical alias (`"fleet"` or a `>=16K` `"code"` pool alias) and
+   `.lightweight()` to keep base prompt overhead compact for local context
+   windows:
+
+```python
+import asyncio
+from google.antigravity import Agent, LocalOpenAIAgentConfig
+
+async def main() -> None:
+    config = LocalOpenAIAgentConfig(
+        base_url="http://127.0.0.1:8091/v1",
+        model="fleet",
+    ).lightweight()
+    async with Agent(config) as agent:
+        response = await agent.chat("Check the policy tests for edge cases.")
+        async for token in response:
+            print(token, end="", flush=True)
+        print()
+
+asyncio.run(main())
+```
+
+   Powergate remains the sole admission and routing authority: it selects an
+   eligible local worker under live energy policy, enforces token caps, and
+   fails closed with HTTP `503` + `Retry-After` when admission is closed.
+   Never point `base_url` directly at a worker port.
 
 ## Local model in an ACP editor (DeepAI Code)
 

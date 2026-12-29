@@ -1,7 +1,7 @@
 ---
 title: Implementation & integration guide
 description: One place for client implementations, the Powergate refusal contract, on-demand workers, CLI, MCP and GUI surfaces, code ownership, and verification.
-updated: 2026-12-27
+updated: 2026-12-29
 search:
   boost: 1.5
 ---
@@ -110,6 +110,7 @@ Match `error.code` (or `X-Fluxibri-Error-Code`) first, then `error.type`
 | `503` | `upstream` | — | Worker/connection error; bounded backoff while breaker recovers |
 | `503` | `image_unavailable` | — | No image channel configured or image health is false |
 | `400` | `bad_request` / `unsupported_capability` | — | Fix request payload (e.g. valid JSON object with non-empty `messages` objects on `/v1/chat/completions`, or `width`/`height`/`target` on image endpoints); rejected pre-proxy with zero worker wakes |
+| `404` | `unsupported_endpoint` | `unsupported_endpoint` | Unsupported `/v1/*` path (e.g. `/v1/messages`, `/v1/responses`); rejected pre-proxy with zero worker wakes |
 | `410` | `session` | — | Voice grant revoked or expired; end session cleanly |
 
 Accepted responses carry `X-Fluxibri-Channel`, `X-Fluxibri-Request`,
@@ -139,6 +140,106 @@ Generic image, pixel-art cutout, and 3D render worker contracts live in
 [Media & 3D contracts](pixelart-pipeline.md). For the end-to-end two-stage
 DTF print workflow, `preset: "pxltshirt-print"` quality checks, and physical
 transfer checklist, see the [PxlTshirt integration brief](pxltshirt-integration.md).
+
+## External coding harnesses & agent SDKs
+
+External coding assistants and agent SDKs plug directly into Powergate over
+`http://127.0.0.1:8091/v1` while Powergate stays the single admission and
+routing authority. Any MCP-capable harness can also attach `fluxibri mcp`
+([ACP and MCP bridges](harness-acp-bridge.md#read-fluxibri-status-from-an-mcp-client))
+to inspect live power verdicts and queue state alongside inference.
+
+### Zero-bridge OpenAI `/v1/chat/completions` clients
+
+| Client | Connection | Context & prompt notes |
+|---|---|---|
+| **OpenCode** | `@ai-sdk/openai-compatible` → `http://127.0.0.1:8091/v1` | ~5–7.6K base prompt; target a `>=16K` lane (`code` / `fleet`), set `limit.context`, and set unused tools to `"deny"` (not `"ask"`) so their schemas drop from the prompt |
+| **Aider** | `OPENAI_API_BASE=http://127.0.0.1:8091/v1` (`openai/fleet`) | Lean ~1.5–3K prompt (`--map-tokens 1024`); diff edits fit `large_max_tokens=2048` and 8K–16K lanes cleanly |
+| **Zed** | `fluxibri acp` (stdio) **or** direct `openai_compatible` provider | ACP fits 8K slots and renders `503 Retry-After` as a readable turn ([ACP setup](harness-acp-bridge.md)); direct `openai_compatible` adds native streaming and full Agent Panel tools on 16K+ lanes |
+| **Pi Coding Agent** | `api: "openai-completions"` → `http://127.0.0.1:8091/v1` | Fluxibri's reference harness (~0.5–2K prompt, fits 8K–16K; set `maxTokensField: "max_tokens"` and `supportsStore: false`, mirroring `deploy/harness/pi/models.json.example`) |
+| **Continue** | `provider: openai`, `apiBase: http://127.0.0.1:8091/v1` | Fits 8K–16K in chat/edit; use a `>=16K` lane with explicit `contextLength` for agent mode (`capabilities: [tool_use]`) |
+| **Cline / Roo Code** | `OpenAI Compatible` → `http://127.0.0.1:8091/v1` | Enable **Settings → Features → Use Compact Prompt** (shrinks the ~10–15K default prompt to ~1–3K) and target a 16K–32K lane |
+
+#### Minimal OpenCode snippet (`~/.config/opencode/opencode.json`)
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "fluxibri/code",
+  "permission": {
+    "webfetch": "deny",
+    "websearch": "deny"
+  },
+  "provider": {
+    "fluxibri": {
+      "name": "Fluxibri Powergate (Solar)",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://127.0.0.1:8091/v1",
+        "apiKey": "fluxibri",
+        "headers": {
+          "X-Job-Class": "interactive"
+        }
+      },
+      "models": {
+        "code": {
+          "name": "Fluxibri Code Pool (>=16K)",
+          "limit": { "context": 16384, "output": 2048 }
+        },
+        "fleet": {
+          "name": "Fluxibri Fleet (auto)",
+          "limit": { "context": 16384, "output": 2048 }
+        }
+      }
+    }
+  }
+}
+```
+
+Add `"X-Required-Tier": "large"` under `headers` if you want Powergate to
+refuse `503` instead of serving a `small` tier during low surplus.
+
+#### Minimal Aider and Zed snippets
+
+```bash
+export OPENAI_API_BASE="http://127.0.0.1:8091/v1"
+export OPENAI_API_KEY="fluxibri"
+aider --model openai/fleet --map-tokens 1024
+```
+
+In Zed (`~/.config/zed/settings.json`), either wire `fluxibri acp` under
+`agent_servers` or register a direct `language_models.openai_compatible`
+provider pointing `api_url` at `http://127.0.0.1:8091/v1` with `model: "code"`
+(or `"fleet"`). For **Google Antigravity (`agy` CLI & Python SDK)**, see
+[ACP and MCP bridges](harness-acp-bridge.md#read-fluxibri-status-from-an-mcp-client).
+
+### Operator tuning: `code` alias and `large_max_tokens`
+
+- **Define `MODEL_POOLS_JSON.aliases.code` (`>=16K` tool-capable lanes):**
+  Built-in Powergate aliases are `agent`, `fluxibri-small`, and `swarm`; logical
+  aliases such as `fleet` and `code` are configured in `MODEL_POOLS_JSON.aliases`.
+  Because Powergate's input-token pre-check skips requests carrying non-empty
+  `tools`, tool-bearing coding harnesses do not trigger automatic `413`
+  wider-peer failover. Restrict `aliases.code` to `>=16K` tool-capable lanes
+  (excluding 4K–8K slots) so heavy coding prompts never land on an 8K worker.
+- **Raise `large_max_tokens` for whole-file edits:** Powergate caps output
+  tokens at `min(caller, decision.max_tokens)` (default `small=512`,
+  `large=2048`, `batch=8192`). If whole-file tool edits hit
+  `finish_reason: "length"`, set `"large_max_tokens": 4096` in `POLICY_JSON`
+  or configure your harness to prefer diff-based edits.
+
+### Unsupported `/v1/*` protocols fail closed pre-proxy
+
+Powergate serves `/v1/chat/completions`, `/v1/models`, `/v1/images/*`, and
+`/v1/session*`. Unsupported `/v1/*` endpoints — including Anthropic
+`/v1/messages` (Claude Code) and OpenAI `/v1/responses` (Codex CLI `>=0.95`) —
+fail closed pre-proxy with HTTP `404` (`error.type` / `error.code`:
+`unsupported_endpoint`) without sampling power or waking any cold `on_demand`
+worker. Clients that require `/v1/messages` or `/v1/responses` should run a
+separate external loopback translator forwarding to
+`http://127.0.0.1:8091/v1/chat/completions` on a 16K–32K+ lane (preserving
+`503` and `Retry-After`) rather than adding stateful protocol adapters to
+Powergate.
 
 ## Desktop control bridge (DeskDive)
 
