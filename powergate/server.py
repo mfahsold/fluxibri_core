@@ -139,7 +139,7 @@ class WarmProbe:
                 else:
                     raw = response.read(4096)
                     data = json.loads(raw)
-                    result = bool(data.get("backend_running", False))
+                    result = isinstance(data, dict) and data.get("backend_running") is True
         except (OSError, ValueError, json.JSONDecodeError):
             result = False
         self.cache[key] = (now, result)
@@ -172,6 +172,29 @@ def _reject_json_constant(_value):
     raise ValueError("invalid JSON constant")
 
 
+def validate_chat_completions_body(body):
+    """Validate POST /v1/chat/completions JSON body before routing or waking workers.
+
+    Returns ``(payload, None)`` when valid, or ``(None, error_message)`` when
+    the body is empty, invalid JSON, not a JSON object, or lacks a non-empty
+    ``messages`` array of JSON objects.
+    """
+    if not body:
+        return None, "chat completions request body must be a valid JSON object"
+    try:
+        payload = json.loads(body.decode("utf-8"), parse_constant=_reject_json_constant)
+    except (UnicodeDecodeError, ValueError):
+        return None, "chat completions request body must be a valid JSON object"
+    if not isinstance(payload, dict):
+        return None, "chat completions request body must be a valid JSON object"
+    messages = payload.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return None, "chat completions request requires a non-empty messages array"
+    if any(not isinstance(item, dict) for item in messages):
+        return None, "each entry in messages must be a JSON object"
+    return payload, None
+
+
 def augment_models_list(settings, headers, data):
     """Append configured pool aliases, swarm, and channel:model routes to /v1/models."""
     try:
@@ -189,14 +212,17 @@ def augment_models_list(settings, headers, data):
         if isinstance(item, dict) and isinstance(item.get("id"), str)
     }
 
-    def push_model(model_id, owned_by):
+    def push_model(model_id, owned_by, extra=None):
         if model_id and model_id not in seen:
             seen.add(model_id)
-            items.append({
+            entry = {
                 "id": model_id,
                 "object": "model",
                 "owned_by": owned_by,
-            })
+            }
+            if extra:
+                entry.update(extra)
+            items.append(entry)
 
     for alias in sorted(settings.model_aliases):
         push_model(alias, "fluxibri-pool")
@@ -204,8 +230,22 @@ def augment_models_list(settings, headers, data):
     for name in sorted(settings.channels):
         channel = settings.channels[name]
         if channel.capability in ("text", "vision"):
-            for model in channel.models:
-                push_model("%s:%s" % (channel.name, model), "fluxibri-channel")
+            meta = {}
+            if channel.family:
+                meta["family"] = channel.family
+            if channel.accelerator:
+                meta["accelerator"] = channel.accelerator
+            if channel.size_class:
+                meta["size_class"] = channel.size_class
+            channel_models = list(channel.models)
+            extra_routed = sorted({
+                served
+                for chan, served in settings.routes.values()
+                if chan == channel.name and served and served not in channel_models
+            })
+            channel_models.extend(extra_routed)
+            for model in channel_models:
+                push_model("%s:%s" % (channel.name, model), "fluxibri-channel", meta)
 
     try:
         encoded = json.dumps(payload).encode("utf-8")
@@ -1090,6 +1130,17 @@ class Handler(BaseHTTPRequestHandler):
             return  # job_class() already answered 400
         path = self.path_and_query(self.path)[0]
         task = self.headers.get("X-Fluxibri-Task")
+        if gated and path == CHAT_COMPLETIONS_PATH and not context_tried:
+            if task is not None and task != MODEL3D_TASK:
+                return self.send_json(400, {"error": {
+                    "type": "bad_request",
+                    "message": "X-Fluxibri-Task is only supported for model3d chat completions"}})
+            validated, bad_message = validate_chat_completions_body(body)
+            if bad_message is not None:
+                return self.send_json(400, {"error": {
+                    "type": "bad_request",
+                    "message": bad_message}})
+            payload = validated
         metered = gated and (is_image_path(path) or task == MODEL3D_TASK or not self.bypassed())
         # A retry starts with a fresh energy verdict, then reserves a peer.
         signals, stale, error = None, False, ""
@@ -1113,6 +1164,15 @@ class Handler(BaseHTTPRequestHandler):
                 "type": route.error_type,
                 "message": route.error_message}}, extra)
         if not gated:
+            if (path == "/v1/models" and route.channel.on_demand
+                    and not self.warm_probe.running(route.channel)):
+                resp_headers, data = augment_models_list(
+                    self.settings,
+                    [("Content-Type", "application/json")],
+                    b'{"object":"list","data":[]}',
+                )
+                return self.emit(200, resp_headers, data,
+                                 {"X-Fluxibri-Request": self.request_id})
             status, resp_headers, data = self.forward(body, route.channel)
             if path == "/v1/models" and status == 200:
                 resp_headers, data = augment_models_list(self.settings, resp_headers, data)

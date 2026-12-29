@@ -71,7 +71,12 @@ directly to a worker port. The gate is the single admission authority.
 ### Inspecting channels with `GET /channels`
 
 `/channels` is a passive inventory read. It may query an on-demand worker's
-`/healthz` without waking the backend to report `backend_running`.
+`/healthz` without waking the backend to report `backend_running`. `GET /v1/models`
+uses the same passive `WarmProbe`: when the default `text` channel is a cold
+standby `on_demand` worker, Powergate answers directly from configured
+`fluxibri-pool` aliases and `fluxibri-channel` entries (including optional
+`family`, `accelerator`, and `size_class`) without waking the backend, and
+prepends live upstream models only when the channel is warm or direct.
 
 | Field | Meaning |
 |---|---|
@@ -104,7 +109,7 @@ Match `error.code` (or `X-Fluxibri-Error-Code`) first, then `error.type`
 | `503` | `context_unavailable` | `context_unavailable` | Worker could not verify input tokens; bounded worker retry |
 | `503` | `upstream` | — | Worker/connection error; bounded backoff while breaker recovers |
 | `503` | `image_unavailable` | — | No image channel configured or image health is false |
-| `400` | `bad_request` / `unsupported_capability` | — | Fix request payload (e.g. `width`/`height` or `target`, not `size`) |
+| `400` | `bad_request` / `unsupported_capability` | — | Fix request payload (e.g. valid JSON object with non-empty `messages` objects on `/v1/chat/completions`, or `width`/`height`/`target` on image endpoints); rejected pre-proxy with zero worker wakes |
 | `410` | `session` | — | Voice grant revoked or expired; end session cleanly |
 
 Accepted responses carry `X-Fluxibri-Channel`, `X-Fluxibri-Request`,

@@ -141,7 +141,7 @@ class DayCycleTest(unittest.TestCase):
         # 1. dark early morning: refuse, and say so honestly
         surplus, _ = self.surplus()
         self.assertLess(surplus, POLICY["small_threshold_w"])
-        status, _h, _b = self.gate.post({"model": "x", "messages": []})
+        status, _h, _b = self.gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 503)
         status, _h, _b = self.session()
         self.assertEqual(status, 503)

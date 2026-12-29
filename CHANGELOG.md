@@ -12,6 +12,24 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Powergate edge-case hardening with Python↔Rust parity (passive `/v1/models`, pre-proxy chat validation, and locked unknown-model routing).**
+  Made `GET /v1/models` strictly non-waking when the default `text` channel is
+  a cold standby `on_demand` worker (checked via passive `WarmProbe` `/healthz`
+  in both `powergate/server.py` and `rust-gate/src/main.rs`), returning
+  configured `fluxibri-pool` aliases, `swarm`, and `fluxibri-channel` entries
+  (including tier-routed models and optional `family`/`accelerator`/`size_class`
+  metadata) with zero cold wakes while continuing to prepend live upstream
+  models when warm or direct. Added pre-proxy `validate_chat_completions_body`
+  checks on `POST /v1/chat/completions` (`powergate/server.py`,
+  `rust-gate/src/proxy.rs`, `rust-gate/src/main.rs`) rejecting empty bodies,
+  malformed/non-object JSON (including `NaN`/`Infinity`), and missing,
+  non-array, empty, or non-object-entry `messages` with `400 bad_request`
+  before signal sampling, routing, leasing, or waking any worker. Fixed a
+  multi-channel `default_channel` / `route_for` parity mismatch between
+  `powergate/config.py` and `rust-gate/src/config.rs`, documented the intended
+  OpenAI-client tier-default rewrite vs `X-Power-Bypass` contract in
+  `docs/harness-contract.md` and `docs/decisions.md`, and locked all three
+  behaviors with unit, HTTP, and live Python↔Rust parity tests.
 - **Unified live Voice request-processing & cluster-status visibility.**
   Extracted a shared passive `/channels` `InflightPoller` and
   `summarize_channels_cluster()` helper into `fluxibri/gate_http.py` (used by

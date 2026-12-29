@@ -1,7 +1,7 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 <div class="fx-page-hero" markdown>
@@ -12,6 +12,23 @@ updated: 2026-12-27
 Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice.
 
 </div>
+
+## 2026-12-28 — Powergate passive `/v1/models`, pre-proxy chat validation, and locked unknown-model routing parity
+
+- **Shape.**
+  1. **Passive `GET /v1/models` on cold `on_demand` channels (`powergate/server.py`, `rust-gate/src/main.rs`):**
+     - Before forwarding `GET /v1/models` to the default `text` channel, Powergate checks `WarmProbe` (read-only `/healthz`, bounded timeout and cache, never waking the backend) whenever `channel.on_demand` is `true`.
+     - When the default `on_demand` channel is cold (standby or unreachable `/healthz`), Powergate skips the upstream `/v1/models` request completely (zero cold wakes) and returns `200 OK` from configured inventory (`fluxibri-pool` aliases, `swarm`, and `fluxibri-channel` entries including tier-routed models and optional `family`, `accelerator`, and `size_class` metadata).
+     - When the default channel is warm (`backend_running: true`) or direct (`on_demand: false`), Powergate forwards `GET /v1/models` as before and augments `200 OK` JSON responses with the same pool and channel entries (including optional metadata). `workers/on-demand-rust` and `workers/on_demand.py` remain unchanged so direct worker probes and `tests/session/test_on_demand.py` keep their existing contract.
+  2. **Pre-proxy `POST /v1/chat/completions` validation (`powergate/server.py`, `rust-gate/src/proxy.rs`, `rust-gate/src/main.rs`):**
+     - Both gates run a shared pure body validator (`validate_chat_completions_body`) on `POST /v1/chat/completions` before signal sampling, route selection, slot leasing, or touching any upstream.
+     - Empty bodies, invalid UTF-8/JSON (including `NaN`/`Infinity`), non-object JSON roots, missing/non-array/empty `messages`, and non-object entries in `messages` all return `400` (`error.type="bad_request"`, `X-Fluxibri-Request`) with zero upstream calls and zero cold wakes.
+  3. **Locked unknown-model routing and `default_channel` / `route_for` parity (`powergate/config.py`, `rust-gate/src/config.rs`, `docs/harness-contract.md`):**
+     - Preserves and explicitly documents the OpenAI-client tier-default rewrite contract: in metered chat routing (`mode=on` and `mode=off` without `X-Power-Bypass`), unconfigured/unknown text model names (e.g. `gpt-4` or arbitrary client strings) resolve to the granted tier's configured default model (`MODEL_SMALL`/`MODEL_LARGE`) identically across `mode=on` (under surplus) and `mode=off` (development supply), while dark/stale `mode=on` still refuses `503`. Only explicit `X-Power-Bypass` passes unconfigured names verbatim to the default `text` channel; specialist `image`, `model3d`, and `voice`-on-chat requests continue failing closed (`400`/`503`).
+     - Fixes a subtle multi-channel parity bug where Python `Settings.default_channel()` and Rust `GateConfig::route_for()` picked the alphabetically first `text` channel instead of the `"text"` default channel when another `text` channel sorted earlier (e.g. `"alpha"` or `"rocm"`).
+- **Why.** Live Phase 2 testing showed `GET :8091/v1/models` waking a cold Mac MLX `text` worker (timing out after 15 s on cold load) and malformed JSON / empty `messages: []` payloads waking a cold GPU worker only to fail `400`/`500` downstream. Enforcing passive `/v1/models` and pre-proxy body validation inside Powergate (the single authority) eliminates wasted cold wakes across all workers while preserving OpenAI-client compatibility and 100% Python↔Rust contract parity.
+- **Boundary.** Powergate stays loopback-only, stdlib-only in Python, `--locked` in Rust, and zero new network ports are added.
+- **Tests.** `powergate/test_server.py`, `powergate/test_config.py`, `rust-gate/src/proxy.rs`, `rust-gate/src/config.rs`, `rust-gate/src/main.rs` (including live Rust↔Python HTTP parity), and `rust-gate/tests/proxy_parity.rs`.
 
 ## 2026-12-27 — Ubiquitous Renewable Surplus Signals & "Surplus Nap" Living Memory / Adaptation Roadmap (Proposed)
 

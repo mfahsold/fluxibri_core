@@ -6,6 +6,29 @@
 pub const MAX_REQUEST_BODY_BYTES: usize = 32 * 1024 * 1024;
 pub const MODEL_LOADING_RETRY_S: u32 = 5;
 
+/// Validate a `POST /v1/chat/completions` JSON request body before routing,
+/// acquiring a lease, or waking an upstream worker.
+pub fn validate_chat_completions_body(body: &[u8]) -> Result<serde_json::Value, &'static str> {
+    if body.is_empty() {
+        return Err("chat completions request body must be a valid JSON object");
+    }
+    let payload: serde_json::Value = serde_json::from_slice(body)
+        .map_err(|_| "chat completions request body must be a valid JSON object")?;
+    let Some(object) = payload.as_object() else {
+        return Err("chat completions request body must be a valid JSON object");
+    };
+    let Some(messages) = object.get("messages").and_then(serde_json::Value::as_array) else {
+        return Err("chat completions request requires a non-empty messages array");
+    };
+    if messages.is_empty() {
+        return Err("chat completions request requires a non-empty messages array");
+    }
+    if messages.iter().any(|item| !item.is_object()) {
+        return Err("each entry in messages must be a JSON object");
+    }
+    Ok(payload)
+}
+
 /// Join the configured base and the client path without duplicating `/v1`.
 pub fn upstream_url(base: &str, path: &str) -> String {
     // Configuration trims trailing slashes from channel bases; this matches
@@ -120,6 +143,48 @@ mod tests {
         );
         assert_eq!(response_outcome(503, b"{}"), "upstream_error");
         assert_eq!(response_outcome(400, b"{}"), "client_error");
+    }
+
+    #[test]
+    fn chat_completions_body_validation_rejects_malformed_or_empty_messages() {
+        assert!(validate_chat_completions_body(
+            br#"{"model":"x","messages":[{"role":"user","content":"hi"}]}"#
+        )
+        .is_ok());
+        for bad in [
+            b"".as_slice(),
+            b"{not valid json".as_slice(),
+            b"[]".as_slice(),
+            b"null".as_slice(),
+            b"\"hello\"".as_slice(),
+        ] {
+            assert_eq!(
+                validate_chat_completions_body(bad),
+                Err("chat completions request body must be a valid JSON object")
+            );
+        }
+        for bad in [
+            br#"{"model":"x"}"#.as_slice(),
+            br#"{"model":"x","messages":null}"#.as_slice(),
+            br#"{"model":"x","messages":"hi"}"#.as_slice(),
+            br#"{"model":"x","messages":{}}"#.as_slice(),
+            br#"{"model":"x","messages":[]}"#.as_slice(),
+        ] {
+            assert_eq!(
+                validate_chat_completions_body(bad),
+                Err("chat completions request requires a non-empty messages array")
+            );
+        }
+        for bad in [
+            br#"{"model":"x","messages":["hello"]}"#.as_slice(),
+            br#"{"model":"x","messages":[null]}"#.as_slice(),
+            br#"{"model":"x","messages":[{"role":"user","content":"ok"},42]}"#.as_slice(),
+        ] {
+            assert_eq!(
+                validate_chat_completions_body(bad),
+                Err("each entry in messages must be a JSON object")
+            );
+        }
     }
 
     #[test]

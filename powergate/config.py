@@ -220,6 +220,9 @@ class Settings:
         return bool(sep) and bool(bare) and channel_name in self.channels
 
     def default_channel(self) -> Channel:
+        named = self.channels.get("text")
+        if named is not None and named.capability == "text":
+            return named
         for channel in self.channels.values():
             if channel.capability == "text":
                 return channel

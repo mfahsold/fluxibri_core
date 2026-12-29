@@ -378,8 +378,10 @@ class GateTest(unittest.TestCase):
         self.addCleanup(lambda: (proxy.shutdown(), proxy.server_close(), thread.join()))
         gate = self.start(UPSTREAM_BASE="http://127.0.0.1:%d/v1" % proxy.server_address[1])
         with mock.patch("sys.stderr", new_callable=io.StringIO) as log:
-            status, headers, _ = gate.post({"model": "x", "messages": []}, {
-                "X-Request-ID": "invalid id!", "X-Fluxibri-Request": "forged-id"})
+            status, headers, _ = gate.post(
+                {"model": "x", "messages": [{"role": "user", "content": "hi"}]},
+                {"X-Request-ID": "invalid id!", "X-Fluxibri-Request": "forged-id"},
+            )
         self.assertEqual(status, 200)
         identifier = headers["X-Fluxibri-Request"]
         self.assertRegex(identifier, r"^r_[0-9a-f]{8}$")
@@ -391,7 +393,10 @@ class GateTest(unittest.TestCase):
         self.assertEqual(one_event(gate, "gate.forward")["id"], identifier)
         request = urllib.request.Request(
             gate.url + "/v1/chat/completions",
-            data=json.dumps({"model": "x", "stream": True}).encode(),
+            data=json.dumps({
+                "model": "x", "stream": True,
+                "messages": [{"role": "user", "content": "hi"}],
+            }).encode(),
             headers={"Content-Type": "application/json", "X-Request-ID": "stream-42",
                      "X-Fluxibri-Request": "forged-stream"}, method="POST")
         with mock.patch("sys.stderr", new_callable=io.StringIO) as log:
@@ -428,8 +433,9 @@ class GateTest(unittest.TestCase):
         worker = Stub(LoadingWorker)
         self.addCleanup(worker.close)
         gate = self.start(UPSTREAM_BASE=worker.url + "/v1")
+        msg = [{"role": "user", "content": "hi"}]
         for i in range(5):
-            status, headers, body = gate.post({"model": "x", "stream": i % 2 == 0})
+            status, headers, body = gate.post({"model": "x", "stream": i % 2 == 0, "messages": msg})
             self.assertEqual(status, 503)
             self.assertEqual(body["detail"]["code"], "model_loading")
             self.assertEqual(headers.get("X-Fluxibri-Error-Code"), "model_loading")
@@ -438,7 +444,7 @@ class GateTest(unittest.TestCase):
         self.assertFalse(state["channels"][0]["circuit_open"])
         self.assertEqual(state["channels"][0]["circuit_failures"], 0)
         self.assertEqual(state["channels"][0]["last_outcome"], "model_loading")
-        status, headers, body = gate.post({"model": "x"})
+        status, headers, body = gate.post({"model": "x", "messages": msg})
         self.assertEqual(status, 200)
         self.assertEqual(body["result"], "ready")
         self.assertNotIn("X-Fluxibri-Error-Code", headers)
@@ -461,7 +467,7 @@ class GateTest(unittest.TestCase):
         worker = Stub(BadWorker)
         self.addCleanup(worker.close)
         gate = self.start(UPSTREAM_BASE=worker.url + "/v1")
-        status, _headers, body = gate.post({"model": "x"})
+        status, _headers, body = gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 400)
         self.assertEqual(body["error"]["message"], "bad request")
         _status, state = gate.get("/channels")
@@ -488,14 +494,17 @@ class GateTest(unittest.TestCase):
         worker = Stub(ErrorWorker)
         self.addCleanup(worker.close)
         gate = self.start(UPSTREAM_BASE=worker.url + "/v1")
-        status, headers, body = gate.post({"model": "x"})
+        status, headers, body = gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 503)
         self.assertEqual(body["detail"]["code"], "unavailable")
         self.assertNotIn("X-Fluxibri-Error-Code", headers)
 
     def test_surplus_is_allowed_and_the_body_is_rewritten(self):
         gate = self.start()
-        status, headers, body = gate.post({"model": "gpt-4", "max_tokens": 99999})
+        status, headers, body = gate.post({
+            "model": "gpt-4", "max_tokens": 99999,
+            "messages": [{"role": "user", "content": "hi"}],
+        })
         self.assertEqual(status, 200)
         self.assertEqual(body["choices"][0]["message"]["content"], "pong")
         self.assertEqual(headers.get("X-Power-Tier"), "large")
@@ -510,8 +519,10 @@ class GateTest(unittest.TestCase):
     def test_a_required_tier_above_the_grant_is_refused_not_downgraded(self):
         STATE["snapshot"] = {"pv_w": 300.0, "load_w": 100.0, "battery_soc": 50.0}
         gate = self.start()
-        status, headers, body = gate.post({"model": "x"},
-                                          headers={"X-Required-Tier": "large"})
+        status, headers, body = gate.post(
+            {"model": "x", "messages": [{"role": "user", "content": "hi"}]},
+            headers={"X-Required-Tier": "large"},
+        )
         self.assertEqual(status, 503)
         self.assertIn("Retry-After", headers)
         self.assertEqual(body["error"]["type"], "power_budget")
@@ -520,14 +531,16 @@ class GateTest(unittest.TestCase):
 
     def test_required_tier_header_is_gate_contract_not_upstream_data(self):
         gate = self.start()
-        status, _, _ = gate.post({"model": "x"},
-                                 headers={"X-Required-Tier": "small"})
+        status, _, _ = gate.post(
+            {"model": "x", "messages": [{"role": "user", "content": "hi"}]},
+            headers={"X-Required-Tier": "small"},
+        )
         self.assertEqual(status, 200)
         self.assertNotIn("x-required-tier", STATE["requests"][-1])
 
     def test_upstream_path_does_not_double_the_version_prefix(self):
         gate = self.start()
-        gate.post({"model": "x"})
+        gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(STATE["requests"][-1]["path"], "/v1/chat/completions")
 
     def test_channel_header_fills_in_when_the_caller_sends_none(self):
@@ -535,7 +548,7 @@ class GateTest(unittest.TestCase):
             "text": {"base": self.upstream.url, "capability": "text",
                      "headers": {"Authorization": "Bearer channel-key"}}})}
         gate = self.start(**env)
-        status, _, _ = gate.post({"model": "m"})
+        status, _, _ = gate.post({"model": "m", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 200)
         self.assertEqual(STATE["requests"][-1]["authorization"], "Bearer channel-key")
 
@@ -544,7 +557,10 @@ class GateTest(unittest.TestCase):
             "text": {"base": self.upstream.url, "capability": "text",
                      "headers": {"Authorization": "Bearer channel-key"}}})}
         gate = self.start(**env)
-        gate.post({"model": "m"}, headers={"Authorization": "Bearer mine"})
+        gate.post(
+            {"model": "m", "messages": [{"role": "user", "content": "hi"}]},
+            headers={"Authorization": "Bearer mine"},
+        )
         self.assertEqual(STATE["requests"][-1]["authorization"], "Bearer mine")
 
     def test_channel_params_merge_and_caller_wins(self):
@@ -572,7 +588,10 @@ class GateTest(unittest.TestCase):
             "forced_tool_params": {"power_status": {field: {"enable_thinking": False}}}}}))
         chosen = {"type": "function", "function": {"name": "power_status"}}
         def forwarded(**kwargs):
-            status, _, _ = gate.post({"model": "m", "tools": [chosen], **kwargs})
+            status, _, _ = gate.post({
+                "model": "m", "tools": [chosen],
+                "messages": [{"role": "user", "content": "hi"}], **kwargs,
+            })
             self.assertEqual(status, 200)
             return json.loads(STATE["requests"][-1]["body"])
         self.assertEqual(forwarded(tool_choice=chosen)[field], {"enable_thinking": False})
@@ -583,13 +602,15 @@ class GateTest(unittest.TestCase):
 
     def test_small_request_keeps_its_own_token_budget(self):
         gate = self.start()
-        gate.post({"model": "x", "max_tokens": 32})
+        gate.post({"model": "x", "max_tokens": 32, "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(json.loads(STATE["requests"][-1]["body"])["max_tokens"], 32)
 
     def test_completion_cap_normalizes_alias_and_unlimited_value(self):
         gate = self.start()
-        self.assertEqual(gate.post({"model": "x", "max_tokens": -1,
-                                    "max_completion_tokens": 23})[0], 200)
+        self.assertEqual(gate.post({
+            "model": "x", "max_tokens": -1, "max_completion_tokens": 23,
+            "messages": [{"role": "user", "content": "hi"}],
+        })[0], 200)
         sent = json.loads(STATE["requests"][-1]["body"])
         self.assertEqual(sent["max_tokens"], 23)
         self.assertNotIn("max_completion_tokens", sent)
@@ -597,7 +618,7 @@ class GateTest(unittest.TestCase):
     def test_no_surplus_is_refused_with_retry_after(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 300.0, "battery_soc": 10.0}
         gate = self.start()
-        status, headers, body = gate.post({"model": "x"})
+        status, headers, body = gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 503)
         self.assertIn("Retry-After", headers)
         # "power": the hour is dark. "power_budget" stays reserved for the
@@ -625,15 +646,16 @@ class GateTest(unittest.TestCase):
         STATE["snapshot"] = {"pv_w": 1000.0}
         gate = self.start()
         time.sleep(1.6)
-        status, headers, body = gate.post({"model": "x"})
+        status, headers, body = gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 503)
         self.assertEqual(body["error"]["message"], "stale power signal")
 
     def test_invalid_fresh_reading_cannot_extend_cached_permission(self):
         gate = self.start(ENERGY_TTL="0")
-        self.assertEqual(gate.post({"model": "x"})[0], 200)
+        msg = {"model": "x", "messages": [{"role": "user", "content": "hi"}]}
+        self.assertEqual(gate.post(msg)[0], 200)
         STATE["snapshot"] = {"pv_w": 1000, "load_w": "unavailable", "battery_soc": 95}
-        status, _headers, body = gate.post({"model": "x"})
+        status, _headers, body = gate.post(msg)
         self.assertEqual(status, 503)
         self.assertEqual(body["error"]["message"], "stale power signal")
         self.assertFalse(body["power"]["allowed"])
@@ -648,7 +670,7 @@ class GateTest(unittest.TestCase):
         self.assertFalse(power["decision"]["allowed"])
         self.assertIsNone(power["next_window_s"])
         self.assertIn("ENERGY_STALE_MAX", power["error"])
-        self.assertEqual(gate.post({"model": "x"})[0], 503)
+        self.assertEqual(gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})[0], 503)
         self.assertEqual(STATE["requests"], [])
 
     def test_exporter_failure_is_cached_without_granting_again(self):
@@ -656,7 +678,7 @@ class GateTest(unittest.TestCase):
         STATE["plant_fetches"] = 0
         gate = self.start(ENERGY_TTL="5", ENERGY_STALE_MAX="30")
         for _ in range(3):
-            self.assertEqual(gate.post({"model": "x"})[0], 503)
+            self.assertEqual(gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})[0], 503)
         self.assertEqual(STATE["plant_fetches"], 1)
 
     def _stream_request(self, gate, payload):
@@ -669,7 +691,10 @@ class GateTest(unittest.TestCase):
     def test_stream_is_forwarded_event_by_event(self):
         gate = self.start()
         started = time.time()
-        with self._stream_request(gate, {"model": "x", "stream": True}) as response:
+        with self._stream_request(gate, {
+            "model": "x", "stream": True,
+            "messages": [{"role": "user", "content": "hi"}],
+        }) as response:
             self.assertEqual(response.headers.get("Content-Type"), "text/event-stream")
             self.assertEqual(response.headers.get("Connection"), "close")
             self.assertIn("X-Power-Tier", response.headers)
@@ -691,7 +716,10 @@ class GateTest(unittest.TestCase):
     def test_refusal_stays_json_even_when_streaming(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 300.0, "battery_soc": 10.0}
         gate = self.start()
-        status, headers, body = gate.post({"model": "x", "stream": True})
+        status, headers, body = gate.post({
+            "model": "x", "stream": True,
+            "messages": [{"role": "user", "content": "hi"}],
+        })
         self.assertEqual(status, 503)
         self.assertIn("Retry-After", headers)
         self.assertEqual(body["error"]["type"], "power")
@@ -700,14 +728,15 @@ class GateTest(unittest.TestCase):
     def test_midstream_termination_surfaces_error_and_opens_circuit(self):
         STATE["stream_case"] = "truncated"
         gate = self.start()
+        msg = [{"role": "user", "content": "hi"}]
         for _ in range(3):
-            with self._stream_request(gate, {"model": "x", "stream": True}) as response:
+            with self._stream_request(gate, {"model": "x", "stream": True, "messages": msg}) as response:
                 body = response.read()
                 self.assertIn(b"mor", body)
                 self.assertIn(b"event: error", body)
                 self.assertIn(b"completion marker", body)
                 self.assertNotIn(b"[DONE]", body)
-        denied, headers, _ = gate.post({"model": "x"})
+        denied, headers, _ = gate.post({"model": "x", "messages": msg})
         self.assertEqual(denied, 503)
         self.assertIn("Retry-After", headers)
         self.assertEqual(len(STATE["requests"]), 3)
@@ -718,7 +747,10 @@ class GateTest(unittest.TestCase):
     def test_non_streaming_worker_response_keeps_its_json_content_type(self):
         STATE["stream_case"] = "json"
         gate = self.start()
-        status, headers, response = gate.post({"model": "x", "stream": True})
+        status, headers, response = gate.post({
+            "model": "x", "stream": True,
+            "messages": [{"role": "user", "content": "hi"}],
+        })
         self.assertEqual(status, 200)
         self.assertEqual(headers["Content-Type"], "application/json")
         self.assertEqual(response["choices"][0]["message"]["content"], "pong")
@@ -726,10 +758,11 @@ class GateTest(unittest.TestCase):
     def test_bypass_token_skips_the_budget(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 300.0, "battery_soc": 10.0}
         gate = self.start(BYPASS_TOKEN="operator-secret")
-        status, _, _ = gate.post({"model": "x"}, {"X-Power-Bypass": "operator-secret"})
+        msg = {"model": "x", "messages": [{"role": "user", "content": "hi"}]}
+        status, _, _ = gate.post(msg, {"X-Power-Bypass": "operator-secret"})
         self.assertEqual(status, 200)
         self.assertIsNone(STATE["requests"][-1]["bypass"])
-        status, _, _ = gate.post({"model": "x"}, {"X-Power-Bypass": "wrong"})
+        status, _, _ = gate.post(msg, {"X-Power-Bypass": "wrong"})
         self.assertEqual(status, 503)
 
     def test_check_mode_prints_the_resolved_configuration(self):
@@ -758,7 +791,7 @@ class GateTest(unittest.TestCase):
         self.addCleanup(os.unlink, path)
         gate = Gate(self.plant.url, self.upstream.url, env_file=path, port=port)
         self.gates.append(gate)
-        status, headers, _ = gate.post({"model": "x"})
+        status, headers, _ = gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 200)
         self.assertEqual(headers.get("X-Power-Tier"), "large")
 
@@ -798,7 +831,7 @@ class GateTest(unittest.TestCase):
         with urllib.request.urlopen(gate.url + "/power?token=" + marker, timeout=5) as response:
             self.assertEqual(response.status, 200)
         model = "example\nforged-log-entry\rnext"
-        status, _, _ = gate.post({"model": model, "messages": []})
+        status, _, _ = gate.post({"model": model, "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 200)
         text = gate.log_text()
         self.assertNotIn(marker, text)
@@ -830,7 +863,7 @@ class GateTest(unittest.TestCase):
     def test_decision_log_explains_a_refusal_and_never_forwards(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 120.0, "battery_soc": 10.0}
         gate = self.start()
-        status, headers, _body = gate.post({"model": "x", "messages": []})
+        status, headers, _body = gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 503)
         request = one_event(gate, "gate.request")
         self.assertEqual(request["allowed"], "false")
@@ -853,7 +886,7 @@ class GateTest(unittest.TestCase):
     def test_bypass_is_named_in_the_log(self):
         gate = self.start(BYPASS_TOKEN="secret-token-1234")
         status, _headers, _body = gate.post(
-            {"model": "gpt-4", "messages": []},
+            {"model": "gpt-4", "messages": [{"role": "user", "content": "hi"}]},
             headers={"X-Power-Bypass": "secret-token-1234"})
         self.assertEqual(status, 200)
         request = one_event(gate, "gate.request")
@@ -901,10 +934,11 @@ class GateTest(unittest.TestCase):
     def test_a_dead_channel_opens_the_breaker_and_is_refused_fast(self):
         gate = self.start(CHANNELS_JSON=json.dumps({
             "text": {"base": "http://127.0.0.1:1/v1", "capability": "text"}}))
+        msg = {"model": "x", "messages": [{"role": "user", "content": "hi"}]}
         for _ in range(3):
-            status, _headers, _body = gate.post({"model": "x", "messages": []})
+            status, _headers, _body = gate.post(msg)
             self.assertEqual(status, 502)
-        status, headers, body = gate.post({"model": "x", "messages": []})
+        status, headers, body = gate.post(msg)
         self.assertEqual(status, 503)
         self.assertIn("cooling down", body["error"]["message"])
         self.assertIn("Retry-After", headers)
@@ -921,7 +955,7 @@ class GateTest(unittest.TestCase):
         self.assertEqual(row["circuit_failures"], 0)
         self.assertIsNone(row["last_outcome"])
         self.assertIsNone(row["last_status"])
-        status, _headers, _body = gate.post({"model": "x", "messages": []})
+        status, _headers, _body = gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 502)
         _status, body = gate.get("/channels")
         row = body["channels"][0]
@@ -934,7 +968,7 @@ class GateTest(unittest.TestCase):
         gate = self.start(CHANNELS_JSON=json.dumps({
             "text": {"base": self.upstream.url, "capability": "text",
                      "draw_w": 10.0}}))
-        status, _headers, _body = gate.post({"model": "x", "messages": []})
+        status, _headers, _body = gate.post({"model": "x", "messages": [{"role": "user", "content": "hi"}]})
         self.assertEqual(status, 200)
         status, body = gate.get("/channels")
         self.assertEqual(status, 200)
@@ -1719,7 +1753,10 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual(result["power"]["seconds"], 0)
 
     def test_text_still_routes_to_the_text_channel(self):
-        status, _headers, _body = self.gate.post({"model": "anything", "max_tokens": 10})
+        status, _headers, _body = self.gate.post({
+            "model": "anything", "max_tokens": 10,
+            "messages": [{"role": "user", "content": "hi"}],
+        })
         self.assertEqual(status, 200)
         self.assertEqual([r["from"] for r in STATE["requests"]], ["text"])
 
@@ -1758,14 +1795,14 @@ class ChannelTest(unittest.TestCase):
             self.assertTrue(started.wait(timeout=3))
             self.assertEqual(gate.get("/power")[1]["voice"]["image_busy"], True)
             self.assertEqual(gate.request("/v1/session", {})[0], 503)
-            self.assertEqual(gate.post({"model": "anything"})[0], 429)
+            self.assertEqual(gate.post({"model": "anything", "messages": [{"role": "user", "content": "hi"}]})[0], 429)
         finally:
             finish.set()
             renderer.join(timeout=5)
         status, headers, _ = results[0]
         self.assertEqual(status, 200)
         self.assertEqual(headers["X-Fluxibri-Channel"], "image")
-        self.assertEqual(gate.post({"model": "image-a"})[0], 400)
+        self.assertEqual(gate.post({"model": "image-a", "messages": [{"role": "user", "content": "hi"}]})[0], 400)
         STATE["snapshot"]["pv_w"] = 0
         self.assertEqual(gate.request(path, {"prompt": "a backdrop"})[0], 503)
         self.assertEqual([r["from"] for r in STATE["requests"]], ["image"])
@@ -2000,7 +2037,9 @@ class ChannelTest(unittest.TestCase):
         self.assertEqual([r for r in STATE["requests"] if r["from"] == "vision"], [])
 
     def test_the_voice_model_is_a_session_not_a_chat_request(self):
-        status, _headers, body = self.gate.post({"model": "chain", "messages": []})
+        status, _headers, body = self.gate.post({
+            "model": "chain", "messages": [{"role": "user", "content": "hi"}],
+        })
         self.assertEqual(status, 400)
         self.assertIn("/v1/session", body["error"]["message"])
 
@@ -2348,7 +2387,7 @@ class Model3dTest(unittest.TestCase):
             self.assertEqual(channels["dust"], ("edge-compute", 1))
             self.assertEqual(gate.request(image_path, prompt)[0], 429)
             self.assertEqual(gate.post(self.REQUEST, self.HEADERS)[0], 429)
-            self.assertEqual(gate.post({"model": "agent"})[0], 429)
+            self.assertEqual(gate.post({"model": "agent", "messages": [{"role": "user", "content": "hi"}]})[0], 429)
         finally:
             image_released.set()
             released.set()
@@ -2433,11 +2472,10 @@ class JobClassTest(unittest.TestCase):
 
     def test_medium_surplus_answers_interactive_and_defers_background(self):
         gate = self.start()
-        status, _h, _b = gate.post({"model": "x", "messages": []},
-                                   headers={"X-Job-Class": "interactive"})
+        msg = {"model": "x", "messages": [{"role": "user", "content": "hi"}]}
+        status, _h, _b = gate.post(msg, headers={"X-Job-Class": "interactive"})
         self.assertEqual(status, 200)  # 600-100-0 >= 400 large threshold... POLICY has 400
-        status, headers, body = gate.post({"model": "x", "messages": []},
-                                          headers={"X-Job-Class": "background"})
+        status, headers, body = gate.post(msg, headers={"X-Job-Class": "background"})
         self.assertEqual(status, 503)
         self.assertEqual(headers.get("Retry-After"), "900")
         self.assertIn("batch", body["error"]["message"])
@@ -2447,7 +2485,7 @@ class JobClassTest(unittest.TestCase):
         gate = self.start(POLICY_JSON=json.dumps({
             **POLICY, "interactive_retry_after_s": 199, "background_retry_after_s": 1800,
         }))
-        payload = {"model": "x", "messages": []}
+        payload = {"model": "x", "messages": [{"role": "user", "content": "hi"}]}
         self.assertEqual(gate.post(payload, headers={"X-Job-Class": "background"})[0], 200)
         STATE["status"] = 500
         time.sleep(1.4)  # older than STALE_MAX
@@ -2467,8 +2505,10 @@ class JobClassTest(unittest.TestCase):
     def test_batch_surplus_answers_background_with_the_batch_cap(self):
         STATE["snapshot"] = {"pv_w": 2000.0, "load_w": 100.0, "battery_soc": 20.0}
         gate = self.start()
-        status, headers, _b = gate.post({"model": "x", "max_tokens": 4000, "messages": []},
-                                        headers={"X-Job-Class": "background"})
+        status, headers, _b = gate.post(
+            {"model": "x", "max_tokens": 4000, "messages": [{"role": "user", "content": "hi"}]},
+            headers={"X-Job-Class": "background"},
+        )
         self.assertEqual(status, 200)
         self.assertEqual(headers.get("X-Power-Job-Class"), "background")
         sent = json.loads(STATE["requests"][-1]["body"])
@@ -2477,17 +2517,18 @@ class JobClassTest(unittest.TestCase):
     def test_battery_buffer_never_pays_for_background(self):
         STATE["snapshot"] = {"pv_w": 0.0, "load_w": 100.0, "battery_soc": 95.0}
         gate = self.start()
-        status, _h, _b = gate.post({"model": "x", "messages": []},
-                                   headers={"X-Job-Class": "interactive"})
+        msg = {"model": "x", "messages": [{"role": "user", "content": "hi"}]}
+        status, _h, _b = gate.post(msg, headers={"X-Job-Class": "interactive"})
         self.assertEqual(status, 200)  # battery buffer is an interactive allowance
-        status, _h, _b = gate.post({"model": "x", "messages": []},
-                                   headers={"X-Job-Class": "background"})
+        status, _h, _b = gate.post(msg, headers={"X-Job-Class": "background"})
         self.assertEqual(status, 503)
 
     def test_an_unknown_job_class_is_answered_400_not_misread(self):
         gate = self.start()
-        status, _h, body = gate.post({"model": "x", "messages": []},
-                                     headers={"X-Job-Class": "urgent"})
+        status, _h, body = gate.post(
+            {"model": "x", "messages": [{"role": "user", "content": "hi"}]},
+            headers={"X-Job-Class": "urgent"},
+        )
         self.assertEqual(status, 400)
         self.assertEqual(body["error"]["type"], "job_class")
 
@@ -2890,6 +2931,233 @@ class GateParityHTTPTest(unittest.TestCase):
         self.assertEqual(count_body["reasoning_budget_tokens"], 0)
         self.assertEqual(count_body["enable_thinking"], False)
         self.assertEqual(count_body["chat_template_kwargs"], {"enable_thinking": False})
+
+    def test_get_models_is_passive_on_cold_on_demand_and_forwards_when_warm(self):
+        probe_state = {"backend_running": False, "paths": []}
+
+        class OnDemandStub(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                probe_state["paths"].append(self.path)
+                if self.path == "/healthz":
+                    raw = json.dumps({
+                        "status": "ok",
+                        "on_demand": True,
+                        "backend_running": probe_state["backend_running"],
+                    }).encode("utf-8")
+                elif self.path.startswith("/v1/models"):
+                    raw = json.dumps({
+                        "object": "list",
+                        "data": [{"id": "live-warm-model", "object": "model", "owned_by": "fluxibri"}],
+                    }).encode("utf-8")
+                else:
+                    raw = b"{}"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        plant = Stub(Plant)
+        upstream = Stub(OnDemandStub)
+        for stub in (plant, upstream):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {
+                "base": upstream.url + "/v1",
+                "capability": "text",
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "on_demand": True,
+                "family": "gemma",
+                "accelerator": "apple",
+                "size_class": "large",
+            },
+            "rocm": {
+                "base": "http://127.0.0.1:19998/v1",
+                "capability": "text",
+                "draw_w": 250.0,
+                "max_inflight": 2,
+                "on_demand": True,
+                "models": ["qwen3.5-9b"],
+                "family": "qwen",
+                "accelerator": "gpu",
+                "size_class": "medium",
+            },
+        }
+        pools = {"aliases": {"fleet": [{"model": "rocm:qwen3.5-9b"}]}}
+        gate = Gate(plant.url, upstream.url, {
+            "POWERGATE_MODE": "off",
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_SMALL": "rocm:qwen3.5-9b",
+            "MODEL_LARGE": "text:gemma-4-12b",
+            "MODEL_POOLS_JSON": json.dumps(pools),
+        })
+        self.addCleanup(gate.close)
+
+        # Cold standby: GET /v1/models must NOT touch upstream /v1/models (0 wakes).
+        status, body = gate.get("/v1/models")
+        self.assertEqual(status, 200)
+        self.assertEqual(body["object"], "list")
+        self.assertEqual(probe_state["paths"], ["/healthz"])
+        by_id = {item["id"]: item for item in body["data"]}
+        self.assertNotIn("live-warm-model", by_id)
+        self.assertEqual(by_id["fleet"]["owned_by"], "fluxibri-pool")
+        self.assertEqual(by_id["swarm"]["owned_by"], "fluxibri-pool")
+        self.assertEqual(by_id["rocm:qwen3.5-9b"], {
+            "id": "rocm:qwen3.5-9b",
+            "object": "model",
+            "owned_by": "fluxibri-channel",
+            "family": "qwen",
+            "accelerator": "gpu",
+            "size_class": "medium",
+        })
+        self.assertEqual(by_id["text:gemma-4-12b"], {
+            "id": "text:gemma-4-12b",
+            "object": "model",
+            "owned_by": "fluxibri-channel",
+            "family": "gemma",
+            "accelerator": "apple",
+            "size_class": "large",
+        })
+
+        # Once warm (after WarmProbe cache expires), GET /v1/models forwards live models too.
+        probe_state["backend_running"] = True
+        time.sleep(1.1)
+        status, body = gate.get("/v1/models")
+        self.assertEqual(status, 200)
+        self.assertIn("/v1/models", probe_state["paths"])
+        ids = [item["id"] for item in body["data"]]
+        self.assertEqual(ids[0], "live-warm-model")
+        self.assertIn("fleet", ids)
+        self.assertIn("text:gemma-4-12b", ids)
+
+    def test_chat_completions_pre_proxy_validation_never_wakes_upstream(self):
+        STATE.update(snapshot={"pv_w": 0.0, "load_w": 120.0, "battery_soc": 10.0},
+                     status=200, requests=[])
+        hits = []
+
+        class CountingStub(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                hits.append(("GET", self.path))
+                self.send_response(200)
+                self.end_headers()
+
+            def do_POST(self):
+                hits.append(("POST", self.path))
+                self.send_response(200)
+                self.end_headers()
+
+        plant = Stub(Plant)
+        upstream = Stub(CountingStub)
+        for stub in (plant, upstream):
+            self.addCleanup(stub.close)
+        channels = {
+            "text": {
+                "base": upstream.url + "/v1",
+                "capability": "text",
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "on_demand": True,
+                "models": ["gemma-12b"],
+            }
+        }
+        for mode in ("on", "off"):
+            gate = Gate(plant.url, upstream.url, {
+                "POWERGATE_MODE": mode,
+                "CHANNELS_JSON": json.dumps(channels),
+                "MODEL_SMALL": "text:gemma-12b",
+                "MODEL_LARGE": "text:gemma-12b",
+            })
+            self.addCleanup(gate.close)
+
+            def post_raw(raw_bytes):
+                req = urllib.request.Request(
+                    gate.url + "/v1/chat/completions",
+                    data=raw_bytes,
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        return resp.status, json.loads(resp.read())
+                except urllib.error.HTTPError as err:
+                    return err.code, json.loads(err.read())
+
+            bad_bodies = (
+                (b"", "valid JSON object"),
+                (b"{not valid json", "valid JSON object"),
+                (b"[]", "valid JSON object"),
+                (b"null", "valid JSON object"),
+                (b'"hello"', "valid JSON object"),
+                (b'{"model":"x","messages":[{"content":NaN}]}', "valid JSON object"),
+                (b'{"model":"x"}', "non-empty messages array"),
+                (b'{"model":"x","messages":null}', "non-empty messages array"),
+                (b'{"model":"x","messages":"hi"}', "non-empty messages array"),
+                (b'{"model":"x","messages":{}}', "non-empty messages array"),
+                (b'{"model":"x","messages":[]}', "non-empty messages array"),
+                (b'{"model":"x","messages":["hello"]}', "must be a JSON object"),
+                (b'{"model":"x","messages":[null]}', "must be a JSON object"),
+                (b'{"model":"x","messages":[{"role":"user","content":"ok"},42]}', "must be a JSON object"),
+            )
+            for raw_bytes, snippet in bad_bodies:
+                with self.subTest(mode=mode, raw=raw_bytes):
+                    status, body = post_raw(raw_bytes)
+                    self.assertEqual(status, 400)
+                    self.assertEqual(body["error"]["type"], "bad_request")
+                    self.assertIn(snippet, body["error"]["message"])
+        self.assertEqual(hits, [])
+
+    def test_unknown_model_routing_is_consistent_across_mode_on_mode_off_and_bypass(self):
+        STATE.update(snapshot={"pv_w": 1500.0, "load_w": 100.0, "battery_soc": 50.0},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        rocm = Stub(tagged_upstream("rocm"))
+        text = Stub(tagged_upstream("text"))
+        for stub in (plant, rocm, text):
+            self.addCleanup(stub.close)
+        channels = {
+            "rocm": {"base": rocm.url + "/v1", "capability": "text",
+                     "draw_w": 250.0, "max_inflight": 1, "models": ["rocm-large"]},
+            "text": {"base": text.url + "/v1", "capability": "text",
+                     "draw_w": 35.0, "max_inflight": 1, "models": ["text-small"]},
+        }
+        payload = {
+            "model": "nonexistent-model-xyz-99999",
+            "messages": [{"role": "user", "content": "hi"}],
+        }
+        for mode in ("on", "off"):
+            gate = Gate(plant.url, text.url, {
+                "POWERGATE_MODE": mode,
+                "BYPASS_TOKEN": "bypass-secret-1234",
+                "CHANNELS_JSON": json.dumps(channels),
+                "MODEL_SMALL": "text:text-small",
+                "MODEL_LARGE": "rocm:rocm-large",
+            })
+            self.addCleanup(gate.close)
+            status, headers, _body = gate.post(payload)
+            self.assertEqual(status, 200)
+            self.assertEqual(headers["X-Fluxibri-Channel"], "rocm")
+            self.assertEqual(headers["X-Power-Model"], "rocm-large")
+            self.assertEqual(json.loads(STATE["requests"][-1]["body"])["model"], "rocm-large")
+
+            # Bypass (!metered) preserves unknown model verbatim on the default "text" channel.
+            status, headers, _body = gate.post(payload, {"X-Power-Bypass": "bypass-secret-1234"})
+            self.assertEqual(status, 200)
+            self.assertEqual(headers["X-Fluxibri-Channel"], "text")
+            self.assertEqual(
+                json.loads(STATE["requests"][-1]["body"])["model"],
+                "nonexistent-model-xyz-99999",
+            )
 
     def test_channels_emits_declarative_metadata_only_when_configured(self):
         STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},

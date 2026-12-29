@@ -231,25 +231,40 @@ if [ -z "$units" ]; then
   echo "join profile: no systemd units to install"
 elif [ "$systemd_scope" = "user" ]; then
   remote "mkdir -p \$HOME/.config/systemd/user"
+  shared_units=""
   for pair in $units; do
     unit_src=${pair%%:*}; unit_dst=${pair##*:}
     remote "cp $src_dir/$unit_src \$HOME/.config/systemd/user/$unit_dst"
+    case "$unit_dst" in
+      *@.service) ;;
+      *) shared_units="${shared_units:+$shared_units }$unit_dst" ;;
+    esac
   done
   if [ -n "$worker_profiles_dir" ] && [ -n "$worker_instances" ]; then
     remote "mkdir -p \$HOME/.config/fluxibri/workers && cp $src_dir/$worker_profiles_dir/*.json \$HOME/.config/fluxibri/workers/"
   fi
   remote "systemctl --user daemon-reload"
-  for pair in $units; do
-    unit_dst=${pair##*:}
-    case "$unit_dst" in *@.service) continue ;; esac
-    if [ "$restart" = 1 ]; then
+  drained=0
+  if [ "$restart" = 1 ] && [ -n "$worker_instances" ] && [ -n "$shared_units" ]; then
+    # Drain dependent worker instances before stopping/restarting shared units
+    # (e.g. T14s NPU workers before fluxibri-cdsprpcd.service).
+    worker_units=""
+    for inst in $worker_instances; do
+      worker_units="${worker_units:+$worker_units }fluxibri-worker@$inst.service"
+    done
+    remote "systemctl --user stop $worker_units"
+    remote "systemctl --user stop $shared_units"
+    drained=1
+  fi
+  for unit_dst in $shared_units; do
+    if [ "$restart" = 1 ] && [ "$drained" = 0 ]; then
       remote "systemctl --user enable --now $unit_dst && systemctl --user restart $unit_dst"
     else
       remote "systemctl --user enable --now $unit_dst"
     fi
   done
   for inst in $worker_instances; do
-    if [ "$restart" = 1 ]; then
+    if [ "$restart" = 1 ] && [ "$drained" = 0 ]; then
       remote "systemctl --user enable --now fluxibri-worker@$inst.service && systemctl --user restart fluxibri-worker@$inst.service"
     else
       remote "systemctl --user enable --now fluxibri-worker@$inst.service"

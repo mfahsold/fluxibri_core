@@ -138,6 +138,12 @@ class ValidationTest(unittest.TestCase):
         valid = self.load(CHANNELS_JSON=json.dumps({"dust": dust, "text": text}))
         self.assertEqual(valid.default_channel().name, "text")
         self.assertFalse(valid.routes_model("dust-9b"))
+        multi = self.load(CHANNELS_JSON=json.dumps({
+            "alpha": {"base": "http://127.0.0.1:8088/v1", "capability": "text", "models": ["alpha-m"]},
+            "text": text,
+        }))
+        self.assertEqual(multi.default_channel().name, "text")
+        self.assertEqual(multi.route_for("unconfigured-model"), ("text", "unconfigured-model"))
         for override in ({"base": "http://worker.invalid/v1"}, {"draw_w": 0},
                          {"max_inflight": 0}, {"models": []}):
             with self.subTest(override=override):

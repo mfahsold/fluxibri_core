@@ -301,9 +301,7 @@ impl GateConfig {
                 return Some((channel.to_string(), bare.to_string()));
             }
         }
-        self.channels
-            .values()
-            .find(|channel| channel.capability == "text")
+        self.default_channel()
             .map(|channel| (channel.name.clone(), model.to_string()))
     }
 
@@ -1416,6 +1414,20 @@ mod tests {
         assert_eq!(
             cfg.route_for("mlx"),
             Some(("vision".to_string(), "mlx".to_string()))
+        );
+        let multi = config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            (
+                "CHANNELS_JSON".into(),
+                r#"{"alpha":{"base":"http://127.0.0.1:8088/v1","capability":"text","models":["alpha-m"]},"text":{"base":"http://127.0.0.1:8090/v1","capability":"text"}}"#
+                    .into(),
+            ),
+        ])
+        .unwrap();
+        assert_eq!(multi.default_channel().map(|c| c.name.as_str()), Some("text"));
+        assert_eq!(
+            multi.route_for("unconfigured-model"),
+            Some(("text".to_string(), "unconfigured-model".to_string()))
         );
     }
 

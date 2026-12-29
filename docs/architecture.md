@@ -150,19 +150,30 @@ tier models are unset.
 
 ### Text, vision, and media paths
 
-- **Text and vision (`/v1/chat/completions`):** `X-Job-Class` separates
+- **Text and vision (`/v1/chat/completions`):** Pre-proxy validation rejects
+  malformed JSON, non-object bodies, and missing, non-array, empty, or
+  non-object-entry `messages` with `400 bad_request` before sampling power,
+  routing, leasing, or waking an `on_demand` worker. `X-Job-Class` separates
   `interactive` from `background`. Telemetry freshness bridges brief transport
   outages up to `ENERGY_STALE_MAX`; invalid readings close admission
-  immediately. A unified multimodal server can back both `text` and `vision`
+  immediately. Unconfigured text model names (such as `gpt-4` from generic
+  OpenAI clients) resolve to the granted tier default identically in `mode=on`
+  and `mode=off` (only `X-Power-Bypass` forwards them verbatim to the default
+  `text` channel). A unified multimodal server can back both `text` and `vision`
   channels on one base URL while retaining distinct policies (`decide` vs
   `decide_vision`). A stream that drops without `[DONE]` fails the request and
   updates channel health.
-- **Control snapshots (`/power`, `/channels`):** `/power` exposes the active
-  verdicts (`decision`, plus `voice`, `vision`, and `burst` when configured —
-  `burst` derives from `Policy.burst_min_surplus_w` and fails closed on stale
-  or refused signals). `/channels` echoes optional declarative `family`,
-  `accelerator` (`gpu|npu|cpu|apple`), and `size_class` (`small|medium|large`)
-  metadata so callers never guess hardware or model classes from names or watts.
+- **Control snapshots (`/power`, `/channels`, `/v1/models`):** `/power` exposes
+  the active verdicts (`decision`, plus `voice`, `vision`, and `burst` when
+  configured — `burst` derives from `Policy.burst_min_surplus_w` and fails
+  closed on stale or refused signals). `/channels` echoes optional declarative
+  `family`, `accelerator` (`gpu|npu|cpu|apple`), and `size_class`
+  (`small|medium|large`) metadata so callers never guess hardware or model
+  classes from names or watts. `GET /v1/models` uses the same passive
+  `WarmProbe` so cold `on_demand` workers are never woken during model
+  discovery; it returns configured `fluxibri-pool` and `fluxibri-channel`
+  entries (with optional metadata) when cold, and prepends live upstream models
+  when warm or direct.
 - **Images and 3D (`/v1/images/generations`, `/v1/images/edits`, 3D render):**
   Image channels reserve their physical `host_group` against concurrent
   inference and voice leases on the same machine. The session service runs an

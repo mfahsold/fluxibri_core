@@ -1626,6 +1626,26 @@ async fn proxy_ungated(
             &[("Retry-After", "5".to_string())],
         );
     };
+    if path == "/v1/models" && channel.on_demand() {
+        let running = data
+            .warm_probe
+            .channel_running(&channel.base, channel.on_demand())
+            .await;
+        if !running {
+            let (headers, bytes) = augment_models_list(
+                &data.config,
+                vec![("Content-Type".into(), "application/json".into())],
+                br#"{"object":"list","data":[]}"#.to_vec(),
+            );
+            return emit_buffered(
+                id,
+                200,
+                &headers,
+                bytes,
+                &[("X-Fluxibri-Request".into(), id.to_string())],
+            );
+        }
+    }
     let response = match open_upstream(
         data,
         "GET",
@@ -1691,13 +1711,25 @@ fn augment_models_list(
         .iter()
         .filter_map(|item| item.get("id").and_then(Value::as_str).map(str::to_string))
         .collect();
-    let mut push_model = |id: String, owned_by: &str| {
+    let mut push_model = |id: String, owned_by: &str, ch: Option<&config::Channel>| {
         if !id.is_empty() && seen.insert(id.clone()) {
-            list.push(json!({
+            let mut entry = json!({
                 "id": id,
                 "object": "model",
                 "owned_by": owned_by,
-            }));
+            });
+            if let Some(channel) = ch {
+                if let Some(family) = channel.family.as_deref().filter(|v| !v.is_empty()) {
+                    entry["family"] = json!(family);
+                }
+                if let Some(accelerator) = channel.accelerator.as_deref().filter(|v| !v.is_empty()) {
+                    entry["accelerator"] = json!(accelerator);
+                }
+                if let Some(size_class) = channel.size_class.as_deref().filter(|v| !v.is_empty()) {
+                    entry["size_class"] = json!(size_class);
+                }
+            }
+            list.push(entry);
         }
     };
     let mut alias_names: Vec<&str> = config
@@ -1708,16 +1740,28 @@ fn augment_models_list(
         .collect();
     alias_names.sort_unstable();
     for alias in alias_names {
-        push_model(alias.to_string(), "fluxibri-pool");
+        push_model(alias.to_string(), "fluxibri-pool", None);
     }
-    push_model("swarm".to_string(), "fluxibri-pool");
+    push_model("swarm".to_string(), "fluxibri-pool", None);
     let mut channel_names: Vec<&str> = config.channels.keys().map(String::as_str).collect();
     channel_names.sort_unstable();
     for name in channel_names {
         if let Some(ch) = config.channels.get(name) {
             if matches!(ch.capability.as_str(), "text" | "vision") {
-                for model in &ch.models {
-                    push_model(format!("{}:{}", ch.name, model), "fluxibri-channel");
+                let mut channel_models: Vec<String> = ch.models.clone();
+                let mut extra_routed: std::collections::BTreeSet<String> =
+                    std::collections::BTreeSet::new();
+                for (chan, served) in config.routes.values() {
+                    if chan == &ch.name
+                        && !served.is_empty()
+                        && !channel_models.iter().any(|model| model == served)
+                    {
+                        extra_routed.insert(served.clone());
+                    }
+                }
+                channel_models.extend(extra_routed);
+                for model in channel_models {
+                    push_model(format!("{}:{}", ch.name, model), "fluxibri-channel", Some(ch));
                 }
             }
         }
@@ -2065,7 +2109,7 @@ async fn proxy_inference(
         }
         None => "interactive".to_string(),
     };
-    let payload = parse_body(&body);
+    let mut payload = parse_body(&body);
     if is_image_path(&path) && !matches!(payload, Some(Value::Object(_))) {
         return json_error(id, 400, "request_body", "image requests require a JSON object", &[]);
     }
@@ -2078,12 +2122,28 @@ async fn proxy_inference(
             &[],
         );
     }
+    if path == CHAT_COMPLETIONS_PATH {
+        if let Some(task_value) = task.as_deref() {
+            if task_value != MODEL3D_TASK {
+                return json_error(
+                    id,
+                    400,
+                    "bad_request",
+                    "X-Fluxibri-Task is only supported for model3d chat completions",
+                    &[],
+                );
+            }
+        }
+        match proxy::validate_chat_completions_body(&body) {
+            Ok(validated) => payload = Some(validated),
+            Err(message) => return json_error(id, 400, "bad_request", message, &[]),
+        }
+    }
     let required_tier = header_value(req, "X-Required-Tier").unwrap_or_default();
     let bypass = bypass_matches(req, &data.config);
     let metered: bool =
         is_image_path(&path) || task.as_deref() == Some(MODEL3D_TASK) || !bypass;
 
-    let mut payload = payload;
     let mut context_tried: Vec<(Route, Rejection)> = Vec::new();
     let mut context_fitted = false;
     let mut failed_bases: HashSet<String> = HashSet::new();
@@ -5195,5 +5255,424 @@ print(json.dumps(out))
                 "decision.allowed mismatch for {label}"
             );
         }
+    }
+
+    #[actix_web::test]
+    async fn get_models_is_passive_on_cold_on_demand_and_forwards_when_warm() {
+        use actix_web::test;
+        let running = Arc::new(AtomicBool::new(false));
+        let running_ref = running.clone();
+        let stub = StubServer::start(move |req| {
+            if req.path == "/healthz" {
+                json_reply(
+                    200,
+                    json!({
+                        "status": "ok",
+                        "on_demand": true,
+                        "backend_running": running_ref.load(std::sync::atomic::Ordering::SeqCst),
+                    }),
+                )
+            } else {
+                json_reply(
+                    200,
+                    json!({
+                        "object": "list",
+                        "data": [{"id": "live-warm-model", "object": "model", "owned_by": "fluxibri"}],
+                    }),
+                )
+            }
+        });
+        let channels = json!({
+            "text": {
+                "base": stub.url() + "/v1",
+                "capability": "text",
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "on_demand": true,
+                "family": "gemma",
+                "accelerator": "apple",
+                "size_class": "large",
+            },
+            "rocm": {
+                "base": "http://127.0.0.1:19998/v1",
+                "capability": "text",
+                "draw_w": 250.0,
+                "max_inflight": 2,
+                "on_demand": true,
+                "models": ["qwen3.5-9b"],
+                "family": "qwen",
+                "accelerator": "gpu",
+                "size_class": "medium",
+            },
+        });
+        let pools = json!({"aliases": {"fleet": [{"model": "rocm:qwen3.5-9b"}]}});
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("POLICY_JSON".into(), chat_policy_json()),
+            ("MODEL_SMALL".into(), "rocm:qwen3.5-9b".into()),
+            ("MODEL_LARGE".into(), "text:gemma-4-12b".into()),
+            ("MODEL_POOLS_JSON".into(), pools.to_string()),
+        ])
+        .unwrap();
+        let mut st = state(cfg);
+        st.warm_probe = Arc::new(WarmProbe::with_timing(
+            Duration::from_millis(250),
+            Duration::from_millis(50),
+        ));
+        let app = test::init_service(App::new().app_data(web::Data::new(st)).configure(configure)).await;
+
+        let resp = test::call_service(
+            &app,
+            test::TestRequest::get()
+                .uri("/v1/models")
+                .insert_header(("X-Request-ID", "cold-models"))
+                .to_request(),
+        )
+        .await;
+        assert_eq!(resp.status().as_u16(), 200);
+        assert_eq!(resp.headers().get("X-Fluxibri-Request").unwrap(), "cold-models");
+        let body: Value = test::read_body_json(resp).await;
+        assert_eq!(body["object"], "list");
+        let sent_paths: Vec<String> = stub.requests().into_iter().map(|r| r.path).collect();
+        assert_eq!(sent_paths, vec!["/healthz"]);
+        let by_id: HashMap<String, Value> = body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|item| {
+                item.get("id")
+                    .and_then(Value::as_str)
+                    .map(|id| (id.to_string(), item.clone()))
+            })
+            .collect();
+        assert!(!by_id.contains_key("live-warm-model"));
+        assert_eq!(by_id["fleet"]["owned_by"], "fluxibri-pool");
+        assert_eq!(by_id["swarm"]["owned_by"], "fluxibri-pool");
+        assert_eq!(
+            by_id["rocm:qwen3.5-9b"],
+            json!({
+                "id": "rocm:qwen3.5-9b",
+                "object": "model",
+                "owned_by": "fluxibri-channel",
+                "family": "qwen",
+                "accelerator": "gpu",
+                "size_class": "medium",
+            })
+        );
+        assert_eq!(
+            by_id["text:gemma-4-12b"],
+            json!({
+                "id": "text:gemma-4-12b",
+                "object": "model",
+                "owned_by": "fluxibri-channel",
+                "family": "gemma",
+                "accelerator": "apple",
+                "size_class": "large",
+            })
+        );
+
+        running.store(true, std::sync::atomic::Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        let warm_resp = test::call_service(
+            &app,
+            test::TestRequest::get().uri("/v1/models").to_request(),
+        )
+        .await;
+        assert_eq!(warm_resp.status().as_u16(), 200);
+        let warm_body: Value = test::read_body_json(warm_resp).await;
+        let warm_ids: Vec<&str> = warm_body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|item| item["id"].as_str())
+            .collect();
+        assert_eq!(warm_ids[0], "live-warm-model");
+        assert!(warm_ids.contains(&"fleet"));
+        assert!(warm_ids.contains(&"text:gemma-4-12b"));
+        assert!(stub.requests().iter().any(|r| r.path == "/v1/models"));
+    }
+
+    #[actix_web::test]
+    async fn chat_completions_pre_proxy_validation_never_wakes_upstream() {
+        use actix_web::test;
+        let stub = StubServer::start(|_| json_reply(200, json!({"ok": true})));
+        let plant = StubServer::start(|_| {
+            json_reply(200, json!({"pv_w": 0.0, "load_w": 120.0, "battery_soc": 10.0}))
+        });
+        let channels = json!({
+            "text": {
+                "base": stub.url() + "/v1",
+                "capability": "text",
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "on_demand": true,
+                "models": ["gemma-12b"],
+            }
+        });
+        for mode in ["on", "off"] {
+            let mut pairs = vec![
+                ("POWERGATE_MODE".into(), mode.into()),
+                ("CHANNELS_JSON".into(), channels.to_string()),
+                ("POLICY_JSON".into(), chat_policy_json()),
+                ("MODEL_SMALL".into(), "text:gemma-12b".into()),
+                ("MODEL_LARGE".into(), "text:gemma-12b".into()),
+            ];
+            if mode == "on" {
+                pairs.push(("ENERGY_ENDPOINT".into(), plant.url() + "/energy"));
+            }
+            let cfg = config::config_from_pairs(&pairs).unwrap();
+            let app = test::init_service(
+                App::new()
+                    .app_data(web::Data::new(state(cfg)))
+                    .configure(configure),
+            )
+            .await;
+            for (raw, snippet) in [
+                (b"".as_slice(), "valid JSON object"),
+                (b"{not valid json".as_slice(), "valid JSON object"),
+                (b"[]".as_slice(), "valid JSON object"),
+                (b"null".as_slice(), "valid JSON object"),
+                (br#"{"model":"x"}"#.as_slice(), "non-empty messages array"),
+                (br#"{"model":"x","messages":null}"#.as_slice(), "non-empty messages array"),
+                (br#"{"model":"x","messages":"hi"}"#.as_slice(), "non-empty messages array"),
+                (br#"{"model":"x","messages":[]}"#.as_slice(), "non-empty messages array"),
+                (br#"{"model":"x","messages":["hello"]}"#.as_slice(), "must be a JSON object"),
+                (br#"{"model":"x","messages":[null]}"#.as_slice(), "must be a JSON object"),
+                (
+                    br#"{"model":"x","messages":[{"role":"user","content":"ok"},42]}"#.as_slice(),
+                    "must be a JSON object",
+                ),
+            ] {
+                let resp = test::call_service(
+                    &app,
+                    test::TestRequest::post()
+                        .uri("/v1/chat/completions")
+                        .insert_header(("Content-Type", "application/json"))
+                        .set_payload(raw.to_vec())
+                        .to_request(),
+                )
+                .await;
+                assert_eq!(resp.status().as_u16(), 400, "mode={mode}");
+                let body: Value = test::read_body_json(resp).await;
+                assert_eq!(body["error"]["type"], "bad_request");
+                assert!(
+                    body["error"]["message"]
+                        .as_str()
+                        .unwrap_or("")
+                        .contains(snippet),
+                    "mode={mode} body={body}"
+                );
+            }
+        }
+        assert!(stub.requests().is_empty(), "bad chat requests must never touch upstream");
+        assert!(plant.requests().is_empty(), "bad chat requests must fail before sampling energy");
+    }
+
+    #[actix_web::test]
+    async fn edge_cases_http_parity_between_rust_and_python_gates() {
+        use actix_web::test;
+        use std::net::TcpListener;
+        use std::process::{Command, Stdio};
+
+        let cold_text = StubServer::start(|req| {
+            if req.path == "/healthz" {
+                json_reply(200, json!({"status": "ok", "on_demand": true, "backend_running": false}))
+            } else {
+                json_reply(200, json!({"choices": [{"message": {"content": "from-text"}}]}))
+            }
+        });
+        let rocm = StubServer::start(|_| {
+            json_reply(200, json!({"choices": [{"message": {"content": "from-rocm"}}]}))
+        });
+        let plant = StubServer::start(|_| {
+            json_reply(200, json!({"pv_w": 1500.0, "load_w": 100.0, "battery_soc": 50.0}))
+        });
+        let channels = json!({
+            "rocm": {
+                "base": rocm.url() + "/v1",
+                "capability": "text",
+                "draw_w": 250.0,
+                "max_inflight": 1,
+                "models": ["rocm-large"],
+                "family": "qwen",
+                "accelerator": "gpu",
+                "size_class": "medium",
+            },
+            "text": {
+                "base": cold_text.url() + "/v1",
+                "capability": "text",
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "on_demand": true,
+                "family": "gemma",
+                "accelerator": "apple",
+                "size_class": "large",
+            },
+        });
+        let pools = json!({"aliases": {"fleet": [{"model": "rocm:rocm-large"}]}});
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+
+        for mode in ["on", "off"] {
+            let mut env_pairs = vec![
+                ("POWERGATE_MODE".to_string(), mode.to_string()),
+                ("BYPASS_TOKEN".to_string(), "bypass-secret-1234".to_string()),
+                ("CHANNELS_JSON".to_string(), channels.to_string()),
+                ("MODEL_SMALL".to_string(), "text:text-small".to_string()),
+                ("MODEL_LARGE".to_string(), "rocm:rocm-large".to_string()),
+                ("MODEL_POOLS_JSON".to_string(), pools.to_string()),
+                ("POLICY_JSON".to_string(), chat_policy_json()),
+            ];
+            if mode == "on" {
+                env_pairs.push(("ENERGY_ENDPOINT".to_string(), plant.url() + "/energy"));
+                env_pairs.push(("ENERGY_TTL".to_string(), "0".to_string()));
+            }
+            let cfg = config::config_from_pairs(&env_pairs).unwrap();
+            let app = test::init_service(
+                App::new()
+                    .app_data(web::Data::new(state(cfg)))
+                    .configure(configure),
+            )
+            .await;
+
+            let port = {
+                let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+                probe.local_addr().unwrap().port()
+            };
+            let mut cmd = Command::new("python3");
+            cmd.current_dir(root)
+                .arg("powergate/server.py")
+                .env("POWERGATE_BIND", "127.0.0.1")
+                .env("POWERGATE_PORT", port.to_string())
+                .env("MODEL_VISION", "")
+                .env("VOICE_ALIAS", "")
+                .env("MODEL_VOICE", "")
+                .env("FLUXIBRI_NETWORK_CONFIG", "")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            for (k, v) in &env_pairs {
+                cmd.env(k, v);
+            }
+            let mut child = cmd.spawn().unwrap();
+            let base = format!("http://127.0.0.1:{port}");
+            let mut ready = false;
+            for _ in 0..100 {
+                if let Ok(resp) = client.get(format!("{base}/healthz")).send().await {
+                    if resp.status().is_success() {
+                        ready = true;
+                        break;
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            assert!(ready, "Python gate did not start for mode={mode}");
+
+            // 1. Passive GET /v1/models parity (0 cold wakes on cold_text).
+            let r_models = test::call_service(
+                &app,
+                test::TestRequest::get().uri("/v1/models").to_request(),
+            )
+            .await;
+            assert_eq!(r_models.status().as_u16(), 200);
+            let r_models_json: Value = test::read_body_json(r_models).await;
+            let p_models_resp = client.get(format!("{base}/v1/models")).send().await.unwrap();
+            assert_eq!(p_models_resp.status().as_u16(), 200);
+            let p_models_bytes = p_models_resp.bytes().await.unwrap();
+            let p_models_json: Value = serde_json::from_slice(&p_models_bytes).unwrap();
+            assert_eq!(r_models_json, p_models_json, "/v1/models parity mismatch in mode={mode}");
+
+            // 2. Pre-proxy validation parity for malformed JSON and empty messages.
+            for raw in [b"{not valid json".as_slice(), br#"{"model":"x","messages":[]}"#.as_slice()] {
+                let r_bad = test::call_service(
+                    &app,
+                    test::TestRequest::post()
+                        .uri("/v1/chat/completions")
+                        .insert_header(("Content-Type", "application/json"))
+                        .set_payload(raw.to_vec())
+                        .to_request(),
+                )
+                .await;
+                let r_status = r_bad.status().as_u16();
+                let r_body: Value = test::read_body_json(r_bad).await;
+                let p_bad = client
+                    .post(format!("{base}/v1/chat/completions"))
+                    .header("Content-Type", "application/json")
+                    .body(raw.to_vec())
+                    .send()
+                    .await
+                    .unwrap();
+                let p_status = p_bad.status().as_u16();
+                let p_body_bytes = p_bad.bytes().await.unwrap();
+                let p_body: Value = serde_json::from_slice(&p_body_bytes).unwrap();
+                assert_eq!((r_status, &r_body), (400, &p_body), "validation parity mismatch");
+                assert_eq!(p_status, 400);
+            }
+
+            // 3. Unknown model routing parity in mode=on and mode=off.
+            let unknown_body = json!({
+                "model": "nonexistent-model-xyz-99999",
+                "messages": [{"role": "user", "content": "hi"}],
+            })
+            .to_string();
+            let r_unk = test::call_service(
+                &app,
+                test::TestRequest::post()
+                    .uri("/v1/chat/completions")
+                    .insert_header(("Content-Type", "application/json"))
+                    .set_payload(unknown_body.clone())
+                    .to_request(),
+            )
+            .await;
+            assert_eq!(r_unk.status().as_u16(), 200);
+            let r_ch = r_unk
+                .headers()
+                .get("X-Fluxibri-Channel")
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_string();
+            let r_mod = r_unk
+                .headers()
+                .get("X-Power-Model")
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_string();
+            let p_unk = client
+                .post(format!("{base}/v1/chat/completions"))
+                .header("Content-Type", "application/json")
+                .body(unknown_body)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(p_unk.status().as_u16(), 200);
+            let p_ch = p_unk
+                .headers()
+                .get("X-Fluxibri-Channel")
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_string();
+            let p_mod = p_unk
+                .headers()
+                .get("X-Power-Model")
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .to_string();
+            assert_eq!((r_ch, r_mod), ("rocm".to_string(), "rocm-large".to_string()));
+            assert_eq!((p_ch, p_mod), ("rocm".to_string(), "rocm-large".to_string()));
+
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        assert!(
+            cold_text.requests().iter().all(|req| req.path == "/healthz"),
+            "cold on-demand text channel must never receive /v1/models or bad chat requests: {:?}",
+            cold_text.requests().iter().map(|r| &r.path).collect::<Vec<_>>()
+        );
     }
 }
