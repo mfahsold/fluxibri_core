@@ -132,6 +132,7 @@ enum Incoming {
     WorkspaceOpened(Value),
     Status(session::Result<Value>),
     Progress(String),
+    AskCancelDone(u64, session::Result<Value>),
     Reply(Request, session::Result<Value>),
     Voice(VoiceEvent),
     Attachment(PathBuf),
@@ -348,6 +349,9 @@ const DOSSIER_SETTINGS: isize = 24;
 const SYSTEM_OVERVIEW: isize = 40;
 const WORKSPACE_PANEL: isize = 45;
 const MODELS_SETTINGS: isize = 50;
+const STOP_ASK: isize = 70;
+const CONTINUE_IN_ASK: isize = 71;
+const DELETE_RECORD: isize = 72;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const APPEARANCE_PREFERENCE: &str = "fluxibri.appearance";
 const VOICE_IDLE_HEIGHT: f64 = 34.0;
@@ -610,15 +614,30 @@ enum Request {
     Ask,
     AskMemory,
     Attach(PathBuf),
-    List(Option<String>),
+    List(Option<String>, Option<&'static str>),
     History(String),
     Note,
     Task,
     Queue,
+    DeleteConversation(String),
+    DeleteTask { pending: bool },
     Recover { memory_only: bool },
     Diagnostics,
     Model3dCreate,
     Model3dUpdate(String, bool),
+}
+
+#[derive(Clone)]
+struct LoadedConversation {
+    id: String,
+    history: Value,
+    notes: Vec<Note>,
+}
+
+#[derive(Clone)]
+struct TaskMeta {
+    state: String,
+    is_model3d: bool,
 }
 
 struct PendingAsk {
@@ -841,6 +860,7 @@ struct App {
     input: Retained<NSTextField>,
     send: Retained<NSButton>,
     send_label: String,
+    send_is_stop: bool,
     attach: Retained<NSButton>,
     remove: Retained<NSButton>,
     cancel: Retained<NSButton>,
@@ -865,10 +885,15 @@ struct App {
     refresh: Retained<NSButton>,
     notes: Retained<NSPopUpButton>,
     recover: Retained<NSButton>,
+    continue_ask: Retained<NSButton>,
+    delete_record: Retained<NSButton>,
+    delete_record_symbol: &'static str,
     live: Timeline,
     archive: Timeline,
     tab: Tab,
     busy: bool,
+    active_ask_request_id: Option<String>,
+    ask_cancelling: bool,
     progress: Progress,
     polling_status: bool,
     quitting: bool,
@@ -886,6 +911,9 @@ struct App {
     ask_notes: Vec<Note>,
     note_links: Vec<Note>,
     record_ids: Vec<String>,
+    record_tasks: Vec<TaskMeta>,
+    selected_conversation: Option<LoadedConversation>,
+    pending_notice: Option<&'static str>,
     recovery: Option<Recovery>,
     voice: Option<Arc<Voice>>,
     phase: VoicePhase,
@@ -950,6 +978,13 @@ impl App {
             );
             new_chat_item.setTag(NEW_CHAT);
             new_chat_item.setTarget(Some(target.as_ref()));
+            let stop_ask_item = edit.addItemWithTitle_action_keyEquivalent(
+                &string("Stop Request"),
+                Some(sel!(workspaceMenuAction:)),
+                &string("."),
+            );
+            stop_ask_item.setTag(STOP_ASK);
+            stop_ask_item.setTarget(Some(target.as_ref()));
             let copy_answer = edit.addItemWithTitle_action_keyEquivalent(
                 &string("Copy Last Answer"),
                 Some(sel!(workspaceMenuAction:)),
@@ -1278,10 +1313,33 @@ impl App {
         description(&refresh, "Refresh");
         refresh.setToolTip(Some(&string("Refresh this list")));
         let recover = button("Resume work", None, RECOVER, target.as_ref(), mtm);
+        let continue_ask = button(
+            "Continue in Ask",
+            Some("arrow.right"),
+            CONTINUE_IN_ASK,
+            target.as_ref(),
+            mtm,
+        );
+        description(&continue_ask, "Continue conversation in Ask");
+        continue_ask.setToolTip(Some(&string(
+            "Load this conversation in Ask and continue",
+        )));
+        let delete_record = button("Delete", Some("trash"), DELETE_RECORD, target.as_ref(), mtm);
+        description(&delete_record, "Delete");
         let attachment_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 12.0, mtm);
         attachment_surface.enable_hover();
         root.addSubview(&attachment_surface);
-        for view in [&attach, &remove, &send, &cancel, &copy, &refresh, &recover] {
+        for view in [
+            &attach,
+            &remove,
+            &send,
+            &cancel,
+            &copy,
+            &refresh,
+            &recover,
+            &continue_ask,
+            &delete_record,
+        ] {
             root.addSubview(view);
         }
 
@@ -1388,6 +1446,7 @@ impl App {
             input,
             send,
             send_label: "Ask".into(),
+            send_is_stop: false,
             attach,
             remove,
             cancel,
@@ -1412,10 +1471,15 @@ impl App {
             refresh,
             notes,
             recover,
+            continue_ask,
+            delete_record,
+            delete_record_symbol: "trash",
             live,
             archive,
             tab: Tab::Ask,
             busy: false,
+            active_ask_request_id: None,
+            ask_cancelling: false,
             progress: Progress::default(),
             polling_status: false,
             quitting: false,
@@ -1433,6 +1497,9 @@ impl App {
             ask_notes: Vec::new(),
             note_links: Vec::new(),
             record_ids: Vec::new(),
+            record_tasks: Vec::new(),
+            selected_conversation: None,
+            pending_notice: None,
             recovery: None,
             voice: None,
             phase: VoicePhase::default(),
@@ -1721,12 +1788,7 @@ impl App {
             });
         }
         // Sync open EdgeEver workspace window live when native library exposes the symbol.
-        type WorkspaceAppearanceFn = unsafe extern "C" fn(i32);
-        if let Ok(ptr) = session::native_symbol(c"fluxibri_workspace_set_appearance") {
-            let func: WorkspaceAppearanceFn =
-                unsafe { std::mem::transmute::<*mut c_void, WorkspaceAppearanceFn>(ptr) };
-            unsafe { func(mode.as_i32()) };
-        }
+        workspace_panel::set_appearance(mode.as_i32());
         for window in native.windows().iter() {
             if let Some(view) = window.contentView() {
                 view.setNeedsDisplay(true);
@@ -1789,9 +1851,22 @@ impl App {
         self.layout();
     }
 
+    fn ask_in_flight(&self) -> bool {
+        self.busy
+            && self.voice.is_none()
+            && (self.active_ask_request_id.is_some() || self.activity.is_active())
+    }
+
+    fn selected_task_meta(&self) -> Option<&TaskMeta> {
+        usize::try_from(self.records.indexOfSelectedItem())
+            .ok()
+            .and_then(|index| self.record_tasks.get(index))
+    }
+
     fn layout(&mut self) {
         let m = self.metrics();
         let ask = self.tab == Tab::Ask;
+        let conversations = self.tab == Tab::Conversations;
         let tasks = self.tab == Tab::Tasks;
         let photo = ask && self.photo.is_some();
         let show_voice = ask && !photo;
@@ -1819,10 +1894,17 @@ impl App {
             17.0,
         ));
 
+        let has_record = !self.record_ids.is_empty();
+        let selected_task = self.selected_task_meta().cloned();
+        let show_conv_actions = conversations && has_record;
+        let show_task_delete = tasks
+            && has_record
+            && self.model3d.task.is_none()
+            && selected_task.as_ref().is_none_or(|meta| !meta.is_model3d);
         let show_notes = !self.note_links.is_empty();
-        let show_recovery = self.tab == Tab::Conversations && self.recovery.is_some();
+        let show_recovery = conversations && self.recovery.is_some();
         let show_copy = !ask && !self.copy_text.is_empty();
-        let show_footer = show_copy || (ask && show_notes);
+        let show_footer = show_copy || show_conv_actions || (ask && show_notes);
         let footer = self.height - m.bottom_inset - CONTROL_HEIGHT;
         let notice_bottom = if show_footer {
             footer - m.v_gap
@@ -1961,8 +2043,35 @@ impl App {
         );
         self.refresh.setHidden(ask);
         self.refresh.setEnabled(free);
-        let refresh_at = trailing_button(&self.refresh, right, picker_y);
-        let records_frame = rect(left, picker_y, refresh_at - left - GAP, CONTROL_HEIGHT);
+        let mut picker_row = ControlRow::new(left, right, picker_y);
+        picker_row.trailing(&self.refresh);
+        if show_task_delete {
+            let pending = selected_task
+                .as_ref()
+                .is_some_and(|meta| meta.state == "pending");
+            let (title, sym, hint) = if pending {
+                ("Cancel", "xmark", "Cancel queued task")
+            } else {
+                ("Remove", "trash", "Remove task from list")
+            };
+            if self.delete_record_symbol != sym {
+                views::symbol(&self.delete_record, sym);
+                self.delete_record_symbol = sym;
+            }
+            views::clear_neon_bezel(&self.delete_record, title);
+            description(&self.delete_record, hint);
+            self.delete_record.setToolTip(Some(&string(hint)));
+            self.delete_record.setHidden(false);
+            self.delete_record.setEnabled(free);
+            picker_row.trailing(&self.delete_record);
+        }
+        let records_slot = picker_row.remaining();
+        let records_frame = rect(
+            records_slot.origin.x,
+            picker_y,
+            records_slot.size.width.max(60.0),
+            CONTROL_HEIGHT,
+        );
         self.records_surface.setFrame(records_frame);
         self.records.setFrame(rect(
             records_frame.origin.x + 6.0,
@@ -2053,7 +2162,14 @@ impl App {
         } else {
             "Message Fluxibri"
         })));
-        let next_send = if tasks || design {
+        let stop_ask = ask && self.ask_in_flight();
+        let next_send = if stop_ask {
+            if self.ask_cancelling {
+                "Stopping…"
+            } else {
+                "Stop"
+            }
+        } else if tasks || design {
             "Queue"
         } else if clarifying {
             "Continue"
@@ -2064,6 +2180,21 @@ impl App {
             self.send_label.clear();
             self.send_label.push_str(next_send);
         }
+        if self.send_is_stop != stop_ask {
+            views::symbol(&self.send, if stop_ask { "stop.fill" } else { "arrow.up" });
+            self.send_is_stop = stop_ask;
+        }
+        description(
+            &self.send,
+            if stop_ask { "Stop Ask" } else { &self.send_label },
+        );
+        self.send.setToolTip(Some(&string(if stop_ask {
+            "Stop current Ask request (⌘.)"
+        } else if tasks || design {
+            "Queue task"
+        } else {
+            "Send question"
+        })));
         self.send.setHidden(!editor);
         self.update_send_state();
         let composer_inset = if receipts { GAP + 2.0 } else { COMPOSER_PAD_X };
@@ -2220,6 +2351,33 @@ impl App {
         });
         self.memory_option.setEnabled(free);
         let mut actions = ControlRow::new(left, right, footer);
+        self.continue_ask.setHidden(!show_conv_actions);
+        if show_conv_actions {
+            let can_continue = free && self.selected_conversation.is_some();
+            self.continue_ask.setEnabled(can_continue);
+            if can_continue {
+                self.continue_ask
+                    .setBezelColor(Some(&views::themed(crate::theme::VIOLET, 1.0)));
+                views::set_primary_title(&self.continue_ask, "Continue in Ask");
+            } else {
+                views::clear_neon_bezel(&self.continue_ask, "Continue in Ask");
+            }
+            actions.trailing(&self.continue_ask);
+
+            if self.delete_record_symbol != "trash" {
+                views::symbol(&self.delete_record, "trash");
+                self.delete_record_symbol = "trash";
+            }
+            views::clear_neon_bezel(&self.delete_record, "Delete");
+            description(&self.delete_record, "Delete selected conversation");
+            self.delete_record
+                .setToolTip(Some(&string("Delete selected conversation")));
+            self.delete_record.setHidden(false);
+            self.delete_record.setEnabled(free);
+            actions.leading(&self.delete_record);
+        } else if !show_task_delete {
+            self.delete_record.setHidden(true);
+        }
         self.copy.setHidden(!show_copy);
         if show_copy {
             actions.trailing(&self.copy);
@@ -2253,6 +2411,17 @@ impl App {
     }
 
     fn update_send_state(&self) {
+        if self.tab == Tab::Ask && self.ask_in_flight() {
+            let enabled = !self.send.isHidden() && !self.ask_cancelling;
+            self.send.setEnabled(enabled);
+            if enabled {
+                self.send.setBezelColor(Some(&views::neon_pink()));
+                views::set_primary_title(&self.send, &self.send_label);
+            } else {
+                views::clear_neon_bezel(&self.send, &self.send_label);
+            }
+            return;
+        }
         let accepts_attachment = self.tab == Tab::Ask
             && self.clarification.is_none()
             && !self.memory_only
@@ -2565,11 +2734,12 @@ impl App {
             return;
         }
         if tag == WORKSPACE_PANEL {
+            let socket = self.socket.clone();
             let note_url = self.last_workspace_url.clone().unwrap_or_default();
             let note_memo = self.last_workspace_memo.clone().unwrap_or_default();
             self.feedback("Checking EdgeEver workspace…");
             std::thread::spawn(move || {
-                let mut status = workspace_panel::check_status();
+                let mut status = workspace_panel::check_status(&socket);
                 if !note_url.is_empty() {
                     status["note_url"] = json!(note_url);
                 }
@@ -2608,11 +2778,24 @@ impl App {
             }
             return;
         }
+        if tag == STOP_ASK || (tag == SEND && self.tab == Tab::Ask && self.ask_in_flight()) {
+            self.cancel_ask();
+            return;
+        }
         if self.busy || self.voice.is_some() {
             return;
         }
         match tag {
             SEND => self.send(target),
+            CONTINUE_IN_ASK if self.tab == Tab::Conversations => {
+                self.continue_conversation_in_ask();
+            }
+            DELETE_RECORD if self.tab == Tab::Conversations => {
+                self.delete_selected_conversation();
+            }
+            DELETE_RECORD if self.tab == Tab::Tasks => {
+                self.delete_selected_task();
+            }
             NEW_CHAT => {
                 if self.tab != Tab::Ask {
                     self.navigation.setSelectedSegment(0);
@@ -3196,6 +3379,100 @@ impl App {
         }
     }
 
+    fn cancel_ask(&mut self) {
+        if !self.ask_in_flight() || self.ask_cancelling {
+            return;
+        }
+        self.ask_cancelling = true;
+        if self.activity.is_active() {
+            self.activity
+                .set_plain_line("Stopping request…", Instant::now());
+        } else {
+            self.feedback("Stopping request…");
+        }
+        self.layout();
+        let socket = self.socket.clone();
+        let session_id = self.conversation.clone();
+        let request_id = self.active_ask_request_id.clone();
+        let epoch = self.ask_epoch;
+        std::thread::spawn(move || {
+            let result =
+                session::cancel_ask(&socket, session_id.as_deref(), request_id.as_deref());
+            post(Incoming::AskCancelDone(epoch, result));
+        });
+    }
+
+    fn continue_conversation_in_ask(&mut self) {
+        let Some(loaded) = self.selected_conversation.clone() else {
+            return;
+        };
+        self.close_booth();
+        self.conversation = Some(loaded.id);
+        self.document = None;
+        self.draft = None;
+        self.clarification = None;
+        self.memory_only = false;
+        self.model3d.mode = false;
+        self.model3d.ask = None;
+        self.model3d.submission = None;
+        self.model3d.poll_unavailable = None;
+        self.live.clear();
+        let (full_copy, last_assistant, map_places) =
+            populate_conversation_timeline(&mut self.live, &loaded.history, self.mtm);
+        self.ask_copy = if !last_assistant.is_empty() {
+            last_assistant
+        } else {
+            full_copy
+        };
+        self.ask_notes = loaded.notes;
+        self.tab = Tab::Ask;
+        self.navigation.setSelectedSegment(0);
+        self.recovery = None;
+        self.input.setStringValue(&string(&self.ask_draft));
+        self.copy_text.clone_from(&self.ask_copy);
+        self.set_notes(self.ask_notes.clone());
+        if let Some(places) = map_places {
+            self.preview_map(Tab::Ask, &places);
+        }
+        self.transient_feedback("Continued conversation in Ask.");
+        self.layout();
+        self.focus();
+        self.poll_model3d();
+    }
+
+    fn delete_selected_conversation(&mut self) {
+        let Some(id) = self.selected_record() else {
+            return;
+        };
+        self.rpc(
+            Request::DeleteConversation(id.clone()),
+            "conversations.delete",
+            json!({"session_id": id}),
+            "Deleting conversation…",
+        );
+    }
+
+    fn delete_selected_task(&mut self) {
+        let Some(id) = self.selected_record() else {
+            return;
+        };
+        let meta = self.selected_task_meta().cloned();
+        if meta.as_ref().is_some_and(|task| task.is_model3d) || self.model3d.task.is_some() {
+            return;
+        }
+        let pending = meta.as_ref().is_some_and(|task| task.state == "pending");
+        self.rpc(
+            Request::DeleteTask { pending },
+            "tasks.delete",
+            json!({"id": id}),
+            if pending {
+                "Cancelling task…"
+            } else {
+                "Removing task…"
+            },
+        );
+    }
+
     fn reset_ask_conversation(&mut self) {
         self.close_booth();
         self.conversation = None;
@@ -3249,6 +3526,9 @@ impl App {
             self.archive.clear();
             self.set_notes(Vec::new());
             self.record_ids.clear();
+            self.record_tasks.clear();
+            self.selected_conversation = None;
+            self.pending_notice = None;
             self.records.removeAllItems();
             self.records
                 .addItemWithTitle(&string(if self.tab == Tab::Tasks {
@@ -3261,12 +3541,25 @@ impl App {
     }
 
     fn load_records(&mut self, selected: Option<String>) {
+        self.load_records_with_notice(selected, None);
+    }
+
+    fn load_records_with_notice(
+        &mut self,
+        selected: Option<String>,
+        notice: Option<&'static str>,
+    ) {
         let endpoint = if self.tab == Tab::Tasks {
             "task.list"
         } else {
             "session.recent"
         };
-        self.rpc(Request::List(selected), endpoint, json!({}), "Loading…");
+        self.rpc(
+            Request::List(selected, notice),
+            endpoint,
+            json!({}),
+            "Loading…",
+        );
     }
 
     fn selected_record(&self) -> Option<String> {
@@ -3281,6 +3574,7 @@ impl App {
             return;
         };
         self.recovery = None;
+        self.selected_conversation = None;
         self.set_notes(Vec::new());
         if self.tab == Tab::Tasks {
             self.model3d.task = None;
@@ -3331,16 +3625,23 @@ impl App {
         self.note_links = links;
     }
 
-    fn rpc(&mut self, request: Request, method: &'static str, params: Value, opening: &str) {
+    fn rpc(&mut self, request: Request, method: &'static str, mut params: Value, opening: &str) {
         self.busy = true;
         self.progress.reset();
+        self.ask_cancelling = false;
         if matches!(method, "session.ask" | "session.ask_memory") {
             self.feedback("");
             self.activity.start(opening, Instant::now());
             self.ask_epoch = self.ask_epoch.wrapping_add(1);
+            let req_id = format!("ask_{}_{}", std::process::id(), self.ask_epoch);
+            if let Some(map) = params.as_object_mut() {
+                map.insert("request_id".into(), json!(req_id));
+            }
+            self.active_ask_request_id = Some(req_id);
             self.activity_tick_scheduled = false;
             self.sync_activity_timer();
         } else {
+            self.active_ask_request_id = None;
             self.activity.stop();
             self.activity_tick_scheduled = false;
             self.feedback(opening);
@@ -3694,7 +3995,7 @@ impl App {
                 } else {
                     "Not configured · Setup guide"
                 };
-                workspace_panel::open(target_url, memo_id, label, reachable);
+                workspace_panel::open(&self.socket, target_url, memo_id, label, reachable);
                 self.feedback(if reachable {
                     "EdgeEver workspace opened."
                 } else if configured {
@@ -3829,8 +4130,20 @@ impl App {
                     self.feedback("");
                 }
             }
+            Incoming::AskCancelDone(epoch, result) => {
+                if self.ask_epoch == epoch
+                    && self.busy
+                    && let Err(error) = result
+                {
+                    self.ask_cancelling = false;
+                    self.feedback(&format!("Could not stop request: {error}"));
+                    self.layout();
+                }
+            }
             Incoming::Reply(request, result) => {
                 self.busy = false;
+                self.active_ask_request_id = None;
+                self.ask_cancelling = false;
                 self.ask_epoch = self.ask_epoch.wrapping_add(1);
                 self.activity_tick_scheduled = false;
                 self.activity.stop();
@@ -3976,8 +4289,52 @@ impl App {
             Request::Attach(path) => {
                 self.attachment(Attachment::open(path, &document_roots(&value)));
             }
-            Request::List(selected) => self.fill_records(&value, selected),
-            Request::History(id) => self.history(&value, id),
+            Request::List(selected, notice) => {
+                self.pending_notice = notice;
+                self.fill_records(&value, selected);
+                if self.record_ids.is_empty()
+                    && let Some(msg) = self.pending_notice.take()
+                {
+                    self.transient_feedback(msg);
+                }
+            }
+            Request::History(id) => {
+                self.history(&value, id);
+                if let Some(msg) = self.pending_notice.take() {
+                    self.transient_feedback(msg);
+                }
+            }
+            Request::DeleteConversation(id) => {
+                if self.conversation.as_deref() == Some(id.as_str()) {
+                    self.conversation = None;
+                }
+                self.selected_conversation = None;
+                self.recovery = None;
+                self.archive.clear();
+                self.copy_text.clear();
+                self.set_notes(Vec::new());
+                let msg = if value["deleted"] == true {
+                    "Conversation deleted."
+                } else {
+                    "Conversation already removed."
+                };
+                self.load_records_with_notice(None, Some(msg));
+            }
+            Request::DeleteTask { pending } => {
+                self.archive.clear();
+                self.copy_text.clear();
+                self.model3d.task = None;
+                let msg = if value["deleted"] == true {
+                    if pending {
+                        "Task cancelled."
+                    } else {
+                        "Task removed."
+                    }
+                } else {
+                    "Task already removed."
+                };
+                self.load_records_with_notice(None, Some(msg));
+            }
             Request::Task if value["kind"] == "model3d" => match model3d::Job::from_value(&value) {
                 Ok(job) => {
                     self.archive.clear();
@@ -4016,6 +4373,11 @@ impl App {
                 }
                 if value["state"] == "pending" {
                     self.task_status(&value);
+                } else if let Some(msg) = self.pending_notice.take() {
+                    self.transient_feedback(msg);
+                }
+                if value["state"] == "pending" {
+                    self.pending_notice = None;
                 }
             }
             Request::Queue => {
@@ -4033,6 +4395,10 @@ impl App {
                 }
             }
             Request::Recover { memory_only } => {
+                if is_ask_cancelled(&value) {
+                    self.transient_feedback("Request stopped.");
+                    return;
+                }
                 let answer = answer_text(&value);
                 let links = receipt_notes(&value);
                 if !links.is_empty() {
@@ -4132,6 +4498,11 @@ impl App {
 
     fn finish_ask(&mut self, value: &Value) {
         let receipt = &value["receipt"];
+        if is_ask_cancelled(value) {
+            self.restore_draft();
+            self.transient_feedback("Request stopped.");
+            return;
+        }
         let pending = self.pending.take();
         let memory = pending.as_ref().is_some_and(|draft| draft.memory_only);
         self.clarification = pending
@@ -4233,6 +4604,8 @@ impl App {
     fn fill_records(&mut self, value: &Value, selected: Option<String>) {
         let tasks = self.tab == Tab::Tasks;
         self.record_ids.clear();
+        self.record_tasks.clear();
+        self.selected_conversation = None;
         self.records.removeAllItems();
         let items: Vec<_> = if tasks {
             rows(&value["pending"])
@@ -4275,6 +4648,12 @@ impl App {
                 menu.addItem(&menu_item);
             }
             self.record_ids.push(id.to_owned());
+            if tasks {
+                self.record_tasks.push(TaskMeta {
+                    state: item["state"].as_str().unwrap_or("pending").to_owned(),
+                    is_model3d: item["kind"] == "model3d",
+                });
+            }
         }
         if self.record_ids.is_empty() {
             self.records.addItemWithTitle(&string(if tasks {
@@ -4317,6 +4696,11 @@ impl App {
                 });
             }
         }
+        self.selected_conversation = Some(LoadedConversation {
+            id: id.clone(),
+            history: value.clone(),
+            notes: notes.clone(),
+        });
         self.set_notes(notes);
         let turns = rows(&value["turns"]);
         let work = &value["work_checkpoint"];
@@ -4356,57 +4740,8 @@ impl App {
         }
 
         self.archive.clear();
-        let mut copy = Vec::new();
-        let mut map_candidate = None;
-        for turn in turns {
-            let memory = turn["memory_only"] == true;
-            for (speaker, item, user, sources) in [
-                (
-                    if memory { "You · Memory only" } else { "You" },
-                    &turn["user"],
-                    true,
-                    None,
-                ),
-                (
-                    if memory { "Saved memories" } else { "Fluxibri" },
-                    &turn["assistant"],
-                    false,
-                    Some(&turn["sources"]),
-                ),
-                ("Turn failed", &turn["failure"]["message"], false, None),
-            ] {
-                if let Some(line) = item.as_str().filter(|line| !line.is_empty()) {
-                    self.archive.append(speaker, line, user, None, self.mtm);
-                    map_candidate = sources.map(|_| &turn["map_places"]);
-                    if let Some(sources) = sources {
-                        self.archive.add_sources(sources, self.mtm);
-                        self.archive.add_map_link(&turn["map_places"], self.mtm);
-                        let answer = answer_sources::copy_text(line, sources);
-                        copy.push(format!("{speaker}: {answer}"));
-                    } else {
-                        copy.push(format!("{speaker}: {line}"));
-                    }
-                }
-            }
-        }
-        if let Some(question) = unanswered["user"].as_str() {
-            map_candidate = None;
-            let label = if unanswered["memory_only"] == true {
-                "Pending memory question"
-            } else {
-                "Pending question"
-            };
-            self.archive.append(label, question, false, None, self.mtm);
-            copy.push(format!("{label}: {question}"));
-        }
-        if let Some(status) = value["work_status_text"]
-            .as_str()
-            .filter(|text| !text.is_empty())
-        {
-            map_candidate = None;
-            self.archive
-                .append("Work status", status, false, None, self.mtm);
-        }
+        let (full_copy, _, map_candidate) =
+            populate_conversation_timeline(&mut self.archive, value, self.mtm);
         if self.archive.is_empty() {
             self.archive.append(
                 "Conversation",
@@ -4416,9 +4751,9 @@ impl App {
                 self.mtm,
             );
         }
-        self.copy_text = copy.join("\n\n");
+        self.copy_text = full_copy;
         if let Some(places) = map_candidate {
-            self.preview_map(Tab::Conversations, places);
+            self.preview_map(Tab::Conversations, &places);
         }
     }
 
@@ -5076,21 +5411,76 @@ fn format_answer_speaker(base: &str, receipt: &Value) -> String {
     parts.join(" · ")
 }
 
-fn configured_socket() -> PathBuf {
-    let config = std::env::current_exe()
-        .ok()
-        .and_then(|path| {
-            let config = path.parent()?.parent()?.join("Resources/config.json");
-            serde_json::from_slice::<Value>(&std::fs::read(config).ok()?).ok()
-        })
-        .unwrap_or_default();
-    config["sessionSocket"]
+fn populate_conversation_timeline(
+    timeline: &mut Timeline,
+    value: &Value,
+    mtm: MainThreadMarker,
+) -> (String, String, Option<Value>) {
+    let turns = rows(&value["turns"]);
+    let unanswered = &value["unanswered"];
+    let mut copy = Vec::new();
+    let mut last_assistant = String::new();
+    let mut map_candidate = None;
+    for turn in turns {
+        let memory = turn["memory_only"] == true;
+        for (speaker, item, user, sources) in [
+            (
+                if memory { "You · Memory only" } else { "You" },
+                &turn["user"],
+                true,
+                None,
+            ),
+            (
+                if memory { "Saved memories" } else { "Fluxibri" },
+                &turn["assistant"],
+                false,
+                Some(&turn["sources"]),
+            ),
+            ("Turn failed", &turn["failure"]["message"], false, None),
+        ] {
+            if let Some(line) = item.as_str().filter(|line| !line.is_empty()) {
+                timeline.append(speaker, line, user, None, mtm);
+                map_candidate = sources.map(|_| turn["map_places"].clone());
+                if let Some(sources) = sources {
+                    timeline.add_sources(sources, mtm);
+                    timeline.add_map_link(&turn["map_places"], mtm);
+                    let answer = answer_sources::copy_text(line, sources);
+                    last_assistant = answer.clone();
+                    copy.push(format!("{speaker}: {answer}"));
+                } else {
+                    copy.push(format!("{speaker}: {line}"));
+                }
+            }
+        }
+    }
+    if let Some(question) = unanswered["user"].as_str() {
+        map_candidate = None;
+        let label = if unanswered["memory_only"] == true {
+            "Pending memory question"
+        } else {
+            "Pending question"
+        };
+        timeline.append(label, question, false, None, mtm);
+        copy.push(format!("{label}: {question}"));
+    }
+    if let Some(status) = value["work_status_text"]
         .as_str()
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-                .join(".fluxibri/session.sock")
-        })
+        .filter(|text| !text.is_empty())
+    {
+        map_candidate = None;
+        timeline.append("Work status", status, false, None, mtm);
+    }
+    (copy.join("\n\n"), last_assistant, map_candidate)
+}
+
+fn is_ask_cancelled(value: &Value) -> bool {
+    value["cancelled"] == true
+        || value["receipt"]["cancelled"] == true
+        || value["receipt"]["error_type"] == "cancelled"
+}
+
+fn configured_socket() -> PathBuf {
+    session::default_socket()
 }
 
 fn document_roots(value: &Value) -> Vec<PathBuf> {
@@ -5491,6 +5881,15 @@ mod tests {
         assert!(wants_photo_booth("/CHEESE"));
         assert!(wants_photo_booth("📸"));
         assert!(!wants_photo_booth("What does /cheese do?"));
+    }
+
+    #[test]
+    fn cancelled_ask_replies_are_detected_from_top_level_or_receipt() {
+        assert!(is_ask_cancelled(&json!({"exit_code": 130, "cancelled": true})));
+        assert!(is_ask_cancelled(&json!({"exit_code": 130, "receipt": {"cancelled": true}})));
+        assert!(is_ask_cancelled(&json!({"exit_code": 130, "receipt": {"error_type": "cancelled"}})));
+        assert!(!is_ask_cancelled(&json!({"exit_code": 0, "receipt": {"answer": "Done"}})));
+        assert!(!is_ask_cancelled(&json!({"exit_code": 1, "receipt": {"error_type": "timeout"}})));
     }
 
     #[test]

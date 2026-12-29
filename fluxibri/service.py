@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 import heapq
 import logging
 import os
@@ -14,16 +14,19 @@ import uuid
 from typing import Any, Callable, Dict, Mapping, Optional
 
 from . import config as config_module
+from . import tasks as tasks_module
 from .documents import clean_version
 from .domain import (Conversation, ConversationSaveError, Failure, Lifecycle, PowerState, Session,
                      SessionKind, VoiceActivity)
 from .events import EventBus
 from .image_queue import ImageQueue
 from .power import PowerAdmission, PowerClient
-from .store import MAX_HISTORY_TURNS, TERMINAL_LIFECYCLES, SessionStore
+from .store import MAX_HISTORY_TURNS, SESSION_ID, TERMINAL_LIFECYCLES, SessionStore
 
 CONTEXT_TURNS = 8
 DEFAULT_VOICE_IDLE_SECONDS = 180.0
+EDGEEVER_STATUS_TIMEOUT_S = 2.0
+EDGEEVER_RESOLVE_TIMEOUT_S = 90.0
 from .text_runtime import TextRuntime
 from .ui_strings import refusal, t
 from .voice_runtime import VoiceRuntime
@@ -31,6 +34,45 @@ from .work_checkpoint import MAX_WORK_PER_CONVERSATION, advance_work, checkpoint
 from .work_recall import recall_work
 
 log = logging.getLogger("fluxibri.session")
+
+
+class SessionActiveError(RuntimeError):
+    """Raised when refusing to delete an actively running voice or Ask session."""
+
+
+@dataclass
+class _EdgeEverFlight:
+    is_notebook: bool
+    done: threading.Event = field(default_factory=threading.Event)
+    result: Optional[Dict[str, Any]] = None
+
+
+def _redact_token(message: str, token: str) -> str:
+    cleaned = str(message or "")
+    if token:
+        cleaned = cleaned.replace(token, "[redacted]")
+    return cleaned
+
+
+def _clean_edgeever_result(raw: Mapping[str, Any]) -> Dict[str, Any]:
+    out: Dict[str, Any] = {"ok": True, "handled": int(raw.get("handled") or 0)}
+    for key in ("memo_id", "url", "notebook"):
+        if key in raw and isinstance(raw[key], str):
+            out[key] = raw[key]
+    for key in ("revision", "skipped", "notes_scanned", "notes_updated"):
+        if key in raw and isinstance(raw[key], int) and not isinstance(raw[key], bool):
+            out[key] = raw[key]
+    if isinstance(raw.get("updated"), list):
+        out["updated"] = [
+            {
+                k: item[k]
+                for k in ("memo_id", "revision", "handled", "url")
+                if k in item and isinstance(item[k], (str, int)) and not isinstance(item[k], bool)
+            }
+            for item in raw["updated"]
+            if isinstance(item, Mapping)
+        ]
+    return out
 
 
 RuntimeFactory = Callable[[Path, Path, dict, str], VoiceRuntime]
@@ -107,6 +149,8 @@ class SessionService:
         self._global_lock = threading.RLock()
         # Acquire before any session lock when resolving work across sessions.
         self._work_lock = threading.RLock()
+        self._edgeever_cond = threading.Condition()
+        self._edgeever_flights: Dict[str, _EdgeEverFlight] = {}
         self._shutting_down = False
         self._recover()
 
@@ -942,6 +986,228 @@ class SessionService:
                 pass
         with self._global_lock:
             self._locks.clear()
+
+    # -- ergonomics: cancel ask, delete conversation/task, EdgeEver RPC --
+
+    def cancel_ask(self, *, session_id: str = "", request_id: str = "") -> Dict[str, Any]:
+        """Idempotently cancel in-flight Ask subprocess group(s)."""
+        return self.text_runtime.cancel(session_id=session_id, request_id=request_id)
+
+    def delete_conversation(self, session_id: str) -> Dict[str, Any]:
+        """Idempotently delete a saved conversation, refusing active sessions (fail-closed)."""
+        if not isinstance(session_id, str) or not SESSION_ID.fullmatch(session_id):
+            raise ValueError("invalid session_id")
+        with self._work_lock, self._lock_for(session_id):
+            with self._global_lock:
+                if (
+                    self.text_runtime.is_session_active(session_id)
+                    or session_id in self._runtimes
+                    or self._attached.get(session_id, 0) > 0
+                ):
+                    raise SessionActiveError("Cannot delete an active voice or Ask session.")
+                session = self._sessions.get(session_id)
+                if session is not None and session.lifecycle not in TERMINAL_LIFECYCLES:
+                    raise SessionActiveError("Cannot delete an active voice or Ask session.")
+                for other in self._sessions.values():
+                    if other.id == session_id or other.lifecycle in TERMINAL_LIFECYCLES:
+                        continue
+                    if (
+                        other.conversation.context_session == session_id
+                        or other.work_ref.partition("/")[0] == session_id
+                    ):
+                        raise SessionActiveError(
+                            "Cannot delete a conversation used by an active session."
+                        )
+                removed_disk = self.store.delete(session_id)
+                existed = session is not None or removed_disk
+                self._sessions.pop(session_id, None)
+                self._locks.pop(session_id, None)
+                self._attached.pop(session_id, None)
+                self._lease_deadlines.pop(session_id, None)
+                self._revocation_deadlines.pop(session_id, None)
+                self._voice_idle_since.pop(session_id, None)
+        if existed:
+            self.events.publish("session.deleted", {"session_id": session_id})
+        return {"ok": True, "deleted": existed, "session_id": session_id}
+
+    def delete_task(self, task_id: str) -> Dict[str, Any]:
+        """Idempotently delete a queued or completed task record."""
+        result = tasks_module.delete_task(task_id, tasks_dir=self.tasks_dir)
+        if result.get("deleted"):
+            self.events.publish("task.deleted", {"id": result["id"]})
+        return result
+
+    def edgeever_status(self) -> Dict[str, Any]:
+        """Check EdgeEver configuration and health via bridge without exposing secrets."""
+        from .edgeever_bridge import (
+            DEFAULT_NOTEBOOK,
+            check_health,
+            emit_edgeever_event,
+            load_edgeever_config,
+            load_edgeever_login_meta,
+        )
+
+        cfg = load_edgeever_config()
+        login_meta = load_edgeever_login_meta()
+        raw_store = str(login_meta.get("store") or "")
+        login_store = "keychain" if raw_store == "keychain" else ("file" if raw_store else "")
+        base = {
+            "has_login": bool(login_meta.get("has_login")),
+            "username": str(login_meta.get("username") or ""),
+            "login_store": login_store,
+        }
+        if cfg is None:
+            return {
+                "configured": False,
+                "reachable": False,
+                "url": "",
+                "notebook": DEFAULT_NOTEBOOK,
+                **base,
+            }
+        t0 = time.monotonic()
+        reachable = check_health(cfg.base_url, timeout_s=EDGEEVER_STATUS_TIMEOUT_S)
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        emit_edgeever_event(
+            "edgeever.status",
+            ok=reachable,
+            duration_ms=elapsed_ms,
+            error_type="" if reachable else "unreachable",
+            source="rpc",
+        )
+        return {
+            "configured": True,
+            "reachable": bool(reachable),
+            "url": cfg.base_url,
+            "notebook": cfg.notebook,
+            **base,
+        }
+
+    def edgeever_resolve(
+        self,
+        *,
+        memo_id: str = "",
+        url: str = "",
+        timeout_s: float = EDGEEVER_RESOLVE_TIMEOUT_S,
+    ) -> Dict[str, Any]:
+        """Resolve open ``@fluxibri`` comments with single-flight serialization and bounded timeout."""
+        from .edgeever_bridge import (
+            EdgeEverClient,
+            EdgeEverError,
+            _classify_error,
+            _extract_memo_id,
+            _resolve_comment_via_powergate,
+            emit_edgeever_event,
+            load_edgeever_config,
+            process_note_comments,
+            process_notebook_comments,
+        )
+
+        if not isinstance(memo_id, str) or not isinstance(url, str):
+            raise ValueError("memo_id and url must be strings")
+        clean_memo = memo_id.strip()
+        clean_url = url.strip()
+        if (
+            len(clean_memo) > 256
+            or len(clean_url) > 2048
+            or any(ord(ch) < 32 for ch in clean_memo)
+            or any(ord(ch) < 32 for ch in clean_url)
+        ):
+            raise ValueError("invalid EdgeEver memo_id or url")
+        cfg = load_edgeever_config()
+        if cfg is None:
+            emit_edgeever_event(
+                "edgeever.resolve", ok=False, error_type="not_configured", source="rpc"
+            )
+            return {
+                "ok": False,
+                "error": "EdgeEver is not configured (~/.fluxibri/edgeever.json missing).",
+            }
+        target_memo = clean_memo or _extract_memo_id(clean_url)
+        is_notebook = not bool(target_memo)
+        target_key = f"notebook:{cfg.notebook}" if is_notebook else f"memo:{target_memo}"
+        bounded_timeout = max(1.0, min(float(timeout_s), 180.0))
+        deadline = time.monotonic() + bounded_timeout
+
+        flight: Optional[_EdgeEverFlight] = None
+        existing: Optional[_EdgeEverFlight] = None
+        with self._edgeever_cond:
+            while True:
+                existing = self._edgeever_flights.get(target_key)
+                if existing is not None:
+                    break
+                # Serialize notebook-wide scans against single-note resolves so they never overlap.
+                conflicts = any(
+                    active.is_notebook or is_notebook
+                    for active in self._edgeever_flights.values()
+                )
+                if not conflicts:
+                    flight = _EdgeEverFlight(is_notebook=is_notebook)
+                    self._edgeever_flights[target_key] = flight
+                    break
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return {
+                        "ok": False,
+                        "error": "Timed out waiting for another comment resolution to finish.",
+                    }
+                self._edgeever_cond.wait(timeout=remaining)
+
+        if existing is not None:
+            remaining = max(0.1, deadline - time.monotonic())
+            if not existing.done.wait(timeout=remaining):
+                return {"ok": False, "error": "Timed out waiting for comment resolution."}
+            shared = dict(existing.result or {"ok": False, "error": "Comment resolution failed."})
+            shared["deduplicated"] = True
+            return shared
+
+        assert flight is not None
+        gate_url = str(self.effective_config()["runtime"].get("gate_url", ""))
+        t0 = time.monotonic()
+        result: Dict[str, Any] = {"ok": False, "error": "Comment resolution failed."}
+        try:
+            http_timeout = min(15.0, max(1.0, deadline - time.monotonic()))
+            client = EdgeEverClient(cfg, timeout_s=http_timeout)
+
+            def resolver(markdown, comment):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0.5:
+                    raise EdgeEverError("EdgeEver comment resolution timed out.")
+                return _resolve_comment_via_powergate(
+                    markdown,
+                    comment,
+                    gate_url=gate_url,
+                    timeout_s=min(60.0, remaining),
+                )
+
+            if target_memo:
+                raw = process_note_comments(client, target_memo, resolver_fn=resolver)
+            else:
+                raw = process_notebook_comments(client, resolver_fn=resolver)
+            result = _clean_edgeever_result(raw)
+            emit_edgeever_event(
+                "edgeever.resolve",
+                ok=True,
+                duration_ms=(time.monotonic() - t0) * 1000.0,
+                handled=int(result.get("handled") or 0),
+                source="rpc",
+            )
+            return dict(result)
+        except (EdgeEverError, OSError, ValueError) as error:
+            emit_edgeever_event(
+                "edgeever.resolve",
+                ok=False,
+                duration_ms=(time.monotonic() - t0) * 1000.0,
+                error_type=_classify_error(error),
+                source="rpc",
+            )
+            result = {"ok": False, "error": _redact_token(str(error), cfg.token)[:240]}
+            return dict(result)
+        finally:
+            flight.result = result
+            flight.done.set()
+            with self._edgeever_cond:
+                self._edgeever_flights.pop(target_key, None)
+                self._edgeever_cond.notify_all()
 
 
     @staticmethod

@@ -24,6 +24,11 @@ VALID_TIERS = ("small", "large", "background")
 SCHEDULER_LOCK = ".scheduler.lock"
 SCHEDULER_STATE = ".scheduler.local.json"
 RECEIPT_CHECKPOINT_DIR = ".receipts"
+TASK_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}")
+
+
+class TaskActiveError(RuntimeError):
+    """Raised when attempting to delete a task currently executed by the scheduler."""
 
 
 def _resolve_dir(tasks_dir: Optional[Path] = None) -> Path:
@@ -79,6 +84,62 @@ def _create(data, tasks_dir):
         path = root / (next_task_id(root) + ".json")
         write_queue_json(path, data)
         return path
+    finally:
+        os.close(lock)
+
+
+def delete_task(task_id: str, *, tasks_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Safely and idempotently remove a queued or finished task record.
+
+    Rejects missing/malformed IDs, path traversal, symlinks, and tasks currently
+    being executed by the ambient scheduler. Never creates ``tasks_dir`` and never
+    returns host filesystem paths.
+    """
+    if not isinstance(task_id, str):
+        raise ValueError("invalid task ID")
+    cleaned = task_id.strip()
+    if not cleaned or not TASK_ID_RE.fullmatch(cleaned):
+        raise ValueError("invalid task ID")
+    if cleaned.startswith("m3-"):
+        raise ValueError("use task.cancel for 3D tasks")
+    root = _resolve_dir(tasks_dir)
+    if not root.is_dir():
+        return {"ok": True, "deleted": False, "id": cleaned, "removed": []}
+    lock = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        status = scheduler_status(root)
+        if status.get("state") == "running" and status.get("task_id") == cleaned:
+            raise TaskActiveError(f"Task {cleaned} is currently running.")
+        resolved_root = root.resolve()
+        locations = (
+            ("pending", root, root / (cleaned + ".json")),
+            ("done", root / "done", root / "done" / (cleaned + ".json")),
+            ("results", root / "results", root / "results" / (cleaned + ".json")),
+            ("receipt_checkpoint", root / RECEIPT_CHECKPOINT_DIR,
+             root / RECEIPT_CHECKPOINT_DIR / (cleaned + ".json")),
+        )
+        # Validate every candidate before unlinking anything (fail-closed).
+        targets: List[Tuple[str, Path]] = []
+        for label, folder, candidate in locations:
+            if not os.path.lexists(candidate):
+                continue
+            if candidate.is_symlink() or not candidate.is_file():
+                raise ValueError("invalid task path")
+            expected_parent = folder.resolve()
+            if expected_parent != resolved_root and resolved_root not in expected_parent.parents:
+                raise ValueError("invalid task path")
+            if candidate.resolve().parent != expected_parent:
+                raise ValueError("invalid task path")
+            targets.append((label, candidate))
+        removed: List[str] = []
+        for label, candidate in targets:
+            try:
+                candidate.unlink()
+                removed.append(label)
+            except FileNotFoundError:
+                pass
+        return {"ok": True, "deleted": bool(removed), "id": cleaned, "removed": removed}
     finally:
         os.close(lock)
 

@@ -1,13 +1,30 @@
 use serde_json::{Value, json};
 use std::ffi::{CStr, CString, c_void};
 use std::os::unix::ffi::OsStrExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 pub type Result<T> = std::result::Result<T, String>;
+
+pub fn default_socket() -> PathBuf {
+    let config = std::env::current_exe()
+        .ok()
+        .and_then(|path| {
+            let config = path.parent()?.parent()?.join("Resources/config.json");
+            serde_json::from_slice::<Value>(&std::fs::read(config).ok()?).ok()
+        })
+        .unwrap_or_default();
+    config["sessionSocket"]
+        .as_str()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+                .join(".fluxibri/session.sock")
+        })
+}
 
 pub fn call(
     socket: &Path,
@@ -27,6 +44,61 @@ pub fn call_with_progress(
 ) -> Result<Value> {
     fluxibri_control::call_with_progress(socket, method, params, timeout, progress)
         .map_err(|error| error.to_string())
+}
+
+fn cancel_ask_params(session_id: Option<&str>, request_id: Option<&str>) -> Value {
+    let mut params = serde_json::Map::new();
+    if let Some(id) = session_id.map(str::trim).filter(|id| !id.is_empty()) {
+        params.insert("session_id".into(), json!(id));
+    }
+    if let Some(req) = request_id.map(str::trim).filter(|req| !req.is_empty()) {
+        params.insert("request_id".into(), json!(req));
+    }
+    Value::Object(params)
+}
+
+pub fn cancel_ask(
+    socket: &Path,
+    session_id: Option<&str>,
+    request_id: Option<&str>,
+) -> Result<Value> {
+    call(
+        socket,
+        "session.ask.cancel",
+        cancel_ask_params(session_id, request_id),
+        Some(Duration::from_secs(5)),
+    )
+}
+
+pub fn edgeever_status(socket: &Path) -> Result<Value> {
+    call(
+        socket,
+        "workspace.edgeever.status",
+        json!({}),
+        Some(Duration::from_secs(5)),
+    )
+}
+
+fn edgeever_resolve_params(url: &str, memo_id: &str) -> Value {
+    let mut params = serde_json::Map::new();
+    let memo = memo_id.trim();
+    let link = url.trim();
+    if !memo.is_empty() {
+        params.insert("memo_id".into(), json!(memo));
+    }
+    if !link.is_empty() {
+        params.insert("url".into(), json!(link));
+    }
+    Value::Object(params)
+}
+
+pub fn edgeever_resolve(socket: &Path, url: &str, memo_id: &str) -> Result<Value> {
+    call(
+        socket,
+        "workspace.edgeever.resolve",
+        edgeever_resolve_params(url, memo_id),
+        Some(Duration::from_secs(120)),
+    )
 }
 
 pub fn workspace_status(socket: &Path) -> Result<Value> {
@@ -628,6 +700,21 @@ mod tests {
         assert_eq!(
             BurstState::from_power(&json!({"burst": {"allowed": "yes"}})),
             None
+        );
+    }
+
+    #[test]
+    fn rpc_param_builders_omit_empty_optional_fields() {
+        assert_eq!(cancel_ask_params(None, None), json!({}));
+        assert_eq!(cancel_ask_params(Some("  "), Some("")), json!({}));
+        assert_eq!(
+            cancel_ask_params(Some("s_0123456789ab"), Some("ask_1_2")),
+            json!({"session_id": "s_0123456789ab", "request_id": "ask_1_2"})
+        );
+        assert_eq!(edgeever_resolve_params("", ""), json!({}));
+        assert_eq!(
+            edgeever_resolve_params("http://127.0.0.1:3000/memos/m1", " m1 "),
+            json!({"memo_id": "m1", "url": "http://127.0.0.1:3000/memos/m1"})
         );
     }
 }

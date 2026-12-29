@@ -246,6 +246,44 @@ class SessionStore:
             sessions.append(session)
         return sessions
 
+    def delete(self, session_id: str) -> bool:
+        """Atomically remove one durable session record and its auxiliary directory.
+
+        Validates the session ID strictly (fail-closed against traversal/symlinks)
+        and returns True if any on-disk artifact existed and was removed.
+        """
+        if not isinstance(session_id, str) or not SESSION_ID.fullmatch(session_id):
+            raise ValueError("invalid session id")
+        record = self.record_path(session_id)
+        directory = self.session_dir(session_id)
+        if record.is_symlink() or directory.is_symlink():
+            raise ValueError("invalid session record path")
+        self._written.pop(record, None)
+        removed = False
+        try:
+            record.unlink()
+            removed = True
+        except FileNotFoundError:
+            pass
+        if os.path.lexists(directory):
+            if directory.is_dir():
+                staged = self.sessions_dir / f".deleting-{session_id}-{os.getpid()}"
+                try:
+                    os.replace(directory, staged)
+                    shutil.rmtree(staged, ignore_errors=True)
+                except OSError:
+                    shutil.rmtree(directory, ignore_errors=True)
+            else:
+                try:
+                    directory.unlink()
+                except FileNotFoundError:
+                    pass
+            removed = True
+        for stale_tmp in self.sessions_dir.glob(f".{record.name}.*.tmp"):
+            if not stale_tmp.is_symlink():
+                stale_tmp.unlink(missing_ok=True)
+        return removed
+
     def prune(self, sessions: Iterable[Session], protected=()) -> List[str]:
         """Delete the oldest terminal records beyond the cap.
 

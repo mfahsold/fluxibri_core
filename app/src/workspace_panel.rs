@@ -1,20 +1,56 @@
 use crate::session;
 use serde_json::{Value, json};
 use std::ffi::c_void;
-use std::path::PathBuf;
-use std::process::Command;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub type ResolveCallback = extern "C" fn(*const u8, usize, *const u8, usize);
 
-type WorkspaceOpenFn =
-    unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize, bool, Option<ResolveCallback>);
+type WorkspaceOpenFn = unsafe extern "C" fn(
+    *const u8,
+    usize,
+    *const u8,
+    usize,
+    *const u8,
+    usize,
+    bool,
+    Option<ResolveCallback>,
+);
 type WorkspaceStatusFn = unsafe extern "C" fn(*const u8, usize, bool);
 type WorkspaceAppearanceFn = unsafe extern "C" fn(i32);
 type WorkspaceCloseFn = unsafe extern "C" fn();
 
-pub fn open(url: &str, memo_id: &str, status: &str, reachable: bool) {
+static ACTIVE_SOCKET: Mutex<Option<PathBuf>> = Mutex::new(None);
+static RESOLVING: AtomicBool = AtomicBool::new(false);
+
+struct ResolveGuard;
+
+impl Drop for ResolveGuard {
+    fn drop(&mut self) {
+        RESOLVING.store(false, Ordering::Release);
+    }
+}
+
+pub fn set_socket(socket: &Path) {
+    if let Ok(mut slot) = ACTIVE_SOCKET.lock() {
+        *slot = Some(socket.to_path_buf());
+    }
+}
+
+fn active_socket() -> PathBuf {
+    ACTIVE_SOCKET
+        .lock()
+        .ok()
+        .and_then(|slot| slot.clone())
+        .unwrap_or_else(session::default_socket)
+}
+
+pub fn open(socket: &Path, url: &str, memo_id: &str, status: &str, reachable: bool) {
+    set_socket(socket);
     if let Ok(ptr) = session::native_symbol(c"fluxibri_workspace_open") {
-        let func: WorkspaceOpenFn = unsafe { std::mem::transmute::<*mut c_void, WorkspaceOpenFn>(ptr) };
+        let func: WorkspaceOpenFn =
+            unsafe { std::mem::transmute::<*mut c_void, WorkspaceOpenFn>(ptr) };
         unsafe {
             func(
                 url.as_ptr(),
@@ -40,7 +76,6 @@ pub fn set_status(status: &str, reload: bool) {
     }
 }
 
-#[allow(dead_code)]
 pub fn set_appearance(mode: i32) {
     if let Ok(ptr) = session::native_symbol(c"fluxibri_workspace_set_appearance") {
         let func: WorkspaceAppearanceFn =
@@ -61,56 +96,9 @@ pub fn close() {
     }
 }
 
-fn find_repo_root() -> Option<PathBuf> {
-    if let Ok(env_root) = std::env::var("FLUXIBRI_ROOT") {
-        let candidate = PathBuf::from(env_root);
-        if candidate.join("fluxibri/edgeever_bridge.py").is_file() {
-            return Some(candidate);
-        }
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors() {
-            if ancestor.join("fluxibri/edgeever_bridge.py").is_file() {
-                return Some(ancestor.to_path_buf());
-            }
-        }
-    }
-    if let Ok(home) = std::env::var("HOME") {
-        for rel in ["Projects/fluxibri_core", "fluxibri_core"] {
-            let candidate = PathBuf::from(&home).join(rel);
-            if candidate.join("fluxibri/edgeever_bridge.py").is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
-}
-
-fn run_bridge(args: &[&str]) -> Result<Value, String> {
-    let root = find_repo_root().ok_or_else(|| "Fluxibri repository not found.".to_owned())?;
-    let output = Command::new("python3")
-        .arg("-m")
-        .arg("fluxibri.edgeever_bridge")
-        .args(args)
-        .current_dir(&root)
-        .env("PYTHONPATH", &root)
-        .output()
-        .map_err(|err| format!("Could not run edgeever_bridge: {err}"))?;
-    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    if stdout.is_empty() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        return Err(if stderr.is_empty() {
-            "EdgeEver bridge returned no output.".to_owned()
-        } else {
-            stderr
-        });
-    }
-    serde_json::from_str::<Value>(&stdout)
-        .map_err(|err| format!("Invalid EdgeEver bridge reply: {err}"))
-}
-
-pub fn check_status() -> Value {
-    run_bridge(&["status"]).unwrap_or_else(|err| {
+pub fn check_status(socket: &Path) -> Value {
+    set_socket(socket);
+    session::edgeever_status(socket).unwrap_or_else(|err| {
         json!({
             "configured": false,
             "reachable": false,
@@ -120,18 +108,8 @@ pub fn check_status() -> Value {
     })
 }
 
-pub fn resolve_note(url: String, memo_id: String) -> Result<Value, String> {
-    let mut args = vec!["resolve"];
-    let memo_flag = memo_id.trim();
-    let url_flag = url.trim();
-    if !memo_flag.is_empty() {
-        args.push("--memo");
-        args.push(memo_flag);
-    } else if !url_flag.is_empty() {
-        args.push("--url");
-        args.push(url_flag);
-    }
-    run_bridge(&args)
+pub fn resolve_note(socket: &Path, url: String, memo_id: String) -> Result<Value, String> {
+    session::edgeever_resolve(socket, &url, &memo_id)
 }
 
 extern "C" fn on_resolve_clicked(
@@ -140,6 +118,12 @@ extern "C" fn on_resolve_clicked(
     memo_ptr: *const u8,
     memo_len: usize,
 ) {
+    if RESOLVING
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return;
+    }
     let url = if !url_ptr.is_null() && url_len > 0 {
         let bytes = unsafe { std::slice::from_raw_parts(url_ptr, url_len) };
         String::from_utf8_lossy(bytes).into_owned()
@@ -152,22 +136,26 @@ extern "C" fn on_resolve_clicked(
     } else {
         String::new()
     };
-    std::thread::spawn(move || match resolve_note(url, memo) {
-        Ok(reply) if reply["ok"] == true => {
-            let handled = reply["handled"].as_u64().unwrap_or(0);
-            let msg = if handled == 0 {
-                "Done · no open @fluxibri comments".to_owned()
-            } else {
-                format!("Done · updated {handled} comment(s)")
-            };
-            set_status(&msg, handled > 0);
-        }
-        Ok(reply) => {
-            let err = reply["error"].as_str().unwrap_or("Comments failed");
-            set_status(&format!("Error: {err}"), false);
-        }
-        Err(err) => {
-            set_status(&format!("Error: {err}"), false);
+    let socket = active_socket();
+    std::thread::spawn(move || {
+        let _guard = ResolveGuard;
+        match resolve_note(&socket, url, memo) {
+            Ok(reply) if reply["ok"] == true => {
+                let handled = reply["handled"].as_u64().unwrap_or(0);
+                let msg = if handled == 0 {
+                    "Done · no open @fluxibri comments".to_owned()
+                } else {
+                    format!("Done · updated {handled} comment(s)")
+                };
+                set_status(&msg, handled > 0);
+            }
+            Ok(reply) => {
+                let err = reply["error"].as_str().unwrap_or("Comments failed");
+                set_status(&format!("Error: {err}"), false);
+            }
+            Err(err) => {
+                set_status(&format!("Error: {err}"), false);
+            }
         }
     });
 }

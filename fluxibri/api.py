@@ -23,7 +23,8 @@ from .domain import ConversationSaveError, Failure
 from .image_queue import ImageQueueError
 from .model3d import ID as MODEL3D_ID, Model3DTasks
 from .receipt_work import KIND as RECEIPTS_KIND
-from .tasks import create_receipt_task, create_task, task_queue_summary, task_snapshot
+from .tasks import (TaskActiveError, create_receipt_task, create_task,
+                    task_queue_summary, task_snapshot)
 from .text_runtime import AskDisconnected
 from .ui_strings import t
 from .version import VERSION
@@ -33,6 +34,8 @@ if TYPE_CHECKING:
 
 PROTOCOL_VERSION = 1
 IMAGE_WAIT_MAX = 96 * 1024 * 1024
+ASK_REQUEST_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+SESSION_ID_RE = re.compile(r"s_[a-f0-9]{12}")
 log = logging.getLogger("fluxibri.api")
 
 
@@ -105,6 +108,8 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 self._reply(request_id, result)
             except (ApiError, ImageQueueError) as error:
                 self._reply(request_id, {"code": error.code, "message": str(error)}, ok=False)
+            except TaskActiveError as error:
+                self._reply(request_id, {"code": "task_active", "message": str(error)}, ok=False)
             except ConversationSaveError as error:
                 self._reply(request_id, {"code": "conversation_save_failed", "message": str(error)}, ok=False)
             except (KeyError, ValueError, TypeError) as error:
@@ -164,13 +169,17 @@ class ControlHandler(socketserver.StreamRequestHandler):
     def _ask(self, request_id: Any, params: Dict[str, Any], *, memory_only: bool = False) -> dict:
         question, resume = params.get("question", ""), params.get("resume", "")
         context_session = params.get("session_id", "")
+        ask_request_id = params.get("request_id", "")
         if (not isinstance(resume, str) or not isinstance(question, str)
                 or bool(resume) == bool(question.strip()) or len(question) > 4000
                 or (resume and not re.fullmatch(r"s_[a-f0-9]{12}/[\w-]{1,64}", resume))):
             raise ApiError("bad_request", "supply a question up to 4000 characters or a work ID")
         if (not isinstance(context_session, str)
-                or (context_session and (resume or not re.fullmatch(r"s_[a-f0-9]{12}", context_session)))):
+                or (context_session and (resume or not SESSION_ID_RE.fullmatch(context_session)))):
             raise ApiError("bad_request", "session_id must identify a conversation for this question")
+        if (not isinstance(ask_request_id, str)
+                or (ask_request_id and not ASK_REQUEST_ID_RE.fullmatch(ask_request_id))):
+            raise ApiError("bad_request", "invalid request_id")
         if "memory_only" in params:
             raise ApiError("bad_request", "use session.ask_memory for a local memory question")
         if memory_only and (resume or "clarification_reply" in params):
@@ -196,9 +205,13 @@ class ControlHandler(socketserver.StreamRequestHandler):
             if params.get("progress") is True:
                 self._write({"id": request_id, "event": "ask.output", "text": text})
 
-        options = {"context_session": context_session} if context_session else {}
+        options: Dict[str, Any] = {}
+        if context_session:
+            options["context_session"] = context_session
         if memory_only:
             options["memory_only"] = True
+        if ask_request_id:
+            options["request_id"] = ask_request_id
         return service.text_runtime.ask(question.strip(), gate_url, progress=progress,
                                         disconnected=disconnected, resume=resume, **options)
 
@@ -251,8 +264,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
         if method == "system.capabilities":
             return {"voice": True, "text": False, "tasks": True,
                     "audio": True, "events": True, "text_work": True, "text_ask": True,
-                    "ask_memory_only": True,
-                    "workspace": True, "workspace_summary": True, "image_requests": True, "image_queue": True,
+                    "ask_memory_only": True, "ask_cancel": True,
+                    "conversations_delete": True, "tasks_delete": True,
+                    "workspace": True, "workspace_summary": True, "workspace_edgeever": True,
+                    "image_requests": True, "image_queue": True,
                     "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled,
                     "dossier_settings": True, "models_settings": True, "desktop": True,
                     "system_status": True}
@@ -311,6 +326,21 @@ class ControlHandler(socketserver.StreamRequestHandler):
             if meta is None:
                 raise ApiError("workspace_unavailable", "EdgeEver workspace is not configured or unreachable.")
             return meta
+        if method == "workspace.edgeever.status":
+            if params:
+                raise ApiError("bad_request", "workspace.edgeever.status does not accept parameters")
+            return service.edgeever_status()
+        if method == "workspace.edgeever.resolve":
+            unknown = sorted(set(params) - {"memo_id", "memo", "url"})
+            if unknown:
+                raise ApiError("bad_request", "unknown workspace.edgeever.resolve field(s): " + ", ".join(unknown))
+            if "memo_id" in params and "memo" in params and params["memo_id"] != params["memo"]:
+                raise ApiError("bad_request", "conflicting memo_id and memo")
+            raw_memo = params.get("memo_id") if "memo_id" in params else params.get("memo", "")
+            raw_url = params.get("url", "")
+            if not isinstance(raw_memo, str) or not isinstance(raw_url, str):
+                raise ApiError("bad_request", "memo_id and url must be strings")
+            return service.edgeever_resolve(memo_id=raw_memo, url=raw_url)
         if method == "map.scene":
             from .maps import MapError
 
@@ -624,6 +654,40 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return {}
         if method == "session.list":
             return {"sessions": service.list_sessions()}
+        if method == "session.ask.cancel":
+            unknown = sorted(set(params) - {"session_id", "request_id"})
+            if unknown:
+                raise ApiError("bad_request", "unknown session.ask.cancel field(s): " + ", ".join(unknown))
+            sid = params.get("session_id", "")
+            req = params.get("request_id", "")
+            if not isinstance(sid, str) or (sid and not SESSION_ID_RE.fullmatch(sid)):
+                raise ApiError("bad_request", "invalid session_id")
+            if not isinstance(req, str) or (req and not ASK_REQUEST_ID_RE.fullmatch(req)):
+                raise ApiError("bad_request", "invalid request_id")
+            return service.cancel_ask(session_id=sid, request_id=req)
+        if method in ("conversations.delete", "session.delete"):
+            from .service import SessionActiveError
+
+            unknown = sorted(set(params) - {"session_id", "id"})
+            if unknown:
+                raise ApiError("bad_request", "unknown conversation delete field(s): " + ", ".join(unknown))
+            sid = params.get("session_id") if "session_id" in params else params.get("id")
+            if "session_id" in params and "id" in params and params["session_id"] != params["id"]:
+                raise ApiError("bad_request", "conflicting session_id and id")
+            if not isinstance(sid, str) or not SESSION_ID_RE.fullmatch(sid):
+                raise ApiError("bad_request", "invalid session_id")
+            try:
+                return service.delete_conversation(sid)
+            except SessionActiveError as error:
+                raise ApiError("session_active", str(error)) from error
+        if method in ("tasks.delete", "task.delete"):
+            unknown = sorted(set(params) - {"id"})
+            if unknown:
+                raise ApiError("bad_request", "unknown tasks.delete field(s): " + ", ".join(unknown))
+            task_id = params.get("id")
+            if not isinstance(task_id, str) or not task_id.strip():
+                raise ApiError("bad_request", "task id is required")
+            return service.delete_task(task_id)
         if method == "task.list":
             return task_snapshot(service.tasks_dir, model3d_enabled=service.model3d_enabled)
         if method == "task.get":

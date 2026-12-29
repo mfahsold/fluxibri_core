@@ -1249,14 +1249,19 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         fit_label(&app.activity.badge)?;
         fit_label(&app.activity.detail)?;
         fit_label(&app.activity.budget)?;
+        fit_button(&app.send)?;
         let act_frame = app.activity.surface.frame();
         let tl_frame = app.live.scroll.frame();
         let comp_frame = app.input.frame();
+        let send_frame = app.send.frame();
         let detail_frame = app.activity.detail.frame();
         let budget_frame = app.activity.budget.frame();
         if app.activity.surface.isHidden()
             || app.activity.budget.isHidden()
             || !app.live.has_draft()
+            || app.send.title().to_string() != "Stop"
+            || !app.send.isEnabled()
+            || comp_frame.max().x > send_frame.min().x + 0.5
             || act_frame.origin.y < tl_frame.max().y - 0.5
             || act_frame.max().y > comp_frame.origin.y + 0.5
             || detail_frame.max().y > budget_frame.origin.y + 0.5
@@ -1264,7 +1269,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
             || !app.activity.budget.stringValue().to_string().contains("ctx ~3.2k/16k (20%)")
         {
             return Err(format!(
-                "Active Ask telemetry & turn_budget card failed layout check at {ctx_label}."
+                "Active Ask telemetry, Stop button & turn_budget card failed layout check at {ctx_label}."
             ));
         }
         Ok(())
@@ -1314,8 +1319,40 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         mtm,
     )?;
 
-    // Return to standard width and complete the turn; verify budget resets cleanly on next turn.
+    // Return to standard width; verify Stopping… transition + cancelled reply restores draft cleanly.
     telemetry.set_size(crate::WIDTH, 580.0);
+    telemetry.ask_cancelling = true;
+    telemetry.layout();
+    fit_button(&telemetry.send)?;
+    if telemetry.send.title().to_string() != "Stopping…" || telemetry.send.isEnabled() {
+        return Err("Ask Stop button must disable and read 'Stopping…' while cancellation is in flight.".into());
+    }
+    telemetry.ask_cancelling = false;
+    telemetry.pending = Some(crate::PendingAsk {
+        original: "Draft to keep on stop".into(),
+        draft: "Draft to keep on stop".into(),
+        attachment: None,
+        memory_only: false,
+    });
+    telemetry.receive(Incoming::Reply(
+        Request::Ask,
+        Ok(json!({
+            "exit_code": 130,
+            "cancelled": true,
+            "receipt": {"cancelled": true, "error": "Request cancelled.", "error_type": "cancelled"}
+        })),
+    ));
+    if telemetry.busy
+        || telemetry.send.title().to_string() != "Ask"
+        || telemetry.input.stringValue().to_string() != "Draft to keep on stop"
+    {
+        return Err("Cancelling an Ask request must unlock the UI, restore the draft, and revert CTA to Ask.".into());
+    }
+    telemetry.input.setStringValue(&string(""));
+    telemetry.feedback("");
+    telemetry.busy = true;
+    telemetry.activity.start("Routing via Powergate", Instant::now());
+    telemetry.layout();
     telemetry.receive(Incoming::Reply(
         Request::Ask,
         Ok(json!({
@@ -1441,6 +1478,212 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         return Err("The workspace switcher and More must share a row outside Ask.".into());
     }
     snapshot(&app.root, output, "conversations.png", true, mtm)?;
+
+    // Verify Conversations ergonomics actions ("Continue in Ask" + "Delete" + "Copy") at 580/456/1440 pt
+    // in Light + Dark, and verify "Continue in Ask" transfers session ID & turns cleanly into Tab::Ask.
+    let mut conv = App::new(&delegate, mtm, 520.0);
+    conv.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {
+            "reachable": true,
+            "mode": "on",
+            "source": "exporter",
+            "signals": {"pv_w": 1950.0, "battery_soc": 81.0},
+            "decision": {"allowed": true, "surplus_w": 1240.0},
+            "burst": {"allowed": true, "min_surplus_w": 500.0},
+            "voice": {"allowed": true}
+        }
+    }))));
+    conv.tab = Tab::Conversations;
+    conv.navigation.setSelectedSegment(1);
+    conv.record_ids = vec!["s_0123456789ab".into(), "s_fedcba987654".into()];
+    conv.records.removeAllItems();
+    conv.records
+        .addItemWithTitle(&string("Plan weekend solar charging schedule for EV and heat pump"));
+    conv.records
+        .addItemWithTitle(&string("Compare insulation quotes for the attic"));
+    conv.records.selectItemAtIndex(0);
+    conv.history(
+        &json!({
+            "turns": [
+                {
+                    "user": "Plan weekend solar charging schedule for EV and heat pump.",
+                    "assistant": "### Weekend Solar Plan\n\n- **Saturday 11:00–15:00:** Peak forecast surplus (+2.4 kW) — prioritize EV charge to 80%.\n- **Sunday 12:00–14:30:** Run domestic hot-water boost while inverter headroom exceeds 1.2 kW."
+                }
+            ]
+        }),
+        "s_0123456789ab".into(),
+    );
+    conv.layout();
+    let check_conv_actions = |app: &App, ctx_label: &str| -> session::Result<()> {
+        fit_button(&app.delete_record)?;
+        fit_button(&app.copy)?;
+        fit_button(&app.continue_ask)?;
+        fit_button(&app.refresh)?;
+        let del = app.delete_record.frame();
+        let copy = app.copy.frame();
+        let cont = app.continue_ask.frame();
+        if app.delete_record.isHidden()
+            || !app.delete_record.isEnabled()
+            || app.continue_ask.isHidden()
+            || !app.continue_ask.isEnabled()
+            || app.copy.isHidden()
+            || app.delete_record.title().to_string() != "Delete"
+            || app.continue_ask.title().to_string() != "Continue in Ask"
+            || (del.origin.y - cont.origin.y).abs() > 0.5
+            || (copy.origin.y - cont.origin.y).abs() > 0.5
+            || del.max().x + crate::GAP > copy.min().x + 0.5
+            || copy.max().x + crate::GAP > cont.min().x + 0.5
+            || app.archive.scroll.frame().max().y > del.min().y + 0.5
+        {
+            return Err(format!(
+                "Conversations footer actions (Delete / Copy / Continue in Ask) failed check at {ctx_label}."
+            ));
+        }
+        Ok(())
+    };
+    check_conv_actions(&conv, "standard (580 pt)")?;
+    snapshot(&conv.root, output, "conversations-actions.png", false, mtm)?;
+    snapshot(&conv.root, output, "conversations-actions-dark.png", true, mtm)?;
+    conv.set_size(crate::MIN_WIDTH, 460.0);
+    check_conv_actions(&conv, "narrow (456 pt)")?;
+    snapshot(&conv.root, output, "conversations-actions-narrow.png", false, mtm)?;
+    snapshot(
+        &conv.root,
+        output,
+        "conversations-actions-narrow-dark.png",
+        true,
+        mtm,
+    )?;
+    conv.set_size(1440.0, 820.0);
+    check_conv_actions(&conv, "wide (1440 pt)")?;
+    conv.set_size(crate::WIDTH, 520.0);
+    conv.action(crate::CONTINUE_IN_ASK, &delegate);
+    if conv.tab != Tab::Ask
+        || conv.navigation.selectedSegment() != 0
+        || conv.conversation.as_deref() != Some("s_0123456789ab")
+        || conv.live.is_empty()
+        || !conv.continue_ask.isHidden()
+        || !conv.delete_record.isHidden()
+    {
+        return Err(
+            "Continue in Ask must load the selected conversation ID & turns into Ask and switch tabs."
+                .into(),
+        );
+    }
+
+    // Verify Tasks ergonomics actions ("Cancel" for queued, "Remove" for finished) at 580/456/1440 pt.
+    let mut tasks_app = App::new(&delegate, mtm, 500.0);
+    tasks_app.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {
+            "reachable": true,
+            "mode": "on",
+            "source": "exporter",
+            "signals": {"pv_w": 1680.0, "battery_soc": 76.0},
+            "decision": {"allowed": true, "surplus_w": 920.0},
+            "voice": {"allowed": true}
+        }
+    }))));
+    tasks_app.tab = Tab::Tasks;
+    tasks_app.navigation.setSelectedSegment(2);
+    tasks_app.record_ids = vec!["012".into(), "011".into()];
+    tasks_app.record_tasks = vec![
+        crate::TaskMeta {
+            state: "pending".into(),
+            is_model3d: false,
+        },
+        crate::TaskMeta {
+            state: "finished".into(),
+            is_model3d: false,
+        },
+    ];
+    tasks_app.records.removeAllItems();
+    tasks_app
+        .records
+        .addItemWithTitle(&string("#012 · Waiting · Draft weekly pantry shopping list"));
+    tasks_app
+        .records
+        .addItemWithTitle(&string("#011 · Finished · Summarize electricity bill for Q4"));
+    tasks_app.records.selectItemAtIndex(0);
+    tasks_app.handle_reply(
+        Request::Task,
+        json!({
+            "id": "012",
+            "prompt": "Draft a weekly pantry shopping list from saved household notes.",
+            "state": "pending",
+            "scheduler": {"message": "Waiting for solar surplus to run queued task."}
+        }),
+    );
+    tasks_app.layout();
+    let check_task_actions = |app: &App, expected_title: &str, ctx_label: &str| -> session::Result<()> {
+        fit_button(&app.delete_record)?;
+        fit_button(&app.refresh)?;
+        fit_button(&app.send)?;
+        let picker = app.records_surface.frame();
+        let del = app.delete_record.frame();
+        let ref_btn = app.refresh.frame();
+        if app.delete_record.isHidden()
+            || !app.delete_record.isEnabled()
+            || app.delete_record.title().to_string() != expected_title
+            || !app.continue_ask.isHidden()
+            || (picker.origin.y - del.origin.y).abs() > 0.5
+            || (del.origin.y - ref_btn.origin.y).abs() > 0.5
+            || picker.max().x + crate::GAP > del.min().x + 0.5
+            || del.max().x + crate::GAP > ref_btn.min().x + 0.5
+            || picker.size.width < 120.0
+        {
+            return Err(format!(
+                "Tasks picker action ({expected_title}) failed layout check at {ctx_label}."
+            ));
+        }
+        Ok(())
+    };
+    check_task_actions(&tasks_app, "Cancel", "queued standard (580 pt)")?;
+    snapshot(&tasks_app.root, output, "tasks-queued.png", false, mtm)?;
+    snapshot(&tasks_app.root, output, "tasks-queued-dark.png", true, mtm)?;
+    tasks_app.set_size(crate::MIN_WIDTH, 460.0);
+    check_task_actions(&tasks_app, "Cancel", "queued narrow (456 pt)")?;
+    snapshot(&tasks_app.root, output, "tasks-queued-narrow.png", false, mtm)?;
+    snapshot(
+        &tasks_app.root,
+        output,
+        "tasks-queued-narrow-dark.png",
+        true,
+        mtm,
+    )?;
+    tasks_app.set_size(1440.0, 820.0);
+    check_task_actions(&tasks_app, "Cancel", "queued wide (1440 pt)")?;
+
+    tasks_app.set_size(crate::WIDTH, 500.0);
+    tasks_app.records.selectItemAtIndex(1);
+    tasks_app.feedback("");
+    tasks_app.handle_reply(
+        Request::Task,
+        json!({
+            "id": "011",
+            "prompt": "Summarize electricity bill for Q4.",
+            "state": "finished",
+            "answer": "### Q4 Electricity Summary\n\nTotal grid import dropped **18%** compared to Q3 thanks to midday solar shifting.",
+            "scheduler": {"message": "Idle."}
+        }),
+    );
+    tasks_app.layout();
+    check_task_actions(&tasks_app, "Remove", "finished standard (580 pt)")?;
+    fit_button(&tasks_app.copy)?;
+    snapshot(&tasks_app.root, output, "tasks-finished.png", false, mtm)?;
+    snapshot(&tasks_app.root, output, "tasks-finished-dark.png", true, mtm)?;
+    tasks_app.set_size(crate::MIN_WIDTH, 460.0);
+    check_task_actions(&tasks_app, "Remove", "finished narrow (456 pt)")?;
+    fit_button(&tasks_app.copy)?;
+    snapshot(&tasks_app.root, output, "tasks-finished-narrow.png", false, mtm)?;
+    snapshot(
+        &tasks_app.root,
+        output,
+        "tasks-finished-narrow-dark.png",
+        true,
+        mtm,
+    )?;
     app.tab = Tab::Ask;
     app.navigation.setSelectedSegment(0);
     app.live.clear();
