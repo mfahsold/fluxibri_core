@@ -8,9 +8,20 @@ serves them over loopback HTTP (default 127.0.0.1:9102).
 Fail-closed by construction:
 - Pure parsers take explicit ``now_s`` and ``max_age_s`` (no I/O, no clocks).
 - Bounded HTTP reads (<= 2 MiB), socket timeouts (<= 10 s), zero redirects.
-- If all configured upstreams fail or exceed ``--max-age-s``, ``GET /energy``
-  returns HTTP 503 ``{"error": "stale_upstream"}`` — never a fabricated sunny
-  or green reading.
+- Every configured upstream must succeed, stay monotonic in ``ts``, and remain
+  fresh within ``--max-age-s`` (default 900 s). If any configured upstream
+  fails, returns malformed or backwards-timestamped data, or exceeds
+  ``--max-age-s``, ``GET /energy`` returns HTTP 503
+  ``{"error": "stale_upstream"}`` — never silently dropping ``evcc`` / CO2 /
+  local meter fields and never fabricating a sunny or green reading.
+
+Powergate staleness alignment:
+- Powergate defaults to ``ENERGY_STALE_MAX=30`` for fast local meters.
+- Because Energy-Charts publishes 15-minute slots (up to 899 s old) and this
+  exporter caches aWATTar/evcc readings for ``--cache-s 300``, set
+  ``ENERGY_STALE_MAX=900`` (matching ``--max-age-s 900``) alongside
+  ``POLICY_JSON='{"allow_green_grid": true}'`` when wiring Powergate to this
+  exporter.
 
 Examples:
     python3 scripts/grid_energy_exporter.py \\
@@ -19,6 +30,9 @@ Examples:
     python3 scripts/grid_energy_exporter.py \\
         --evcc-url http://127.0.0.1:7070/api/state \\
         --energy-charts-country de --once
+
+    ENERGY_ENDPOINT=http://127.0.0.1:9102/energy ENERGY_STALE_MAX=900 \\
+        POLICY_JSON='{"allow_green_grid": true}' python3 powergate/server.py
 """
 
 from __future__ import annotations
@@ -509,6 +523,7 @@ class _SourceCacheEntry:
     reading: Optional[Dict[str, Any]] = None
     fetched_at: Optional[float] = None
     valid_until: Optional[float] = None
+    last_ts: Optional[int] = None
     last_error: str = ""
 
 
@@ -552,9 +567,12 @@ class GridEnergyCache:
         self.sources: Tuple[SourceSpec, ...] = tuple(
             SourceSpec(spec.name, validate_upstream_url(spec.url)) for spec in sources
         )
+        if len({spec.name for spec in self.sources}) != len(self.sources):
+            raise ValueError("duplicate source names are not allowed")
         self._fetcher = fetcher
         self._clock = clock
         self._lock = threading.Lock()
+        self._last_emitted_ts: Optional[int] = None
         self._entries: Dict[str, _SourceCacheEntry] = {
             spec.name: _SourceCacheEntry() for spec in self.sources
         }
@@ -564,7 +582,10 @@ class GridEnergyCache:
             return False
         if now_s - entry.fetched_at > self.max_age_s:
             return False
-        if now_s - float(entry.reading["ts"]) > self.max_age_s:
+        ts = float(entry.reading["ts"])
+        if now_s - ts > self.max_age_s:
+            return False
+        if ts - now_s > EVCC_FUTURE_SKEW_S:
             return False
         if entry.valid_until is not None and now_s >= entry.valid_until:
             return False
@@ -580,7 +601,7 @@ class GridEnergyCache:
         self,
         now_s: Optional[float] = None,
     ) -> Tuple[Optional[Dict[str, Any]], Dict[str, str]]:
-        """Return ``(merged_snapshot, source_errors)``; snapshot is ``None`` when stale."""
+        """Return ``(merged_snapshot, source_errors)``; snapshot is ``None`` if any source is unusable."""
         now = finite_float(self._clock() if now_s is None else now_s, "now_s", minimum=0.0)
         errors: Dict[str, str] = {}
         valid_readings: List[Dict[str, Any]] = []
@@ -594,8 +615,14 @@ class GridEnergyCache:
                         reading, valid_until = _parse_source(
                             spec.name, raw, now, self.max_age_s
                         )
+                        reading_ts = int(reading["ts"])
+                        if entry.last_ts is not None and reading_ts < entry.last_ts:
+                            raise ValueError(
+                                "%s: timestamp moved backwards (%d < %d)"
+                                % (spec.name, reading_ts, entry.last_ts)
+                            )
                     except (ValueError, json.JSONDecodeError) as exc:
-                        # Malformed, non-finite, or stale payloads fail closed immediately.
+                        # Malformed, non-finite, stale, or backwards payloads fail closed immediately.
                         entry.reading = None
                         entry.fetched_at = None
                         entry.valid_until = None
@@ -614,6 +641,7 @@ class GridEnergyCache:
                         entry.reading = reading
                         entry.fetched_at = now
                         entry.valid_until = valid_until
+                        entry.last_ts = int(reading["ts"])
                         entry.last_error = ""
 
                 if entry.last_error:
@@ -622,10 +650,17 @@ class GridEnergyCache:
                     assert entry.reading is not None
                     valid_readings.append(entry.reading)
 
-            if not valid_readings:
+            if len(valid_readings) != len(self.sources):
                 return None, errors
 
             merged = merge_readings(valid_readings, default_load_w=self.default_load_w)
+            if self._last_emitted_ts is not None and merged["ts"] < self._last_emitted_ts:
+                errors["_clock"] = "merged timestamp moved backwards (%d < %d)" % (
+                    merged["ts"],
+                    self._last_emitted_ts,
+                )
+                return None, errors
+            self._last_emitted_ts = merged["ts"]
             return merged, errors
 
     def health(self, now_s: Optional[float] = None) -> Dict[str, Any]:
@@ -644,12 +679,13 @@ class GridEnergyCache:
                     source_states[spec.name] = "error"
                 else:
                     source_states[spec.name] = "cold"
+            all_usable = len(usable_ages) == len(self.sources)
             return {
                 "ok": True,
                 "sources": [spec.name for spec in self.sources],
                 "source_states": source_states,
-                "has_fresh_snapshot": bool(usable_ages),
-                "snapshot_age_s": round(min(usable_ages), 1) if usable_ages else None,
+                "has_fresh_snapshot": all_usable,
+                "snapshot_age_s": round(min(usable_ages), 1) if all_usable else None,
             }
 
 
@@ -762,7 +798,16 @@ def make_server(host: str, port: int, cache: GridEnergyCache) -> ThreadingHTTPSe
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Serve Powergate's /energy v2 contract from renewable grid and local evcc sources."
+        description=(
+            "Serve Powergate's /energy v2 contract from renewable grid and local "
+            "evcc sources (fail-closed if any configured source fails or goes stale)."
+        ),
+        epilog=(
+            "Powergate alignment: Powergate defaults to ENERGY_STALE_MAX=30 for fast "
+            "local meters. When consuming 15-minute Energy-Charts slots or 300s cached "
+            "aWATTar/evcc readings from this exporter, set ENERGY_STALE_MAX=900 "
+            "(matching --max-age-s 900) and POLICY_JSON='{\"allow_green_grid\": true}'."
+        ),
     )
     parser.add_argument("--host", default=DEFAULT_HOST,
                         help="bind address (loopback only by default; default: 127.0.0.1)")
@@ -783,7 +828,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cache-s", type=float, default=DEFAULT_CACHE_S,
                         help="upstream cache TTL in seconds (default: 300)")
     parser.add_argument("--max-age-s", type=float, default=DEFAULT_MAX_AGE_S,
-                        help="maximum reading staleness before failing closed (default: 900)")
+                        help="maximum reading staleness before failing closed; align Powergate ENERGY_STALE_MAX to this value (default: 900)")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S,
                         help="upstream HTTP socket timeout in seconds (max 10; default: 5)")
     parser.add_argument("--default-load-w", type=float, default=DEFAULT_LOAD_W,

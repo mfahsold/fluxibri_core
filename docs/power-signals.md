@@ -85,12 +85,12 @@ green-grid, and tariff paths.
 
 | Surplus | Tier | Model | `max_tokens` |
 |---|---|---|---|
-| ≥ 900 W | large (batch budget) | large | 1024 |
-| ≥ 450 W | large | large | 512 |
-| ≥ 100 W | small | small | 256 |
-| below, battery ≥ 70 % | small | small | 256 |
-| below, clean green grid and `allow_green_grid` | small (`reason: "green_grid"`) | small | 256 |
-| below, cheap tariff and `allow_cheap_grid` | small | small | 256 |
+| ≥ 900 W | large (batch budget) | large | 8192 |
+| ≥ 450 W | large | large | 2048 |
+| ≥ 100 W | small | small | 512 |
+| below, battery ≥ 70 % | small | small | 512 |
+| below, clean green grid and `allow_green_grid` | small (`reason: "green_grid"`) | small | 512 |
+| below, cheap tariff and `allow_cheap_grid` | small | small | 512 |
 | otherwise | idle | — | `503` |
 
 Green-grid admission (`POLICY_JSON` fields: `allow_green_grid` default
@@ -122,7 +122,7 @@ fails closed on stale or refused readings.
 
 Unknown keys are rejected at startup instead of being silently ignored, as
 are thresholds that do not ascend (`small <= large <= batch`) and token caps
-outside 1–4096. `make config ENV_FILE=powergate.env` prints the resolved
+outside 1–32768. `make config ENV_FILE=powergate.env` prints the resolved
 policy without starting anything.
 
 ### Retry guidance
@@ -133,6 +133,40 @@ with the battery below its floor and PV production below `low_production_w`
 (50 W), or when voice is refused with zero or negative surplus. These fields
 change the suggested wait. The admission thresholds above still decide
 whether work can run. Background jobs use `background_retry_after_s` (900 s).
+
+## Renewable grid exporter
+
+`scripts/grid_energy_exporter.py` is a stdlib-only `/energy` v2 loopback
+exporter (default `127.0.0.1:9102`, optional standalone process) that merges
+Fraunhofer Energy-Charts (`--energy-charts-country de`), aWATTar spot prices
+(`--awattar-region de|at`), and an optional local `evcc` meter (`--evcc-url`).
+In grid-only renter mode it emits explicit `pv_w: 0.0`; in hybrid mode it
+combines local PV/load/battery/CO₂ readings with public grid signals.
+
+Every configured upstream must succeed, keep monotonic `ts`, and stay within
+`--max-age-s` (default `900` s). If any configured upstream fails, returns
+malformed or backwards-timestamped data, or goes stale, `GET /energy` fails
+closed with HTTP `503 {"error": "stale_upstream"}` so CO₂ veto fields
+(`grid_co2_g_kwh`) and local meter values are never silently dropped.
+
+Because Energy-Charts publishes 15-minute slots (`unix_seconds` can be up to
+899 s old) and cached aWATTar/`evcc` readings retain their source `ts` across
+`--cache-s 300`, Powergate's default `ENERGY_STALE_MAX=30` will reject them as
+stale. Set **`ENERGY_STALE_MAX=900`** (matching `--max-age-s 900`) and enable
+`allow_green_grid` when pairing Powergate with this exporter:
+
+```bash
+python3 scripts/grid_energy_exporter.py \
+  --energy-charts-country de --awattar-region de
+
+ENERGY_ENDPOINT=http://127.0.0.1:9102/energy \
+  ENERGY_STALE_MAX=900 \
+  POLICY_JSON='{"allow_green_grid": true}' \
+  python3 powergate/server.py
+
+ENERGY_STALE_MAX=900 python3 scripts/exporter_check.py \
+  --url http://127.0.0.1:9102/energy
+```
 
 ## Writing an exporter
 
@@ -221,7 +255,9 @@ in place of hardware measurements.
 ## When the signal is missing
 
 When the exporter cannot be reached, Powergate uses a last valid snapshot
-only within `ENERGY_STALE_MAX` (default 30 s). The same cache interval limits
+only within `ENERGY_STALE_MAX` (default 30 s for fast local solar meters; set
+`ENERGY_STALE_MAX=900` to match `--max-age-s 900` when using 15-minute grid
+signals from `scripts/grid_energy_exporter.py`). The same cache interval limits
 retries after an error. A malformed, expired or out-of-order export closes
 admission immediately until a valid reading arrives. The chat and voice
 preview, voice renewal and actual request all use the same freshness decision.

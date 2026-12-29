@@ -545,6 +545,211 @@ class FailClosedCacheTest(unittest.TestCase):
         self.assertIsNone(snap2)
         self.assertEqual(calls["count"], 2)
 
+    def test_hybrid_partial_source_failure_fails_closed_without_co2_veto_bypass(self):
+        clock = {"now": NOW}
+        state = {
+            "evcc": {"pvPower": 0.0, "homePower": 120.0, "tariffCo2": 300.0},
+            "ec": {"unix_seconds": [NOW - 300, NOW], "ren_share": [80.0, 85.0]},
+            "aw": {
+                "data": [
+                    {
+                        "start_timestamp": int((NOW - 600) * 1000),
+                        "end_timestamp": int((NOW + 7200) * 1000),
+                        "marketprice": -20.0,
+                        "unit": "Eur/MWh",
+                    }
+                ]
+            },
+            "evcc_mode": "ok",
+        }
+
+        def fake_fetch(url, _timeout):
+            if url.endswith("/evcc"):
+                mode = state["evcc_mode"]
+                if mode == "bad_json":
+                    raise json.JSONDecodeError("Expecting value", "{bad", 1)
+                if mode == "bad_value":
+                    return {"pvPower": -5.0, "homePower": 120.0}
+                if mode == "net_error":
+                    raise urllib.error.URLError("evcc unreachable")
+                return state["evcc"]
+            if url.endswith("/ec"):
+                return {
+                    "unix_seconds": [clock["now"] - 300, clock["now"]],
+                    "ren_share": [80.0, 85.0],
+                }
+            return state["aw"]
+
+        sources = [
+            exp.SourceSpec("evcc", "http://127.0.0.1:9999/evcc"),
+            exp.SourceSpec("energy-charts", "http://127.0.0.1:9999/ec"),
+            exp.SourceSpec("awattar", "http://127.0.0.1:9999/aw"),
+        ]
+
+        # Cold start: evcc fails while energy-charts and awattar succeed -> must fail closed.
+        state["evcc_mode"] = "net_error"
+        cold_cache = exp.GridEnergyCache(
+            sources,
+            cache_s=300,
+            max_age_s=900,
+            fetcher=fake_fetch,
+            clock=lambda: clock["now"],
+        )
+        cold_snap, cold_errors = cold_cache.snapshot()
+        self.assertIsNone(cold_snap)
+        self.assertIn("evcc", cold_errors)
+        self.assertFalse(cold_cache.health()["has_fresh_snapshot"])
+        self.assertIsNone(cold_cache.health()["snapshot_age_s"])
+
+        # Warm hybrid snapshot includes grid_co2_g_kwh=300.0 (vetoes green_grid).
+        state["evcc_mode"] = "ok"
+        cache = exp.GridEnergyCache(
+            sources,
+            cache_s=300,
+            max_age_s=900,
+            fetcher=fake_fetch,
+            clock=lambda: clock["now"],
+        )
+        snap1, err1 = cache.snapshot()
+        self.assertIsNotNone(snap1)
+        self.assertEqual(err1, {})
+        self.assertEqual(snap1["grid_co2_g_kwh"], 300.0)
+        self.assertEqual(snap1["grid_renewable_pct"], 85.0)
+        self.assertEqual(snap1["surplus_price_eur_kwh"], -0.02)
+
+        # Transient transport error within max_age_s preserves evcc CO2 veto (never omits it).
+        state["evcc_mode"] = "net_error"
+        clock["now"] = NOW + 400
+        snap_grace, err_grace = cache.snapshot()
+        self.assertIsNotNone(snap_grace)
+        self.assertEqual(snap_grace["grid_co2_g_kwh"], 300.0)
+        self.assertIn("evcc", err_grace)
+
+        # Past max_age_s while ec and aw stay fresh -> fail closed (None), never omit grid_co2_g_kwh.
+        clock["now"] = NOW + 901
+        snap_stale, err_stale = cache.snapshot()
+        self.assertIsNone(snap_stale)
+        self.assertIn("evcc", err_stale)
+        self.assertFalse(cache.health()["has_fresh_snapshot"])
+
+        # Recover cleanly, then inject malformed JSON on evcc -> fail closed immediately.
+        state["evcc_mode"] = "ok"
+        clock["now"] = NOW + 910
+        snap_rec, err_rec = cache.snapshot()
+        self.assertIsNotNone(snap_rec)
+        self.assertEqual(err_rec, {})
+        self.assertEqual(snap_rec["grid_co2_g_kwh"], 300.0)
+
+        state["evcc_mode"] = "bad_json"
+        clock["now"] = NOW + 1220
+        snap_bad, err_bad = cache.snapshot()
+        self.assertIsNone(snap_bad)
+        self.assertIn("evcc", err_bad)
+
+        # Invalid field value on evcc also fails closed immediately.
+        state["evcc_mode"] = "bad_value"
+        clock["now"] = NOW + 1225
+        snap_bad2, err_bad2 = cache.snapshot()
+        self.assertIsNone(snap_bad2)
+        self.assertIn("evcc", err_bad2)
+
+        # Any other configured source failing (e.g. energy-charts) also fails closed
+        # even when evcc and awattar are healthy.
+        state["evcc_mode"] = "ok"
+        ec_fail_cache = exp.GridEnergyCache(
+            sources,
+            cache_s=300,
+            max_age_s=900,
+            fetcher=lambda u, t: (
+                (_ for _ in ()).throw(urllib.error.URLError("ec down"))
+                if u.endswith("/ec")
+                else fake_fetch(u, t)
+            ),
+            clock=lambda: clock["now"],
+        )
+        snap_ec_fail, err_ec_fail = ec_fail_cache.snapshot()
+        self.assertIsNone(snap_ec_fail)
+        self.assertIn("energy-charts", err_ec_fail)
+
+    def test_no_backwards_timestamp_on_source_failure_or_upstream_rollback(self):
+        clock = {"now": NOW}
+        state = {
+            "evcc": {"pvPower": 500.0, "homePower": 120.0, "ts": NOW},
+            "ec": {"unix_seconds": [NOW - 300], "ren_share": [82.0]},
+            "evcc_fail": False,
+        }
+
+        def fake_fetch(url, _timeout):
+            if url.endswith("/evcc"):
+                if state["evcc_fail"]:
+                    raise json.JSONDecodeError("Expecting value", "{", 1)
+                return state["evcc"]
+            return state["ec"]
+
+        cache = exp.GridEnergyCache(
+            [
+                exp.SourceSpec("evcc", "http://127.0.0.1:9999/evcc"),
+                exp.SourceSpec("energy-charts", "http://127.0.0.1:9999/ec"),
+            ],
+            cache_s=60,
+            max_age_s=900,
+            fetcher=fake_fetch,
+            clock=lambda: clock["now"],
+        )
+
+        # Initial snapshot has ts=NOW (evcc) while energy-charts is NOW-300.
+        snap1, _ = cache.snapshot()
+        self.assertIsNotNone(snap1)
+        self.assertEqual(snap1["ts"], int(NOW))
+
+        # Dropping evcc must return None (503), never a partial 200 with ts=NOW-300.
+        state["evcc_fail"] = True
+        clock["now"] = NOW + 61
+        snap2, err2 = cache.snapshot()
+        self.assertIsNone(snap2)
+        self.assertIn("evcc", err2)
+
+        # Recover with evcc at NOW+61, then simulate upstream evcc clock jumping backwards.
+        state["evcc_fail"] = False
+        state["evcc"] = {"pvPower": 500.0, "homePower": 120.0, "ts": NOW + 61}
+        snap3, _ = cache.snapshot()
+        self.assertIsNotNone(snap3)
+        self.assertEqual(snap3["ts"], int(NOW + 61))
+
+        clock["now"] = NOW + 122
+        state["evcc"] = {"pvPower": 500.0, "homePower": 120.0, "ts": NOW + 10}
+        snap4, err4 = cache.snapshot()
+        self.assertIsNone(snap4)
+        self.assertIn("backwards", err4.get("evcc", ""))
+
+        # Single-source energy-charts revision nulling the newest slot also fails closed
+        # instead of emitting a backwards timestamp, and recovers once a newer slot arrives.
+        ec_clock = {"now": NOW}
+        ec_payload = {"value": {"unix_seconds": [NOW - 300, NOW], "ren_share": [78.0, 82.4]}}
+        ec_cache = exp.GridEnergyCache(
+            [exp.SourceSpec("energy-charts", "http://127.0.0.1:9999/ec")],
+            cache_s=60,
+            max_age_s=900,
+            fetcher=lambda _u, _t: ec_payload["value"],
+            clock=lambda: ec_clock["now"],
+        )
+        ec_snap1, _ = ec_cache.snapshot()
+        self.assertIsNotNone(ec_snap1)
+        self.assertEqual(ec_snap1["ts"], int(NOW))
+
+        ec_clock["now"] = NOW + 61
+        ec_payload["value"] = {"unix_seconds": [NOW - 300, NOW], "ren_share": [78.0, None]}
+        ec_snap2, ec_err2 = ec_cache.snapshot()
+        self.assertIsNone(ec_snap2)
+        self.assertIn("backwards", ec_err2.get("energy-charts", ""))
+
+        ec_clock["now"] = NOW + 122
+        ec_payload["value"] = {"unix_seconds": [NOW, NOW + 120], "ren_share": [80.0, 84.0]}
+        ec_snap3, ec_err3 = ec_cache.snapshot()
+        self.assertIsNotNone(ec_snap3)
+        self.assertEqual(ec_err3, {})
+        self.assertEqual(ec_snap3["ts"], int(NOW + 120))
+
 
 class HttpHandlerWireAndFetchContractTest(unittest.TestCase):
     """Unconditional wire-level HTTP handler, fetch_json, and --once CLI tests (zero network)."""
@@ -691,6 +896,69 @@ class HttpHandlerWireAndFetchContractTest(unittest.TestCase):
             status, _headers, body = _dispatch_handler_over_socketpair(handler_cls, "GET", "/energy")
             self.assertEqual(status, 503)
             self.assertEqual(body, {"error": "stale_upstream"})
+
+    def test_wire_http_hybrid_evcc_bad_json_returns_503_not_co2_omission(self):
+        self.state["evcc_body"] = json.dumps(
+            {
+                "pvPower": 0.0,
+                "homePower": 120.0,
+                "tariffCo2": 300.0,
+                "ts": NOW,
+            }
+        ).encode("utf-8")
+        self.state["ec_body"] = json.dumps(
+            {"unix_seconds": [NOW - 300], "ren_share": [85.0]}
+        ).encode("utf-8")
+        self.state["aw_body"] = json.dumps(
+            {
+                "data": [
+                    {
+                        "start_timestamp": int((NOW - 600) * 1000),
+                        "end_timestamp": int((NOW + 7200) * 1000),
+                        "marketprice": -20.0,
+                        "unit": "Eur/MWh",
+                    }
+                ]
+            }
+        ).encode("utf-8")
+
+        with mock.patch.object(http.client, "HTTPConnection", self.bound_conn_cls):
+            cache = exp.GridEnergyCache(
+                [
+                    exp.SourceSpec("evcc", "http://127.0.0.1:9999/evcc"),
+                    exp.SourceSpec("energy-charts", "http://127.0.0.1:9999/energy-charts"),
+                    exp.SourceSpec("awattar", "http://127.0.0.1:9999/awattar"),
+                ],
+                cache_s=60,
+                max_age_s=900,
+                timeout_s=2.0,
+                clock=lambda: self.clock["now"],
+            )
+            handler_cls = exp.make_handler(cache)
+
+            status, _headers, body = _dispatch_handler_over_socketpair(handler_cls, "GET", "/energy")
+            self.assertEqual(status, 200)
+            self.assertEqual(body["grid_co2_g_kwh"], 300.0)
+            self.assertEqual(body["ts"], int(NOW))
+
+            # evcc serves malformed JSON while energy-charts and awattar stay healthy:
+            # must return 503 (never 200 omitting grid_co2_g_kwh or jumping ts backwards).
+            self.state["evcc_body"] = b"{malformed"
+            self.clock["now"] = NOW + 61
+            status, _headers, body = _dispatch_handler_over_socketpair(handler_cls, "GET", "/energy")
+            self.assertEqual(status, 503)
+            self.assertEqual(body, {"error": "stale_upstream"})
+
+            status, _headers, health = _dispatch_handler_over_socketpair(handler_cls, "GET", "/healthz")
+            self.assertEqual(status, 200)
+            self.assertFalse(health["has_fresh_snapshot"])
+            self.assertIsNone(health["snapshot_age_s"])
+            self.assertEqual(health["source_states"]["evcc"], "error")
+
+    def test_cli_help_documents_energy_stale_max_alignment(self):
+        help_text = exp.build_parser().format_help()
+        self.assertIn("ENERGY_STALE_MAX=900", help_text)
+        self.assertIn("--max-age-s", help_text)
 
     def test_cli_once_mode_succeeds_and_fails_closed(self):
         live_now = int(time.time())
