@@ -23,6 +23,7 @@ import argparse
 from dataclasses import dataclass
 import getpass
 import http.cookiejar
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -125,6 +126,45 @@ def validate_version(value: str) -> str:
     return cleaned
 
 
+def validate_bind(value: str) -> str:
+    """Validate an IPv4 or IPv6 bind address (including loopback and 0.0.0.0)."""
+    cleaned = str(value or "").strip()
+    if not cleaned:
+        raise ValueError("invalid bind address '': expected an IPv4 or IPv6 address")
+    unwrapped = cleaned[1:-1] if cleaned.startswith("[") and cleaned.endswith("]") else cleaned
+    try:
+        addr = ipaddress.ip_address(unwrapped)
+    except ValueError as exc:
+        raise ValueError(
+            f"invalid bind address {value!r}: expected an IPv4 or IPv6 address "
+            "(e.g. 127.0.0.1, 0.0.0.0, or host IP)"
+        ) from exc
+    return str(addr)
+
+
+def default_remote_bind(target: str) -> str:
+    """Derive a safe default remote container bind address from an SSH target.
+
+    When the SSH host is a literal IPv4/IPv6 address, bind to that interface
+    instead of ``0.0.0.0`` (Docker's iptables rules bypass UFW on ``0.0.0.0``).
+    For hostnames or aliases, fail safe to loopback ``127.0.0.1``.
+    """
+    host = hostname_from_ssh_target(target).strip()
+    if host.startswith("[") and host.endswith("]"):
+        host = host[1:-1]
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        return "127.0.0.1"
+
+
+def _url_host(host: str) -> str:
+    cleaned = str(host or "").strip()
+    if ":" in cleaned and not (cleaned.startswith("[") and cleaned.endswith("]")):
+        return f"[{cleaned}]"
+    return cleaned
+
+
 def recommend_device(hosts: Dict[str, str], *, repo: Path = REPO) -> Optional[str]:
     for name in preferred_devices(repo):
         if hosts.get(name):
@@ -172,13 +212,14 @@ def render_env(
     version: str = DEFAULT_VERSION,
     image: str = DEFAULT_IMAGE,
 ) -> str:
+    validated_bind = validate_bind(bind)
     validated_port = validate_port(port)
     validated_mem = validate_mem_limit(mem_limit)
     validated_ver = validate_version(version)
     lines = [
         f"EDGE_EVER_IMAGE={image}",
         f"EDGE_EVER_VERSION={validated_ver}",
-        f"EDGE_EVER_BIND={bind}",
+        f"EDGE_EVER_BIND={validated_bind}",
         f"EDGE_EVER_PORT={validated_port}",
         f"EDGE_EVER_MEM_LIMIT={validated_mem}",
         f"EDGE_EVER_AUTH_PASSWORD={password}",
@@ -225,9 +266,9 @@ def write_edgeever_config(
 
 def read_existing_config(path: Optional[Path] = None) -> Dict[str, object]:
     cfg_path = path or DEFAULT_CONFIG_PATH
-    if not cfg_path.is_file():
-        return {}
     try:
+        if not cfg_path.is_file():
+            return {}
         raw = json.loads(cfg_path.read_text(encoding="utf-8"))
         return raw if isinstance(raw, dict) else {}
     except (OSError, ValueError):
@@ -548,6 +589,7 @@ def _run_remote_install(
     yes: bool,
     notebook: str,
     token: str,
+    bind: str = "",
 ) -> int:
     target = validate_ssh_target(target)
     probe = probe_remote(target, key) if not dry_run else HostProbe(ok=True, os_name="Linux", kernel="6.0+", arch="auto", has_docker=True, has_compose=True, daemon_running=True)
@@ -580,10 +622,11 @@ def _run_remote_install(
                       "einmal neu per SSH verbinden oder erneut starten.")
 
     remote_dir = DEFAULT_REMOTE_DIR
+    effective_bind = validate_bind(bind) if bind else default_remote_bind(target)
     password = secrets.token_urlsafe(24)
     env_text = render_env(
         password=password,
-        bind="0.0.0.0",
+        bind=effective_bind,
         port=port,
         mem_limit=mem_limit,
         version=version,
@@ -594,12 +637,12 @@ def _run_remote_install(
     if dry_run:
         print(f"+ ssh {device} mkdir -p {remote_dir}")
         print(f"+ (dry-run) sync {COMPOSE_SOURCE.relative_to(REPO)} -> {device}:{remote_dir}/compose.yaml")
-        print(f"+ (dry-run) create {remote_dir}/.env (0600, mem_limit={mem_limit}, bind=0.0.0.0, port={port}) if missing")
+        print(f"+ (dry-run) create {remote_dir}/.env (0600, mem_limit={mem_limit}, bind={effective_bind}, port={port}) if missing")
         if install_docker:
             print(f"+ ssh {device} {docker_install_command()}")
         print(f"+ ssh {device} 'cd {remote_dir} && docker compose up -d'")
         _store_login_and_report("admin", "", dry_run=True)
-        host_display = hostname_from_ssh_target(target)
+        host_display = _url_host(hostname_from_ssh_target(target))
         _prompt_mcp_and_write_config(
             base_url=f"http://{host_display}:{port}",
             notebook=notebook,
@@ -631,7 +674,7 @@ def _run_remote_install(
         )
         if r.returncode != 0:
             return r.returncode
-        print(f"✓ Neue {remote_dir}/.env erstellt (mem_limit={mem_limit}, Passwort sicher generiert).")
+        print(f"✓ Neue {remote_dir}/.env erstellt (bind={effective_bind}, mem_limit={mem_limit}, Passwort sicher generiert).")
     else:
         print(f"✓ Bestehende {remote_dir}/.env bleibt unverändert (Passwort erhalten).")
 
@@ -645,7 +688,7 @@ def _run_remote_install(
         print("✗ Container konnte nicht gestartet werden.", file=sys.stderr)
         return r.returncode
 
-    host_display = hostname_from_ssh_target(target)
+    host_display = _url_host(hostname_from_ssh_target(target))
     base_url = f"http://{host_display}:{port}"
     print(f"Warte auf Healthcheck unter {base_url}/api/health …")
     if wait_for_health(base_url, timeout_s=90.0):
@@ -693,6 +736,7 @@ def _run_local_install(
     notebook: str,
     token: str,
     hosts: Dict[str, str],
+    bind: str = "",
 ) -> int:
     warning = macos_docker_warning(hosts=hosts)
     if warning:
@@ -700,10 +744,11 @@ def _run_local_install(
 
     target_dir = COMPOSE_SOURCE.parent
     env_path = target_dir / ".env"
+    effective_bind = validate_bind(bind) if bind else "127.0.0.1"
     password = secrets.token_urlsafe(24)
     env_text = render_env(
         password=password,
-        bind="127.0.0.1",
+        bind=effective_bind,
         port=port,
         mem_limit=mem_limit,
         version=version,
@@ -712,7 +757,7 @@ def _run_local_install(
 
     if dry_run:
         print("== EdgeEver lokaler Dry-Run ==")
-        print(f"+ (dry-run) erstelle {env_path} (0600, mem_limit={mem_limit}, bind=127.0.0.1, port={port}) falls fehlend")
+        print(f"+ (dry-run) erstelle {env_path} (0600, mem_limit={mem_limit}, bind={effective_bind}, port={port}) falls fehlend")
         print(f"+ (dry-run) docker compose -f {COMPOSE_SOURCE} up -d")
         _store_login_and_report("admin", "", dry_run=True)
         _prompt_mcp_and_write_config(
@@ -795,6 +840,11 @@ def build_parser() -> argparse.ArgumentParser:
     target.add_argument("--local", action="store_true", help="Run EdgeEver locally with Docker Compose")
     parser.add_argument("--host", help="Explicit SSH target (user@host), overrides ~/.fluxibri/hosts.json")
     parser.add_argument("--key", default="", help="Optional SSH private key path")
+    parser.add_argument(
+        "--bind",
+        default="",
+        help="Host IP to bind EdgeEver (default: literal SSH host IP or 127.0.0.1; pass 0.0.0.0 explicitly if needed)",
+    )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--memory-limit", default=DEFAULT_MEM_LIMIT, help="Container RAM cap, e.g. 512m or 1g")
     parser.add_argument("--version", default=DEFAULT_VERSION, help="Pinned GHCR image tag")
@@ -815,6 +865,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         port = validate_port(args.port)
         mem_limit = validate_mem_limit(args.memory_limit)
         version = validate_version(args.version)
+        bind = validate_bind(args.bind) if args.bind != "" else ""
     except ValueError as error:
         print(f"✗ {error}", file=sys.stderr)
         return 2
@@ -860,6 +911,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             notebook=args.notebook,
             token=args.token,
             hosts=hosts,
+            bind=bind,
         )
 
     ssh_target = str(args.host or hosts.get(device) or "").strip()
@@ -883,6 +935,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         yes=args.yes,
         notebook=args.notebook,
         token=args.token,
+        bind=bind,
     )
 
 

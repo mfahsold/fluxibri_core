@@ -9,6 +9,7 @@ pub type ResolveCallback = extern "C" fn(*const u8, usize, *const u8, usize);
 type WorkspaceOpenFn =
     unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize, bool, Option<ResolveCallback>);
 type WorkspaceStatusFn = unsafe extern "C" fn(*const u8, usize, bool);
+type WorkspaceAppearanceFn = unsafe extern "C" fn(i32);
 type WorkspaceCloseFn = unsafe extern "C" fn();
 
 pub fn open(url: &str, memo_id: &str, status: &str, reachable: bool) {
@@ -35,6 +36,17 @@ pub fn set_status(status: &str, reload: bool) {
             unsafe { std::mem::transmute::<*mut c_void, WorkspaceStatusFn>(ptr) };
         unsafe {
             func(status.as_ptr(), status.len(), reload);
+        }
+    }
+}
+
+#[allow(dead_code)]
+pub fn set_appearance(mode: i32) {
+    if let Ok(ptr) = session::native_symbol(c"fluxibri_workspace_set_appearance") {
+        let func: WorkspaceAppearanceFn =
+            unsafe { std::mem::transmute::<*mut c_void, WorkspaceAppearanceFn>(ptr) };
+        unsafe {
+            func(mode);
         }
     }
 }
@@ -144,18 +156,18 @@ extern "C" fn on_resolve_clicked(
         Ok(reply) if reply["ok"] == true => {
             let handled = reply["handled"].as_u64().unwrap_or(0);
             let msg = if handled == 0 {
-                "Erledigt · keine offenen @fluxibri-Kommentare".to_owned()
+                "Done · no open @fluxibri comments".to_owned()
             } else {
-                format!("Erledigt · {handled} Kommentar(e) aktualisiert")
+                format!("Done · updated {handled} comment(s)")
             };
             set_status(&msg, handled > 0);
         }
         Ok(reply) => {
-            let err = reply["error"].as_str().unwrap_or("Kommentare fehlgeschlagen");
-            set_status(&format!("Fehler: {err}"), false);
+            let err = reply["error"].as_str().unwrap_or("Comments failed");
+            set_status(&format!("Error: {err}"), false);
         }
         Err(err) => {
-            set_status(&format!("Fehler: {err}"), false);
+            set_status(&format!("Error: {err}"), false);
         }
     });
 }

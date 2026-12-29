@@ -45,6 +45,24 @@ class InstallEdgeEverTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             inst.validate_ssh_target("op@node; id")
 
+        self.assertEqual(inst.validate_bind("127.0.0.1"), "127.0.0.1")
+        self.assertEqual(inst.validate_bind("0.0.0.0"), "0.0.0.0")
+        self.assertEqual(inst.validate_bind("192.0.2.42"), "192.0.2.42")
+        self.assertEqual(inst.validate_bind("::1"), "::1")
+        self.assertEqual(inst.validate_bind("[2001:db8::10]"), "2001:db8::10")
+        for bad_bind in ("", "   ", "localhost", "node.example", "0.0.0.0; id", "192.0.2.1/24", "999.1.1.1"):
+            with self.assertRaises(ValueError):
+                inst.validate_bind(bad_bind)
+
+    def test_default_remote_bind_prefers_literal_ip_else_loopback(self):
+        self.assertEqual(inst.default_remote_bind("op@192.0.2.42"), "192.0.2.42")
+        self.assertEqual(inst.default_remote_bind("192.0.2.42"), "192.0.2.42")
+        self.assertEqual(inst.default_remote_bind("op@2001:db8::10"), "2001:db8::10")
+        self.assertEqual(inst.default_remote_bind("op@[2001:db8::10]"), "2001:db8::10")
+        self.assertEqual(inst.default_remote_bind("op@node.example"), "127.0.0.1")
+        self.assertEqual(inst.default_remote_bind("fluxibri-server"), "127.0.0.1")
+        self.assertEqual(inst.default_remote_bind(""), "127.0.0.1")
+
     def test_recommend_device_uses_declarative_install_json_priority(self):
         self.assertFalse(hasattr(inst, "PREFERRED_DEVICES"))
         self.assertEqual(
@@ -136,7 +154,10 @@ class InstallEdgeEverTest(unittest.TestCase):
 
     def test_remote_dry_run_does_not_spawn_ssh(self):
         buf = io.StringIO()
-        with mock.patch("subprocess.run") as run_mock, redirect_stdout(buf):
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(inst, "DEFAULT_CONFIG_PATH", Path(tmp) / "edgeever.json"), \
+             mock.patch.object(inst, "load_hosts", return_value={}), \
+             mock.patch("subprocess.run") as run_mock, redirect_stdout(buf):
             rc = inst.main([
                 "--device", "fluxibri-server",
                 "--host", "op@node.example",
@@ -149,10 +170,61 @@ class InstallEdgeEverTest(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn("Dry-Run", out)
         self.assertIn("mem_limit=384m", out)
+        self.assertIn("bind=127.0.0.1", out)
+        self.assertNotIn("bind=0.0.0.0", out)
+
+    def test_remote_dry_run_binds_literal_host_ip_by_default_and_honors_explicit_bind(self):
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(inst, "DEFAULT_CONFIG_PATH", Path(tmp) / "edgeever.json"), \
+             mock.patch.object(inst, "load_hosts", return_value={}):
+            buf = io.StringIO()
+            with mock.patch("subprocess.run") as run_mock, redirect_stdout(buf):
+                rc = inst.main([
+                    "--device", "fluxibri-server",
+                    "--host", "op@192.0.2.42",
+                    "--dry-run",
+                    "--yes",
+                ])
+            self.assertEqual(rc, 0)
+            run_mock.assert_not_called()
+            out = buf.getvalue()
+            self.assertIn("bind=192.0.2.42", out)
+            self.assertNotIn("bind=0.0.0.0", out)
+
+            buf_override = io.StringIO()
+            with mock.patch("subprocess.run") as run_mock, redirect_stdout(buf_override):
+                rc = inst.main([
+                    "--device", "fluxibri-server",
+                    "--host", "op@192.0.2.42",
+                    "--bind", "0.0.0.0",
+                    "--dry-run",
+                    "--yes",
+                ])
+            self.assertEqual(rc, 0)
+            run_mock.assert_not_called()
+            self.assertIn("bind=0.0.0.0", buf_override.getvalue())
+
+    def test_invalid_bind_cli_flag_exits_with_code_2(self):
+        err_buf = io.StringIO()
+        with mock.patch("subprocess.run") as run_mock, \
+             mock.patch("sys.stderr", err_buf):
+            rc = inst.main([
+                "--device", "fluxibri-server",
+                "--host", "op@192.0.2.42",
+                "--bind", "not-an-ip",
+                "--dry-run",
+                "--yes",
+            ])
+        self.assertEqual(rc, 2)
+        run_mock.assert_not_called()
+        self.assertIn("invalid bind address", err_buf.getvalue())
 
     def test_local_dry_run_warns_and_does_not_spawn_docker(self):
         buf = io.StringIO()
-        with mock.patch("subprocess.run") as run_mock, \
+        with tempfile.TemporaryDirectory() as tmp, \
+             mock.patch.object(inst, "DEFAULT_CONFIG_PATH", Path(tmp) / "edgeever.json"), \
+             mock.patch.object(inst, "load_hosts", return_value={}), \
+             mock.patch("subprocess.run") as run_mock, \
              mock.patch("platform.system", return_value="Darwin"), \
              redirect_stdout(buf):
             rc = inst.main(["--local", "--dry-run", "--yes"])
@@ -161,6 +233,7 @@ class InstallEdgeEverTest(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn("lokaler Dry-Run", out)
         self.assertIn("Docker Desktop", out)
+        self.assertIn("bind=127.0.0.1", out)
 
     def test_auto_provision_mcp_creates_notebook_scoped_token_and_0600_config(self):
         calls = []
