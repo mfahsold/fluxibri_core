@@ -527,5 +527,78 @@ class HarnessAdjustTest(unittest.TestCase):
         self.assertGreaterEqual(budget_adjs[0].confidence, 0.5)
 
 
+class SwarmTurnBudgetTest(unittest.TestCase):
+    """Swarm members and planning share harness/turn_budget.py."""
+
+    def test_member_and_run_expose_observational_turn_budget_meter(self):
+        from harness.swarm import SwarmMember, SwarmRun
+
+        member = SwarmMember(name="worker1", wakes=2, turns=3, tool_errors=0, posts=2, reads=3, tokens=2048)
+        budget = member.turn_budget(
+            context_window=8192,
+            max_tool_rounds=4,
+            headers={"X-Power-Tier": "large", "X-Power-Tokens": "1024", "X-Power-Surplus-W": "1100"},
+        )
+        self.assertEqual(budget.used_tokens, 2048)
+        self.assertEqual(budget.context_percent, 25.0)
+        meter = member.meter(
+            context_window=8192,
+            max_tool_rounds=4,
+            headers={"X-Power-Tier": "large", "X-Power-Tokens": "1024", "X-Power-Surplus-W": "1100"},
+        )
+        self.assertEqual(
+            meter,
+            "[turn-budget] ctx=2048/8192 (25%) | round=3/4 | gate=large/1024tok/+1100W",
+        )
+        run = SwarmRun(run_id="r1", outcome="done", wall_s=10.0, commit="abcdef1234",
+                       members={"worker1": member})
+        budgets = run.member_budgets(context_window=16384)
+        self.assertEqual(budgets["worker1"].context_window, 16384)
+        self.assertIn("[turn-budget] ctx=2048/8192 (25%)", run.summary())
+
+    def test_prepare_swarm_messages_prunes_idempotently_with_private_markers(self):
+        from harness.swarm import prepare_swarm_messages
+        from harness.turn_budget import is_pruned_tool_output
+
+        messages = [
+            {"role": "system", "content": "Sys"},
+            {"role": "tool", "tool_call_id": "s1", "name": "note_read", "content": "Geheim " * 180},
+            {"role": "tool", "tool_call_id": "s2", "name": "bash", "content": "ok 1"},
+            {"role": "tool", "tool_call_id": "s3", "name": "bash", "content": "ok 2"},
+        ]
+        once, stats = prepare_swarm_messages(messages, context_window=400, trigger_ratio=0.5)
+        twice, stats2 = prepare_swarm_messages(once, context_window=400, trigger_ratio=0.5)
+        self.assertEqual(once, twice)
+        self.assertEqual(stats.pruned_count, 1)
+        self.assertEqual(stats2.pruned_count, 0)
+        self.assertTrue(is_pruned_tool_output(once[1]["content"]))
+        self.assertIn("PRIVATE_RESULT", once[1]["content"])
+
+    def test_swarm_process_observes_tool_rounds_and_provider_headers(self):
+        from harness.swarm import _SwarmProcess
+
+        proc = object.__new__(_SwarmProcess)
+        proc.context_window = 8192
+        proc._tool_rounds = 0
+        proc._observed_messages = []
+        proc.last_turn_budget = None
+        proc._observe_record({
+            "type": "tool_execution_end",
+            "toolName": "bash",
+            "result": {"content": [{"type": "text", "text": "tests ok"}]},
+        })
+        proc._observe_record({
+            "type": "extension_ui_request",
+            "method": "setStatus",
+            "statusKey": "fluxibri-provider-response",
+            "statusText": json.dumps({"tier": "large", "tokens": 1024, "surplus_w": "980"}),
+        })
+        self.assertIsNotNone(proc.last_turn_budget)
+        self.assertEqual(proc.last_turn_budget.tool_round, 1)
+        self.assertEqual(proc.last_turn_budget.power_tier, "large")
+        self.assertEqual(proc.last_turn_budget.power_tokens, 1024)
+        self.assertEqual(proc.last_turn_budget.power_surplus_w, 980.0)
+
+
 if __name__ == "__main__":
     unittest.main()

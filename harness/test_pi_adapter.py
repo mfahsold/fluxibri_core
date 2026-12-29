@@ -659,5 +659,104 @@ console.log(JSON.stringify({
         self.assertEqual(data["provider_surplus_w"], "1120")
 
 
+class PiTurnBudgetTests(unittest.TestCase):
+    def test_prune_pi_messages_is_idempotent_and_keeps_private_marker(self):
+        from pi_adapter import observe_pi_turn, prune_pi_messages
+        from turn_budget import is_pruned_tool_output
+
+        messages = [
+            {"role": "system", "content": "Sys"},
+            {"role": "user", "content": "Frage"},
+            {
+                "role": "toolResult",
+                "toolName": "note_read",
+                "toolCallId": "call_priv",
+                "content": [{"type": "text", "text": "Privatnotiz " * 150}],
+            },
+            {"role": "toolResult", "toolName": "current_time", "content": [{"type": "text", "text": "10:00"}]},
+            {"role": "toolResult", "toolName": "current_time", "content": [{"type": "text", "text": "10:01"}]},
+        ]
+        once, stats = prune_pi_messages(messages, context_window=500, trigger_ratio=0.5, keep_recent_tool_results=2)
+        twice, stats2 = prune_pi_messages(once, context_window=500, trigger_ratio=0.5, keep_recent_tool_results=2)
+        self.assertEqual(once, twice)
+        self.assertEqual(stats.pruned_count, 1)
+        self.assertEqual(stats2.pruned_count, 0)
+        self.assertTrue(is_pruned_tool_output(once[2]["content"]))
+        self.assertIn("PRIVATE_RESULT", once[2]["content"][0]["text"])
+
+        budget, meter = observe_pi_turn(
+            once,
+            context_window=8192,
+            tool_round=2,
+            max_tool_rounds=3,
+            headers={"X-Power-Tier": "large", "X-Power-Tokens": "1024", "X-Power-Surplus-W": "920"},
+            pruned_count=stats.pruned_count,
+            saved_tokens=stats.saved_tokens,
+        )
+        self.assertEqual(budget.power_tier, "large")
+        self.assertEqual(budget.power_tokens, 1024)
+        self.assertIn("[turn-budget]", meter)
+        self.assertIn("round=2/3", meter)
+        self.assertIn("gate=large/1024tok/+920W", meter)
+        self.assertIn("pruned=1", meter)
+
+    def test_pi_rpc_session_surfaces_turn_budget_and_meter_on_route_and_result(self):
+        root = Path(tempfile.mkdtemp(prefix="fluxibri-pi-budget-test-"))
+        self.addCleanup(lambda: shutil.rmtree(root, ignore_errors=True))
+        script = root / "pi-budget-stub.py"
+        script.write_text(textwrap.dedent("""\
+            #!/usr/bin/env python3
+            import json, sys
+            def emit(obj):
+                print(json.dumps(obj), flush=True)
+            for line in sys.stdin:
+                req = json.loads(line)
+                if req["type"] in ("set_auto_retry", "new_session"):
+                    emit({"type": "response", "id": req["id"], "success": True, "data": {}})
+                elif req["type"] == "prompt":
+                    emit({"type": "tool_execution_end", "toolName": "web_search",
+                          "result": {"content": [{"type": "text", "text": "Quelle: https://example.org\\nFakten"}]}})
+                    emit({"type": "extension_ui_request", "method": "setStatus",
+                          "statusKey": "fluxibri-provider-response",
+                          "statusText": json.dumps({
+                              "prompt_id": req["id"], "status": 200,
+                              "model": "qwen3.5-9b", "channel": "rocm",
+                              "tier": "large", "tokens": 1024, "surplus_w": "1350",
+                              "request_id": "r_budget",
+                          })})
+                    emit({"type": "message_end", "message": {
+                        "role": "assistant",
+                        "content": [{"type": "text", "text": "Ergebnis."}],
+                        "stopReason": "stop",
+                    }})
+                    emit({"type": "agent_settled", "aborted": False})
+                    emit({"type": "response", "id": req["id"], "success": True})
+        """), encoding="utf-8")
+        script.chmod(0o700)
+        events = []
+        with PiRpcSession(
+            gate_url="http://127.0.0.1:8091",
+            job_class="interactive",
+            model="agent",
+            binary=str(script),
+            runtime_dir=root,
+            context_window=16384,
+            timeout=3,
+        ) as session:
+            result = session.prompt("Suche Fakten", on_event=events.append)
+            self.assertIsNotNone(session.last_turn_budget)
+            self.assertEqual(session.last_turn_budget.context_window, 16384)
+            self.assertEqual(session.last_turn_budget.tool_round, 1)
+            self.assertEqual(session.last_turn_budget.max_tool_rounds, 4)
+            self.assertIn("turn_budget", result)
+            self.assertIn("[turn-budget]", result["turn_meter"])
+            self.assertIn("gate=large/1024tok/+1350W", result["turn_meter"])
+            route_ev = next(ev for ev in events if ev.get("type") == "fluxibri_route")
+            self.assertIn("turn_meter", route_ev)
+            self.assertEqual(route_ev["turn_budget"]["power_tokens"], 1024)
+            session.new_session()
+            self.assertIsNone(session.last_turn_budget)
+
+
 if __name__ == "__main__":
     unittest.main()

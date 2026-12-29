@@ -21,7 +21,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Iterable, Optional
+from typing import Any, Callable, Iterable, Mapping, Optional, Tuple
 import uuid
 
 from fluxibri.gate_http import (
@@ -32,7 +32,28 @@ from fluxibri.gate_http import (
 from fluxibri.gate_retry import retry_action
 from fluxibri.model_output import TOOL_PROTOCOL_PATTERN, has_tool_protocol
 from fluxibri.search_core import NO_READ_SOURCE, SEARCH_PREVIEWS_SEPARATOR
-from fluxibri.tool_catalog import PREPARATION_TOOLS, WEB_READ_TOOLS
+from fluxibri.tool_catalog import PREPARATION_TOOLS, PRIVATE_RESULT_TOOLS, WEB_READ_TOOLS
+
+try:
+    from harness.turn_budget import (
+        DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+        DEFAULT_KEEP_RECENT_TOOL_RESULTS,
+        DEFAULT_PRUNE_TRIGGER_RATIO,
+        PruneStats,
+        TurnBudget,
+        format_turn_meter,
+        prune_stale_tool_outputs_with_stats,
+    )
+except ImportError:  # pragma: no cover - direct harness/ import path
+    from turn_budget import (  # type: ignore[no-redef]
+        DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+        DEFAULT_KEEP_RECENT_TOOL_RESULTS,
+        DEFAULT_PRUNE_TRIGGER_RATIO,
+        PruneStats,
+        TurnBudget,
+        format_turn_meter,
+        prune_stale_tool_outputs_with_stats,
+    )
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +64,46 @@ JOB_CLASSES = {"interactive", "background"}
 INTERACTIVE_TOOL_ROUNDS = 3
 DEEP_TOOL_ROUNDS = 4
 DEEP_TOKENS = 1024
+
+
+def prune_pi_messages(
+    messages: Iterable[Any],
+    *,
+    context_window: Any = DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+    trigger_ratio: float = DEFAULT_PRUNE_TRIGGER_RATIO,
+    keep_recent_tool_results: int = DEFAULT_KEEP_RECENT_TOOL_RESULTS,
+) -> Tuple[list[Any], PruneStats]:
+    """Deterministically prune stale Pi session tool outputs using the shared budget core."""
+    return prune_stale_tool_outputs_with_stats(
+        messages,
+        context_window=context_window,
+        trigger_ratio=trigger_ratio,
+        keep_recent_tool_results=keep_recent_tool_results,
+        private_tools=PRIVATE_RESULT_TOOLS,
+    )
+
+
+def observe_pi_turn(
+    messages: Iterable[Any],
+    *,
+    context_window: int = DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+    tool_round: int = 0,
+    max_tool_rounds: int = 0,
+    headers: Optional[Mapping[str, Any]] = None,
+    pruned_count: int = 0,
+    saved_tokens: int = 0,
+) -> Tuple[TurnBudget, str]:
+    """Observe a Pi turn's KV usage, tool progress, and Powergate verdict."""
+    budget = TurnBudget.observe(
+        messages,
+        context_window=context_window,
+        tool_round=tool_round,
+        max_tool_rounds=max_tool_rounds,
+        headers=headers,
+        pruned_count=pruned_count,
+        saved_tokens=saved_tokens,
+    )
+    return budget, format_turn_meter(budget)
 
 
 class PiError(RuntimeError):
@@ -268,9 +329,15 @@ class PiRpcSession:
                  provider: Optional[str] = None,
                  load_fluxibri_tools: bool = True,
                  session_id: str = "",
-                 session_dir: Optional[Path] = None):
+                 session_dir: Optional[Path] = None,
+                 context_window: int = DEFAULT_CONSERVATIVE_CONTEXT_WINDOW):
         self.timeout = float(timeout)
         self.tools = tuple(tools)
+        self.context_window = (
+            context_window
+            if isinstance(context_window, int) and not isinstance(context_window, bool) and context_window > 0
+            else DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
+        )
         self.profile = PiProfile(
             gate_url=gate_url, job_class=job_class, model=model, tools=self.tools,
             extension=extension, system_prompt=system_prompt, binary=binary,
@@ -285,6 +352,8 @@ class PiRpcSession:
         self._closed = False
         self.cwd = cwd or None
         self._prompt_lock = threading.Lock()
+        self._session_messages: list[dict[str, Any]] = []
+        self.last_turn_budget: Optional[TurnBudget] = None
         self._start()
 
     def _start(self) -> None:
@@ -456,6 +525,8 @@ class PiRpcSession:
             response = self._send_command("new_session")
         if not response.get("success") or (response.get("data") or {}).get("cancelled"):
             raise PiError("Pi could not start a fresh session")
+        self._session_messages.clear()
+        self.last_turn_budget = None
 
     def abort(self, timeout: float = 2.0) -> bool:
         """Request an asynchronous abort of the active Pi prompt.
@@ -553,6 +624,19 @@ class PiRpcSession:
             # keeps the voice default of one round.
             text = "[fluxibri-tool-budget:%d]\n%s" % (budget, text)
         deadline = time.monotonic() + self.timeout
+        raw_user_message = str(message)
+        working_messages: list[dict[str, Any]] = []
+        if self.profile.system_prompt:
+            working_messages.append({"role": "system", "content": self.profile.system_prompt})
+        working_messages.extend(self._session_messages)
+        working_messages.append({"role": "user", "content": raw_user_message})
+        working_messages, prune_stats = prune_pi_messages(
+            working_messages, context_window=self.context_window
+        )
+        total_pruned = prune_stats.pruned_count
+        total_saved = prune_stats.saved_tokens
+        tool_rounds = 0
+        effective_max_rounds = budget or (1 if self.tools else 0)
         self._send({"id": request_id, "type": "prompt", "message": text}, deadline)
         accepted = False
         settled = False
@@ -579,6 +663,31 @@ class PiRpcSession:
                         response = {}
                     elif type(status) is int and 100 <= status <= 599:
                         response = provider
+                        turn_budget, turn_meter = observe_pi_turn(
+                            working_messages,
+                            context_window=self.context_window,
+                            tool_round=tool_rounds,
+                            max_tool_rounds=effective_max_rounds,
+                            headers=provider,
+                            pruned_count=total_pruned,
+                            saved_tokens=total_saved,
+                        )
+                        granted = turn_budget.power_tokens
+                        if (self.profile.job_class == "interactive"
+                                and granted >= DEEP_TOKENS
+                                and effective_max_rounds > 0
+                                and effective_max_rounds < DEEP_TOOL_ROUNDS):
+                            effective_max_rounds = DEEP_TOOL_ROUNDS
+                            turn_budget, turn_meter = observe_pi_turn(
+                                working_messages,
+                                context_window=self.context_window,
+                                tool_round=tool_rounds,
+                                max_tool_rounds=effective_max_rounds,
+                                headers=provider,
+                                pruned_count=total_pruned,
+                                saved_tokens=total_saved,
+                            )
+                        self.last_turn_budget = turn_budget
                         if 200 <= status < 300 and on_event is not None:
                             try:
                                 route_event: dict[str, Any] = {
@@ -586,8 +695,10 @@ class PiRpcSession:
                                     "model": str(provider.get("model") or ""),
                                     "channel": str(provider.get("channel") or ""),
                                     "tier": str(provider.get("tier") or ""),
-                                    "tokens": int(provider.get("tokens") or 0),
+                                    "tokens": granted,
                                     "request_id": str(provider.get("request_id") or ""),
+                                    "turn_budget": turn_budget.to_dict(),
+                                    "turn_meter": turn_meter,
                                 }
                                 warm = parse_warm_header(provider.get("warm"))
                                 if warm is not None:
@@ -613,6 +724,28 @@ class PiRpcSession:
                 if settled:
                     break
                 continue
+            if record.get("type") == "tool_execution_end":
+                tool_rounds += 1
+                tool_name = str(record.get("toolName") or "")
+                tool_result = record.get("result")
+                tool_content = (
+                    tool_result.get("content")
+                    if isinstance(tool_result, Mapping) and "content" in tool_result
+                    else tool_result
+                )
+                tool_msg: dict[str, Any] = {
+                    "role": "toolResult",
+                    "toolName": tool_name,
+                    "content": tool_content if tool_content is not None else "",
+                }
+                if tool_name in PRIVATE_RESULT_TOOLS:
+                    tool_msg["private_result"] = True
+                working_messages.append(tool_msg)
+                working_messages, step_stats = prune_pi_messages(
+                    working_messages, context_window=self.context_window
+                )
+                total_pruned += step_stats.pruned_count
+                total_saved += step_stats.saved_tokens
             if record.get("type") == "message_end":
                 msg = record.get("message") or {}
                 if not isinstance(msg, dict):
@@ -662,6 +795,25 @@ class PiRpcSession:
             response["error_type"] = "tool_protocol_output"
             raise PiError("Pi returned tool protocol in assistant text", status=status,
                           response=response)
+        working_messages.append({"role": "assistant", "content": text})
+        committed = (
+            working_messages[1:]
+            if self.profile.system_prompt and working_messages and working_messages[0].get("role") == "system"
+            else working_messages
+        )
+        self._session_messages, _commit_stats = prune_pi_messages(
+            committed, context_window=self.context_window
+        )
+        final_budget, final_meter = observe_pi_turn(
+            working_messages,
+            context_window=self.context_window,
+            tool_round=tool_rounds,
+            max_tool_rounds=effective_max_rounds,
+            headers=response,
+            pruned_count=total_pruned,
+            saved_tokens=total_saved,
+        )
+        self.last_turn_budget = final_budget
         return {"text": text, "status": status or 200, "stop_reason": stop_reason,
                 "retry_after": retry_after, "error": "",
                 # The return channel from the gate: what was actually served,
@@ -669,7 +821,9 @@ class PiRpcSession:
                 "served_model": str(response.get("model") or ""),
                 "served_channel": str(response.get("channel") or ""),
                 "served_tier": str(response.get("tier") or ""),
-                "request_id": str(response.get("request_id") or "")}
+                "request_id": str(response.get("request_id") or ""),
+                "turn_budget": final_budget.to_dict(),
+                "turn_meter": final_meter}
 
     def _stderr_text(self) -> str:
         return " | ".join(self._stderr)[-3000:]

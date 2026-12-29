@@ -83,7 +83,7 @@ them.
 |---|---|---|---|
 | **Powergate** | Signal validation, policy evaluation, capability routing, Lean-verified fleet arbitration, slot/watt reservations, voice grants, circuit breakers | Queue requests, import cloud/model SDKs, or silently allow uncertain signals | `rust-gate/src/` (production), `powergate/` (reference/rollback), `verification/FleetDispatch.lean` |
 | **Session Service** | Durable conversations, confirmed work checkpoints, voice lease lifecycle, image/3D/receipt task orchestration, local Unix control socket | Duplicate energy policy or bypass Powergate | `fluxibri/` (`sessiond`, `api.py`, `prompts.py`, `search_core.py`, `skills.py`, `task_profile.py`, `placement.py`, `artifact_promotion.py`) |
-| **Harness** | Ask loop, tool authorization and execution, household memory & recall, solar task scheduler, multi-agent swarm orchestration | Override gate verdicts, name concrete models in swarm runs, or launch workers directly | `harness/` (`ask.py`, `pi_adapter.py`, `scheduler.py`, `swarm.py`, `memory.py`), `.agents/skills/` |
+| **Harness** | Ask loop, tool authorization and execution, pure observational turn-budget metering and idempotent stale-tool-output pruning, household memory & recall, solar task scheduler, multi-agent swarm orchestration | Override gate verdicts, compute energy policy, name concrete models in swarm runs, or launch workers directly | `harness/` (`ask.py`, `pi_adapter.py`, `turn_budget.py`, `scheduler.py`, `swarm.py`, `memory.py`), `.agents/skills/` |
 | **Workers** | Native model, speech, image, and 3D runtimes; on-demand start/idle-stop proxies; local hardware/memory lifecycle | Expose a public routing door or make energy decisions | `workers/`, `fluxibri-on-demand` / `workers/on_demand.py`, `voice/` |
 | **Native Clients & Bridges** | Terminal CLI/TUI, macOS menu-bar app, shared Rust socket client, read-only MCP status server, ACP editor bridge, optional browser/desktop bridges | Read private session state outside the socket API or hide a second router | `bin/fluxibri.py`, `fluxibri/tui.py`, `app/`, `clients/control/`, `bridges/` |
 
@@ -91,6 +91,16 @@ Turn-scoped instructions share response guidance between Ask and Voice, pass
 the local clock and selected skills (`.agents/skills/`, overridable via
 `~/.fluxibri/skills` or `FLUXIBRI_SKILLS_DIR`), and keep tool permissions,
 work confirmation, and placement strictly outside the model.
+
+Pure turn hygiene lives in `harness/turn_budget.py` (zero I/O, zero clocks,
+stdlib-only) and is shared across `harness/ask.py`, `harness/pi_adapter.py`,
+and `harness/swarm.py`: `TurnBudget` and `format_turn_meter()` surface
+observational KV usage, tool-round progress, and Powergate's response headers
+(`X-Power-Tier`, `X-Power-Tokens`, `X-Power-Surplus-W`) without duplicating
+energy policy, while `prune_stale_tool_outputs()` deterministically and
+idempotently compacts oldest oversized tool results above the active channel's
+trigger fraction (preserving recent tool results and explicit confinement
+markers such as `PRIVATE_RESULT`).
 
 ### How a request picks a model
 

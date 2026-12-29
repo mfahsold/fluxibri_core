@@ -383,11 +383,20 @@ class InflightPoller:
         )
         raw_tokens = item.get("tokens")
         tokens = int(raw_tokens) if type(raw_tokens) is int and raw_tokens >= 0 else None
+        context_window = 0
+        raw_channels = payload.get("channels")
+        if channel and isinstance(raw_channels, list):
+            for ch in raw_channels:
+                if isinstance(ch, Mapping) and str(ch.get("name") or "").strip() == channel:
+                    cw = ch.get("context_window")
+                    if type(cw) is int and cw > 0:
+                        context_window = cw
+                    break
         route_key = (str(item.get("id") or ""), channel, model, pool, warm, phase)
         if route_key == self._seen_route_key:
             return
         self._seen_route_key = route_key
-        self._emit({
+        route_event = {
             "kind": "route",
             "channel": channel,
             "model": model,
@@ -398,7 +407,10 @@ class InflightPoller:
             "phase": phase,
             "rejected": rejected,
             "tokens": tokens,
-        })
+        }
+        if context_window > 0:
+            route_event["context_window"] = context_window
+        self._emit(route_event)
         from .ui_strings import t
 
         surplus_note = format_surplus_label(surplus_w)

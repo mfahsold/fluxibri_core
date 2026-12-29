@@ -12,6 +12,27 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Pure harness turn-budget metering, idempotent stale-tool-output pruning, and prompt/schema token diet.**
+  Added stdlib-only, zero-I/O, zero-clock `harness/turn_budget.py` with
+  immutable `TurnBudget` / `format_turn_meter()` (observing estimated KV
+  tokens, tool-round progress, and Powergate `X-Power-Tier` / `X-Power-Tokens`
+  / `X-Power-Surplus-W` verdicts without computing energy policy) and strictly
+  idempotent, non-mutating `prune_stale_tool_outputs()` (compacting oldest
+  oversized tool outputs above the trigger fraction with deterministic
+  SHA-256-prefixed handles while preserving system/user/assistant messages,
+  the most recent tool outputs, and `PRIVATE_RESULT` / confinement markers).
+  Wired this single source of truth across `harness/ask.py` (multi-round chat
+  preparation/loop, `X-Power-Tokens` capture, active channel `context_window`
+  propagation via passive `InflightPoller`, live `budget` events, `--progress`
+  meter, and prompt-free `ask.done` telemetry), `harness/pi_adapter.py`
+  (`PiRpcSession` route/result meters and `prune_pi_messages()`), and
+  `harness/swarm.py` (`SwarmMember` / `SwarmRun` meters, `plan_pieces()`
+  header observation, and `prepare_swarm_messages()`). Tightened duplicated
+  prose in `prompts/ask.txt`, `prompts/answer_from_sources.txt`,
+  `.pi/SWARM.md`, and `fluxibri/tools.json` while keeping all deterministic
+  guards and household-language rules intact (-7,767 chars / -1,959 estimated
+  tokens combined; live fleet `Wh/req` and pass-rate deltas remain open until
+  measured on hardware).
 - **Powergate edge-case hardening with Python↔Rust parity (passive `/v1/models`, pre-proxy chat validation, and locked unknown-model routing).**
   Made `GET /v1/models` strictly non-waking when the default `text` channel is
   a cold standby `on_demand` worker (checked via passive `WarmProbe` `/healthz`

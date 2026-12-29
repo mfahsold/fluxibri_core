@@ -60,7 +60,7 @@ from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (MUTATING_TOOLS, answer_map_allowed, browser_requested, browser_target,
                                    intent_text, note_append_requested, plan_turn, prohibits_memory,
                                    prohibits_writes, rich_answer_requested, tool_prohibitions)
-from fluxibri.tool_catalog import PUBLIC_TOOLS, WEB_READ_TOOLS
+from fluxibri.tool_catalog import PRIVATE_RESULT_TOOLS, PUBLIC_TOOLS, WEB_READ_TOOLS
 from fluxibri.tool_intent import ToolIntent
 from fluxibri.tools import BROWSER_TOOL, FLUXIBRI_TOOL_NAMES, FluxibriToolbox, safe_note_name
 from fluxibri.ui_strings import model_text, t
@@ -70,6 +70,16 @@ from fluxibri.work_recall import continuation_topic
 
 from harness.conversation import conversation_block, select_conversation
 from harness.memory_depth import depth_for_grant
+from harness.turn_budget import (
+    DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+    DEFAULT_KEEP_RECENT_TOOL_RESULTS,
+    DEFAULT_PRUNE_TRIGGER_RATIO,
+    TurnBudget,
+    append_prompt_section,
+    format_turn_meter,
+    prune_stale_tool_outputs_with_stats,
+    resolve_context_window,
+)
 
 DEFAULT_URL = default_gate_url()
 DEFAULT_CHAT_TIMEOUT = 600.0  # match the Powergate text-channel deadline
@@ -100,17 +110,72 @@ def _load_memory(arguments):
     return Memory(os.path.expanduser(arguments.memory_dir or default_dir()))
 
 
+def prepare_chat_messages(
+    messages,
+    *,
+    context_window=None,
+    tool_round: int = 0,
+    max_tool_rounds: int = 0,
+    headers=None,
+    trigger_ratio: float = DEFAULT_PRUNE_TRIGGER_RATIO,
+    keep_recent_tool_results: int = DEFAULT_KEEP_RECENT_TOOL_RESULTS,
+):
+    """Prune stale tool outputs deterministically and observe turn KV budget."""
+    effective_window = (
+        DEFAULT_CONSERVATIVE_CONTEXT_WINDOW if context_window is None else context_window
+    )
+    pruned, stats = prune_stale_tool_outputs_with_stats(
+        messages,
+        context_window=effective_window,
+        trigger_ratio=trigger_ratio,
+        keep_recent_tool_results=keep_recent_tool_results,
+        private_tools=PRIVATE_RESULT_TOOLS,
+    )
+    budget = TurnBudget.observe(
+        pruned,
+        context_window=stats.context_window,
+        tool_round=tool_round,
+        max_tool_rounds=max_tool_rounds,
+        headers=headers,
+        pruned_count=stats.pruned_count,
+        saved_tokens=stats.saved_tokens,
+    )
+    return pruned, budget
+
+
 def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
               required_tier="", system_prompt=None, stream=False,
-              max_tokens=None, thinking=None, on_headers=None, on_delta=None):
-    payload = {"messages": [
-        {"role": "system", "content": system_prompt or ask_system_prompt()},
-        {"role": "user", "content": question},
-    ]}
+              max_tokens=None, thinking=None, on_headers=None, on_delta=None,
+              messages=None, context_window=None, tool_round=0,
+              max_tool_rounds=0, tools=None, on_budget=None):
+    if messages is not None:
+        prepared_messages, pre_budget = prepare_chat_messages(
+            messages,
+            context_window=context_window,
+            tool_round=tool_round,
+            max_tool_rounds=max_tool_rounds,
+        )
+    else:
+        prepared_messages = [
+            {"role": "system", "content": system_prompt or ask_system_prompt()},
+            {"role": "user", "content": question},
+        ]
+        effective_window = (
+            DEFAULT_CONSERVATIVE_CONTEXT_WINDOW if context_window is None else context_window
+        )
+        pre_budget = TurnBudget.observe(
+            prepared_messages,
+            context_window=effective_window,
+            tool_round=tool_round,
+            max_tool_rounds=max_tool_rounds,
+        )
+    payload = {"messages": prepared_messages}
     # Naming is routing (gate contract): a model the table knows rides to its
     # channel; an unnamed ask takes whatever the verdict deems affordable.
     if model:
         payload["model"] = model
+    if tools:
+        payload["tools"] = list(tools)
     if stream:
         payload["stream"] = True
     if max_tokens is not None:
@@ -132,11 +197,22 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
                 "X-Power-Model": response.headers.get("X-Power-Model", ""),
                 "X-Fluxibri-Channel": response.headers.get("X-Fluxibri-Channel", ""),
                 "X-Power-Tier": response.headers.get("X-Power-Tier", ""),
+                "X-Power-Tokens": response.headers.get("X-Power-Tokens", ""),
                 "X-Fluxibri-Warm": response.headers.get("X-Fluxibri-Warm", ""),
                 "X-Power-Surplus-W": response.headers.get("X-Power-Surplus-W", ""),
             }
             if on_headers is not None:
                 on_headers(route_headers)
+            if on_budget is not None:
+                on_budget(TurnBudget.observe(
+                    prepared_messages,
+                    context_window=pre_budget.context_window,
+                    tool_round=tool_round,
+                    max_tool_rounds=max_tool_rounds,
+                    headers=route_headers,
+                    pruned_count=pre_budget.pruned_count,
+                    saved_tokens=pre_budget.saved_tokens,
+                ))
             if stream and response.headers.get("Content-Type", "").startswith("text/event-stream"):
                 return _chat_stream(response, on_delta=on_delta)
             return response.status, json.loads(response.read().decode("utf-8")), route_headers
@@ -158,12 +234,119 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
         return 0, {"error": {"type": kind, "message": str(reason)}}, {}
 
 
+def run_chat_tool_loop(
+    base,
+    messages,
+    *,
+    execute_tool,
+    tools=None,
+    max_rounds: int = 3,
+    context_window=None,
+    channels_payload=None,
+    post_fn=post_chat,
+    on_budget=None,
+    **post_options,
+):
+    """Run a multi-round OpenAI chat/tool loop with idempotent stale-tool pruning.
+
+    Never mutates caller ``messages``; prunes oversized older tool outputs
+    deterministically before dispatching each follow-up round while preserving
+    recent tool results, security markers, and Powergate routing authority.
+    """
+    working = [dict(item) if isinstance(item, dict) else item for item in messages]
+    effective_window = (
+        resolve_context_window(channels_payload)
+        if context_window is None
+        else context_window
+    )
+    rounds_limit = max(0, int(max_rounds))
+    last_headers = {}
+    last_budget = TurnBudget.observe(
+        working, context_window=effective_window, tool_round=0, max_tool_rounds=rounds_limit
+    )
+    status, payload, headers = 0, {}, {}
+    for round_index in range(rounds_limit + 1):
+        round_window = (
+            resolve_context_window(
+                channels_payload,
+                last_headers.get("X-Fluxibri-Channel", ""),
+                fallback=effective_window,
+            )
+            if channels_payload is not None and context_window is None
+            else effective_window
+        )
+        pruned, pre_budget = prepare_chat_messages(
+            working,
+            context_window=round_window,
+            tool_round=round_index,
+            max_tool_rounds=rounds_limit,
+            headers=last_headers,
+        )
+        working = pruned
+        call_kwargs = dict(post_options)
+        call_kwargs.update(
+            messages=working,
+            context_window=round_window,
+            tool_round=round_index,
+            max_tool_rounds=rounds_limit,
+            tools=(tools if tools and round_index < rounds_limit else None),
+        )
+        status, payload, headers = post_fn(base, "", **call_kwargs)
+        last_headers = headers if isinstance(headers, dict) else {}
+        last_budget = TurnBudget.observe(
+            working,
+            context_window=pre_budget.context_window,
+            tool_round=round_index,
+            max_tool_rounds=rounds_limit,
+            headers=last_headers,
+            pruned_count=pre_budget.pruned_count,
+            saved_tokens=pre_budget.saved_tokens,
+        )
+        if on_budget is not None:
+            on_budget(last_budget)
+        if status != 200 or round_index >= rounds_limit:
+            break
+        choice = ((payload or {}).get("choices") or [{}])[0]
+        assistant = choice.get("message") if isinstance(choice, dict) else None
+        tool_calls = (assistant or {}).get("tool_calls") if isinstance(assistant, dict) else None
+        if not isinstance(tool_calls, list) or not tool_calls:
+            break
+        working.append(dict(assistant))
+        for call in tool_calls:
+            if not isinstance(call, dict):
+                continue
+            fn = call.get("function") if isinstance(call.get("function"), dict) else {}
+            name = str(fn.get("name") or "").strip()
+            raw_args = fn.get("arguments")
+            if isinstance(raw_args, dict):
+                parsed_args = raw_args
+            elif isinstance(raw_args, str) and raw_args.strip():
+                try:
+                    parsed_args = json.loads(raw_args)
+                except ValueError:
+                    parsed_args = {}
+            else:
+                parsed_args = {}
+            output = execute_tool(name, parsed_args if isinstance(parsed_args, dict) else {})
+            tool_msg = {
+                "role": "tool",
+                "tool_call_id": str(call.get("id") or ""),
+                "name": name,
+                "content": output if isinstance(output, str) else str(output),
+            }
+            if name in PRIVATE_RESULT_TOOLS:
+                tool_msg["private_result"] = True
+            working.append(tool_msg)
+    return status, payload, headers, working, last_budget
+
+
 def _chat_stream(response, *, on_delta=None):
     """Collect a single streamed answer without a whole-response idle timeout."""
     parts = []
     model = response.headers.get("X-Power-Model", "")
     channel = response.headers.get("X-Fluxibri-Channel", "")
     tier = response.headers.get("X-Power-Tier", "")
+    tokens = response.headers.get("X-Power-Tokens", "")
     warm = response.headers.get("X-Fluxibri-Warm", "")
     surplus_w = response.headers.get("X-Power-Surplus-W", "")
     reason = None
@@ -178,6 +361,7 @@ def _chat_stream(response, *, on_delta=None):
                     "X-Power-Model": model,
                     "X-Fluxibri-Channel": channel,
                     "X-Power-Tier": tier,
+                    "X-Power-Tokens": tokens,
                     "X-Fluxibri-Warm": warm,
                     "X-Power-Surplus-W": surplus_w,
                 }
@@ -769,12 +953,18 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     turn_started = time.monotonic()
     live_events = bool(arguments.progress and os.environ.get("FLUXIBRI_ASK_LIVE_EVENTS") == "1")
     emit_lock = threading.Lock()
+    active_context_window = DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
 
     def emit_live(payload_dict=None, **fields):
-        if not live_events:
-            return
+        nonlocal active_context_window
         data = dict(payload_dict or {})
         data.update(fields)
+        if data.get("kind") == "route":
+            cw = data.get("context_window")
+            if type(cw) is int and cw > 0:
+                active_context_window = cw
+        if not live_events:
+            return
         with emit_lock:
             print(format_live_event(**data), file=sys.stderr, flush=True)
 
@@ -808,11 +998,9 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     append_note = not work and note_append_requested(intent_text(task))
     prompt = work_prompt(work) if resuming else question
     system_prompt = ask_system_prompt()
-    _ws_note = _workspace_system_note()
-    if _ws_note:
-        system_prompt += "\n\n" + _ws_note
+    system_prompt = append_prompt_section(system_prompt, _workspace_system_note())
     if "memory_search" in plan.tools and not arguments.memory_only:
-        system_prompt += "\n\n" + model_text("memory.grounding")
+        system_prompt = append_prompt_section(system_prompt, model_text("memory.grounding"))
     def _turn_is_private(item) -> bool:
         return bool(item.get("memory_only") or item.get("document") or item.get("private_context"))
 
@@ -828,7 +1016,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             excerpt_latest_assistant=True)
         context_private = any(_turn_is_private(item) for item in selected_turns)
     if context:
-        system_prompt += "\n\n" + model_text("conversation.grounding")
+        system_prompt = append_prompt_section(system_prompt, model_text("conversation.grounding"))
         prompt = context + "\n" + question
     if arguments.memory_only:
         try:
@@ -845,7 +1033,9 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             print(answer)
             return 0 if _record_answer(owner, report, answer) else 1
         recalled = "\n".join(hit.render() for hit in hits)
-        system_prompt += "\n\n" + model_text("memory.grounding") + "\n" + model_text("memory.scope")
+        system_prompt = append_prompt_section(
+            system_prompt, model_text("memory.grounding") + "\n" + model_text("memory.scope")
+        )
         prompt = recalled + "\n\n---\n\n" + question
     elif memory is not None and not resuming and not plan.tools:
         # Conversation and recall share one byte-derived context budget.
@@ -863,7 +1053,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             or recall_plan["facts_selected"] > 0
         ):
             recalled = recall_plan["text"]
-            system_prompt += "\n\n" + model_text("memory.grounding")
+            system_prompt = append_prompt_section(system_prompt, model_text("memory.grounding"))
             prompt = recalled + "\n\n---\n\n" + prompt
     plan.access.private_context = bool(recalled or previous_document or context_private)
     if arguments.memory_only or previous_document:
@@ -882,7 +1072,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             print(t("ask.document_context_missing"))
             return 1
         prompt = "[Lokaler Dokumentauszug]\n" + documents.render(extracted, depth.name) + "\n\n" + question
-        system_prompt += "\n\n" + model_text("ask.document_grounding")
+        system_prompt = append_prompt_section(system_prompt, model_text("ask.document_grounding"))
         confirmed_document = previous_document
         document_evidence = extracted
     loaded_skills = (None if arguments.memory_only else
@@ -907,6 +1097,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     written = []
     unbacked_claims = []
     tool_diagnostics = _AskToolDiagnosticsLogger()
+    turn_budget = None
     if visual_document:
         try:
             content, vision_version = documents.vision_content(question, visual_document,
@@ -1001,6 +1192,29 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         requested_url = single_page_url(task) if not work and plan.tools == ("web_fetch",) else ""
         tool_lock = threading.Lock()
         finished = threading.Event()
+        pi_turn_messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt},
+        ]
+        pi_budget_headers = {}
+        pi_pruned_total = 0
+        pi_saved_total = 0
+        pi_max_rounds = int(plan.pi_options().get("tool_budget") or 3)
+
+        def _record_pi_budget():
+            nonlocal turn_budget
+            budget = TurnBudget.observe(
+                pi_turn_messages,
+                context_window=active_context_window,
+                tool_round=len(tools_ran),
+                max_tool_rounds=pi_max_rounds,
+                headers=pi_budget_headers,
+                pruned_count=pi_pruned_total,
+                saved_tokens=pi_saved_total,
+            )
+            turn_budget = budget
+            emit_live(kind="budget", **budget.to_dict(), meter=format_turn_meter(budget))
+            return budget
 
         def execute_tool(name, args, _heard, private_context):
             nonlocal work, simulated_power, browser_receipt, source_failed, tool_executed
@@ -1101,6 +1315,21 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 if work and name in WEB_READ_TOOLS and arguments.progress:
                     print(t("ask.source_read"), file=sys.stderr, flush=True)
                     emit_live(kind="stage", stage="writing", label=t("ask.source_read"))
+                nonlocal pi_turn_messages, pi_pruned_total, pi_saved_total
+                tool_entry = {"role": "tool", "name": name, "content": output}
+                if name in PRIVATE_RESULT_TOOLS:
+                    tool_entry["private_result"] = True
+                pi_turn_messages.append(tool_entry)
+                pi_turn_messages, step_budget = prepare_chat_messages(
+                    pi_turn_messages,
+                    context_window=active_context_window,
+                    tool_round=len(tools_ran),
+                    max_tool_rounds=pi_max_rounds,
+                    headers=pi_budget_headers,
+                )
+                pi_pruned_total += step_budget.pruned_count
+                pi_saved_total += step_budget.saved_tokens
+                _record_pi_budget()
                 return output
 
         bridge_dir = make_socket_dir("flx-ask-")
@@ -1132,6 +1361,11 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                             route_sink["served_channel"] = route_channel
                         if route_tier:
                             route_sink["served_tier"] = route_tier
+                        pi_budget_headers.update({
+                            "X-Power-Tier": route_tier,
+                            "X-Power-Tokens": int(event.get("tokens") or 0),
+                            "X-Power-Surplus-W": event.get("surplus_w"),
+                        })
                         route_fields = {
                             "kind": "route",
                             "model": route_model,
@@ -1146,6 +1380,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         if surplus_w is not None:
                             route_fields["surplus_w"] = surplus_w
                         emit_live(**route_fields)
+                        _record_pi_budget()
                         emit_live(kind="stage", stage="writing" if tool_executed else "thinking",
                                   label=t("ask.thinking"))
                     elif etype in ("message_start", "tool_execution_start"):
@@ -1180,7 +1415,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                           if arguments.progress else ExitStack()):
                         with PiRpcSession(gate_url=arguments.url, job_class="interactive", model=model,
                                           tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
-                                          binary=arguments.pi_bin, timeout=remaining) as session:
+                                          binary=arguments.pi_bin, timeout=remaining,
+                                          context_window=active_context_window) as session:
                             return session.prompt(prompt, **call_options)
 
                 def on_retry(action, error, delay):
@@ -1280,6 +1516,16 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             served_model = result.get("served_model", "") or route_sink.get("served_model", "")
             served_channel = result.get("served_channel", "") or route_sink.get("served_channel", "")
             served_tier = result.get("served_tier", "") or route_sink.get("served_tier", "")
+            if served_tier and not pi_budget_headers.get("X-Power-Tier"):
+                pi_budget_headers["X-Power-Tier"] = served_tier
+            pi_result_budget = result.get("turn_budget")
+            if isinstance(pi_result_budget, dict):
+                if pi_result_budget.get("power_tokens") and not pi_budget_headers.get("X-Power-Tokens"):
+                    pi_budget_headers["X-Power-Tokens"] = pi_result_budget["power_tokens"]
+                if "power_surplus_w" in pi_result_budget and pi_budget_headers.get("X-Power-Surplus-W") is None:
+                    pi_budget_headers["X-Power-Surplus-W"] = pi_result_budget["power_surplus_w"]
+            if turn_budget is None or pi_result_budget:
+                _record_pi_budget()
         if arguments.progress:
             if arguments.result_receipt is None:
                 for path in dict.fromkeys(written):
@@ -1310,7 +1556,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             print(t("ask.source_in_memory"), file=sys.stderr, flush=True)
     else:
         if instructions:
-            system_prompt += "\n\n" + instructions
+            system_prompt = append_prompt_section(system_prompt, instructions)
         chat_options = {
             "model": chosen_model,
             "required_tier": plan.floor,
@@ -1325,7 +1571,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                           tier=hdrs.get("X-Power-Tier", ""),
                           warm=parse_warm_header(hdrs.get("X-Fluxibri-Warm")),
                           surplus_w=parse_surplus_header(hdrs.get("X-Power-Surplus-W")),
-                          tokens=0)
+                          tokens=int(hdrs.get("X-Power-Tokens") or 0) if str(hdrs.get("X-Power-Tokens") or "").isdigit() else 0)
 
             def on_chat_delta(delta):
                 visible = chat_draft.feed(delta)
@@ -1344,6 +1590,14 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             served_model = headers.get("X-Power-Model", "")
             served_channel = headers.get("X-Fluxibri-Channel", "")
             served_tier = headers.get("X-Power-Tier", "")
+            turn_budget = TurnBudget.observe(
+                [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}],
+                context_window=active_context_window,
+                tool_round=0,
+                max_tool_rounds=0,
+                headers=headers,
+            )
+            emit_live(kind="budget", **turn_budget.to_dict(), meter=format_turn_meter(turn_budget))
         if status == 200:
             if has_tool_protocol(extract_choice_text(payload, strip_think=False)):
                 status, payload = 502, {"error": {"type": "tool_protocol_output"}}
@@ -1361,6 +1615,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                       file=sys.stderr, flush=True)
             else:
                 print(t("ask.served_model", model=served_model), file=sys.stderr, flush=True)
+    if arguments.progress and status == 200 and turn_budget is not None:
+        print(format_turn_meter(turn_budget), file=sys.stderr, flush=True)
     answer = friendly(status, payload, headers)
     if browser_receipt:
         answer = browser_receipt + "\n\n" + answer
@@ -1510,6 +1766,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             "claim_without_tool": list(unbacked_claims),
             **({"tool_diagnostics": list(tool_diagnostics.entries)}
                if tool_diagnostics.entries else {}),
+            **({"turn_budget": turn_budget.to_dict()} if turn_budget is not None else {}),
             **({"swarm_burst": burst_meta} if burst_meta is not None else {}),
         })
     return 0 if status == 200 and not incomplete and not truncated else 1

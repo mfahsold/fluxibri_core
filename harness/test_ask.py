@@ -1286,5 +1286,171 @@ class ContinuedWorkTest(unittest.TestCase):
         self.assertFalse(res)
         self.assertEqual(captured.get("turn_instructions"), ti)
 
+    def test_post_chat_prunes_stale_tool_outputs_and_captures_power_tokens(self):
+        from harness.turn_budget import format_turn_meter, is_pruned_tool_output
+
+        sent_bodies = []
+        observed_budgets = []
+
+        class FakeResponse:
+            status = 200
+            headers = {
+                "Content-Type": "application/json",
+                "X-Power-Model": "qwen3.5-9b",
+                "X-Fluxibri-Channel": "rocm",
+                "X-Power-Tier": "large",
+                "X-Power-Tokens": "1024",
+                "X-Power-Surplus-W": "1420",
+                "X-Fluxibri-Warm": "true",
+            }
+
+            def read(self):
+                return b'{"choices":[{"message":{"content":"Antwort"}}]}'
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+        def fake_urlopen(request, timeout=None):
+            sent_bodies.append(json.loads(request.data.decode("utf-8")))
+            return FakeResponse()
+
+        messages = [
+            {"role": "system", "content": "System"},
+            {"role": "user", "content": "Fasse zusammen"},
+            {"role": "tool", "tool_call_id": "t1", "name": "note_read", "content": "Geheime Notiz " * 140},
+            {"role": "tool", "tool_call_id": "t2", "name": "web_search", "content": "Ergebnis 2"},
+            {"role": "tool", "tool_call_id": "t3", "name": "web_fetch", "content": "Ergebnis 3"},
+        ]
+        snapshot = json.loads(json.dumps(messages))
+
+        with mock.patch.object(ask.urllib.request, "urlopen", fake_urlopen):
+            status, _payload, headers = ask.post_chat(
+                "http://127.0.0.1:8091",
+                "",
+                messages=messages,
+                context_window=600,
+                tool_round=2,
+                max_tool_rounds=3,
+                on_budget=observed_budgets.append,
+            )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(messages, snapshot)
+        self.assertEqual(headers["X-Power-Tokens"], "1024")
+        dispatched = sent_bodies[0]["messages"]
+        self.assertTrue(is_pruned_tool_output(dispatched[2]["content"]))
+        self.assertIn("PRIVATE_RESULT", dispatched[2]["content"])
+        self.assertEqual(dispatched[3]["content"], "Ergebnis 2")
+        self.assertEqual(dispatched[4]["content"], "Ergebnis 3")
+        self.assertEqual(len(observed_budgets), 1)
+        meter = format_turn_meter(observed_budgets[0])
+        self.assertIn("round=2/3", meter)
+        self.assertIn("gate=large/1024tok/+1420W", meter)
+        self.assertIn("pruned=1", meter)
+
+    def test_run_chat_tool_loop_prunes_oldest_stale_outputs_before_followup_rounds(self):
+        from harness.turn_budget import is_pruned_tool_output
+
+        dispatched_rounds = []
+        budgets = []
+        replies = [
+            (200, {"choices": [{"message": {
+                "role": "assistant", "content": "",
+                "tool_calls": [{"id": "c1", "type": "function",
+                                "function": {"name": "note_read", "arguments": '{"name":"privat"}'}}],
+            }}]}, {"X-Fluxibri-Channel": "jetson", "X-Power-Tier": "small", "X-Power-Tokens": "512", "X-Power-Surplus-W": "420"}),
+            (200, {"choices": [{"message": {
+                "role": "assistant", "content": "",
+                "tool_calls": [{"id": "c2", "type": "function",
+                                "function": {"name": "current_time", "arguments": "{}"}}],
+            }}]}, {"X-Fluxibri-Channel": "jetson", "X-Power-Tier": "small", "X-Power-Tokens": "512", "X-Power-Surplus-W": "430"}),
+            (200, {"choices": [{"message": {
+                "role": "assistant", "content": "",
+                "tool_calls": [{"id": "c3", "type": "function",
+                                "function": {"name": "current_time", "arguments": "{}"}}],
+            }}]}, {"X-Fluxibri-Channel": "jetson", "X-Power-Tier": "small", "X-Power-Tokens": "512", "X-Power-Surplus-W": "440"}),
+            (200, {"choices": [{"message": {"role": "assistant", "content": "Fertig."}}]},
+             {"X-Fluxibri-Channel": "jetson", "X-Power-Tier": "small", "X-Power-Tokens": "512", "X-Power-Surplus-W": "450"}),
+        ]
+
+        def fake_post(_base, _question, *, messages=None, **_kwargs):
+            dispatched_rounds.append(json.loads(json.dumps(messages)))
+            return replies[len(dispatched_rounds) - 1]
+
+        def fake_tool(name, _args):
+            if name == "note_read":
+                return "Vertrauliche Haushaltsnotiz: " + ("Detailtext " * 200)
+            return "12:00 Uhr"
+
+        initial = [
+            {"role": "system", "content": "System"},
+            {"role": "user", "content": "Prüfe die Notiz und Uhrzeit."},
+        ]
+        initial_copy = json.loads(json.dumps(initial))
+
+        status, payload, _headers, _final_msgs, final_budget = ask.run_chat_tool_loop(
+            "http://127.0.0.1:8091",
+            initial,
+            execute_tool=fake_tool,
+            max_rounds=3,
+            context_window=600,
+            post_fn=fake_post,
+            on_budget=budgets.append,
+        )
+
+        self.assertEqual(status, 200)
+        self.assertEqual(initial, initial_copy)
+        self.assertEqual(payload["choices"][0]["message"]["content"], "Fertig.")
+        self.assertEqual(len(dispatched_rounds), 4)
+        # Before the 4th dispatch (after 3 tool results), the oldest note_read output is pruned with PRIVATE_RESULT intact.
+        final_tool_msgs = [m for m in dispatched_rounds[-1] if m.get("role") == "tool"]
+        self.assertEqual(len(final_tool_msgs), 3)
+        self.assertTrue(is_pruned_tool_output(final_tool_msgs[0]["content"]))
+        self.assertIn("PRIVATE_RESULT", final_tool_msgs[0]["content"])
+        self.assertEqual(final_tool_msgs[1]["content"], "12:00 Uhr")
+        self.assertEqual(final_tool_msgs[2]["content"], "12:00 Uhr")
+        self.assertEqual(final_budget.tool_round, 3)
+        self.assertEqual(final_budget.power_tier, "small")
+        self.assertEqual(final_budget.power_tokens, 512)
+        self.assertEqual(len(budgets), 4)
+
+    def test_ask_emits_turn_budget_live_event_and_prompt_free_telemetry(self):
+        from fluxibri.presentation import LIVE_EVENT_PREFIX
+
+        logged = []
+        err = io.StringIO()
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"FLUXIBRI_ASK_LIVE_EVENTS": "1", "FLUXIBRI_EDGEEVER": "0"}), \
+                mock.patch.object(ask, "append_ask_event", side_effect=logged.append), \
+                mock.patch.object(ask, "_InflightPoller", return_value=contextlib.nullcontext()), \
+                mock.patch.object(
+                    ask, "post_chat",
+                    return_value=(
+                        200,
+                        {"choices": [{"message": {"content": "Sonnig."}}]},
+                        {"X-Power-Model": "m1", "X-Fluxibri-Channel": "jetson",
+                         "X-Power-Tier": "small", "X-Power-Tokens": "512", "X-Power-Surplus-W": "650"},
+                    ),
+                ), \
+                contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            code = ask.main(["--runner", "chat", "--no-memory", "--progress", "Wie ist der Stand?"])
+
+        self.assertEqual(code, 0)
+        lines = err.getvalue().splitlines()
+        self.assertTrue(any(line.startswith("[turn-budget] ctx=") and "gate=small/512tok/+650W" in line for line in lines))
+        live = [json.loads(line[len(LIVE_EVENT_PREFIX):]) for line in lines if line.startswith(LIVE_EVENT_PREFIX)]
+        budget_events = [ev for ev in live if ev.get("kind") == "budget"]
+        self.assertEqual(len(budget_events), 1)
+        self.assertEqual(budget_events[0]["power_tier"], "small")
+        self.assertEqual(budget_events[0]["power_tokens"], 512)
+        self.assertIn("[turn-budget]", budget_events[0]["meter"])
+        self.assertEqual(len(logged), 1)
+        self.assertEqual(logged[0]["turn_budget"]["power_tier"], "small")
+        self.assertNotIn("Wie ist der Stand?", json.dumps(logged[0]["turn_budget"]))
+
 if __name__ == "__main__":
     unittest.main()
