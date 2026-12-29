@@ -59,6 +59,7 @@ _SECURITY_MARKER_PATTERN = "|".join(re.escape(marker) for marker in SECURITY_MAR
 _PRUNED_HANDLE_RE = re.compile(
     r"^\[fluxibri:pruned-tool-output (?:tool=[A-Za-z0-9_.:/-]{1,48} )?"
     r"(?:id=[A-Za-z0-9_.:/-]{1,48} )?"
+    r"(?:status=(?:ok|error) )?"
     r"chars=\d+ sha256=[0-9a-f]{12}"
     rf"(?P<markers>(?: (?:{_SECURITY_MARKER_PATTERN})){{0,{len(SECURITY_MARKERS)}}})\]$"
 )
@@ -77,6 +78,17 @@ DEFAULT_PRIVATE_RESULT_TOOLS = frozenset({
     "dossier_settings",
     "workspace_list",
     "workspace_read",
+    "workspace_write",
+})
+
+# Mirrors effect="repeat_safe_write" declarations in fluxibri/tools.json
+# without disk I/O. Durable write receipts stay verbatim in context so the
+# model never forgets confirmed writes or replays them blindly.
+DEFAULT_DURABLE_WRITE_TOOLS = frozenset({
+    "memory_save",
+    "note_write",
+    "document_export",
+    "dossier_settings",
     "workspace_write",
 })
 
@@ -511,6 +523,8 @@ def _build_pruned_handle(
     )
     if call_id:
         parts.append(f"id={call_id}")
+    is_error = message.get("isError") is True or message.get("is_error") is True
+    parts.append("status=error" if is_error else "status=ok")
     parts.append(f"chars={len(canonical_text)}")
     parts.append(f"sha256={digest}")
     markers = _preserved_security_markers(message, canonical_text, private_tools)
@@ -528,6 +542,7 @@ def prune_stale_tool_outputs_with_stats(
     keep_recent_tool_results: int = DEFAULT_KEEP_RECENT_TOOL_RESULTS,
     min_tool_chars: int = DEFAULT_MIN_PRUNE_CHARS,
     private_tools: Collection[str] = DEFAULT_PRIVATE_RESULT_TOOLS,
+    protected_tools: Collection[str] = DEFAULT_DURABLE_WRITE_TOOLS,
 ) -> Tuple[List[Any], PruneStats]:
     """Prune stale oversized tool outputs deterministically and return stats.
 
@@ -536,8 +551,9 @@ def prune_stale_tool_outputs_with_stats(
     - Strictly idempotent: ``prune(prune(msgs, ...), ...) == prune(msgs, ...)``.
     - Fail-safe no-op on zero, negative, non-int, boolean, or unbounded
       ``context_window`` (and on invalid ``trigger_ratio``).
-    - Preserves system, user, and assistant messages verbatim, protects the
-      most recent ``keep_recent_tool_results`` tool messages verbatim, and
+    - Preserves system, user, and assistant messages verbatim, never prunes
+      durable write receipts (``protected_tools``), protects the most recent
+      ``keep_recent_tool_results`` prunable tool messages verbatim, and
       retains all explicit confinement markers (e.g. ``PRIVATE_RESULT``).
     """
     if isinstance(messages, (str, bytes, bytearray, Mapping)):
@@ -581,11 +597,14 @@ def prune_stale_tool_outputs_with_stats(
         else DEFAULT_MIN_PRUNE_CHARS
     )
     private_set = frozenset(str(name) for name in private_tools if name)
+    protected_set = frozenset(str(name) for name in protected_tools if name)
 
     tool_indices = [
         idx
         for idx, msg in enumerate(cloned)
-        if isinstance(msg, dict) and msg.get("role") in TOOL_ROLES
+        if isinstance(msg, dict)
+        and msg.get("role") in TOOL_ROLES
+        and str(msg.get("name") or msg.get("toolName") or "").strip() not in protected_set
     ]
     eligible_indices = (
         tool_indices if keep_recent == 0 else tool_indices[:-keep_recent]
@@ -637,6 +656,7 @@ def prune_stale_tool_outputs(
     keep_recent_tool_results: int = DEFAULT_KEEP_RECENT_TOOL_RESULTS,
     min_tool_chars: int = DEFAULT_MIN_PRUNE_CHARS,
     private_tools: Collection[str] = DEFAULT_PRIVATE_RESULT_TOOLS,
+    protected_tools: Collection[str] = DEFAULT_DURABLE_WRITE_TOOLS,
 ) -> List[Any]:
     """Deterministically compact oldest oversized stale tool outputs when over budget.
 
@@ -651,6 +671,7 @@ def prune_stale_tool_outputs(
         keep_recent_tool_results=keep_recent_tool_results,
         min_tool_chars=min_tool_chars,
         private_tools=private_tools,
+        protected_tools=protected_tools,
     )
     return pruned
 

@@ -107,6 +107,63 @@ class Facts:
             atomic_lines(self.root, self.path, facts)
         return True
 
+    @staticmethod
+    def _ordered_topic(text):
+        seen = set()
+        ordered = []
+        for token in words(text):
+            if len(token) >= 4 and not token.isdigit() and token not in seen:
+                seen.add(token)
+                ordered.append(token)
+        return ordered
+
+    @classmethod
+    def _supersedes(cls, old_text, new_text, *, new_key="", new_words=None,
+                    new_topic=None, new_topic_order=None, new_nums=None):
+        """Return True when ``new_text`` legitimately supersedes ``old_text``.
+
+        Matches three bounded patterns:
+        1. Exact normalized duplicate (e.g. higher-trust confirmation).
+        2. Numeric update on the same topic (both facts carry numbers that
+           differ, and the old topic is contained in the new with at least
+           two topic tokens or an exact single-token topic match).
+        3. Verbatim-ish restatement (identical number sets, at least two
+           topic tokens on each side, topic subset in either direction,
+           >= 75% whole-word Jaccard overlap, and preserved relative order
+           of shared topic words so reversed facts stay distinct).
+        """
+        key = new_key or cls.key(new_text)
+        if key and cls.key(old_text) == key:
+            return True
+        old_topic_order = cls._ordered_topic(old_text)
+        old_topic = set(old_topic_order)
+        if not old_topic:
+            return False
+        new_topic_order = (
+            cls._ordered_topic(new_text) if new_topic_order is None else new_topic_order
+        )
+        new_topic = set(new_topic_order) if new_topic is None else new_topic
+        old_nums = cls.numbers(old_text)
+        new_nums = cls.numbers(new_text) if new_nums is None else new_nums
+
+        if (old_nums and new_nums and new_nums != old_nums
+                and old_topic.issubset(new_topic)
+                and (len(old_topic) >= 2 or old_topic == new_topic)):
+            return True
+
+        if (old_nums == new_nums and len(old_topic) >= 2 and len(new_topic) >= 2
+                and (old_topic.issubset(new_topic) or new_topic.issubset(old_topic))):
+            old_words = set(words(old_text))
+            new_words = set(words(new_text)) if new_words is None else new_words
+            union = old_words | new_words
+            if union and (len(old_words & new_words) / len(union)) >= 0.75:
+                shared_topic = old_topic & new_topic
+                old_seq = [token for token in old_topic_order if token in shared_topic]
+                new_seq = [token for token in new_topic_order if token in shared_topic]
+                if old_seq == new_seq:
+                    return True
+        return False
+
     def add(self, text, source=None, now=None, trust=None):
         """Supersede-never-overwrite. A live fact is retired when the new
         one speaks about its whole topic (topics of the old are contained
@@ -128,21 +185,27 @@ class Facts:
                 # A repeated write (a resumed tool call) must not duplicate
                 # the fact: the live row already says exactly this.
                 return {"added": False, "superseded": False}
-            rare = set(token for token in words(text) if len(token) > 4)
-            new_topic, new_nums = self.topic(text), self.numbers(text)
+            new_words = set(words(text))
+            new_topic_order = self._ordered_topic(text)
+            new_topic = set(new_topic_order)
+            new_nums = self.numbers(text)
             updated = []
             replaced = False
             for fact in facts:
-                if fact.get("valid_to") is None:
-                    same_claim = rare and rare.issubset(set(words(fact["text"])))
-                    old_topic = self.topic(fact["text"])
-                    old_nums = self.numbers(fact["text"])
-                    update = bool(old_topic) and old_topic.issubset(new_topic) and (
-                        not old_nums or (new_nums and new_nums != old_nums))
-                    if (trust != "unverified" and TRUST_ORDER[trust] >= TRUST_ORDER[fact_trust(fact)]
-                            and (same_claim or update or (key and self.key(fact["text"]) == key))):
-                        fact = dict(fact, valid_to=now, superseded_by=None)
-                        replaced = True
+                if (fact.get("valid_to") is None
+                        and trust != "unverified"
+                        and TRUST_ORDER[trust] >= TRUST_ORDER[fact_trust(fact)]
+                        and self._supersedes(
+                            fact["text"],
+                            text,
+                            new_key=key,
+                            new_words=new_words,
+                            new_topic=new_topic,
+                            new_topic_order=new_topic_order,
+                            new_nums=new_nums,
+                        )):
+                    fact = dict(fact, valid_to=now, superseded_by=now)
+                    replaced = True
                 updated.append(fact)
             updated.append({"text": text, "valid_from": now, "valid_to": None,
                             "source": source or "", "trust": trust})

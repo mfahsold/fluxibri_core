@@ -773,5 +773,64 @@ class TaskProfileTest(unittest.TestCase):
         self.assertFalse(rich_answer_requested("Wann öffnet die Werkstatt?"))
         self.assertEqual(intent._tool_for_turn("Wann öffnet die Werkstatt?"), "")
 
+
+class ToolAccessValidationTests(unittest.TestCase):
+    def _access(self):
+        from fluxibri.tool_access import ToolAccess
+        from fluxibri.tool_catalog import FLUXIBRI_TOOL_NAMES
+
+        names = frozenset(FLUXIBRI_TOOL_NAMES)
+        return ToolAccess(available=names, granted=names)
+
+    def test_boolean_schema_accepts_strict_bool_and_rejects_int_or_string(self):
+        for flag in (True, False):
+            with self.subTest(flag=flag):
+                args = self._access().prepare("dossier_settings", {"reset": flag})
+                self.assertIs(args["reset"], flag)
+        for bad in ("yes", "true", "false", 1, 0, None, []):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self._access().prepare("dossier_settings", {"reset": bad})
+
+    def test_integer_schema_still_rejects_bool(self):
+        for tool_name, payload in (
+            ("dossier_settings", {"max_words": True}),
+            ("dossier_settings", {"section_words": False}),
+            ("workspace_write", {"content": "hello", "expected_revision": True}),
+            ("workspace_list", {"limit": True}),
+        ):
+            with self.subTest(tool=tool_name, payload=payload), self.assertRaises(ValueError):
+                self._access().prepare(tool_name, payload)
+
+    def test_array_schema_validates_list_items_and_bounds(self):
+        args = self._access().prepare(
+            "workspace_write",
+            {"content": "hello", "tags": ["fluxibri", "notes"]},
+        )
+        self.assertEqual(args["tags"], ["fluxibri", "notes"])
+
+        empty_tags = self._access().prepare(
+            "workspace_write",
+            {"content": "hello", "tags": []},
+        )
+        self.assertEqual(empty_tags["tags"], [])
+
+        for bad_tags in (
+            [123],
+            ["fluxibri", 123],
+            [True],
+            [""],
+            ["   "],
+            "fluxibri",
+            {"tag": "fluxibri"},
+            None,
+            ["tag"] * 65,
+        ):
+            with self.subTest(bad_tags=bad_tags), self.assertRaises(ValueError):
+                self._access().prepare(
+                    "workspace_write",
+                    {"content": "hello", "tags": bad_tags},
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { connect } from "node:net";
 
@@ -9,6 +10,320 @@ const PUBLIC_EVIDENCE_ROUNDS = 2;
 const PRIVATE_CONTEXT_ENTRY = "fluxibri-private-context";
 const PRIVATE_CONTEXT_MARKER = `[${PRIVATE_CONTEXT_ENTRY}]\n`;
 const PROVIDER_STATUS = "fluxibri-provider-response";
+
+// Pure deterministic stale-tool context pruning — mirrors harness/turn_budget.py.
+const CHARS_PER_TOKEN = 4;
+const MESSAGE_OVERHEAD_TOKENS = 4;
+const DEFAULT_CONTEXT_WINDOW = 8192;
+const DEFAULT_PRUNE_TRIGGER_RATIO = 0.65;
+const DEFAULT_KEEP_RECENT_TOOL_RESULTS = 2;
+const DEFAULT_MIN_PRUNE_CHARS = 240;
+const IMAGE_DATA_URI_TOKENS = 256;
+const PRUNED_TOOL_MARKER = "[fluxibri:pruned-tool-output";
+const SAFE_TOKEN_RE = /[^A-Za-z0-9_.:/-]+/g;
+const TOOL_ROLES = new Set(["tool", "toolResult"]);
+const SECURITY_MARKERS = [
+  "[PRIVATE_RESULT]",
+  "PRIVATE_RESULT",
+  "[fluxibri-private-context]",
+  "PRIVATE_CONTEXT",
+  "LOCAL_ONLY",
+  "NO_EXFIL",
+] as const;
+const ESCAPED_SECURITY_MARKERS = SECURITY_MARKERS
+  .map((marker) => marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("|");
+const PRUNED_HANDLE_RE = new RegExp(
+  `^\\[fluxibri:pruned-tool-output (?:tool=[A-Za-z0-9_.:/-]{1,48} )?` +
+  `(?:id=[A-Za-z0-9_.:/-]{1,48} )?` +
+  `(?:status=(?:ok|error) )?` +
+  `chars=\\d+ sha256=[0-9a-f]{12}` +
+  `((?: (?:${ESCAPED_SECURITY_MARKERS})){0,${SECURITY_MARKERS.length}})\\]$`,
+);
+const DEFAULT_PRIVATE_RESULT_TOOLS = new Set([
+  "power_status",
+  "system_status",
+  "memory_search",
+  "note_list",
+  "note_read",
+  "document_read",
+  "document_export",
+  "dossier_settings",
+  "workspace_list",
+  "workspace_read",
+  "workspace_write",
+]);
+const DEFAULT_DURABLE_WRITE_TOOLS = new Set([
+  "memory_save",
+  "note_write",
+  "document_export",
+  "dossier_settings",
+  "workspace_write",
+]);
+
+type PruneOptions = {
+  contextWindow?: number;
+  triggerRatio?: number;
+  targetRatio?: number;
+  keepRecentToolResults?: number;
+  minToolChars?: number;
+  privateTools?: ReadonlySet<string>;
+  protectedTools?: ReadonlySet<string>;
+};
+
+type PruneResult = {
+  messages: any[];
+  beforeTokens: number;
+  afterTokens: number;
+  prunedCount: number;
+  savedTokens: number;
+  triggered: boolean;
+};
+
+function utf8Tokens(text: string): number {
+  if (!text) return 0;
+  const byteLen = Buffer.byteLength(text, "utf8");
+  return Math.floor((byteLen + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN);
+}
+
+function estimateTokens(value: unknown): number {
+  if (value === null || value === undefined) return 0;
+  if (typeof value === "string") return utf8Tokens(value);
+  if (Array.isArray(value)) {
+    let total = 0;
+    for (const part of value) {
+      if (part && typeof part === "object") {
+        const record = part as Record<string, unknown>;
+        if (record.type === "text" && "text" in record) {
+          total += estimateTokens(record.text);
+          continue;
+        }
+        if (record.type === "image_url" || record.type === "image") {
+          const image = record.image_url as Record<string, unknown> | string | undefined;
+          const url = typeof image === "string"
+            ? image
+            : (image && typeof image === "object" ? String(image.url ?? "") : "");
+          if (record.type === "image" || url.startsWith("data:")) {
+            total += IMAGE_DATA_URI_TOKENS;
+          } else {
+            total += estimateTokens(url) + 16;
+          }
+          continue;
+        }
+      }
+      total += estimateTokens(part);
+    }
+    return total;
+  }
+  if (typeof value === "object") {
+    try {
+      return utf8Tokens(JSON.stringify(value));
+    } catch {
+      return utf8Tokens(String(value));
+    }
+  }
+  return utf8Tokens(String(value));
+}
+
+function estimateMessagesTokens(messages: unknown[]): number {
+  if (!Array.isArray(messages)) return 0;
+  let total = 0;
+  for (const message of messages) {
+    if (!message || typeof message !== "object") {
+      total += MESSAGE_OVERHEAD_TOKENS + estimateTokens(message);
+      continue;
+    }
+    const record = message as Record<string, unknown>;
+    total += MESSAGE_OVERHEAD_TOKENS;
+    total += estimateTokens(record.role);
+    total += estimateTokens(record.content);
+    const name = record.name ?? record.toolName;
+    if (name) total += estimateTokens(name);
+    const callId = record.tool_call_id ?? record.toolCallId;
+    if (callId) total += estimateTokens(callId);
+    if (record.tool_calls) total += estimateTokens(record.tool_calls);
+  }
+  return total;
+}
+
+function extractTextBlockList(content: unknown): string | null {
+  if (!Array.isArray(content) || !content.length) return null;
+  const texts: string[] = [];
+  for (const part of content) {
+    if (!part || typeof part !== "object") return null;
+    const record = part as Record<string, unknown>;
+    if (record.type !== "text" || typeof record.text !== "string") return null;
+    texts.push(record.text);
+  }
+  return texts.join("\n");
+}
+
+function isPrunedToolOutput(content: unknown): boolean {
+  let text: string;
+  if (typeof content === "string") {
+    text = content.trim();
+  } else {
+    const extracted = extractTextBlockList(content);
+    if (extracted === null) return false;
+    text = extracted.trim();
+  }
+  const match = PRUNED_HANDLE_RE.exec(text);
+  if (!match) return false;
+  const markerTail = (match[1] ?? "").trim();
+  if (markerTail) {
+    const seen = markerTail.split(" ");
+    if (seen.length !== new Set(seen).size) return false;
+  }
+  return true;
+}
+
+function safeHandleToken(raw: unknown, maxLen = 48): string {
+  return String(raw ?? "").trim().replace(SAFE_TOKEN_RE, "_").replace(/^_+|_+$/g, "").slice(0, maxLen);
+}
+
+function preservedSecurityMarkers(
+  message: Record<string, unknown>,
+  canonicalText: string,
+  privateTools: ReadonlySet<string>,
+): string[] {
+  const markers: string[] = [];
+  const toolName = String(message.name ?? message.toolName ?? "").trim();
+  const isPrivate = message.private_result === true || (Boolean(toolName) && privateTools.has(toolName));
+  if (canonicalText.includes("[PRIVATE_RESULT]")) {
+    markers.push("[PRIVATE_RESULT]");
+  } else if (isPrivate || canonicalText.includes("PRIVATE_RESULT")) {
+    markers.push("PRIVATE_RESULT");
+  }
+  for (const marker of SECURITY_MARKERS) {
+    if (marker === "[PRIVATE_RESULT]" || marker === "PRIVATE_RESULT") continue;
+    if (canonicalText.includes(marker) && !markers.includes(marker)) {
+      markers.push(marker);
+    }
+  }
+  return markers;
+}
+
+function buildPrunedHandle(
+  message: Record<string, unknown>,
+  canonicalText: string,
+  privateTools: ReadonlySet<string>,
+): string {
+  const digest = createHash("sha256").update(canonicalText, "utf8").digest("hex").slice(0, 12);
+  const parts = [PRUNED_TOOL_MARKER];
+  const toolName = safeHandleToken(message.name ?? message.toolName);
+  if (toolName) parts.push(`tool=${toolName}`);
+  const callId = safeHandleToken(message.tool_call_id ?? message.toolCallId);
+  if (callId) parts.push(`id=${callId}`);
+  const isError = message.isError === true || message.is_error === true;
+  parts.push(isError ? "status=error" : "status=ok");
+  parts.push(`chars=${canonicalText.length}`);
+  parts.push(`sha256=${digest}`);
+  const markers = preservedSecurityMarkers(message, canonicalText, privateTools);
+  if (markers.length) parts.push(...markers);
+  return `${parts.join(" ")}]`;
+}
+
+function pruneStaleToolOutputs(messages: any[], options: PruneOptions = {}): PruneResult {
+  if (!Array.isArray(messages)) {
+    return { messages: [], beforeTokens: 0, afterTokens: 0, prunedCount: 0, savedTokens: 0, triggered: false };
+  }
+  const cloned = messages.map((msg) => (msg && typeof msg === "object" ? { ...msg } : msg));
+  const beforeTokens = estimateMessagesTokens(cloned);
+  const contextWindow = options.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
+  const triggerRatio = options.triggerRatio ?? DEFAULT_PRUNE_TRIGGER_RATIO;
+  const targetRatio = options.targetRatio ?? triggerRatio;
+  if (!Number.isInteger(contextWindow) || contextWindow <= 0) {
+    return { messages: cloned, beforeTokens, afterTokens: beforeTokens, prunedCount: 0, savedTokens: 0, triggered: false };
+  }
+  if (!Number.isFinite(triggerRatio) || triggerRatio <= 0 || triggerRatio > 1 ||
+      !Number.isFinite(targetRatio) || targetRatio <= 0) {
+    return { messages: cloned, beforeTokens, afterTokens: beforeTokens, prunedCount: 0, savedTokens: 0, triggered: false };
+  }
+  const effTarget = Math.min(triggerRatio, targetRatio);
+  const triggerTokens = Math.floor(contextWindow * triggerRatio);
+  const targetTokens = Math.floor(contextWindow * effTarget);
+  if (triggerTokens <= 0 || beforeTokens <= triggerTokens) {
+    return { messages: cloned, beforeTokens, afterTokens: beforeTokens, prunedCount: 0, savedTokens: 0, triggered: false };
+  }
+
+  const keepRecent = Number.isInteger(options.keepRecentToolResults) && (options.keepRecentToolResults as number) >= 0
+    ? (options.keepRecentToolResults as number)
+    : DEFAULT_KEEP_RECENT_TOOL_RESULTS;
+  const minChars = Number.isInteger(options.minToolChars) && (options.minToolChars as number) >= 0
+    ? (options.minToolChars as number)
+    : DEFAULT_MIN_PRUNE_CHARS;
+  const privateTools = options.privateTools ?? DEFAULT_PRIVATE_RESULT_TOOLS;
+  const protectedTools = options.protectedTools ?? DEFAULT_DURABLE_WRITE_TOOLS;
+
+  const prunableIndices: number[] = [];
+  for (let i = 0; i < cloned.length; i += 1) {
+    const msg = cloned[i];
+    if (!msg || typeof msg !== "object" || !TOOL_ROLES.has(msg.role)) continue;
+    const toolName = String(msg.name ?? msg.toolName ?? "").trim();
+    if (toolName && protectedTools.has(toolName)) continue;
+    prunableIndices.push(i);
+  }
+  const eligibleIndices = keepRecent === 0
+    ? prunableIndices
+    : prunableIndices.slice(0, Math.max(0, prunableIndices.length - keepRecent));
+
+  let currentTokens = beforeTokens;
+  let prunedCount = 0;
+  let savedTokens = 0;
+
+  for (const idx of eligibleIndices) {
+    if (currentTokens <= targetTokens) break;
+    const msg = cloned[idx];
+    const rawContent = msg.content;
+    if (isPrunedToolOutput(rawContent)) continue;
+
+    let canonicalText: string;
+    let asBlockList: boolean;
+    if (typeof rawContent === "string") {
+      canonicalText = rawContent;
+      asBlockList = false;
+    } else {
+      const extracted = extractTextBlockList(rawContent);
+      if (extracted === null) continue; // Keep non-text (e.g. image) tool outputs intact.
+      canonicalText = extracted;
+      asBlockList = true;
+    }
+    if (canonicalText.length < minChars) continue;
+
+    const handle = buildPrunedHandle(msg, canonicalText, privateTools);
+    const newContent = asBlockList ? [{ type: "text" as const, text: handle }] : handle;
+    const origTokens = estimateTokens(rawContent);
+    const newTokens = estimateTokens(newContent);
+    if (newTokens >= origTokens) continue;
+
+    cloned[idx] = { ...msg, content: newContent };
+    const delta = origTokens - newTokens;
+    currentTokens -= delta;
+    prunedCount += 1;
+    savedTokens += delta;
+  }
+
+  return {
+    messages: cloned,
+    beforeTokens,
+    afterTokens: currentTokens,
+    prunedCount,
+    savedTokens,
+    triggered: true,
+  };
+}
+
+function parsePositiveIntEnv(raw: string | undefined, fallback: number): number {
+  if (!raw || !/^\d+$/.test(raw.trim())) return fallback;
+  const parsed = Number.parseInt(raw.trim(), 10);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parseRatioEnv(raw: string | undefined, fallback: number): number {
+  if (!raw || !raw.trim()) return fallback;
+  const parsed = Number(raw.trim());
+  return Number.isFinite(parsed) && parsed > 0 && parsed <= 1 ? parsed : fallback;
+}
 type ToolSpec = {
   name: string;
   description: string;
@@ -135,7 +450,21 @@ export default function fluxibriTools(pi: ExtensionAPI) {
     (s.effect === "local_read" || s.effect === "web_read")).map((s) => s.name));
   const publicTools = new Set([...WEB_READ_TOOLS, ...catalog
     .filter((spec) => spec.effect === "handoff").map((spec) => spec.name)]);
-  const privateResults = new Set(catalog.filter((spec) => spec.private_result).map((spec) => spec.name));
+  const privateResults = new Set(catalog.length
+    ? catalog.filter((spec) => spec.private_result).map((spec) => spec.name)
+    : DEFAULT_PRIVATE_RESULT_TOOLS);
+  const durableWriteTools = new Set([
+    ...DEFAULT_DURABLE_WRITE_TOOLS,
+    ...catalog.filter((spec) => spec.effect === "repeat_safe_write").map((spec) => spec.name),
+  ]);
+  const pruneContextWindow = parsePositiveIntEnv(
+    process.env.FLUXIBRI_PI_CONTEXT_WINDOW, DEFAULT_CONTEXT_WINDOW);
+  const pruneTriggerRatio = parseRatioEnv(
+    process.env.FLUXIBRI_PI_PRUNE_TRIGGER_RATIO, DEFAULT_PRUNE_TRIGGER_RATIO);
+  const pruneKeepRecent = process.env.FLUXIBRI_PI_KEEP_RECENT_TOOL_RESULTS !== undefined &&
+    /^\d+$/.test(process.env.FLUXIBRI_PI_KEEP_RECENT_TOOL_RESULTS.trim())
+    ? Number.parseInt(process.env.FLUXIBRI_PI_KEEP_RECENT_TOOL_RESULTS.trim(), 10)
+    : DEFAULT_KEEP_RECENT_TOOL_RESULTS;
   const isPrivateResult = (message: any) => message?.role === "toolResult" &&
     privateResults.has(message.toolName);
   let privateContext = false;
@@ -145,15 +474,23 @@ export default function fluxibriTools(pi: ExtensionAPI) {
   const noReadSource = process.env.FLUXIBRI_PI_NO_READ_SOURCE;
   pi.on("context", (event) => {
     privateContext ||= event.messages.some(isPrivateResult);
-    return { messages: event.messages.filter((message) => message.role !== "assistant" ||
+    const cleaned = event.messages.filter((message) => message.role !== "assistant" ||
       message.stopReason === "toolUse" ||
-      !toolProtocol || !toolProtocol.test(message.content
-        .map((part) => part.type === "text" ? part.text : "").join(""))).map((message) => {
+      !toolProtocol || !toolProtocol.test(
+        typeof message.content === "string"
+          ? message.content
+          : Array.isArray(message.content)
+            ? message.content.map((part: any) => part.type === "text" ? part.text : "").join("")
+            : "")).map((message) => {
       if (!previewSeparator || !noReadSource || message.role !== "toolResult" ||
           message.isError) return message;
       // Also recognize marked previews in a standalone copy started by an
       // older adapter. Keep the saved transcript intact.
-      const text = message.content.map((part) => part.type === "text" ? part.text : "").join("");
+      const text = typeof message.content === "string"
+        ? message.content
+        : Array.isArray(message.content)
+          ? message.content.map((part: any) => part.type === "text" ? part.text : "").join("")
+          : "";
       if (!WEB_READ_TOOLS.has(message.toolName) &&
           (WEB_READ_TOOLS.size || !text.includes(previewSeparator))) return message;
       const [source] = text.split(previewSeparator, 1);
@@ -161,7 +498,15 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       if (read && source === text) return message;
       return { ...message, isError: !read,
         content: [{ type: "text" as const, text: read ? source : noReadSource }] };
-    }) };
+    });
+    const pruned = pruneStaleToolOutputs(cleaned, {
+      contextWindow: pruneContextWindow,
+      triggerRatio: pruneTriggerRatio,
+      keepRecentToolResults: pruneKeepRecent,
+      privateTools: privateResults,
+      protectedTools: durableWriteTools,
+    });
+    return { messages: pruned.messages };
   });
   let promptId = "";
   pi.on("after_provider_response", (event, ctx) => {

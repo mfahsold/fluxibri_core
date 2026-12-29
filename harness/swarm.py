@@ -858,18 +858,21 @@ def harness_adjust(root: Optional[str] = None, *, min_evidence: int = 2) -> List
 
 def apply_adjustments(adjustments: List[HarnessAdjustment], *,
                       dry_run: bool = True) -> List[str]:
-    """Report recommendations; automatic application is not implemented."""
+    """Preview recommended adjustments; fail explicitly when asked to apply."""
+    actionable = [adj for adj in adjustments if adj.kind != "none"]
+    if not dry_run and actionable:
+        raise NotImplementedError(
+            "Not applied (%s): automatic adjustment application is not implemented; "
+            "run with dry_run=True and review recommendations manually."
+            % ", ".join(adj.kind for adj in actionable)
+        )
     actions = []
     for adj in adjustments:
         if adj.kind == "none":
             actions.append("No action: %s" % adj.reason)
             continue
-        if dry_run:
-            actions.append("[DRY RUN] Review %s: %s (evidence score %.0f%%)" % (
-                adj.kind, adj.reason, adj.confidence * 100))
-        else:
-            actions.append("Not applied %s: automatic application is not implemented; %s (evidence score %.0f%%)" % (
-                adj.kind, adj.reason, adj.confidence * 100))
+        actions.append("[DRY RUN] Review %s: %s (evidence score %.0f%%)" % (
+            adj.kind, adj.reason, adj.confidence * 100))
     return actions
 
 
@@ -966,44 +969,60 @@ def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
     folder = Path(folder).resolve()
     if not (folder / ".git").exists():
         raise SwarmError("%s is not a git repository" % folder)
-    if goal:
-        files = named_files(goal)
-        if not files:
-            raise SwarmError("the goal names no files to work on")
-        if len(files) < 2 and not force:
-            raise SwarmError("a team needs at least two named files; "
-                            "use --force for a single-file run")
-        pieces = plan_pieces(goal, files, gate_url=gate_url, model=model)
-        plan = plan_from_packets(goal, pieces, run_id="auto")
-        import tempfile
-        plan_file = Path(tempfile.mktemp(suffix=".json"))
-        plan_file.write_text(json.dumps(plan), encoding="utf-8")
-        plan_path = plan_file
-    plan = load_plan(Path(plan_path))
-    profile = PiProfile(gate_url=gate_url, job_class="interactive", model=model,
-                        provider=provider, extension=find_extension(extension),
-                        load_fluxibri_tools=False, binary=binary or DEFAULT_PI)
-    process = _SwarmProcess(profile, folder)
-    reader = threading.Thread(target=process.pump, daemon=True)
-    reader.start()
+    temp_plan_dir: Optional[tempfile.TemporaryDirectory] = None
+    profile: Optional[PiProfile] = None
+    process: Optional[_SwarmProcess] = None
     try:
+        if goal:
+            files = named_files(goal)
+            if not files:
+                raise SwarmError("the goal names no files to work on")
+            if len(files) < 2 and not force:
+                raise SwarmError("a team needs at least two named files; "
+                                 "use --force for a single-file run")
+            pieces = plan_pieces(goal, files, gate_url=gate_url, model=model)
+            plan = plan_from_packets(goal, pieces, run_id="auto")
+            temp_plan_dir = tempfile.TemporaryDirectory(prefix="fluxibri-swarm-plan-")
+            os.chmod(temp_plan_dir.name, 0o700)
+            plan_file = Path(temp_plan_dir.name) / "plan.json"
+            plan_file.write_text(json.dumps(plan), encoding="utf-8")
+            plan_file.chmod(0o600)
+            plan_path = plan_file
+        plan = load_plan(Path(plan_path))
+        profile = PiProfile(gate_url=gate_url, job_class="interactive", model=model,
+                            provider=provider, extension=find_extension(extension),
+                            load_fluxibri_tools=False, binary=binary or DEFAULT_PI)
+        process = _SwarmProcess(profile, folder)
+        reader = threading.Thread(target=process.pump, daemon=True)
+        reader.start()
         time.sleep(1.5)
+        started_at = time.time()
+        base_dir = run_folder(folder)
+        if base_dir.is_dir():
+            prior_mtimes = [p.stat().st_mtime for p in base_dir.iterdir() if p.is_dir()]
+            if prior_mtimes:
+                started_at = max(started_at, max(prior_mtimes) + 1e-6)
         process.send("/swarm plan %s" % Path(plan_path).expanduser())
         deadline = time.monotonic() + float(budget_s)
         while time.monotonic() < deadline:
             if process.process.poll() is not None:
                 break
             try:
-                result = read_run(folder)
+                result = read_run(folder, after=started_at)
                 if result.finished or result.signed_off:
                     break
             except SwarmError:
                 pass
             time.sleep(2)
     finally:
-        process.close()
+        if process is not None:
+            process.close()
+        if profile is not None:
+            profile.close()
+        if temp_plan_dir is not None:
+            temp_plan_dir.cleanup()
     try:
-        result = read_run(folder)
+        result = read_run(folder, after=started_at)
     except SwarmError as error:
         raise SwarmError("the run left no board: %s" % error) from error
     # Record reflection after the run
@@ -1049,10 +1068,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             adjustments = harness_adjust(root=root_arg or None)
             for action_text in apply_adjustments(adjustments, dry_run=dry):
                 print(action_text)
-        except Exception as error:
+        except (SwarmError, NotImplementedError, OSError, ValueError) as error:
             print(str(error), file=sys.stderr)
             return 1
-        return 1 if not dry and any(adj.kind != "none" for adj in adjustments) else 0
+        return 0
 
     if action == "list":
         folder = Path(args.pop(0) if args else ".")
@@ -1180,39 +1199,3 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
-
-def select_tools(goal, *, lessons=None, tools=None, root=None):
-    """Strategically select the relevant member tools from the existing set.
-
-    Based on the task goal and (optionally) past lessons, keep only the
-    tools that are either named by the goal or have proven useful in past
-    runs. Defaults to the known tool set when nothing is known. Never
-    invents a new tool.
-    """
-    known = list(tools) if tools is not None else [
-        "web_search", "web_fetch", "note_write", "memory_search",
-        "power_status", "current_time", "browser_open", "swarm_wait",
-        "read_board", "post_message", "write", "edit", "bash",
-    ]
-    if lessons is None:
-        try:
-            lessons = harness_lessons(goal, root=root, k=10)
-        except Exception:
-            lessons = []
-    lesson_text = " ".join(str(item) for item in (lessons or [])).casefold()
-    goal_text = str(goal or "").casefold()
-    selected = []
-    for tool in known:
-        if tool in goal_text or tool in lesson_text:
-            selected.append(tool)
-    if not selected:
-        selected = list(known)
-    # swarm_wait is always available for coordination.
-    if "swarm_wait" in known and "swarm_wait" not in selected:
-        selected.append("swarm_wait")
-    return tuple(selected)
-
-
-strategic_tools = select_tools
-strategic_tool_selection = select_tools

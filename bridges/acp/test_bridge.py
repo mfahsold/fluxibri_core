@@ -47,6 +47,23 @@ class ModelStub:
                 reply = stub.script.pop(0)
                 if callable(reply):
                     reply = reply()
+                if isinstance(reply, dict) and "__sse__" in reply:
+                    self.send_response(reply.get("status", 200))
+                    self.send_header("content-type", "text/event-stream")
+                    for key, value in (reply.get("headers") or {}).items():
+                        self.send_header(key, value)
+                    self.end_headers()
+                    for chunk in reply["__sse__"]:
+                        if callable(chunk):
+                            chunk = chunk()
+                        if chunk is None:
+                            break
+                        data = chunk.encode("utf-8") if isinstance(chunk, str) else chunk
+                        self.wfile.write(data)
+                        self.wfile.flush()
+                    if reply.get("drop"):
+                        self.close_connection = True
+                    return
                 if isinstance(reply, tuple):
                     status, headers, payload = reply
                     self.send_response(status)
@@ -91,6 +108,27 @@ def tool_call(call_id, name, arguments):
         "type": "function",
         "function": {"name": name, "arguments": json.dumps(arguments)},
     }
+
+
+def sse_reply(events, *, done=True, drop=False):
+    chunks = []
+    for event in events:
+        if isinstance(event, str):
+            chunks.append(event)
+        else:
+            chunks.append("data: " + json.dumps(event) + "\n\n")
+    if done:
+        chunks.append("data: [DONE]\n\n")
+    return {"__sse__": chunks, "drop": drop}
+
+
+def sse_delta(content=None, tool_calls=None, finish_reason=None):
+    delta = {}
+    if content is not None:
+        delta["content"] = content
+    if tool_calls is not None:
+        delta["tool_calls"] = tool_calls
+    return {"choices": [{"index": 0, "delta": delta, "finish_reason": finish_reason}]}
 
 
 class AcpClient:
@@ -514,6 +552,155 @@ class BridgeTest(unittest.TestCase):
         self.assertIn("no production, battery below floor", text)
         self.assertIn("-220.0", text)
         self.assertIn("42", text)
+
+    def test_gate_429_returns_structured_retry_guidance(self):
+        refusal = {
+            "error": {"type": "capacity", "message": "all local slots busy"},
+            "power": {
+                "allowed": False,
+                "reason": "local capacity busy",
+                "retry_after_s": 19,
+            },
+        }
+        stub, client = self.start([
+            (429, {"Retry-After": "12"}, refusal),
+            (429, {}, refusal),
+        ])
+        session_id = self.handshake(client)
+        r1 = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Hi"}]},
+        )
+        self.assertEqual(r1["stopReason"], "end_turn")
+        text1 = json.dumps(client.drain_notifications(0.5))
+        self.assertIn("Powergate paused the local request", text1)
+        self.assertIn("local capacity busy", text1)
+        self.assertIn("Retry in 12 s", text1)
+        self.assertNotIn("HTTP 429", text1)
+
+        r2 = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Hi again"}]},
+        )
+        self.assertEqual(r2["stopReason"], "end_turn")
+        text2 = json.dumps(client.drain_notifications(0.5))
+        self.assertIn("Retry in 19 s", text2)
+
+    def test_true_sse_streaming_emits_incremental_chunks_and_tool_calls(self):
+        stream = sse_reply([
+            sse_delta(content="Hallo "),
+            sse_delta(content="aus "),
+            sse_delta(content="dem Stream."),
+            sse_delta(finish_reason="stop"),
+        ])
+        tool_stream = sse_reply([
+            sse_delta(tool_calls=[{
+                "index": 0, "id": "call_s1", "type": "function",
+                "function": {"name": "read_file", "arguments": '{"path":'},
+            }]),
+            sse_delta(tool_calls=[{
+                "index": 0,
+                "function": {"arguments": '"notes.txt"}'},
+            }]),
+            sse_delta(finish_reason="tool_calls"),
+        ])
+        final_stream = sse_reply([
+            sse_delta(content="Gelesen."),
+            sse_delta(finish_reason="stop"),
+        ])
+        stub, client = self.start([stream, tool_stream, final_stream])
+        session_id = self.handshake(client)
+
+        res1 = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Stream bitte"}]},
+        )
+        self.assertEqual(res1["stopReason"], "end_turn")
+        self.assertTrue(stub.requests[0]["stream"])
+        chunks = [
+            n["params"]["update"]["content"]["text"]
+            for n in client.drain_notifications(0.5)
+            if n["params"]["update"].get("sessionUpdate") == "agent_message_chunk"
+        ]
+        self.assertEqual(chunks, ["Hallo ", "aus ", "dem Stream."])
+
+        res2 = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Lies notes.txt"}]},
+        )
+        self.assertEqual(res2["stopReason"], "end_turn")
+        reads = [r for r in client.requests if r["method"] == "fs/read_text_file"]
+        self.assertEqual(len(reads), 1)
+        self.assertEqual(reads[0]["params"]["path"], "notes.txt")
+        chunks2 = [
+            n["params"]["update"]["content"]["text"]
+            for n in client.drain_notifications(0.5)
+            if n["params"]["update"].get("sessionUpdate") == "agent_message_chunk"
+        ]
+        self.assertEqual(chunks2, ["Gelesen."])
+
+    def test_malformed_sse_chunk_fails_closed_without_committing_turn(self):
+        bad_stream = sse_reply([
+            sse_delta(content="Teil "),
+            "data: {not-valid-json\n\n",
+        ], done=False)
+        stub, client = self.start([bad_stream, assistant("Nachfolgeantwort.")])
+        session_id = self.handshake(client)
+        res = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Kaputter Chunk"}]},
+        )
+        self.assertEqual(res["stopReason"], "end_turn")
+        text = json.dumps(client.drain_notifications(0.5))
+        self.assertIn("malformed SSE chunk", text)
+
+        res2 = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Frische Frage"}]},
+        )
+        self.assertEqual(res2["stopReason"], "end_turn")
+        self.assertNotIn("Kaputter Chunk", json.dumps(stub.requests[1]["messages"]))
+
+    def test_mid_stream_drop_fails_closed_without_committing_turn(self):
+        dropped_stream = sse_reply([
+            sse_delta(content="Unvollständig "),
+        ], done=False, drop=True)
+        stub, client = self.start([dropped_stream, assistant("Erholt.")])
+        session_id = self.handshake(client)
+        res = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Abbruchtest"}]},
+        )
+        self.assertEqual(res["stopReason"], "end_turn")
+        text = json.dumps(client.drain_notifications(0.5))
+        self.assertIn("ended unexpectedly", text)
+
+        res2 = client.send_request(
+            "session/prompt",
+            {"sessionId": session_id, "prompt": [{"type": "text", "text": "Danach"}]},
+        )
+        self.assertEqual(res2["stopReason"], "end_turn")
+        self.assertNotIn("Abbruchtest", json.dumps(stub.requests[1]["messages"]))
+
+    def test_parse_sse_stream_unit_bounds_and_errors(self):
+        import io
+
+        oversized = io.BytesIO(b"data: " + b"x" * (bridge.MAX_SSE_LINE_BYTES + 16) + b"\n")
+        with self.assertRaisesRegex(bridge.ModelError, "SSE line exceeded size limit"):
+            bridge._parse_sse_stream(oversized)
+
+        in_band_err = io.BytesIO(b'data: {"error": {"message": "backend fault"}}\n\n')
+        with self.assertRaisesRegex(bridge.ModelError, "backend fault"):
+            bridge._parse_sse_stream(in_band_err)
+
+        empty_drop = io.BytesIO(b"")
+        with self.assertRaisesRegex(bridge.ModelError, "ended unexpectedly"):
+            bridge._parse_sse_stream(empty_drop)
+
+        refusal_429 = bridge.gate_refusal('{"error":{"message":"busy","retry_after_s":7}}', " 15 ")
+        self.assertEqual(refusal_429.retry_after, "15")
+        refusal_fallback = bridge.gate_refusal('{"error":{"message":"busy","retry_after_s":7}}', "invalid")
+        self.assertEqual(refusal_fallback.retry_after, "7")
 
     def test_dead_endpoint_says_how_to_start_it(self):
         with socket.socket() as probe:

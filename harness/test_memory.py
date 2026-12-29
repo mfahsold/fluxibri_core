@@ -80,12 +80,72 @@ class MemoryTest(unittest.TestCase):
 
     def test_facts_supersede_never_overwrite(self):
         t0 = 1000.0
+        t1 = t0 + 50
         self.m.add_fact("Der Gate-Port ist 8091", now=t0)
-        self.m.add_fact("Der Gate-Port ist jetzt 8099", now=t0 + 50)
+        res = self.m.add_fact("Der Gate-Port ist jetzt 8099", now=t1)
+        self.assertTrue(res["added"])
+        self.assertTrue(res["superseded"])
         live = self.m.facts()
-        self.assertTrue(any("8099" in f["text"] for f in live))
-        retired = [f for f in self.m._load_facts() if f.get("valid_to")]
-        self.assertTrue(retired and "8091" in retired[0]["text"])
+        self.assertEqual([f["text"] for f in live], ["Der Gate-Port ist jetzt 8099"])
+        retired = [f for f in self.m._load_facts() if f.get("valid_to") is not None]
+        self.assertEqual(len(retired), 1)
+        self.assertIn("8091", retired[0]["text"])
+        self.assertEqual(retired[0]["valid_to"], t1)
+        self.assertEqual(retired[0]["superseded_by"], t1)
+        self.assertEqual(retired[0]["superseded_by"], live[0]["valid_from"])
+
+    def test_unrelated_numberless_facts_are_not_falsely_retired(self):
+        pairs = [
+            ("Max mag Kaffee", "Kaffee ist leer"),
+            ("Max mag Kaffee", "Der neue Filter für Kaffee kostet 15 Euro"),
+            ("Der Kaffee ist alle", "Alle trinken gerne Kaffee am Morgen"),
+            ("Kaffee steht im Schrank",
+             "Kaffee steht im Schrank und Tee steht neben der Kaffeemaschine im Regal"),
+            ("Max arbeitet bei Acme in Berlin", "Max ist in Berlin"),
+            ("Die Batterie im Keller hat 10 kWh", "Batterie im Keller"),
+            ("Hund beißt Mann", "Mann beißt Hund"),
+        ]
+        for first, second in pairs:
+            with self.subTest(first=first, second=second):
+                store = Memory(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, store.root, True)
+                r1 = store.add_fact(first, now=10.0)
+                r2 = store.add_fact(second, now=20.0)
+                self.assertTrue(r1["added"])
+                self.assertTrue(r2["added"])
+                self.assertFalse(r2["superseded"])
+                self.assertEqual([f["text"] for f in store.facts()], [first, second])
+
+    def test_genuine_numberless_and_numeric_updates_supersede_with_timestamp(self):
+        cases = [
+            ("Port ist 8091", "Port ist 8099"),
+            ("Der Hafen ist offen", "Der Hafen ist nicht offen"),
+            ("Kaffee steht im Schrank", "Der Kaffee steht im Schrank"),
+            ("Die Papiertonne wird mittwochs abgeholt",
+             "Die Papiertonne wird immer mittwochs abgeholt"),
+        ]
+        for old_text, new_text in cases:
+            with self.subTest(old=old_text, new=new_text):
+                store = Memory(tempfile.mkdtemp())
+                self.addCleanup(shutil.rmtree, store.root, True)
+                store.add_fact(old_text, now=100.0)
+                res = store.add_fact(new_text, now=200.0)
+                self.assertTrue(res["added"])
+                self.assertTrue(res["superseded"])
+                rows = store._load_facts()
+                self.assertEqual(rows[0]["valid_to"], 200.0)
+                self.assertEqual(rows[0]["superseded_by"], 200.0)
+                self.assertEqual(rows[1]["valid_from"], 200.0)
+                self.assertIsNone(rows[1]["valid_to"])
+
+    def test_explicit_user_promotion_sets_superseded_by_timestamp(self):
+        self.m.add_fact("Batterie bleibt bei 70 Prozent", source="swarm:run", now=1)
+        res = self.m.add_fact("Batterie bleibt bei 70 Prozent", source="voice", trust="user", now=2)
+        self.assertTrue(res["superseded"])
+        rows = self.m._load_facts()
+        self.assertEqual(rows[0]["valid_to"], 2)
+        self.assertEqual(rows[0]["superseded_by"], 2)
+        self.assertEqual(rows[1]["valid_from"], 2)
 
     def test_unverified_source_cannot_supersede_user_or_legacy_fact(self):
         self.m.add_fact("Die Haustür hat den Code 1234", source="voice", trust="user", now=1)

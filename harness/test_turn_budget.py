@@ -6,9 +6,10 @@ import copy
 import random
 import unittest
 
-from fluxibri.tool_catalog import PRIVATE_RESULT_TOOLS
+from fluxibri.tool_catalog import PRIVATE_RESULT_TOOLS, REPEAT_SAFE_TOOLS
 from harness.turn_budget import (
     DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
+    DEFAULT_DURABLE_WRITE_TOOLS,
     DEFAULT_PRIVATE_RESULT_TOOLS,
     PRUNED_TOOL_MARKER,
     TurnBudget,
@@ -150,6 +151,55 @@ class TurnBudgetMeterTests(unittest.TestCase):
 class PruneStaleToolOutputsTests(unittest.TestCase):
     def test_default_private_result_tools_match_catalog(self):
         self.assertEqual(DEFAULT_PRIVATE_RESULT_TOOLS, PRIVATE_RESULT_TOOLS)
+
+    def test_default_durable_write_tools_match_catalog(self):
+        self.assertEqual(DEFAULT_DURABLE_WRITE_TOOLS, REPEAT_SAFE_TOOLS)
+
+    def test_never_prunes_durable_writes_and_preserves_status_on_pruned_reads(self):
+        big_read = lambda label: f"{label}: " + ("Solarbericht und Wetterdaten aus Quelle. " * 60)
+        big_write = lambda label: f"{label}: " + ("Gespeicherter Eintrag mit Beleg und Pfad. " * 40)
+        messages = [
+            {"role": "user", "content": "Recherchiere und speichere."},
+            {"role": "toolResult", "toolName": "web_search", "toolCallId": "r1", "isError": False,
+             "content": [{"type": "text", "text": big_read("read1")}]},
+            {"role": "toolResult", "toolName": "web_fetch", "toolCallId": "r2", "isError": True,
+             "content": [{"type": "text", "text": big_read("read2_err")}]},
+            {"role": "toolResult", "toolName": "note_write", "toolCallId": "w1",
+             "content": [{"type": "text", "text": big_write("note")}]},
+            {"role": "toolResult", "toolName": "workspace_write", "toolCallId": "w2",
+             "content": [{"type": "text", "text": big_write("workspace")}]},
+            {"role": "toolResult", "toolName": "memory_save", "toolCallId": "w3",
+             "content": [{"type": "text", "text": big_write("memory")}]},
+            {"role": "toolResult", "toolName": "document_export", "toolCallId": "w4",
+             "content": [{"type": "text", "text": big_write("export")}]},
+            {"role": "toolResult", "toolName": "web_search", "toolCallId": "r3",
+             "content": [{"type": "text", "text": big_read("recent1")}]},
+            {"role": "toolResult", "toolName": "web_fetch", "toolCallId": "r4",
+             "content": [{"type": "text", "text": big_read("recent2")}]},
+        ]
+        pruned, stats = prune_stale_tool_outputs_with_stats(
+            messages, context_window=1200, trigger_ratio=0.5, keep_recent_tool_results=2
+        )
+        # Oldest two read-only outputs are compacted with tool name + status.
+        self.assertEqual(stats.pruned_count, 2)
+        self.assertTrue(is_pruned_tool_output(pruned[1]["content"]))
+        self.assertIn("tool=web_search", pruned[1]["content"][0]["text"])
+        self.assertIn("status=ok", pruned[1]["content"][0]["text"])
+        self.assertTrue(is_pruned_tool_output(pruned[2]["content"]))
+        self.assertIn("tool=web_fetch", pruned[2]["content"][0]["text"])
+        self.assertIn("status=error", pruned[2]["content"][0]["text"])
+        # Durable writes stay completely untouched.
+        for idx in (3, 4, 5, 6):
+            self.assertEqual(pruned[idx], messages[idx])
+        # Latest 2 read-only outputs stay verbatim.
+        self.assertEqual(pruned[7], messages[7])
+        self.assertEqual(pruned[8], messages[8])
+        # Strictly idempotent.
+        again, stats2 = prune_stale_tool_outputs_with_stats(
+            pruned, context_window=1200, trigger_ratio=0.5, keep_recent_tool_results=2
+        )
+        self.assertEqual(again, pruned)
+        self.assertEqual(stats2.pruned_count, 0)
 
     def test_preserves_non_tool_messages_and_keeps_recent_two_verbatim(self):
         big_text = lambda label: f"{label}: " + ("Überprüfung der Solarwerte im Haushalt. " * 60)

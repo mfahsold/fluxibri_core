@@ -13,6 +13,7 @@ local command. All diagnostics go to stderr; stdout carries JSON-RPC only.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 from pathlib import Path
@@ -38,6 +39,8 @@ DEFAULT_CONTEXT_CHARS = 24000
 DEFAULT_CONNECT_ATTEMPTS = 3
 CONNECT_RETRY_SECONDS = 2.0
 MAX_GATE_ERROR_BYTES = 16 * 1024
+MAX_SSE_LINE_BYTES = 256 * 1024
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 
 UNREACHABLE_HINT = (
     "Start the local Powergate with 'make setup' or 'bash install.sh' "
@@ -280,10 +283,137 @@ def gate_refusal(detail, retry_after):
     surplus = power.get("surplus_w")
     if type(surplus) in (int, float):
         reason = "%s (%s W surplus)" % (reason, surplus)
-    if not (retry_after and retry_after.isascii() and retry_after.isdigit()):
+    cleaned_retry = retry_after.strip() if isinstance(retry_after, str) else ""
+    if cleaned_retry and cleaned_retry.isascii() and cleaned_retry.isdigit() and int(cleaned_retry) > 0:
+        resolved_retry = cleaned_retry
+    else:
         seconds = power.get("retry_after_s")
-        retry_after = str(seconds) if type(seconds) is int and seconds > 0 else None
-    return ModelUnavailable(reason, retry_after)
+        if type(seconds) is not int or seconds <= 0:
+            seconds = error.get("retry_after_s")
+        resolved_retry = str(seconds) if type(seconds) is int and seconds > 0 else None
+    return ModelUnavailable(reason, resolved_retry)
+
+
+def _parse_json_response(response, *, on_delta=None, cancel=None):
+    """Read one bounded non-SSE JSON chat completion response."""
+    raw = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise ModelError("model response exceeded size limit")
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as error:
+        raise ModelError("model endpoint returned invalid JSON: " + str(error)) from error
+    if not isinstance(payload, dict):
+        raise ModelError("model endpoint returned invalid payload")
+    choices = payload.get("choices") or []
+    if not choices or not isinstance(choices[0], dict):
+        raise ModelError("model endpoint returned no choices")
+    choice = choices[0]
+    message = choice.get("message") or {}
+    if not isinstance(message, dict):
+        raise ModelError("model endpoint returned invalid message")
+    content = message.get("content") or ""
+    if not isinstance(content, str):
+        content = str(content)
+    if content and on_delta is not None and not (cancel is not None and cancel.is_set()):
+        on_delta(content)
+    return {
+        "content": content,
+        "tool_calls": message.get("tool_calls") or [],
+        "finish_reason": choice.get("finish_reason") or "stop",
+    }
+
+
+def _parse_sse_stream(response, *, on_delta=None, cancel=None):
+    """Parse bounded OpenAI SSE chat completion chunks incrementally."""
+    content_parts = []
+    tool_calls_by_index = {}
+    finish_reason = None
+    total_bytes = 0
+    done = False
+    saw_event = False
+
+    while True:
+        if cancel is not None and cancel.is_set():
+            return {"content": "".join(content_parts), "tool_calls": [], "finish_reason": "cancelled"}
+        raw_line = response.readline(MAX_SSE_LINE_BYTES + 1)
+        if not raw_line:
+            break
+        if len(raw_line) > MAX_SSE_LINE_BYTES:
+            raise ModelError("model SSE line exceeded size limit")
+        total_bytes += len(raw_line)
+        if total_bytes > MAX_RESPONSE_BYTES:
+            raise ModelError("model stream exceeded size limit")
+        line = raw_line.rstrip(b"\r\n")
+        if not line or line.startswith(b":"):
+            continue
+        if not line.startswith(b"data:"):
+            continue
+        data_bytes = line[5:].strip()
+        if not data_bytes:
+            continue
+        if data_bytes == b"[DONE]":
+            done = True
+            break
+        try:
+            event = json.loads(data_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as error:
+            raise ModelError("model endpoint emitted malformed SSE chunk: " + str(error)) from error
+        if not isinstance(event, dict):
+            raise ModelError("model endpoint emitted malformed SSE chunk")
+        saw_event = True
+        if event.get("error"):
+            err = event["error"]
+            detail = err.get("message") if isinstance(err, dict) else str(err)
+            raise ModelError("model stream error: " + str(detail or "upstream error"))
+        choices = event.get("choices") or []
+        if not choices or not isinstance(choices[0], dict):
+            continue
+        choice = choices[0]
+        delta = choice.get("delta")
+        if not isinstance(delta, dict):
+            delta = choice.get("message") if isinstance(choice.get("message"), dict) else {}
+        chunk_text = delta.get("content")
+        if isinstance(chunk_text, str) and chunk_text:
+            content_parts.append(chunk_text)
+            if on_delta is not None and not (cancel is not None and cancel.is_set()):
+                on_delta(chunk_text)
+        raw_calls = delta.get("tool_calls")
+        if isinstance(raw_calls, list):
+            for tc in raw_calls:
+                if not isinstance(tc, dict):
+                    continue
+                idx = tc.get("index")
+                tc_index = idx if type(idx) is int and idx >= 0 else len(tool_calls_by_index)
+                entry = tool_calls_by_index.setdefault(
+                    tc_index,
+                    {"id": "", "type": "function", "function": {"name": "", "arguments": ""}},
+                )
+                if isinstance(tc.get("id"), str) and tc["id"]:
+                    entry["id"] = tc["id"]
+                if isinstance(tc.get("type"), str) and tc["type"]:
+                    entry["type"] = tc["type"]
+                fn = tc.get("function")
+                if isinstance(fn, dict):
+                    if isinstance(fn.get("name"), str) and fn["name"]:
+                        entry["function"]["name"] += fn["name"]
+                    if isinstance(fn.get("arguments"), str) and fn["arguments"]:
+                        entry["function"]["arguments"] += fn["arguments"]
+        if choice.get("finish_reason"):
+            finish_reason = str(choice["finish_reason"])
+
+    if cancel is not None and cancel.is_set():
+        return {"content": "".join(content_parts), "tool_calls": [], "finish_reason": "cancelled"}
+    if not done and finish_reason is None:
+        raise ModelError("model stream ended unexpectedly before completion")
+    if not saw_event and not done:
+        raise ModelError("model stream ended unexpectedly before completion")
+    tool_calls = [tool_calls_by_index[idx] for idx in sorted(tool_calls_by_index)]
+    return {
+        "content": "".join(content_parts),
+        "tool_calls": tool_calls,
+        "finish_reason": finish_reason or ("tool_calls" if tool_calls else "stop"),
+    }
 
 
 def _connection_refused(reason):
@@ -312,9 +442,12 @@ class ModelClient:
         self.connect_attempts = max(1, int(connect_attempts))
         self.connect_delay = max(0.0, float(connect_delay))
 
-    def complete(self, messages, tools=None):
-        headers = {"content-type": "application/json",
-                   "authorization": "Bearer " + self.api_key}
+    def complete(self, messages, tools=None, *, on_delta=None, cancel=None):
+        headers = {
+            "content-type": "application/json",
+            "accept": "text/event-stream, application/json",
+            "authorization": "Bearer " + self.api_key,
+        }
         model = self.model
         if model == "auto":
             question = next((message.get("content", "") for message in reversed(messages)
@@ -326,7 +459,7 @@ class ModelClient:
             "model": model,
             "messages": messages,
             "temperature": 0.2,
-            "stream": False,
+            "stream": True,
         }
         if tools:
             body["tools"] = tools
@@ -340,12 +473,13 @@ class ModelClient:
             method="POST",
         )
         last_reason = None
-        payload = None
         for attempt in range(self.connect_attempts):
             try:
                 with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
-                break
+                    content_type = (response.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
+                    if content_type == "text/event-stream":
+                        return _parse_sse_stream(response, on_delta=on_delta, cancel=cancel)
+                    return _parse_json_response(response, on_delta=on_delta, cancel=cancel)
             except urllib.error.HTTPError as error:
                 detail = ""
                 try:
@@ -353,7 +487,7 @@ class ModelClient:
                 except Exception:  # noqa: BLE001 - body is best effort
                     detail = ""
                 retry_after = error.headers.get("retry-after") if error.headers else None
-                if error.code == 503:
+                if error.code in (429, 503):
                     raise gate_refusal(detail, retry_after)
                 raise ModelError("model endpoint returned HTTP " + str(error.code) + ": " + detail[:400])
             except urllib.error.URLError as error:
@@ -362,25 +496,16 @@ class ModelClient:
                 last_reason = error.reason
                 if attempt + 1 < self.connect_attempts:
                     time.sleep(self.connect_delay)
-        else:
-            raise ModelError(
-                "model endpoint "
-                + self.base_url
-                + " is not reachable ("
-                + str(last_reason)
-                + "). "
-                + UNREACHABLE_HINT
-            )
-        choices = payload.get("choices") or []
-        if not choices:
-            raise ModelError("model endpoint returned no choices")
-        choice = choices[0]
-        message = choice.get("message") or {}
-        return {
-            "content": message.get("content") or "",
-            "tool_calls": message.get("tool_calls") or [],
-            "finish_reason": choice.get("finish_reason") or "stop",
-        }
+            except (http.client.HTTPException, OSError) as error:
+                raise ModelError("model stream interrupted: " + str(error)) from error
+        raise ModelError(
+            "model endpoint "
+            + self.base_url
+            + " is not reachable ("
+            + str(last_reason)
+            + "). "
+            + UNREACHABLE_HINT
+        )
 
     def reset(self):
         """Ask the backend to forget the conversation (best effort)."""
@@ -548,12 +673,22 @@ class Agent:
         for step in range(self.max_steps):
             if cancel.is_set():
                 return "cancelled"
-            reply = self.model.complete(messages, tools=TOOLS)
+            streamed = False
+
+            def emit_delta(delta):
+                nonlocal streamed
+                if delta and not cancel.is_set():
+                    streamed = True
+                    self._chunk(session_id, delta)
+
+            reply = self.model.complete(
+                messages, tools=TOOLS, on_delta=emit_delta, cancel=cancel
+            )
             if cancel.is_set():
                 return "cancelled"
             content = reply["content"]
             tool_calls = self._normalise_tool_calls(reply["tool_calls"])
-            if content:
+            if content and not streamed:
                 self._chunk(session_id, content)
             assistant_message = {"role": "assistant", "content": content}
             if tool_calls:
@@ -621,17 +756,18 @@ class Agent:
     def _chunk(self, session_id, text):
         if not text:
             return
-        for start in range(0, len(text), 240):
-            self.connection.notify(
-                "session/update",
-                {
-                    "sessionId": session_id,
-                    "update": {
-                        "sessionUpdate": "agent_message_chunk",
-                        "content": {"type": "text", "text": text[start : start + 240]},
-                    },
+        self.connection.notify(
+            "session/update",
+            {
+                "sessionId": session_id,
+                "update": {
+                    "sessionUpdate": "agent_message_chunk",
+                    "content": {"type": "text", "text": text},
                 },
-            )    # -- tools ------------------------------------------------------------
+            },
+        )
+
+    # -- tools ------------------------------------------------------------
 
     def _run_tool(self, session_id, session, call):
         function = call.get("function") or {}

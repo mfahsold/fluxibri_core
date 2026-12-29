@@ -493,9 +493,25 @@ class HarnessAdjustTest(unittest.TestCase):
                                  "--root", self.root, "--apply"],
                                 capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("Not applied", result.stdout)
+        self.assertIn("Not applied", result.stderr)
         self.assertNotIn("Applied ", result.stdout)
+        self.assertNotIn("Applied ", result.stderr)
         self.assertEqual(before, {p.name: p.read_bytes() for p in Path(self.root).iterdir() if p.is_file()})
+
+    def test_apply_adjustments_dry_run_false_raises_for_actionable_items(self):
+        self.seed_lessons([
+            "A team run did not finish inside its budget (outcome stopped after 10s).",
+            "A team run did not finish inside its budget (outcome stopped after 20s).",
+        ])
+        adjustments = harness_adjust(root=self.root)
+        with self.assertRaisesRegex(NotImplementedError, "Not applied"):
+            apply_adjustments(adjustments, dry_run=False)
+
+    def test_apply_adjustments_dry_run_false_allows_noop_when_nothing_to_apply(self):
+        adjustments = harness_adjust(root=self.root)
+        actions = apply_adjustments(adjustments, dry_run=False)
+        self.assertEqual(len(actions), 1)
+        self.assertIn("No action", actions[0])
 
     def test_cli_apply_with_nothing_to_change_succeeds(self):
         result = subprocess.run([sys.executable, "-m", "harness.swarm", "adjust",
@@ -632,6 +648,135 @@ class SwarmTurnBudgetTest(unittest.TestCase):
             self.assertIsNotNone(proc.process.poll())
             self.assertTrue(proc.process.stdin.closed)
             self.assertTrue(proc.process.stdout.closed)
+
+
+class RunSwarmReliabilityTest(unittest.TestCase):
+    """Regression tests for stale-run cursor, temp cleanup, and dead code removal."""
+
+    def test_dead_select_tools_and_mktemp_are_removed(self):
+        import harness.swarm as swarm_mod
+
+        self.assertFalse(hasattr(swarm_mod, "select_tools"))
+        self.assertFalse(hasattr(swarm_mod, "strategic_tools"))
+        self.assertFalse(hasattr(swarm_mod, "strategic_tool_selection"))
+        source = Path(swarm_mod.__file__).read_text(encoding="utf-8")
+        self.assertNotIn("mktemp", source)
+
+    def test_run_swarm_ignores_stale_finished_run_and_cleans_up_temp_plan(self):
+        import os
+        import time
+        from harness.swarm import run_swarm
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / ".git").mkdir(parents=True)
+            stale_dir = run_folder(repo) / "old-finished-run"
+            stale_dir.mkdir(parents=True)
+            (stale_dir / "results.json").write_text(
+                json.dumps({"runId": "old-finished-run", "outcome": "done", "wallMs": 1000}),
+                encoding="utf-8",
+            )
+            past = time.time() - 120.0
+            os.utime(stale_dir, (past, past))
+
+            seen_plan_paths = []
+            profile_dirs = []
+
+            class FakeProc:
+                def __init__(self, profile, cwd):
+                    profile_dirs.append(profile.directory)
+                    self.process = mock.Mock()
+                    self.process.poll.return_value = 0  # exits immediately without writing a new run
+
+                def pump(self):
+                    return None
+
+                def send(self, message):
+                    if message.startswith("/swarm plan "):
+                        p = Path(message[len("/swarm plan "):])
+                        seen_plan_paths.append(p)
+                        self.plan_existed_at_send = p.is_file()
+
+                def close(self):
+                    return None
+
+            ext_file = Path(tmp) / "ext.ts"
+            ext_file.write_text("export default function() {}\n", encoding="utf-8")
+
+            with mock.patch("harness.swarm.plan_pieces", return_value=[("a.py", "Do a."), ("b.py", "Do b.")]), \
+                    mock.patch("harness.swarm._SwarmProcess", FakeProc), \
+                    mock.patch("harness.swarm.time.sleep", return_value=None):
+                with self.assertRaisesRegex(SwarmError, "left no board"):
+                    run_swarm(
+                        None,
+                        repo,
+                        gate_url="http://127.0.0.1:8091",
+                        extension=str(ext_file),
+                        goal="Update a.py and b.py",
+                        budget_s=5.0,
+                    )
+
+            self.assertEqual(len(seen_plan_paths), 1)
+            self.assertFalse(seen_plan_paths[0].exists())
+            self.assertFalse(seen_plan_paths[0].parent.exists())
+            self.assertEqual(len(profile_dirs), 1)
+            self.assertFalse(profile_dirs[0].exists())
+
+    def test_run_swarm_reads_only_the_new_run_after_cursor(self):
+        import os
+        import time
+        from harness.swarm import run_swarm
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / ".git").mkdir(parents=True)
+            stale_dir = run_folder(repo) / "stale-run"
+            stale_dir.mkdir(parents=True)
+            (stale_dir / "results.json").write_text(
+                json.dumps({"runId": "stale-run", "outcome": "done", "wallMs": 1000}),
+                encoding="utf-8",
+            )
+            past = time.time() - 60.0
+            os.utime(stale_dir, (past, past))
+
+            plan_path = Path(tmp) / "plan.json"
+            plan_path.write_text(json.dumps(PLAN), encoding="utf-8")
+            ext_file = Path(tmp) / "ext.ts"
+            ext_file.write_text("export default function() {}\n", encoding="utf-8")
+
+            class FakeProcCreatesNewRun:
+                def __init__(self, profile, cwd):
+                    self.cwd = cwd
+                    self.process = mock.Mock()
+                    self.process.poll.return_value = None
+
+                def pump(self):
+                    return None
+
+                def send(self, message):
+                    new_dir = run_folder(self.cwd) / "fresh-run"
+                    new_dir.mkdir(parents=True)
+                    (new_dir / "results.json").write_text(
+                        json.dumps({"runId": "fresh-run", "outcome": "done", "wallMs": 2000}),
+                        encoding="utf-8",
+                    )
+
+                def close(self):
+                    return None
+
+            with mock.patch("harness.swarm._SwarmProcess", FakeProcCreatesNewRun), \
+                    mock.patch("harness.swarm.record_reflection", return_value=[]), \
+                    mock.patch("harness.swarm.time.sleep", return_value=None):
+                result = run_swarm(
+                    plan_path,
+                    repo,
+                    gate_url="http://127.0.0.1:8091",
+                    extension=str(ext_file),
+                    budget_s=5.0,
+                )
+
+            self.assertEqual(result.run_id, "fresh-run")
+            self.assertTrue(result.finished)
 
 
 if __name__ == "__main__":

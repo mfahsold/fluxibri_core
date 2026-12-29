@@ -10,6 +10,54 @@ from .work_checkpoint import prepare_step, remaining_steps
 
 
 _PARAMETERS = {spec["name"]: spec["parameters"] for spec in TOOL_SPECS}
+MAX_ARRAY_ITEMS = 64
+MAX_SCHEMA_DEPTH = 2
+
+
+def _validate_value(field: dict, value: object, *, depth: int = 0) -> bool:
+    if not isinstance(field, dict) or depth > MAX_SCHEMA_DEPTH:
+        return False
+    ftype = field.get("type")
+    if ftype == "string":
+        valid = isinstance(value, str) and bool(value.strip())
+    elif ftype == "integer":
+        valid = (
+            isinstance(value, int)
+            and not isinstance(value, bool)
+            and field.get("minimum", value) <= value <= field.get("maximum", value)
+        )
+    elif ftype == "boolean":
+        valid = isinstance(value, bool)
+    elif ftype == "array":
+        if not isinstance(value, list):
+            valid = False
+        else:
+            min_items = field.get("minItems", 0)
+            max_items = field.get("maxItems", MAX_ARRAY_ITEMS)
+            if not (
+                isinstance(min_items, int)
+                and not isinstance(min_items, bool)
+                and isinstance(max_items, int)
+                and not isinstance(max_items, bool)
+                and 0 <= min_items <= max_items
+            ):
+                valid = False
+            elif not (min_items <= len(value) <= max_items):
+                valid = False
+            elif "items" in field:
+                item_schema = field["items"]
+                valid = isinstance(item_schema, dict) and all(
+                    _validate_value(item_schema, item, depth=depth + 1) for item in value
+                )
+            else:
+                valid = True
+    else:
+        valid = False
+    if not valid:
+        return False
+    if "enum" in field:
+        return any(type(value) is type(opt) and value == opt for opt in field["enum"])
+    return True
 
 
 def _validate(name: str, arguments: dict) -> None:
@@ -20,13 +68,7 @@ def _validate(name: str, arguments: dict) -> None:
         field = schema["properties"].get(key)
         if not field:
             continue
-        if field["type"] == "string":
-            valid = isinstance(value, str) and bool(value.strip())
-        elif field["type"] == "integer":
-            valid = type(value) is int and field.get("minimum", value) <= value <= field.get("maximum", value)
-        else:
-            valid = False
-        if not valid or ("enum" in field and value not in field["enum"]):
+        if not _validate_value(field, value):
             raise ValueError(model_text("tool.invalid_arguments"))
 
 

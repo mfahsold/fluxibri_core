@@ -32,7 +32,12 @@ from fluxibri.gate_http import (
 from fluxibri.gate_retry import retry_action
 from fluxibri.model_output import TOOL_PROTOCOL_PATTERN, has_tool_protocol
 from fluxibri.search_core import NO_READ_SOURCE, SEARCH_PREVIEWS_SEPARATOR
-from fluxibri.tool_catalog import PREPARATION_TOOLS, PRIVATE_RESULT_TOOLS, WEB_READ_TOOLS
+from fluxibri.tool_catalog import (
+    PREPARATION_TOOLS,
+    PRIVATE_RESULT_TOOLS,
+    REPEAT_SAFE_TOOLS,
+    WEB_READ_TOOLS,
+)
 
 try:
     from harness.turn_budget import (
@@ -80,6 +85,7 @@ def prune_pi_messages(
         trigger_ratio=trigger_ratio,
         keep_recent_tool_results=keep_recent_tool_results,
         private_tools=PRIVATE_RESULT_TOOLS,
+        protected_tools=REPEAT_SAFE_TOOLS,
     )
 
 
@@ -199,7 +205,8 @@ class PiProfile:
                  provider: Optional[str] = None,
                  load_fluxibri_tools: bool = True,
                  session_id: str = "",
-                 session_dir: Optional[Path] = None):
+                 session_dir: Optional[Path] = None,
+                 context_window: int = DEFAULT_CONSERVATIVE_CONTEXT_WINDOW):
         if job_class not in JOB_CLASSES:
             raise ValueError("job_class must be interactive or background")
         expected_provider = "fluxibri" if job_class == "interactive" else "fluxibri-background"
@@ -207,6 +214,11 @@ class PiProfile:
         self.job_class = job_class
         self.model = str(model or "agent")
         self.binary = binary
+        self.context_window = (
+            context_window
+            if isinstance(context_window, int) and not isinstance(context_window, bool) and context_window > 0
+            else DEFAULT_CONSERVATIVE_CONTEXT_WINDOW
+        )
         # A durable session resumes Pi's own conversation record.  Without an
         # id the process stays ephemeral, as background tasks want.
         self.session_id = str(session_id or "")
@@ -303,6 +315,7 @@ class PiProfile:
         env["FLUXIBRI_PI_DEEP_TURNS"] = "1" if self.job_class == "interactive" else "0"
         env["FLUXIBRI_PI_DEEP_BUDGET"] = str(DEEP_TOOL_ROUNDS)
         env["FLUXIBRI_PI_DEEP_TOKENS"] = str(DEEP_TOKENS)
+        env["FLUXIBRI_PI_CONTEXT_WINDOW"] = str(self.context_window)
         if self.tool_socket:
             env["FLUXIBRI_PI_TOOLS_SOCKET"] = str(self.tool_socket)
         else:
@@ -343,7 +356,8 @@ class PiRpcSession:
             extension=extension, system_prompt=system_prompt, binary=binary,
             runtime_dir=runtime_dir, tool_socket=tool_socket, provider=provider,
             load_fluxibri_tools=load_fluxibri_tools,
-            session_id=session_id, session_dir=session_dir)
+            session_id=session_id, session_dir=session_dir,
+            context_window=self.context_window)
         self.process: Optional[subprocess.Popen] = None
         self._records: "queue.Queue[object]" = queue.Queue()
         self._stderr = deque(maxlen=80)
