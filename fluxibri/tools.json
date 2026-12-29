@@ -170,7 +170,7 @@
     "effect": "local_read",
     "private_result": true,
     "preparation": true,
-    "description": "Vom Nutzer genannte lokale Datei (Text, CSV/TSV, JSON, PDF, Bild per OCR) lokal lesen ohne Upload/Modellaufruf. Liefert nur Text (Bilddeutung braucht Vision); Umfang folgt Sonnenfenster.",
+    "description": "Lokale Datei des Nutzers lesen (Text, Tabellen, PDF oder Bild per Texterkennung, rein lokal). Liefert Text; für Bildinhalte braucht es Vision.",
     "parameters": {
       "type": "object",
       "properties": {
@@ -216,7 +216,7 @@
     "name": "document_export",
     "effect": "repeat_safe_write",
     "private_result": true,
-    "description": "Haushaltsnotiz oder strukturierte Daten rein lokal nach ~/.fluxibri/exports/ exportieren (Dokument, Tabelle oder Diagramm; kein Cloud-Upload/Modellaufruf).",
+    "description": "Haushaltsnotiz oder strukturierte Daten rein lokal nach ~/.fluxibri/exports/ exportieren (Dokument, Tabelle oder Diagramm).",
     "parameters": {
       "type": "object",
       "properties": {
@@ -360,7 +360,7 @@
     "name": "workspace_write",
     "effect": "repeat_safe_write",
     "private_result": true,
-    "description": "Markdown-Notiz im EdgeEver-Workspace anlegen oder revisionssicher aktualisieren (nicht lokale Notizen). Für Updates zuerst workspace_read aufrufen und memo_id + expected_revision übergeben.",
+    "description": "Markdown-Notiz im EdgeEver-Workspace anlegen oder aktualisieren (nicht lokale Notizen). Für Updates zuerst workspace_read aufrufen und memo_id + expected_revision übergeben.",
     "parameters": {
       "type": "object",
       "properties": {

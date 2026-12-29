@@ -873,14 +873,9 @@ def workspace_system_note() -> str:
     if cfg is None:
         return ""
     return (
-        f"EdgeEver-Workspace ist lokal über MCP verbunden (Notizbuch: '{cfg.notebook}'). "
-        "Fluxibri arbeitet direkt mit EdgeEver zusammen: Über workspace_list, workspace_read und workspace_write "
-        "lassen sich Notizen suchen, lesen, anlegen und revisionssicher aktualisieren. "
-        "Große Solar-Burst-Recherchen, Dossiers und 3D-Modelle werden automatisch ins Notizbuch gespiegelt, "
-        "und offene `@fluxibri`-Kommentare lassen sich im Workspace-Fenster über den Button `Kommentare` abarbeiten. "
-        "Behaupte niemals, Fluxibri könne nicht mit EdgeEver zusammenarbeiten. "
-        "Behaupte aber auch niemals, dass du eine EdgeEver-Notiz gerade erstellst oder erstellt hast, "
-        "wenn dir `workspace_write` in diesem Aufruf nicht als Werkzeug verfügbar ist."
+        f"Optionales EdgeEver-Notizbuch aktiv ('{cfg.notebook}'): Du kannst dort Notizen suchen, lesen und bearbeiten; "
+        "Dossiers und 3D-Modelle werden automatisch dorthin gespiegelt, und offene `@fluxibri`-Kommentare lassen sich im Workspace abarbeiten. "
+        "Erwähne EdgeEver nur, wenn es zur Frage passt, und behaupte eine gespeicherte Notiz nur nach erfolgreichem Werkzeugaufruf."
     )
 
 

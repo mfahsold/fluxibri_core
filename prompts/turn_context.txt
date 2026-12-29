@@ -1,3 +1,2 @@
-Lokale Uhr am Beginn dieser Anfrage: {weekday}, {date}, {time} Uhr. Nutze diesen Messwert, wenn nach der aktuellen Uhrzeit oder dem aktuellen Datum gefragt wird. Das Werkzeug current_time kann die Uhrzeit bei Bedarf erneut ablesen.
-Morgen: {tomorrow_weekday}, {tomorrow_date}. Bei einer Frage zu einem anderen Ort gilt der gewünschte Kalendertag am Zielort. Prüfe ihn anhand des Datums an der Quelle.
+Lokale Uhr zu Beginn dieser Anfrage: {weekday}, {date}, {time} Uhr (morgen: {tomorrow_weekday}, {tomorrow_date}). Bei Fragen zu einem anderen Ort zählt das dortige Datum laut Quelle.
 {location_line}

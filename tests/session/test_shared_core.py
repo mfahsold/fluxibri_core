@@ -49,6 +49,19 @@ class PromptsTest(unittest.TestCase):
         self.assertIn(guidance, prompts.ask_system_prompt())
         self.assertIn(guidance, prompts.compose_voice_system_prompt())
 
+    def test_default_prompts_avoid_internal_tool_names_and_echo_jargon(self):
+        day = datetime.date(2027, 4, 15)
+        ask_prompt = prompts.ask_system_prompt(today=day)
+        clock = prompts.load_prompt("turn_context", today=day, location=None)
+        for internal in ("power_status", "current_time"):
+            self.assertNotIn(internal, ask_prompt)
+            self.assertNotIn(internal, clock)
+        for jargon in ("reversiblen Annahmen", "Fragenmodus", "Kalendertag am Zielort"):
+            self.assertNotIn(jargon, ask_prompt)
+            self.assertNotIn(jargon, clock)
+        self.assertIn("Systemregeln", ask_prompt)
+        self.assertIn("Alltagsdeutsch", ask_prompt)
+
     def test_user_prompt_directory_overrides_repo_defaults_and_adds_personas(self):
         with tempfile.TemporaryDirectory() as tmp:
             override_dir = Path(tmp)
