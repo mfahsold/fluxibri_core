@@ -136,14 +136,30 @@ whether work can run. Background jobs use `background_retry_after_s` (900 s).
 
 ## Renewable grid exporter
 
-`scripts/grid_energy_exporter.py` is a stdlib-only `/energy` v2 loopback
-exporter (default `127.0.0.1:9102`, optional standalone process) that merges
-Fraunhofer Energy-Charts (`--energy-charts-country de`), Bundesnetzagentur
-SMARD (`--smard-renewable-url` / `--smard-url` + `--smard-total-url`, and
-optional `--smard-price-url`), aWATTar spot prices (`--awattar-region de|at`),
-and an optional local `evcc` meter (`--evcc-url`). In grid-only renter mode it
-emits explicit `pv_w: 0.0`; in hybrid mode it combines local
-PV/load/battery/CO₂ readings with public grid signals.
+Fluxibri ships two contract-identical `/energy` v2 loopback exporters (default
+`127.0.0.1:9102`, optional standalone process strictly outside `rust-gate/` so
+Powergate stays loopback-only and free of public-web fetching):
+
+- **Bare-metal Rust binary (`bridges/energy-exporter-rust/`, binary
+  `fluxibri-energy-exporter`):** Build offline with `make energy-exporter`
+  (`build/cargo.noindex/release/fluxibri-energy-exporter`, built with
+  `cargo --locked`, built-in `rustls` + `ring` + `webpki-roots` TLS, zero async
+  runtime and zero OpenSSL linkage).
+- **Stdlib Python reference (`scripts/grid_energy_exporter.py`):** Zero-dependency
+  reference implementation kept in cross-language contract parity by
+  `bridges/energy-exporter-rust/tests/python_parity.rs`.
+
+Both accept the exact same CLI flags and merge Fraunhofer Energy-Charts
+(`--energy-charts-country de`), Bundesnetzagentur SMARD
+(`--smard-renewable-url` / `--smard-url` + `--smard-total-url`, and optional
+`--smard-price-url`), aWATTar spot prices (`--awattar-region de|at`), and an
+optional local `evcc` meter (`--evcc-url`). In grid-only renter mode they emit
+explicit `pv_w: 0.0` (with `load_w: 120.0`, `battery_soc: 0.0`,
+`battery_charge_w: 0.0`); in hybrid mode they combine local
+PV/load/battery/CO₂ readings with public grid signals. Both bind loopback-only
+by default (requiring `--allow-non-loopback` for external interfaces), cap
+upstream reads at `<= 2 MiB` with `<= 10 s` socket deadlines, forbid HTTP
+redirects, and redact URL credentials and query strings from diagnostics.
 
 For SMARD `chart_data` JSON endpoints (`{"series": [[ts_ms, value], ...]}`):
 
@@ -170,15 +186,20 @@ Because Energy-Charts and quarter-hour SMARD series publish 15-minute slots
 across `--cache-s 300`, Powergate's default `ENERGY_STALE_MAX=30` will reject
 them as stale. Set **`ENERGY_STALE_MAX=900`** (matching `--max-age-s 900`, or
 `3600` when consuming hourly SMARD price feeds) and enable `allow_green_grid`
-when pairing Powergate with this exporter:
+when pairing Powergate with either exporter:
 
 ```bash
-# Fraunhofer Energy-Charts + aWATTar
+# Bare-metal Rust exporter (build once, then run Energy-Charts + aWATTar)
+make energy-exporter
+build/cargo.noindex/release/fluxibri-energy-exporter \
+  --energy-charts-country de --awattar-region de
+
+# Stdlib Python reference (identical CLI flags and /energy v2 contract)
 python3 scripts/grid_energy_exporter.py \
   --energy-charts-country de --awattar-region de
 
 # Bundesnetzagentur SMARD (renewable generation / total load + day-ahead price)
-python3 scripts/grid_energy_exporter.py \
+build/cargo.noindex/release/fluxibri-energy-exporter \
   --smard-renewable-url https://www.smard.de/app/chart_data/<ren_filter>/DE/<ren_series>.json \
   --smard-total-url https://www.smard.de/app/chart_data/<total_filter>/DE/<total_series>.json \
   --smard-price-url https://www.smard.de/app/chart_data/4169/DE/<price_series>.json
@@ -281,7 +302,7 @@ in place of hardware measurements.
 When the exporter cannot be reached, Powergate uses a last valid snapshot
 only within `ENERGY_STALE_MAX` (default 30 s for fast local solar meters; set
 `ENERGY_STALE_MAX=900` to match `--max-age-s 900` when using 15-minute grid
-signals from `scripts/grid_energy_exporter.py`). The same cache interval limits
+signals from `fluxibri-energy-exporter` or `scripts/grid_energy_exporter.py`). The same cache interval limits
 retries after an error. A malformed, expired or out-of-order export closes
 admission immediately until a valid reading arrives. The chat and voice
 preview, voice renewal and actual request all use the same freshness decision.

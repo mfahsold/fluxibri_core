@@ -13,6 +13,20 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
+## 2026-12-29 — Bare-metal Rust `/energy` v2 renewable-grid exporter (`bridges/energy-exporter-rust/`)
+
+- **Shape.**
+  1. **Standalone crate strictly outside `rust-gate/` (`bridges/energy-exporter-rust/`, binary `fluxibri-energy-exporter`):**
+     - Keeps `rust-gate/` strictly loopback-only and free of public-web fetching while providing a tiny, bare-metal Rust exporter (~1.2 MiB stripped release binary with built-in `rustls` + `ring` + `webpki-roots` TLS, zero async runtime, zero OpenSSL, 37 locked packages reusing exact versions pinned in `rust-gate/Cargo.lock`, building 100% offline via `cargo --locked --offline`).
+     - Wired into `Makefile` as `make energy-exporter` and into `make verify-rust` / `make verify-local`.
+  2. **Full contract parity with `scripts/grid_energy_exporter.py`:**
+     - Pure, zero-I/O, injected-clock parsers (`now_s`, `max_age_s`) for Fraunhofer Energy-Charts (`/ren_share_forecast` and `/signal`), Bundesnetzagentur SMARD (`--smard-renewable-url`/`--smard-url` + `--smard-total-url` clamping net-export at `100%` and rejecting zero/negative totals, plus `--smard-price-url` EUR/MWh → EUR/kWh preserving negative wholesale prices and skipping trailing `null`/future buckets), aWATTar (`/v1/marketdata` active half-open interval check preserving negative spot prices), and local `evcc` (`/api/state` including negative-charge sign convention and legacy `result` wrapper).
+     - Fail-closed hybrid merge and TTL cache (`GridEnergyCache`): every configured source must succeed, keep monotonic `ts` (per-source and cache-wide `_last_emitted_ts`, plus future-skew check), and stay fresh within `--max-age-s` (default `900 s`, `--cache-s 300`); any failing, malformed, non-finite, backwards, or stale source returns HTTP `503 {"error":"stale_upstream"}` so `evcc` CO₂ veto fields (`grid_co2_g_kwh`) are never silently dropped. Grid-only renter mode sets explicit `pv_w: 0.0`, `load_w: 120.0`, `battery_soc: 0.0`, `battery_charge_w: 0.0`.
+     - Serves `GET`/`HEAD` `/energy` and passive `/healthz` (`404`/`405` on unknown path/method), loopback-only default bind (`127.0.0.1:9102`, requiring `--allow-non-loopback` for external hosts), bounded upstream reads (`<= 2 MiB`), hard per-request socket deadlines (`<= 10 s`), zero redirects, and URL credential/query redaction in errors/logs.
+- **Why.** Edge hosts and always-on gateways benefit from a small, zero-interpreter, memory-lean bare-metal exporter binary alongside the readable stdlib Python reference without widening `rust-gate/`'s loopback boundary or dependency surface.
+- **Boundary.** Strictly outside `rust-gate/`; zero new network ports beyond the documented optional `:9102` exporter endpoint; loopback-only by default; fail-closed; `--locked` offline Cargo build; `scripts/grid_energy_exporter.py` remains the stdlib reference kept in parity.
+- **Verification.** `cargo test --locked --offline --manifest-path bridges/energy-exporter-rust/Cargo.toml` (unit tests, wire HTTP/CLI binary tests, and cross-language `tests/python_parity.rs` against `scripts/grid_energy_exporter.py`), `cargo build --locked --offline --release --manifest-path bridges/energy-exporter-rust/Cargo.toml`, `scripts/check_{strings,links,ports}.py`, and `git diff --check`.
+
 ## 2026-12-29 — Three-layer model-agnostic naming taxonomy, `Channel.default` / `Channel.io_host_group`, logical host grouping, and `FLUXIBRI_ACP_*`
 
 - **Shape.**

@@ -12,6 +12,26 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **M2 bare-metal Rust `/energy` v2 renewable-grid exporter (`bridges/energy-exporter-rust/`, binary `fluxibri-energy-exporter`).**
+  Added a standalone, bare-metal Rust `/energy` v2 exporter strictly outside
+  `rust-gate/` (keeping Powergate loopback-only and free of public-web
+  fetching) with full contract and CLI parity to
+  `scripts/grid_energy_exporter.py` across Fraunhofer Energy-Charts,
+  Bundesnetzagentur SMARD (paired renewable/total share with net-export clamp
+  and day-ahead wholesale price preserving negative EUR/kWh values), aWATTar,
+  and local `evcc` (negative-charge convention and legacy `result` wrapper).
+  Implements fail-closed multi-source caching (`GridEnergyCache` returning HTTP
+  `503 {"error":"stale_upstream"}` whenever any configured upstream fails,
+  returns non-finite/malformed data, moves `ts` backwards, or exceeds
+  `--max-age-s 900`, preventing `evcc` CO₂ veto bypass), loopback-only default
+  binding (`127.0.0.1:9102`), bounded upstream reads (`<= 2 MiB`), hard socket
+  deadlines (`<= 10 s`), zero redirects, URL credential/query redaction, and
+  built-in `rustls` + `ring` + `webpki-roots` TLS (~1.16 MiB stripped release
+  binary on Apple Silicon, zero async runtime, zero OpenSSL, 100% offline
+  `cargo --locked` build reusing exact versions from `rust-gate/Cargo.lock`).
+  Wired `make energy-exporter` and `make verify-rust` (including cross-language
+  Python↔Rust parity tests in `bridges/energy-exporter-rust/tests/python_parity.rs`),
+  and updated `docs/power-signals.md`, `docs/prd.md`, and `docs/decisions.md`.
 - **Model-agnostic naming foundation: `Channel.default`, `Channel.io_host_group`, logical host grouping, and `FLUXIBRI_ACP_*` (Python↔Rust parity).**
   Added backwards-compatible optional `"default": bool` (text channels only,
   at most one, fail-closed) and `"io_host_group": str` (lowercase host label)

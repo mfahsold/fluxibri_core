@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         app config check-exporter up down \
-        install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server install-edgeever nodes fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust
+        install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server install-edgeever nodes fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust energy-exporter
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -213,9 +213,10 @@ serve-gate: ## Rust Powergate in front of the model server (:8091 -> :8090)
 	POWERGATE_PORT=$${POWERGATE_PORT:-8091} \
 	build/cargo.noindex/release/fluxibri-gate --production --bind 127.0.0.1 --port $${POWERGATE_PORT:-8091}
 
-verify-rust: ## Run Rust Powergate and on-demand worker proxy tests
+verify-rust: ## Run Rust Powergate, on-demand worker proxy, and energy exporter tests
 	cargo test --locked --manifest-path rust-gate/Cargo.toml
 	cargo test --locked --manifest-path workers/on-demand-rust/Cargo.toml
+	cargo test --locked --manifest-path bridges/energy-exporter-rust/Cargo.toml
 
 verify-local: test test-tools test-session test-acp verify-rust theme-check strings links ports ## Everything that must pass before a commit
 
@@ -235,6 +236,9 @@ rust-gate: ## Build the production Rust Powergate
 
 on-demand-rust: ## Build the Rust on-demand worker proxy and Axera vision worker
 	cargo build --locked --release --manifest-path workers/on-demand-rust/Cargo.toml
+
+energy-exporter: ## Build the bare-metal Rust /energy v2 renewable-grid exporter
+	cargo build --locked --release --manifest-path bridges/energy-exporter-rust/Cargo.toml
 
 build-linux-arm64: ## Cross-build static bare-metal Linux ARM64 worker and control binaries
 	bash scripts/build_linux_arm64.sh

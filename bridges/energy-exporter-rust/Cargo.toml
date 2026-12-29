@@ -1,0 +1,27 @@
+[package]
+name = "fluxibri-energy-exporter"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "fluxibri_energy_exporter"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fluxibri-energy-exporter"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = "1"
+serde_json = "1"
+webpki-roots = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
