@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import json
 from pathlib import Path
@@ -10,11 +11,12 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fluxibri import config, documents  # noqa: E402
+from fluxibri import config, documents, exports  # noqa: E402
 from fluxibri.tool_intent import ToolIntent  # noqa: E402
 from fluxibri.tools import FluxibriToolbox, document_path  # noqa: E402
 from memory_depth import DEEP, LEAN, NORMAL, depth_for_grant  # noqa: E402
@@ -373,6 +375,272 @@ class RoutingTest(unittest.TestCase):
                          "document_read")
         # Memory questions keep their rules even when a file is named.
         self.assertEqual(ToolIntent()._tool_for_turn("lies die notiz einkauf"), "note_read")
+
+
+def _make_zip_bytes(entries):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for name, data in entries.items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+class StdlibOfficeExtractionTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, name, content):
+        path = self.tmp / name
+        path.write_bytes(content)
+        return path
+
+    def test_docx_stdlib_extracts_headings_paragraphs_and_tables(self):
+        doc_xml = (
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body>"
+            '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+            "<w:r><w:t>Solarbericht 2026</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Ertrag für März: 420 kWh.</w:t></w:r>"
+            "<w:del><w:r><w:delText>GELÖSCHT</w:delText></w:r></w:del></w:p>"
+            "<w:tbl>"
+            "<w:tr>"
+            "<w:tc><w:p><w:r><w:t>Posten</w:t></w:r></w:p></w:tc>"
+            "<w:tc><w:p><w:r><w:t>Wert</w:t></w:r></w:p></w:tc>"
+            "</w:tr>"
+            "<w:tr>"
+            "<w:tc><w:p><w:r><w:t>PV-Ertrag</w:t></w:r></w:p></w:tc>"
+            "<w:tc><w:p><w:r><w:t>4200 kWh</w:t></w:r></w:p></w:tc>"
+            "</w:tr>"
+            "</w:tbl>"
+            "</w:body></w:document>"
+        )
+        path = self.write("bericht.docx", _make_zip_bytes({"word/document.xml": doc_xml}))
+        self.assertEqual(documents.document_path(f"Lies {path}"), str(path))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            result = documents.extract(str(path))
+        self.assertEqual(result["kind"], "docx")
+        self.assertEqual(result["engine"], "stdlib-docx")
+        self.assertIn("# Solarbericht 2026", result["text"])
+        self.assertIn("Ertrag für März: 420 kWh.", result["text"])
+        self.assertNotIn("GELÖSCHT", result["text"])
+        self.assertIn("| Posten | Wert |", result["text"])
+        self.assertIn("| PV-Ertrag | 4200 kWh |", result["text"])
+        self.assertEqual([seg["location"] for seg in result["segments"]],
+                         ["Paragraph 1", "Paragraph 2", "Table 1"])
+
+    def test_xlsx_stdlib_extracts_shared_strings_inline_strings_and_numbers(self):
+        wb_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            '<sheets>'
+            '<sheet name="Energie" sheetId="1" r:id="rId1"/>'
+            '<sheet name="Notizen" sheetId="2" r:id="rId2"/>'
+            '</sheets></workbook>'
+        )
+        rels_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/>'
+            '<Relationship Id="rId2" Target="/xl/worksheets/sheet2.xml"/>'
+            '</Relationships>'
+        )
+        sst_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="3" uniqueCount="3">'
+            "<si><t>Posten</t></si>"
+            "<si><r><t>PV-</t></r><r><t>Anlage</t></r></si>"
+            "<si><t>Aktiv</t></si>"
+            "</sst>"
+        )
+        sheet1_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            "<sheetData>"
+            '<row r="1">'
+            '<c r="A1" t="s"><v>0</v></c>'
+            '<c r="B1" t="inlineStr"><is><t>Watt</t></is></c>'
+            '<c r="C1" t="s"><v>2</v></c>'
+            "</row>"
+            '<row r="2">'
+            '<c r="A2" t="s"><v>1</v></c>'
+            '<c r="B2"><v>-42.5</v></c>'
+            '<c r="C2" t="b"><v>1</v></c>'
+            "</row>"
+            '<row r="3">'
+            '<c r="A3" t="inlineStr"><is><t>Summe</t></is></c>'
+            '<c r="B3"><f>SUM(B2:B2)</f><v>1170</v></c>'
+            '<c r="C3" t="b"><v>0</v></c>'
+            "</row>"
+            "</sheetData></worksheet>"
+        )
+        sheet2_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            "<sheetData>"
+            '<row r="1"><c r="A1" t="inlineStr"><is><t>Hinweis</t></is></c>'
+            '<c r="C1" t="inlineStr"><is><t>Dach Süd</t></is></c></row>'
+            "</sheetData></worksheet>"
+        )
+        payload = _make_zip_bytes({
+            "xl/workbook.xml": wb_xml,
+            "xl/_rels/workbook.xml.rels": rels_xml,
+            "xl/sharedStrings.xml": sst_xml,
+            "xl/worksheets/sheet1.xml": sheet1_xml,
+            "xl/worksheets/sheet2.xml": sheet2_xml,
+        })
+        path = self.write("bilanz.xlsx", payload)
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            result = documents.extract(str(path))
+        self.assertEqual(result["kind"], "xlsx")
+        self.assertEqual(result["engine"], "stdlib-xlsx")
+        self.assertIn("| Posten | Watt | Aktiv |", result["text"])
+        self.assertIn("| PV-Anlage | -42.5 | TRUE |", result["text"])
+        self.assertIn("| Summe | 1170 | FALSE |", result["text"])
+        self.assertIn("Dach Süd", result["text"])
+        self.assertEqual(result["segments"][0]["location"], "Energie!A1:C3")
+        self.assertEqual(result["segments"][1]["location"], "Notizen!A1:C1")
+
+        # Round-trip an .xlsx generated by fluxibri/exports.py.
+        exported = exports.build_xlsx_bytes([
+            {"name": "Matrix", "has_header": True, "rows": [["Knoten", "Watt"], ["jetson", 20]]},
+        ])
+        rt_path = self.write("exported.xlsx", exported)
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            rt_result = documents.extract(str(rt_path))
+        self.assertEqual(rt_result["engine"], "stdlib-xlsx")
+        self.assertIn("| jetson | 20 |", rt_result["text"])
+
+    def test_odt_stdlib_extracts_headings_paragraphs_lists_and_tables(self):
+        content_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<office:document-content '
+            'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+            'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0">'
+            "<office:body><office:text>"
+            '<text:h text:outline-level="1">Haushaltsplan</text:h>'
+            "<text:p>Hallo <text:span>Welt</text:span> im Haus.</text:p>"
+            "<text:list><text:list-item><text:p>Milch</text:p></text:list-item></text:list>"
+            "<table:table>"
+            "<table:table-row>"
+            "<table:table-cell><text:p>Tag</text:p></table:table-cell>"
+            "<table:table-cell><text:p>Plan</text:p></table:table-cell>"
+            '<table:table-cell table:number-columns-repeated="1024"/>'
+            "</table:table-row>"
+            "<table:table-row>"
+            "<table:table-cell><text:p>Montag</text:p></table:table-cell>"
+            "<table:table-cell><text:p>Waschen</text:p></table:table-cell>"
+            "</table:table-row>"
+            "</table:table>"
+            "</office:text></office:body></office:document-content>"
+        )
+        path = self.write("plan.odt", _make_zip_bytes({"content.xml": content_xml}))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            result = documents.extract(str(path))
+        self.assertEqual(result["kind"], "odt")
+        self.assertEqual(result["engine"], "stdlib-odt")
+        self.assertIn("# Haushaltsplan", result["text"])
+        self.assertIn("Hallo Welt im Haus.", result["text"])
+        self.assertIn("- Milch", result["text"])
+        self.assertIn("| Montag | Waschen |", result["text"])
+
+    def test_office_zip_bomb_and_member_limits_are_rejected(self):
+        # 1. Decompressed entry exceeding OFFICE_MAX_MEMBER_BYTES (highly compressible payload).
+        oversize_xml = (
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body><w:p><w:r><w:t>" + ("A" * (documents.OFFICE_MAX_MEMBER_BYTES + 1024))
+            + "</w:t></w:r></w:p></w:body></w:document>"
+        )
+        bomb_path = self.write("bomb.docx", _make_zip_bytes({"word/document.xml": oversize_xml}))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            with self.assertRaises(documents.DocumentError):
+                documents.extract(str(bomb_path))
+
+        # 2. Archive exceeding OFFICE_MAX_MEMBERS count.
+        too_many = {f"extra/{i}.xml": "<x/>" for i in range(documents.OFFICE_MAX_MEMBERS + 1)}
+        many_path = self.write("many.docx", _make_zip_bytes(too_many))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            with self.assertRaises(documents.DocumentError):
+                documents.extract(str(many_path))
+
+        # 3. Streaming decompression cap catches forged file_size metadata in the ZIP header.
+        # Use a large incompressible payload so streaming aborts on byte budget before EOF/CRC.
+        incompressible = bytes((i * 73 + 19) % 251 for i in range(48 * 1024))
+        small_zip = _make_zip_bytes({"word/document.xml": incompressible})
+        with zipfile.ZipFile(io.BytesIO(small_zip), "r") as zf:
+            zf.getinfo("word/document.xml").file_size = 10
+            with self.assertRaises((ValueError, zipfile.BadZipFile)):
+                documents._read_zip_member(zf, "word/document.xml", [1024], max_member_bytes=1024)
+
+    def test_office_xxe_doctype_and_entity_payloads_are_rejected(self):
+        xxe_docx = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE doc [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body><w:p><w:r><w:t>&xxe;</w:t></w:r></w:p></w:body></w:document>"
+        )
+        docx_path = self.write("xxe.docx", _make_zip_bytes({"word/document.xml": xxe_docx}))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            with self.assertRaises(documents.DocumentError):
+                documents.extract(str(docx_path))
+
+        xxe_sst = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<!DOCTYPE sst [ <!ENTITY lol "billion"> ]>'
+            '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            "<si><t>&lol;</t></si></sst>"
+        )
+        sheet_xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData></worksheet>'
+        )
+        xlsx_path = self.write("xxe.xlsx", _make_zip_bytes({
+            "xl/sharedStrings.xml": xxe_sst,
+            "xl/worksheets/sheet1.xml": sheet_xml,
+        }))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            with self.assertRaises(documents.DocumentError):
+                documents.extract(str(xlsx_path))
+
+        # UTF-16 encoded DTD smuggling must also be rejected before ElementTree runs.
+        utf16_xxe = xxe_docx.encode("utf-16")
+        utf16_path = self.write("xxe16.docx", _make_zip_bytes({"word/document.xml": utf16_xxe}))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            with self.assertRaises(documents.DocumentError):
+                documents.extract(str(utf16_path))
+
+    def test_office_corrupt_encrypted_and_pptx_without_converter_fail_closed(self):
+        corrupt_docx = self.write("broken.docx", b"not a valid zip archive")
+        corrupt_xlsx = self.write("broken.xlsx", b"PK\x03\x04truncated")
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            for bad in (corrupt_docx, corrupt_xlsx):
+                with self.subTest(bad=bad.name), self.assertRaises(documents.DocumentError):
+                    documents.extract(str(bad))
+
+        # Encrypted zip entry (bit 0 set in general purpose bit flag).
+        raw_zip = bytearray(_make_zip_bytes({"word/document.xml": "<w:document/>"}))
+        # Set bit 0 in local header (offset 6) and central directory header.
+        raw_zip[6] |= 0x01
+        cd_pos = raw_zip.index(b"PK\x01\x02")
+        raw_zip[cd_pos + 8] |= 0x01
+        enc_path = self.write("encrypted.docx", bytes(raw_zip))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            with self.assertRaises(documents.DocumentError):
+                documents.extract(str(enc_path))
+
+        # .pptx remains behind optional oa-convert and fails closed when unconfigured.
+        pptx_path = self.write("deck.pptx", _make_zip_bytes({"ppt/slides/slide1.xml": "<p/>"}))
+        with mock.patch.object(documents, "configured_converter", return_value=""):
+            with self.assertRaises(documents.DocumentError) as caught:
+                documents.extract(str(pptx_path))
+        self.assertIn("Dokumentkonverter", str(caught.exception))
 
 
 if __name__ == "__main__":

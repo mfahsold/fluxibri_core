@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
 from pathlib import Path
 import shutil
 import stat
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 import zipfile
 
-from fluxibri import exports, i18n
+from fluxibri import documents, exports, i18n
 from fluxibri.task_profile import document_export_requested, plan_turn, select_tools
 from fluxibri.tool_access import ToolAccess
 from fluxibri.tool_catalog import FLUXIBRI_TOOL_NAMES, PRIVATE_RESULT_TOOLS, REPEAT_SAFE_TOOLS
@@ -105,7 +109,8 @@ class NativeExportEngineTests(unittest.TestCase):
                 "rows": [
                     ["PV-Erzeugung", 990],
                     ["ROCm-Inferenz", 180],
-                    ["Summe", "=SUM(B2:B3)"],
+                    ["Opt-In-Summe", {"formula": "SUM(B2:B3)"}],
+                    ["String-Formel", "=SUM(B2:B3)"],
                     ["Injection", "=CMD|' /C calc'!A0"],
                 ],
             }
@@ -119,6 +124,10 @@ class NativeExportEngineTests(unittest.TestCase):
         with zipfile.ZipFile(xlsx_spec["path"]) as zf:
             s1 = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
             self.assertIn("<f>SUM(B2:B3)</f>", s1)
+            # Plain string cells must NEVER become active <f> formulas in .xlsx.
+            self.assertEqual(s1.count("<f>"), 1)
+            self.assertIn("'=SUM(B2:B3)", s1)
+            self.assertIn("'=CMD|' /C calc'!A0", s1)
 
         csv_spec = exports.export_document(
             fmt="csv",
@@ -129,8 +138,115 @@ class NativeExportEngineTests(unittest.TestCase):
         )
         csv_text = Path(csv_spec["path"]).read_text(encoding="utf-8")
         self.assertIn("PV-Erzeugung,990", csv_text)
-        # Formula prefixes in CSV are neutralized with a leading apostrophe.
+        # Both opt-in formulas and untrusted formula prefixes are neutralized in CSV.
         self.assertIn("'=SUM(B2:B3)", csv_text)
+        self.assertIn("'=CMD|' /C calc'!A0", csv_text)
+
+    def test_spreadsheet_formula_injection_neutralized_and_numbers_preserved(self) -> None:
+        untrusted_note = (
+            "# Web Table\n\n"
+            "| =HeaderInject | Value |\n"
+            "| --- | --- |\n"
+            "| Eq | =HYPERLINK(\"http://evil.invalid\",\"click\") |\n"
+            "| Plus | +CMD\\|' /C calc'!A0 |\n"
+            "| Minus | -2+3+cmd\\|' /C calc'!A0 |\n"
+            "| At | @SUM(1+1)*cmd\\|' /C calc'!A0 |\n"
+            "| NegInt | -42 |\n"
+            "| NegFloat | -3.14 |\n"
+            "| PosInt | +5 |\n"
+        )
+        (self.notes_dir / "untrusted.md").write_text(untrusted_note, encoding="utf-8")
+
+        xlsx_md = exports.export_document(
+            fmt="xlsx",
+            source_note="untrusted",
+            output_name="untrusted-note",
+            notes_dir=str(self.notes_dir),
+            exports_dir=str(self.exports_dir),
+        )
+        with zipfile.ZipFile(xlsx_md["path"]) as zf:
+            xml_text = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertNotIn("<f>", xml_text)
+            self.assertIn("'=HeaderInject", xml_text)
+            self.assertIn("'=HYPERLINK(", xml_text)
+            self.assertIn("'+CMD|' /C calc'!A0", xml_text)
+            self.assertIn("'-2+3+cmd|' /C calc'!A0", xml_text)
+            self.assertIn("'@SUM(1+1)*cmd|' /C calc'!A0", xml_text)
+            # Genuine numeric strings remain clean numeric <v> cells.
+            self.assertIn("<v>-42</v>", xml_text)
+            self.assertIn("<v>-3.14</v>", xml_text)
+            self.assertIn("<v>5</v>", xml_text)
+
+        csv_md = exports.export_document(
+            fmt="csv",
+            source_note="untrusted",
+            output_name="untrusted-note",
+            notes_dir=str(self.notes_dir),
+            exports_dir=str(self.exports_dir),
+        )
+        csv_text = Path(csv_md["path"]).read_text(encoding="utf-8")
+        self.assertIn("'=HeaderInject", csv_text)
+        self.assertIn("'+CMD|' /C calc'!A0", csv_text)
+        self.assertIn("'-2+3+cmd|' /C calc'!A0", csv_text)
+        self.assertIn("'@SUM(1+1)*cmd|' /C calc'!A0", csv_text)
+        self.assertIn("NegInt,-42", csv_text)
+        self.assertIn("NegFloat,-3.14", csv_text)
+        self.assertIn("PosInt,+5", csv_text)
+
+        # Tab/CR/whitespace smuggling, newline suffix bypasses, and malicious formula objects.
+        tricky_spec = json.dumps(
+            {
+                "title": "EdgeCases",
+                "headers": ["Case", "Payload"],
+                "rows": [
+                    ["TabFormula", "\t=1+1"],
+                    ["TabNumber", "\t-42"],
+                    ["CrFormula", "\r=1+1"],
+                    ["SpaceFormula", "  =1+1"],
+                    ["NewlineBypass", "-42\n=CMD"],
+                    ["BadFormulaObj", {"formula": "CMD|' /C calc'!A0"}],
+                    ["UrlFormulaObj", {"formula": 'HYPERLINK("http://evil.invalid","x")'}],
+                    ["NumericPy", -42],
+                    ["FloatPy", -3.14],
+                ],
+            }
+        )
+        xlsx_tricky = exports.export_document(
+            fmt="xlsx",
+            spec_json=tricky_spec,
+            notes_dir=str(self.notes_dir),
+            exports_dir=str(self.exports_dir),
+        )
+        with zipfile.ZipFile(xlsx_tricky["path"]) as zf:
+            xml_text = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
+            self.assertNotIn("<f>", xml_text)
+            self.assertIn("'\t=1+1", xml_text)
+            self.assertIn("'\t-42", xml_text)
+            self.assertIn("'\r=1+1", xml_text)
+            self.assertIn("'  =1+1", xml_text)
+            self.assertIn("'-42\n=CMD", xml_text)
+            self.assertIn("'=CMD|' /C calc'!A0", xml_text)
+            self.assertIn("'=HYPERLINK(", xml_text)
+            self.assertIn("<v>-42</v>", xml_text)
+            self.assertIn("<v>-3.14</v>", xml_text)
+
+        csv_tricky = exports.export_document(
+            fmt="csv",
+            spec_json=tricky_spec,
+            notes_dir=str(self.notes_dir),
+            exports_dir=str(self.exports_dir),
+        )
+        tricky_csv_raw = Path(csv_tricky["path"]).read_bytes().decode("utf-8")
+        self.assertIn("'\t=1+1", tricky_csv_raw)
+        self.assertIn("'\t-42", tricky_csv_raw)
+        self.assertIn('"\'\r=1+1"', tricky_csv_raw)
+        self.assertIn("'  =1+1", tricky_csv_raw)
+        self.assertIn("'-42\n=CMD", tricky_csv_raw)
+        self.assertIn("NumericPy,-42", tricky_csv_raw)
+        self.assertIn("FloatPy,-3.14", tricky_csv_raw)
+        parsed_rows = list(csv.reader(io.StringIO(tricky_csv_raw, newline="")))
+        self.assertEqual(len(parsed_rows), 10)
+        self.assertEqual(parsed_rows[3], ["CrFormula", "'\r=1+1"])
 
     def test_svg_and_drawio_export_from_mermaid_note_and_json_spec(self) -> None:
         note = self._write_sample_dossier()
@@ -197,6 +313,114 @@ class NativeExportEngineTests(unittest.TestCase):
                 )
                 data = Path(res["path"]).read_bytes()
                 self.assertTrue(data.startswith(magic), f"unexpected magic for {fmt}")
+                if fmt in ("docx", "odt"):
+                    with mock.patch.object(documents, "configured_converter", return_value=""):
+                        extracted = documents.extract(res["path"])
+                    self.assertEqual(extracted["engine"], f"stdlib-{fmt}")
+                    self.assertIn("Solar-Schwarm Dossier", extracted["text"])
+                    self.assertIn("fluxibri-server", extracted["text"])
+
+    def test_pdf_export_stdlib_fallback_when_external_engines_absent(self) -> None:
+        long_rows = "\n".join(
+            f"| Knoten-{i:02d} | Öko-Solar {i} € | {12.5 + i:.1f} | {15 + i} |"
+            for i in range(1, 36)
+        )
+        rich_md = (
+            "# Überblick Solar-Schwarm (ÄÖÜäöüß €)\n\n"
+            "Dies ist ein **mehrseitiger** lokaler Bericht mit *Formatierung*, "
+            "`inline_code` und einem Hinweis: „Ohne Cloud“ — ≥ 95 % lokal → Hausnetz.\n\n"
+            "> Hinweis: Energie-Grenzen werden allein durch Powergate entschieden.\n\n"
+            "- Erster Punkt mit Umlauten: Prüfung & Rückmeldung\n"
+            "- Zweiter Punkt\n\n"
+            "1. Schritt eins\n"
+            "2. Schritt zwei\n\n"
+            "---\n\n"
+            "## Leistungsmatrix\n\n"
+            "| Knoten | Beschreibung | Durchsatz (tok/s) | Watt |\n"
+            "| --- | --- | --- | --- |\n"
+            f"{long_rows}\n\n"
+            "## Codebeispiel\n\n"
+            "```python\n"
+            "def gate_check(watts: int) -> bool:\n"
+            "    return watts >= 180\n"
+            "```\n"
+        )
+        (self.notes_dir / "pdf-bericht.md").write_text(rich_md, encoding="utf-8")
+
+        with mock.patch.object(exports, "converter", return_value=None):
+            pdf_res = exports.export_document(
+                fmt="pdf",
+                source_note="pdf-bericht",
+                output_name="solar-bericht",
+                notes_dir=str(self.notes_dir),
+                exports_dir=str(self.exports_dir),
+            )
+
+        self.assertEqual(pdf_res["format"], "pdf")
+        self.assertEqual(pdf_res["engine"], "stdlib-pdf")
+        pdf_path = Path(pdf_res["path"])
+        self.assertTrue(pdf_path.is_file())
+        self.assertEqual(stat.S_IMODE(pdf_path.stat().st_mode), 0o600)
+
+        pdf_bytes = pdf_path.read_bytes()
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-1.4\n"))
+        self.assertIn(b"\nxref\n", pdf_bytes)
+        self.assertIn(b"\ntrailer\n", pdf_bytes)
+        self.assertIn(b"\nstartxref\n", pdf_bytes)
+        self.assertTrue(pdf_bytes.endswith(b"%%EOF\n"))
+        self.assertGreaterEqual(documents._pdf_page_count(pdf_bytes), 2)
+
+        pdftotext = documents.converter("pdftotext")
+        if pdftotext:
+            done = subprocess.run(
+                [pdftotext, "-enc", "UTF-8", str(pdf_path), "-"],
+                capture_output=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace"))
+            extracted = done.stdout.decode("utf-8")
+            self.assertIn("Überblick Solar-Schwarm (ÄÖÜäöüß €)", extracted)
+            self.assertIn("Leistungsmatrix", extracted)
+            self.assertIn("Knoten-01", extracted)
+            self.assertIn("Knoten-35", extracted)
+            self.assertIn("def gate_check(watts: int) -> bool:", extracted)
+            self.assertRegex(extracted, r"1\s*/\s*2")
+            self.assertRegex(extracted, r"2\s*/\s*2")
+            doc_read = documents.extract(str(pdf_path))
+            self.assertEqual(doc_read["kind"], "pdf")
+            self.assertGreaterEqual(doc_read["pages"], 2)
+            self.assertIn("Leistungsmatrix", doc_read["text"])
+
+    def test_pdf_export_falls_back_to_stdlib_when_soffice_fails_and_refuses_empty(self) -> None:
+        note = self._write_sample_dossier()
+
+        def only_soffice(name: str):
+            return "/fake/soffice" if name == "soffice" else None
+
+        with mock.patch.object(exports, "converter", side_effect=only_soffice), \
+                mock.patch.object(
+                    exports.subprocess,
+                    "run",
+                    return_value=mock.Mock(returncode=1, stderr=b"headless error"),
+                ):
+            res = exports.export_document(
+                fmt="pdf",
+                source_note=note,
+                output_name="fallback-bericht",
+                notes_dir=str(self.notes_dir),
+                exports_dir=str(self.exports_dir),
+            )
+        self.assertEqual(res["engine"], "stdlib-pdf")
+        self.assertTrue(Path(res["path"]).read_bytes().startswith(b"%PDF-1.4\n"))
+
+        with mock.patch.object(exports, "converter", return_value=None):
+            with self.assertRaises(exports.ExportError):
+                exports.export_document(
+                    fmt="pdf",
+                    notes_dir=str(self.notes_dir),
+                    exports_dir=str(self.exports_dir),
+                )
 
     def test_confinement_blocks_traversal_symlinks_and_localized_errors(self) -> None:
         note = self._write_sample_dossier()
