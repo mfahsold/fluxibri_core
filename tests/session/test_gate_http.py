@@ -14,8 +14,11 @@ from unittest import mock
 import urllib.error
 
 from fluxibri.gate_http import (
+    LOCAL_DISPLAY_HOST,
     InflightPoller,
     NoRedirect,
+    channel_display_host,
+    channel_is_tunneled,
     classify_channel_state,
     extract_choice_text,
     fetch_channels,
@@ -188,6 +191,41 @@ class GateHttpTest(unittest.TestCase):
         poller.poll_once()
         self.assertTrue(any(e["kind"] == "cluster" and e["online"] == 1 for e in events))
         self.assertTrue(any(e["kind"] == "route" and e["channel"] == "edge" and e["phase"] == "generating" for e in events))
+
+    def test_channel_display_host_and_tunnel_detection(self):
+        cases = [
+            # Local Mac worker
+            ({"name": "mac-text", "capability": "text", "base": "http://127.0.0.1:8090/v1",
+              "host_group": "local", "io_host_group": ""}, LOCAL_DISPLAY_HOST, False),
+            # Tunneled remote workers over loopback must NOT group under 127.0.0.1
+            ({"name": "gpu-text", "capability": "text", "base": "http://127.0.0.1:8188/v1",
+              "host_group": "fluxibri-server", "io_host_group": "fluxibri-server"}, "fluxibri-server", True),
+            ({"name": "t14s-3d", "capability": "model3d", "base": "http://127.0.0.1:8097/v1",
+              "host_group": "t14s", "io_host_group": "t14s"}, "t14s", True),
+            ({"name": "pi-worker-cpu", "capability": "text", "base": "http://127.0.0.1:8198/v1",
+              "host_group": "pi-worker", "io_host_group": "pi-worker"}, "pi-worker", True),
+            # Direct remote worker with logical host_group hides raw IP
+            ({"name": "jetson-text", "capability": "text", "base": "http://192.0.2.10:8080/v1",
+              "host_group": "jetson", "io_host_group": "jetson"}, "jetson", False),
+            # Voice keeps host_group=="local" for Mac exclusion, displays under io_host_group
+            ({"name": "pi-voice", "capability": "voice", "base": "http://192.0.2.14:8085",
+              "host_group": "local", "io_host_group": "pi"}, "pi", False),
+            ({"name": "pi-voice-tun", "capability": "voice", "base": "http://127.0.0.1:18085",
+              "host_group": "local", "io_host_group": "pi"}, "pi", True),
+            # Legacy voice without explicit io_host_group falls back to URL hostname
+            ({"name": "voice", "capability": "voice", "base": "http://pi.local:8085",
+              "host_group": "local", "io_host_group": ""}, "pi.local", False),
+            # Legacy fallback without host_group or io_host_group
+            ({"name": "legacy-remote", "capability": "text", "base": "http://192.0.2.19:8080/v1"},
+             "192.0.2.19", False),
+            ({"name": "legacy-local", "capability": "text", "host": "127.0.0.1"},
+             LOCAL_DISPLAY_HOST, False),
+            ({}, "?", False),
+        ]
+        for ch, expected_host, expected_tunneled in cases:
+            with self.subTest(ch=ch):
+                self.assertEqual(channel_display_host(ch), expected_host)
+                self.assertEqual(channel_is_tunneled(ch), expected_tunneled)
 
 
 class RetryPiPromptTest(unittest.TestCase):

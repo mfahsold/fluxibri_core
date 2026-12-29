@@ -21,6 +21,7 @@ import urllib.request
 from .config import default_gate_url, gate_base_url
 
 DEFAULT_MAX_JSON_BYTES = 2 * 1024 * 1024
+LOCAL_DISPLAY_HOST = "mac (local)"
 CLOSED_THINK_RE = re.compile(r"<\s*think\b[^>]*>[\s\S]*?<\s*/\s*think\s*>\s*", re.IGNORECASE)
 _UNCLOSED_THINK_RE = re.compile(r"<\s*think\b[^>]*>[\s\S]*$", re.IGNORECASE)
 
@@ -46,6 +47,77 @@ def is_loopback_host(host: Optional[str]) -> bool:
         return ipaddress.ip_address(name).is_loopback
     except ValueError:
         return False
+
+
+def _channel_url_host(channel: Mapping[str, Any]) -> str:
+    if not isinstance(channel, Mapping):
+        return ""
+    base = str(channel.get("base") or "").strip()
+    if base:
+        hostname = urllib.parse.urlsplit(base).hostname
+        if hostname:
+            return hostname
+    host = str(channel.get("host") or "").strip()
+    return "" if host == "?" else host
+
+
+def channel_is_tunneled(channel: Mapping[str, Any]) -> bool:
+    """True when a channel reaches a non-local ``host_group`` over a loopback tunnel."""
+    if not isinstance(channel, Mapping):
+        return False
+    url_host = _channel_url_host(channel)
+    if not is_loopback_host(url_host):
+        return False
+    capability = str(channel.get("capability") or "").strip().lower()
+    host_group = str(channel.get("host_group") or "").strip()
+    io_host_group = str(channel.get("io_host_group") or "").strip()
+    if capability == "voice":
+        remote_group = io_host_group or ("" if host_group == "local" else host_group)
+    else:
+        remote_group = host_group
+    return bool(remote_group and remote_group != "local" and not is_loopback_host(remote_group))
+
+
+def channel_display_host(channel: Mapping[str, Any]) -> str:
+    """Return the logical display host for a Powergate channel.
+
+    Voice channels prefer ``io_host_group`` (keeping ``host_group="local"`` for
+    workstation image<->voice exclusion). All other channels prefer
+    ``host_group``, formatting ``"local"`` (or empty with a loopback URL) as
+    ``"mac (local)"`` and falling back to the URL hostname only when neither
+    group is set.
+    """
+    if not isinstance(channel, Mapping):
+        return "?"
+    capability = str(channel.get("capability") or "").strip().lower()
+    host_group = str(channel.get("host_group") or "").strip()
+    io_host_group = str(channel.get("io_host_group") or "").strip()
+    url_host = _channel_url_host(channel)
+
+    if capability == "voice":
+        if io_host_group:
+            if io_host_group == "local" or is_loopback_host(io_host_group):
+                return LOCAL_DISPLAY_HOST
+            return io_host_group
+        if url_host:
+            return LOCAL_DISPLAY_HOST if is_loopback_host(url_host) else url_host
+        if host_group:
+            if host_group == "local" or is_loopback_host(host_group):
+                return LOCAL_DISPLAY_HOST
+            return host_group
+        return "?"
+
+    if host_group:
+        if host_group == "local" or is_loopback_host(host_group):
+            return LOCAL_DISPLAY_HOST
+        return host_group
+    if io_host_group:
+        if io_host_group == "local" or is_loopback_host(io_host_group):
+            return LOCAL_DISPLAY_HOST
+        return io_host_group
+    if url_host:
+        return LOCAL_DISPLAY_HOST if is_loopback_host(url_host) else url_host
+    return "?"
 
 
 def normalize_gate_url(

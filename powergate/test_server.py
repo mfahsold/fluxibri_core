@@ -2805,13 +2805,50 @@ class GateParityHTTPTest(unittest.TestCase):
         self.assertEqual(status, 200)
         by_name = {row["name"]: row for row in body["channels"]}
         self.assertEqual(
-            {name: (row["host_group"], row["io_host_group"]) for name, row in by_name.items()},
+            {name: (row["host_group"], row["io_host_group"], row["default"]) for name, row in by_name.items()},
             {
-                "text": ("local", ""),
-                "remote": ("192.0.2.14", "192.0.2.14"),
-                "voice": ("local", "192.0.2.14"),
-                "tunneled": ("edge-box", "edge-box"),
-                "remote-local": ("local", "192.0.2.15"),
+                "text": ("local", "", True),
+                "remote": ("192.0.2.14", "192.0.2.14", False),
+                "voice": ("local", "192.0.2.14", False),
+                "tunneled": ("edge-box", "edge-box", False),
+                "remote-local": ("local", "192.0.2.15", False),
+            },
+        )
+
+    def test_channels_emits_explicit_default_and_voice_io_host_group(self):
+        STATE.update(snapshot={"pv_w": 1500, "load_w": 100, "battery_soc": 50},
+                     status=200, requests=[])
+        plant = Stub(Plant)
+        upstream = Stub(Upstream)
+        for stub in (plant, upstream):
+            self.addCleanup(stub.close)
+        channels = {
+            "mac-text": {"base": upstream.url + "/v1", "capability": "text",
+                         "default": True, "draw_w": 35.0, "max_inflight": 1, "models": ["mac-m"]},
+            "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text",
+                         "host_group": "fluxibri-server", "draw_w": 180.0, "max_inflight": 2,
+                         "models": ["gpu-m"]},
+            "pi-voice": {"base": "http://192.0.2.14:8085", "capability": "voice",
+                         "io_host_group": "pi", "draw_w": 8.0,
+                         "session_base": "http://192.0.2.14:8085"},
+        }
+        gate = Gate(plant.url, upstream.url, {
+            "POWERGATE_MODE": "off",
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_SMALL": "gpu-text:gpu-m",
+            "MODEL_LARGE": "mac-m",
+            "VOICE_ALIAS": "pi-voice:chain",
+        })
+        self.addCleanup(gate.close)
+        status, body = gate.get("/channels")
+        self.assertEqual(status, 200)
+        by_name = {row["name"]: row for row in body["channels"]}
+        self.assertEqual(
+            {name: (row["host_group"], row["io_host_group"], row["default"]) for name, row in by_name.items()},
+            {
+                "mac-text": ("local", "", True),
+                "gpu-text": ("fluxibri-server", "fluxibri-server", False),
+                "pi-voice": ("local", "pi", False),
             },
         )
 

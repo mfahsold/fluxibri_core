@@ -380,6 +380,60 @@ class FleetTest(unittest.TestCase):
         self.assertIn("tiny-voca-de", rendered)
         self.assertIn("fluxibri dev off", rendered)
 
+    def test_fleet_and_system_status_preserve_host_groups_and_annotate_tunnels(self):
+        from fluxibri import system_status
+
+        raw_channels = [
+            {"name": "gpu-text", "capability": "text", "energy_class": "burst",
+             "base": "http://127.0.0.1:8188/v1", "host_group": "fluxibri-server",
+             "io_host_group": "fluxibri-server", "draw_w": 180.0, "on_demand": True,
+             "models": ["gpu-m"]},
+            {"name": "mac-text", "capability": "text", "energy_class": "burst",
+             "base": "http://127.0.0.1:8090/v1", "host_group": "local",
+             "io_host_group": "", "draw_w": 35.0, "on_demand": True, "default": True,
+             "models": ["mac-m"]},
+            {"name": "pi-vision", "capability": "vision", "energy_class": "forward",
+             "base": "http://192.0.2.14:8082/v1", "host_group": "pi",
+             "io_host_group": "pi", "draw_w": 8.0, "on_demand": True, "models": ["ax-vision"]},
+            {"name": "pi-voice", "capability": "voice", "energy_class": "continuous",
+             "base": "http://192.0.2.14:8085", "host_group": "local",
+             "io_host_group": "pi", "draw_w": 10.0, "on_demand": True, "models": ["chain"]},
+        ]
+        probed = [fleet._probe_channel(ch, 2.0, passive_only=True) for ch in raw_channels]
+        by_name = {ch["name"]: ch for ch in probed}
+        self.assertEqual(by_name["gpu-text"]["host_group"], "fluxibri-server")
+        self.assertTrue(by_name["gpu-text"]["tunneled"])
+        self.assertEqual(by_name["pi-voice"]["host_group"], "local")
+        self.assertEqual(by_name["pi-voice"]["io_host_group"], "pi")
+        self.assertFalse(by_name["pi-voice"]["tunneled"])
+
+        rendered = fleet.render_fleet({
+            "ok": True,
+            "gate": {"url": "http://127.0.0.1:8091", "ok": True, "mode": "on",
+                     "dev_mode": False, "latency_ms": 2.0, "power": None, "error": ""},
+            "sessiond": {"ok": True, "pid": 1, "active_sessions": 0, "detail": "ok"},
+            "channels": probed,
+            "workers": [],
+        })
+        self.assertIn("Host mac (local)", rendered)
+        self.assertIn("Host fluxibri-server", rendered)
+        self.assertIn("Host pi ", rendered)
+        self.assertNotIn("Host 127.0.0.1", rendered)
+        self.assertNotIn("Host 192.0.2.14", rendered)
+        self.assertIn(":8188 (tunnel)", rendered)
+        self.assertLess(rendered.index("Host mac (local)"), rendered.index("Host fluxibri-server"))
+        # pi-vision and pi-voice share the single "Host pi" bucket.
+        pi_block = rendered.split("Host pi ", 1)[1]
+        self.assertIn("pi-vision", pi_block)
+        self.assertIn("pi-voice", pi_block)
+
+        status_snap = system_status.build_system_status(None, {"channels": raw_channels})
+        devices = {d["name"]: d for d in status_snap["cluster"]["devices"]}
+        self.assertEqual(devices["gpu-text"]["host_group"], "fluxibri-server")
+        self.assertEqual(devices["gpu-text"]["io_host_group"], "fluxibri-server")
+        self.assertEqual(devices["pi-voice"]["host_group"], "local")
+        self.assertEqual(devices["pi-voice"]["io_host_group"], "pi")
+
 
 class ConfigResolversTest(unittest.TestCase):
     def test_second_session_daemon_cannot_recover_the_live_owners_state(self):

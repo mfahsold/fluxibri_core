@@ -30,10 +30,11 @@ Environment (all optional except ENERGY_ENDPOINT when gating is on):
   MODEL_SMALL        tier model; "channel:name" pins it to a channel
   MODEL_LARGE        tier model (tier defaults live in policy.py)
   CHANNELS_JSON      JSON {name: {base, capability, timeout_s?, session_base?,
-                     models?[], max_inflight?, host_group?, text_only?,
-                     family?, accelerator?, size_class?}}; the capability (text,
-                     vision, voice, image or model3d) determines the energy class.
-                     Without it the single UPSTREAM_BASE is the whole table.
+                     models?[], max_inflight?, host_group?, io_host_group?,
+                     default?, text_only?, family?, accelerator?, size_class?}};
+                     the capability (text, vision, voice, image or model3d)
+                     determines the energy class. Without it the single
+                     UPSTREAM_BASE is the whole table.
   MODEL_POOLS_JSON   optional same-tier model peers for automatic text routing
   MODEL_VISION       alias for the vision channel (required when one exists)
   VOICE_ALIAS        alias for the voice session (required when a voice
@@ -786,6 +787,7 @@ class Handler(BaseHTTPRequestHandler):
             occupied, voice_busy = self.reservations.snapshot()
             voice_io_group = self.reservations.active_voice_io_group()
             image_busy_groups = self.reservations.image_busy_groups()
+            default_channel_name = self.settings.default_channel().name
             for c in self.settings.channels.values():
                 # Mirror the models table so callers can see what routes
                 # to this channel without guessing the table.
@@ -805,6 +807,7 @@ class Handler(BaseHTTPRequestHandler):
                     "energy_class": c.energy_class, "base": c.base, "host_group": c.physical_group,
                     "timeout_s": c.timeout, "draw_w": c.draw_w,
                     "io_host_group": c.io_host_group,
+                    "default": c.name == default_channel_name,
                     "on_demand": c.on_demand, "text_only": c.text_only,
                     "backend_running": self.warm_probe.running(c),
                     **({"context_window": c.context_window} if c.context_window else {}),

@@ -230,8 +230,75 @@ class BridgeTest(unittest.TestCase):
                 self.assertEqual(bridge.parse_args([]).base_url, "http://127.0.0.1:18093/v1")
                 os.environ["BONSAI_BASE_URL"] = "http://127.0.0.1:18094/v1"
                 self.assertEqual(bridge.parse_args([]).base_url, "http://127.0.0.1:18094/v1")
-                self.assertEqual(bridge.parse_args(["--base-url", "http://127.0.0.1:18095/v1"]).base_url,
-                                 "http://127.0.0.1:18095/v1")
+                os.environ["FLUXIBRI_ACP_BASE_URL"] = "http://127.0.0.1:18095/v1"
+                self.assertEqual(bridge.parse_args([]).base_url, "http://127.0.0.1:18095/v1")
+                self.assertEqual(bridge.parse_args(["--base-url", "http://127.0.0.1:18096/v1"]).base_url,
+                                 "http://127.0.0.1:18096/v1")
+
+    def test_fluxibri_acp_env_vars_and_legacy_bonsai_fallback(self):
+        legacy_env = {
+            "BONSAI_BASE_URL": "http://127.0.0.1:18100/v1",
+            "BONSAI_MODEL": "fleet",
+            "BONSAI_MAX_STEPS": "7",
+            "BONSAI_TIMEOUT": "123.5",
+            "BONSAI_MAX_TOKENS": "256",
+            "BONSAI_CONTEXT_CHARS": "8000",
+            "BONSAI_RESET_ON_NEW_SESSION": "true",
+            "BONSAI_CONNECT_ATTEMPTS": "5",
+        }
+        with mock.patch.dict(os.environ, legacy_env, clear=True):
+            args = bridge.parse_args([])
+        self.assertEqual(args.base_url, "http://127.0.0.1:18100/v1")
+        self.assertEqual(args.model, "fleet")
+        self.assertEqual(args.max_steps, 7)
+        self.assertEqual(args.timeout, 123.5)
+        self.assertEqual(args.max_tokens, 256)
+        self.assertEqual(args.context_chars, 8000)
+        self.assertTrue(args.reset_on_new_session)
+        self.assertEqual(args.connect_attempts, 5)
+
+        new_env = {
+            **legacy_env,
+            "FLUXIBRI_ACP_BASE_URL": "http://127.0.0.1:18200/v1",
+            "FLUXIBRI_ACP_MODEL": "code",
+            "FLUXIBRI_ACP_MAX_STEPS": "9",
+            "FLUXIBRI_ACP_TIMEOUT": "321.0",
+            "FLUXIBRI_ACP_MAX_TOKENS": "1024",
+            "FLUXIBRI_ACP_CONTEXT_CHARS": "16000",
+            "FLUXIBRI_ACP_RESET_ON_NEW_SESSION": "0",
+            "FLUXIBRI_ACP_CONNECT_ATTEMPTS": "2",
+        }
+        with mock.patch.dict(os.environ, new_env, clear=True):
+            args = bridge.parse_args([])
+        self.assertEqual(args.base_url, "http://127.0.0.1:18200/v1")
+        self.assertEqual(args.model, "code")
+        self.assertEqual(args.max_steps, 9)
+        self.assertEqual(args.timeout, 321.0)
+        self.assertEqual(args.max_tokens, 1024)
+        self.assertEqual(args.context_chars, 16000)
+        self.assertFalse(args.reset_on_new_session)
+        self.assertEqual(args.connect_attempts, 2)
+
+    def test_log_tag_uses_fluxibri_acp(self):
+        import io
+        stderr = io.StringIO()
+        with mock.patch("sys.stderr", stderr):
+            bridge.log("ready")
+        self.assertEqual(stderr.getvalue(), "[fluxibri-acp] ready\n")
+
+    def test_agent_initialize_and_session_new_use_fluxibri_identity(self):
+        import io
+        connection = bridge.Connection(io.StringIO(), io.StringIO())
+        agent = bridge.Agent(connection, None)
+        init = agent.initialize({"protocolVersion": 1})
+        self.assertEqual(init["agentInfo"]["name"], "fluxibri-acp")
+        stderr = io.StringIO()
+        with mock.patch("sys.stderr", stderr):
+            first = agent.session_new({"cwd": "/tmp"})
+            second = agent.session_new({"cwd": "/tmp"})
+        self.assertEqual(first["sessionId"], "fluxibri-1")
+        self.assertEqual(second["sessionId"], "fluxibri-2")
+        self.assertIn("[fluxibri-acp] session fluxibri-1 opened", stderr.getvalue())
 
     def start(self, script, extra_args=None, permission_error=None):
         stub = ModelStub(script)
@@ -243,13 +310,14 @@ class BridgeTest(unittest.TestCase):
     def handshake(self, client):
         init = client.send_request("initialize", {"protocolVersion": 1})
         self.assertEqual(init["protocolVersion"], 1)
+        self.assertEqual(init["agentInfo"]["name"], "fluxibri-acp")
         self.assertFalse(init["agentCapabilities"]["loadSession"])
         session = client.send_request("session/new", {"cwd": os.getcwd(), "mcpServers": []})
-        self.assertTrue(session["sessionId"])
+        self.assertTrue(session["sessionId"].startswith("fluxibri-"))
         return session["sessionId"]
 
     def test_handshake_and_plain_answer(self):
-        stub, client = self.start([assistant("Hallo von Bonsai.")])
+        stub, client = self.start([assistant("Hallo von Fluxibri.")])
         session_id = self.handshake(client)
         result = client.send_request(
             "session/prompt",

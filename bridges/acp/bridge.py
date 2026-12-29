@@ -118,7 +118,7 @@ TOOLS = [
 
 
 def log(message):
-    sys.stderr.write("[bonsai-acp] " + message + "\n")
+    sys.stderr.write("[fluxibri-acp] " + message + "\n")
     sys.stderr.flush()
 
 
@@ -436,13 +436,13 @@ class Agent:
                 "mcpCapabilities": {"http": False, "sse": False},
             },
             "authMethods": [],
-            "agentInfo": {"name": "bonsai-acp", "version": "0.1.0"},
+            "agentInfo": {"name": "fluxibri-acp", "version": "0.1.0"},
         }
 
     def session_new(self, params):
         with self._session_lock:
             self._counter += 1
-            session_id = "bonsai-" + str(self._counter)
+            session_id = "fluxibri-" + str(self._counter)
         cwd = params.get("cwd") or os.getcwd()
         system_prompt = SYSTEM_PROMPT
         extra = params.get("systemPrompt")
@@ -801,20 +801,28 @@ class Agent:
                 pass
 
 
+def _acp_env(suffix: str, *fallbacks: str) -> str:
+    """Read ``FLUXIBRI_ACP_<suffix>`` with silent fallback to legacy ``BONSAI_<suffix>``."""
+    for key in ("FLUXIBRI_ACP_" + suffix, "BONSAI_" + suffix, *fallbacks):
+        value = os.environ.get(key)
+        if value is not None and value != "":
+            return value
+    return ""
+
+
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         description="ACP agent that forwards prompts to a local Fluxibri model."
     )
     parser.add_argument(
         "--base-url",
-        default=os.environ.get("BONSAI_BASE_URL")
-        or os.environ.get("POWERGATE_BASE_URL")
+        default=_acp_env("BASE_URL", "POWERGATE_BASE_URL")
         or default_gate_url() + "/v1",
         help="OpenAI-compatible Powergate endpoint; do not point at a worker.",
     )
     parser.add_argument(
         "--model",
-        default=os.environ.get("BONSAI_MODEL") or "auto",
+        default=_acp_env("MODEL") or "auto",
         help="Model alias sent to the endpoint, or auto for task-based selection.",
     )
     parser.add_argument(
@@ -825,26 +833,26 @@ def parse_args(argv):
     parser.add_argument(
         "--max-steps",
         type=int,
-        default=int(os.environ.get("BONSAI_MAX_STEPS") or DEFAULT_MAX_STEPS),
+        default=int(_acp_env("MAX_STEPS") or DEFAULT_MAX_STEPS),
         help="Tool loop budget per prompt turn.",
     )
     parser.add_argument(
         "--timeout",
         type=float,
-        default=float(os.environ.get("BONSAI_TIMEOUT") or 900),
+        default=float(_acp_env("TIMEOUT") or 900),
         help="Seconds to wait for one model response.",
     )
     parser.add_argument(
         "--max-tokens",
         type=int,
-        default=int(os.environ.get("BONSAI_MAX_TOKENS") or DEFAULT_MAX_TOKENS),
+        default=int(_acp_env("MAX_TOKENS") or DEFAULT_MAX_TOKENS),
         help="Token budget for one model reply.",
     )
     parser.add_argument(
         "--context-chars",
         type=int,
         default=int(
-            os.environ.get("BONSAI_CONTEXT_CHARS") or DEFAULT_CONTEXT_CHARS
+            _acp_env("CONTEXT_CHARS") or DEFAULT_CONTEXT_CHARS
         ),
         help="Character budget for the running conversation; lower it for "
              "prefill-bound backends.",
@@ -852,7 +860,7 @@ def parse_args(argv):
     parser.add_argument(
         "--reset-on-new-session",
         action="store_true",
-        default=os.environ.get("BONSAI_RESET_ON_NEW_SESSION", "").lower()
+        default=_acp_env("RESET_ON_NEW_SESSION").lower()
         in ("1", "true", "yes"),
         help="Clear the backend conversation when a new ACP session opens.",
     )
@@ -860,7 +868,7 @@ def parse_args(argv):
         "--connect-attempts",
         type=int,
         default=int(
-            os.environ.get("BONSAI_CONNECT_ATTEMPTS") or DEFAULT_CONNECT_ATTEMPTS
+            _acp_env("CONNECT_ATTEMPTS") or DEFAULT_CONNECT_ATTEMPTS
         ),
         help="How often to retry while the endpoint refuses connections.",
     )

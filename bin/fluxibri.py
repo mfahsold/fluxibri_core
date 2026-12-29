@@ -50,6 +50,11 @@ if sys.path[:1] != [str(REPO)]:
 
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir
+from fluxibri.gate_http import (
+    LOCAL_DISPLAY_HOST,
+    channel_display_host,
+    channel_is_tunneled,
+)
 from fluxibri.native import control_binary
 from fluxibri.photo_booth import is_shortcut as photo_shortcut, main as photo_booth
 from fluxibri.power import PowerClient, workspace_power
@@ -264,27 +269,27 @@ def hosts(argv):
     if not table:
         print(t("cli.channels.empty"))
         return 1
-    # Group by (host, scheme) so one host shows up once.
+    # Group by logical host (io_host_group for voice, host_group otherwise).
     by_host: dict = {}
     for c in table:
-        parsed = urllib.parse.urlparse(c.get("base") or "")
-        host = parsed.hostname or "?"
+        host = channel_display_host(c)
         by_host.setdefault(host, []).append(c)
     print("Fluxibri-Gate @ %s — %d Channels:" % (args.url, len(table)))
-    for host in sorted(by_host):
+    for host in sorted(by_host, key=lambda h: (0 if h == LOCAL_DISPLAY_HOST else 1, h)):
         print("\n  %s" % host)
         for c in sorted(by_host[host], key=lambda x: (x["name"])):
             parsed = urllib.parse.urlparse(c["base"])
             port = parsed.port or (443 if parsed.scheme == "https" else 80)
+            port_str = "%s (tunnel)" % port if channel_is_tunneled(c) else str(port)
             models = c.get("models") or []
             model_str = ", ".join(models) if models else "-"
             mode = "on-demand" if c.get("on_demand") else "resident"
             if c.get("circuit_open"):
                 mode += ",circuit-open"
             last = c.get("last_outcome") or "-"
-            print("    %-12s %-8s %-7s %-11s port %-5s draw %-5sW last=%-14s models: %s" % (
+            print("    %-14s %-8s %-7s %-11s port %-14s draw %-5sW last=%-14s models: %s" % (
                 c.get("name", "?"), c.get("capability", "?"),
-                c.get("energy_class", "?"), mode, port, c.get("draw_w", 0),
+                c.get("energy_class", "?"), mode, port_str, c.get("draw_w", 0),
                 last, model_str))
     return 0
 

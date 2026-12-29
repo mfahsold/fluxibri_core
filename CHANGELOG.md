@@ -12,6 +12,25 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Model-agnostic naming foundation: `Channel.default`, `Channel.io_host_group`, logical host grouping, and `FLUXIBRI_ACP_*` (Python↔Rust parity).**
+  Added backwards-compatible optional `"default": bool` (text channels only,
+  at most one, fail-closed) and `"io_host_group": str` (lowercase host label)
+  fields to Powergate `Channel` configuration in both `powergate/config.py` and
+  `rust-gate/src/config.rs`, exposing `"default": bool` and explicit
+  `io_host_group` in `GET /channels` while keeping `physical_group == "local"`
+  on voice channels to preserve workstation image↔voice mutual exclusion. Added
+  shared `channel_display_host()` and `channel_is_tunneled()` helpers in
+  `fluxibri/gate_http.py` and wired them into `fluxibri hosts`
+  (`bin/fluxibri.py`), `fluxibri fleet` (`fluxibri/fleet.py`), and
+  `fluxibri/system_status.py` so tunneled remote workers group under their
+  logical host with `(tunnel)` annotations instead of `127.0.0.1` and
+  `pi-voice` groups with its Pi host via `io_host_group`. Fixed
+  `fluxibri/models_ctl.py` to require `host_group in ("", "local")` for local
+  worker classification, match remote deploy devices by `host_group`, and
+  recognize `"default": true` alongside legacy `"text"`. Migrated
+  `bridges/acp/bridge.py` and `docs/harness-acp-bridge.md` to `FLUXIBRI_ACP_*`
+  environment variables (with silent `BONSAI_*` fallback) and `fluxibri-acp` /
+  `fluxibri-N` identifiers.
 - **M2 Powergate `/energy` v2 renewable grid signals, green-grid policy with CO₂ veto, and pre-proxy unsupported POST hardening (Python↔Rust parity).**
   Extended the `/energy` snapshot contract (`powergate/telemetry.py`,
   `rust-gate/src/telemetry.rs`, `scripts/exporter_check.py`) with three

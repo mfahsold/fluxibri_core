@@ -67,6 +67,8 @@ def _device(channel: Mapping[str, Any]) -> Dict[str, Any]:
     return {
         "name": str(channel.get("name") or "?"),
         "host": parsed.hostname or "",
+        "host_group": str(channel.get("host_group") or ""),
+        "io_host_group": str(channel.get("io_host_group") or ""),
         "port": parsed.port,
         "capability": str(channel.get("capability") or "unknown"),
         "state": state,

@@ -23,7 +23,12 @@ import urllib.request
 from powergate.network import open_endpoint
 from .api import ControlClient
 from .config import default_socket, load as load_config
-from .gate_http import normalize_gate_url
+from .gate_http import (
+    LOCAL_DISPLAY_HOST,
+    channel_display_host,
+    channel_is_tunneled,
+    normalize_gate_url,
+)
 from .presentation import summarize_power_state
 from .ui_strings import t
 
@@ -97,6 +102,9 @@ def _probe_channel(channel: Dict[str, Any], timeout: float, *, passive_only: boo
         "capability": capability,
         "energy_class": str(channel.get("energy_class", "?")),
         "host": host,
+        "host_group": str(channel.get("host_group") or ""),
+        "io_host_group": str(channel.get("io_host_group") or ""),
+        "tunneled": channel_is_tunneled(channel),
         "port": port,
         "draw_w": float(channel.get("draw_w", 0) or 0),
         "configured_models": list(channel.get("models") or []),
@@ -373,8 +381,8 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
         lines.append("  Worker channels:")
         by_host: Dict[str, List[Dict[str, Any]]] = {}
         for ch in channels:
-            by_host.setdefault(ch["host"], []).append(ch)
-        for host in sorted(by_host):
+            by_host.setdefault(channel_display_host(ch), []).append(ch)
+        for host in sorted(by_host, key=lambda h: (0 if h == LOCAL_DISPLAY_HOST else 1, h)):
             total_w = max(ch["draw_w"] for ch in by_host[host])
             lines.append(f"    Host {host} (max. ~{total_w:.0f} W):")
             for ch in sorted(by_host[host], key=lambda item: (item["port"], item["name"])):
@@ -382,8 +390,10 @@ def render_fleet(snapshot: Dict[str, Any]) -> str:
                 models = ch["live_models"] or ch["configured_models"]
                 model_str = ", ".join(models) if models else "-"
                 lat = f"{ch['latency_ms']:.0f} ms" if ch["ok"] else ch["detail"]
+                tunneled = ch.get("tunneled") is True or channel_is_tunneled(ch)
+                port_label = f":{ch['port']} (tunnel)" if tunneled else f":{ch['port']}"
                 lines.append(
-                    f"      {badge} {ch['name']:<11} :{ch['port']:<5} {ch['capability']:<7} "
+                    f"      {badge} {ch['name']:<14} {port_label:<15} {ch['capability']:<7} "
                     f"{ch['draw_w']:>4.0f} W  {lat:<12} {model_str}"
                 )
 

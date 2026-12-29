@@ -35,6 +35,13 @@ where
     String::deserialize(deserializer).map(Some)
 }
 
+fn deserialize_present_bool<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    bool::deserialize(deserializer).map(Some)
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Channel {
@@ -56,6 +63,18 @@ pub struct Channel {
     pub on_demand: Option<bool>,
     pub text_only: Option<bool>,
     pub host_group: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_string",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub io_host_group: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "deserialize_present_bool",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub default: Option<bool>,
     #[serde(
         default,
         deserialize_with = "deserialize_present_string",
@@ -92,6 +111,10 @@ impl Channel {
 
     pub fn text_only(&self) -> bool {
         self.text_only.unwrap_or(false)
+    }
+
+    pub fn is_default(&self) -> bool {
+        self.default.unwrap_or(false)
     }
 
     pub fn context_window(&self) -> u32 {
@@ -148,8 +171,17 @@ impl Channel {
 
     /// Remote board serving this channel's I/O, or empty when local.
     pub fn io_host_group(&self) -> String {
+        if let Some(group) = self.io_host_group.as_deref() {
+            if !group.is_empty() {
+                return if group == LOCAL_HOST_GROUP {
+                    String::new()
+                } else {
+                    group.to_string()
+                };
+            }
+        }
         if let Some(group) = self.host_group.as_deref() {
-            if !group.is_empty() && group != "local" {
+            if !group.is_empty() && group != LOCAL_HOST_GROUP {
                 return group.to_string();
             }
         }
@@ -259,6 +291,16 @@ impl Default for GateConfig {
 
 impl GateConfig {
     pub fn default_channel(&self) -> Option<&Channel> {
+        let explicit: Vec<&Channel> = self
+            .channels
+            .values()
+            .filter(|channel| channel.capability == "text" && channel.is_default())
+            .collect();
+        if explicit.len() == 1 {
+            return Some(explicit[0]);
+        } else if explicit.len() > 1 {
+            return None;
+        }
         if let Some(named) = self.channels.get("text") {
             if named.capability == "text" {
                 return Some(named);
@@ -364,11 +406,15 @@ impl GateConfig {
                 channel.capability == "text" && !seen_channels.contains(channel.name.as_str())
             })
             .collect();
+        let default_name = self
+            .default_channel()
+            .map(|channel| channel.name.as_str())
+            .unwrap_or("");
         remaining.sort_by(|left, right| {
             let key = |channel: &Channel| {
                 (
                     if channel.on_demand() { 1 } else { 0 },
-                    if channel.name == "text" { 0 } else { 1 },
+                    if channel.name == default_name { 0 } else { 1 },
                     std::cmp::Reverse(channel.context_window()),
                     channel.name.clone(),
                 )
@@ -543,6 +589,14 @@ fn validate_channel(name: &str, channel: &Channel) -> Result<(), String> {
         if !valid_host_group(group) {
             return Err("invalid CHANNELS_JSON".into());
         }
+    }
+    if let Some(group) = &channel.io_host_group {
+        if !valid_host_group(group) {
+            return Err("invalid CHANNELS_JSON: io_host_group must be a lowercase host label".into());
+        }
+    }
+    if channel.default.is_some() && channel.capability != "text" {
+        return Err("invalid CHANNELS_JSON: default is only allowed on text channels".into());
     }
     if let Some(family) = &channel.family {
         if !valid_channel_family(family) {
@@ -1068,7 +1122,21 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
     if !cfg.channels.is_empty() && text_channels.is_empty() {
         return Err("CHANNELS_JSON must carry at least one channel with capability text".into());
     }
-    let default_text = if cfg
+    let explicit_defaults: Vec<String> = cfg
+        .channels
+        .iter()
+        .filter(|(_, channel)| channel.capability == "text" && channel.is_default())
+        .map(|(name, _)| name.clone())
+        .collect();
+    if explicit_defaults.len() > 1 {
+        return Err(format!(
+            "at most one text channel may set default=true (found: {})",
+            explicit_defaults.join(", ")
+        ));
+    }
+    let default_text = if explicit_defaults.len() == 1 {
+        Some(explicit_defaults[0].clone())
+    } else if cfg
         .channels
         .get("text")
         .is_some_and(|channel| channel.capability == "text")
@@ -1078,7 +1146,7 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
         Some(text_channels[0].clone())
     } else if !text_channels.is_empty() {
         return Err(
-            "with several text channels one must be named 'text' (the default route)".into(),
+            "with several text channels one must set default=true or be named 'text' (the default route)".into(),
         );
     } else {
         None
@@ -1613,6 +1681,65 @@ mod tests {
                 ])
                 .is_err(),
                 "{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn channel_default_and_io_host_group_parse_and_validate() {
+        let channels = r#"{
+            "gpu-text":{"base":"http://127.0.0.1:8188/v1","capability":"text","host_group":"fluxibri-server","models":["gpu-m"],"draw_w":180.0,"max_inflight":2},
+            "mac-text":{"base":"http://127.0.0.1:8090/v1","capability":"text","default":true,"models":["mac-m"],"draw_w":35.0,"max_inflight":1},
+            "pi-voice":{"base":"http://192.0.2.14:8085","capability":"voice","io_host_group":"pi","draw_w":10.0}
+        }"#;
+        let cfg = config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.into()),
+            ("MODEL_SMALL".into(), "gpu-text:gpu-m".into()),
+            ("MODEL_LARGE".into(), "mac-m".into()),
+            ("VOICE_ALIAS".into(), "pi-voice:chain".into()),
+        ])
+        .unwrap();
+        assert_eq!(cfg.default_channel().map(|c| c.name.as_str()), Some("mac-text"));
+        assert_eq!(
+            cfg.route_for("unconfigured-model"),
+            Some(("mac-text".to_string(), "unconfigured-model".to_string()))
+        );
+        assert_eq!(cfg.swarm_members()[0].model, "mac-text:mac-m");
+        assert_eq!(cfg.channels["pi-voice"].physical_group(), "local");
+        assert_eq!(cfg.channels["pi-voice"].io_host_group(), "pi");
+
+        // Reject two text channels with default=true.
+        let two_defaults = r#"{
+            "mac-text":{"base":"http://127.0.0.1:8090/v1","capability":"text","default":true},
+            "gpu-text":{"base":"http://127.0.0.1:8188/v1","capability":"text","default":true}
+        }"#;
+        assert!(config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), two_defaults.into()),
+        ])
+        .is_err());
+
+        // Reject default on non-text capability and invalid types/values.
+        for bad in [
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text"},"vis":{"base":"http://127.0.0.1:8082/v1","capability":"vision","default":true}}"#,
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text"},"vis":{"base":"http://127.0.0.1:8082/v1","capability":"vision","default":false}}"#,
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","default":null}}"#,
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","default":"true"}}"#,
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","default":1}}"#,
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","io_host_group":""}}"#,
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","io_host_group":"Bad Group"}}"#,
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","io_host_group":null}}"#,
+            r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","io_host_group":123}}"#,
+        ] {
+            assert!(
+                config_from_pairs(&[
+                    ("POWERGATE_MODE".into(), "off".into()),
+                    ("CHANNELS_JSON".into(), bad.into()),
+                    ("MODEL_VISION".into(), "vis:vl".into()),
+                ])
+                .is_err(),
+                "{bad}"
             );
         }
     }

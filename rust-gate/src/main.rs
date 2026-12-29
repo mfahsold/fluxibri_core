@@ -1025,6 +1025,11 @@ async fn channel_inventory(data: &AppState) -> Value {
     let voice_io_group = data.reservations.active_voice_io_group();
     let image_busy_groups = data.reservations.image_busy_groups();
     let circuits = &data.circuits;
+    let default_channel_name = data
+        .config
+        .default_channel()
+        .map(|channel| channel.name.as_str())
+        .unwrap_or("");
     let channels: Vec<Value> = data
         .config
         .channels
@@ -1063,6 +1068,7 @@ async fn channel_inventory(data: &AppState) -> Value {
                 "timeout_s": c.timeout(),
                 "draw_w": c.draw_w,
                 "io_host_group": io_group,
+                "default": c.name == default_channel_name,
                 "on_demand": c.on_demand(),
                 "text_only": c.text_only(),
                 "backend_running": warm.get(&c.base).copied().unwrap_or(!c.on_demand()),
@@ -5008,7 +5014,7 @@ print(json.dumps(out))
         let py_inv = py_inv.expect("Python powergate /channels did not respond");
 
         assert_eq!(rust_inv["channels"], py_inv["channels"]);
-        let by_name: HashMap<&str, (&str, &str)> = rust_inv["channels"]
+        let by_name: HashMap<&str, (&str, &str, bool)> = rust_inv["channels"]
             .as_array()
             .unwrap()
             .iter()
@@ -5018,15 +5024,135 @@ print(json.dumps(out))
                     (
                         row["host_group"].as_str().unwrap(),
                         row["io_host_group"].as_str().unwrap(),
+                        row["default"].as_bool().unwrap(),
                     ),
                 )
             })
             .collect();
-        assert_eq!(by_name["text"], ("local", ""));
-        assert_eq!(by_name["remote"], ("192.0.2.14", "192.0.2.14"));
-        assert_eq!(by_name["voice"], ("local", "192.0.2.14"));
-        assert_eq!(by_name["tunneled"], ("edge-box", "edge-box"));
-        assert_eq!(by_name["remote-local"], ("local", "192.0.2.15"));
+        assert_eq!(by_name["text"], ("local", "", true));
+        assert_eq!(by_name["remote"], ("192.0.2.14", "192.0.2.14", false));
+        assert_eq!(by_name["voice"], ("local", "192.0.2.14", false));
+        assert_eq!(by_name["tunneled"], ("edge-box", "edge-box", false));
+        assert_eq!(by_name["remote-local"], ("local", "192.0.2.15", false));
+    }
+
+    #[actix_web::test]
+    async fn channels_explicit_default_and_voice_io_host_group_match_python() {
+        use std::net::TcpListener;
+        use std::process::{Command, Stdio};
+
+        let channels = json!({
+            "mac-text": {"base": "http://127.0.0.1:18090/v1", "capability": "text", "default": true, "draw_w": 35.0, "max_inflight": 1, "models": ["mac-m"]},
+            "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text", "host_group": "fluxibri-server", "draw_w": 180.0, "max_inflight": 2, "models": ["gpu-m"]},
+            "pi-voice": {"base": "http://192.0.2.14:8085", "capability": "voice", "io_host_group": "pi", "draw_w": 8.0, "session_base": "http://192.0.2.14:8085"},
+        });
+        let env_pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), channels.to_string()),
+            ("MODEL_SMALL".to_string(), "gpu-text:gpu-m".to_string()),
+            ("MODEL_LARGE".to_string(), "mac-m".to_string()),
+            ("VOICE_ALIAS".to_string(), "pi-voice:chain".to_string()),
+        ];
+        let cfg = config::config_from_pairs(&env_pairs).unwrap();
+        let rust_inv = channel_inventory(&state(cfg)).await;
+
+        let port = {
+            let probe = TcpListener::bind("127.0.0.1:0").unwrap();
+            probe.local_addr().unwrap().port()
+        };
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let mut cmd = Command::new("python3");
+        cmd.current_dir(root)
+            .arg("powergate/server.py")
+            .env("POWERGATE_BIND", "127.0.0.1")
+            .env("POWERGATE_PORT", port.to_string())
+            .env("ENERGY_ENDPOINT", "")
+            .env("POLICY_JSON", "")
+            .env("MODEL_POOLS_JSON", "")
+            .env("MODEL_VISION", "")
+            .env("MODEL_VOICE", "")
+            .env("BYPASS_TOKEN", "")
+            .env("FLUXIBRI_NETWORK_CONFIG", "")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        for (k, v) in &env_pairs {
+            cmd.env(k, v);
+        }
+        let mut child = cmd.spawn().unwrap();
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let url = format!("http://127.0.0.1:{port}/channels");
+        let mut py_inv: Option<Value> = None;
+        for _ in 0..100 {
+            if let Ok(resp) = client.get(&url).send().await {
+                if resp.status().is_success() {
+                    let raw = resp.bytes().await.unwrap();
+                    py_inv = Some(serde_json::from_slice::<Value>(&raw).unwrap());
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        let py_inv = py_inv.expect("Python powergate /channels did not respond");
+
+        assert_eq!(rust_inv["channels"], py_inv["channels"]);
+        let by_name: HashMap<&str, (&str, &str, bool)> = rust_inv["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row["name"].as_str().unwrap(),
+                    (
+                        row["host_group"].as_str().unwrap(),
+                        row["io_host_group"].as_str().unwrap(),
+                        row["default"].as_bool().unwrap(),
+                    ),
+                )
+            })
+            .collect();
+        assert_eq!(by_name["mac-text"], ("local", "", true));
+        assert_eq!(by_name["gpu-text"], ("fluxibri-server", "fluxibri-server", false));
+        assert_eq!(by_name["pi-voice"], ("local", "pi", false));
+    }
+
+    #[actix_web::test]
+    async fn channel_inventory_unit_exposes_default_and_explicit_io_host_group() {
+        let channels = json!({
+            "mac-text": {"base": "http://127.0.0.1:18090/v1", "capability": "text", "default": true, "draw_w": 35.0, "max_inflight": 1, "models": ["mac-m"]},
+            "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text", "host_group": "fluxibri-server", "draw_w": 180.0, "max_inflight": 2, "models": ["gpu-m"]},
+            "pi-voice": {"base": "http://192.0.2.14:8085", "capability": "voice", "io_host_group": "pi", "draw_w": 8.0, "session_base": "http://192.0.2.14:8085"},
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("MODEL_SMALL".into(), "gpu-text:gpu-m".into()),
+            ("MODEL_LARGE".into(), "mac-m".into()),
+            ("VOICE_ALIAS".into(), "pi-voice:chain".into()),
+        ])
+        .unwrap();
+        let inv = channel_inventory(&state(cfg)).await;
+        let by_name: HashMap<&str, (&str, &str, bool)> = inv["channels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| {
+                (
+                    row["name"].as_str().unwrap(),
+                    (
+                        row["host_group"].as_str().unwrap(),
+                        row["io_host_group"].as_str().unwrap(),
+                        row["default"].as_bool().unwrap(),
+                    ),
+                )
+            })
+            .collect();
+        assert_eq!(by_name["mac-text"], ("local", "", true));
+        assert_eq!(by_name["gpu-text"], ("fluxibri-server", "fluxibri-server", false));
+        assert_eq!(by_name["pi-voice"], ("local", "pi", false));
     }
 
     #[actix_web::test]

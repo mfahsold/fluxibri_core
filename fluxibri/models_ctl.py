@@ -406,6 +406,24 @@ def discover_local_packs(
     return packs
 
 
+def _discover_remote_device_names(repo_root: Path) -> set[str]:
+    """Collect configured Linux deploy device names from ``deploy/hosts/*/install.json``."""
+    devices: set[str] = set()
+    hosts_dir = repo_root / "deploy" / "hosts"
+    if not hosts_dir.is_dir():
+        return devices
+    for manifest in sorted(hosts_dir.glob("*/install.json")):
+        try:
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            device = str(data.get("device") or "").strip()
+            if device:
+                devices.add(device)
+    return devices
+
+
 def _discover_remote_port_devices(repo_root: Path) -> Dict[int, str]:
     """Map documented remote worker ports to deploy device names from install.json."""
     mapping: Dict[int, str] = {}
@@ -595,8 +613,14 @@ def collect_inventory(
     }
 
     remote_port_devices = _discover_remote_port_devices(resolved_root)
+    known_remote_devices = _discover_remote_device_names(resolved_root)
     live_by_name = {str(c.get("name")): c for c in live_channels if c.get("name")}
     env_channels = gate_settings.channels if gate_settings else {}
+    default_channel_name = (
+        gate_settings.default_channel().name
+        if gate_settings is not None
+        else ""
+    )
     ordered_names = sorted(set(live_by_name) | set(env_channels))
 
     channels_out: List[Dict[str, Any]] = []
@@ -608,12 +632,24 @@ def collect_inventory(
         base = str(live.get("base") or (cfg_ch.base if cfg_ch else ""))
         parsed = urllib.parse.urlsplit(base)
         port = parsed.port
-        is_local = is_loopback_host(parsed.hostname)
+        capability = str(live.get("capability") or (cfg_ch.capability if cfg_ch else "unknown"))
+        host_group = str(live.get("host_group") or (cfg_ch.physical_group if cfg_ch else "")).strip()
+        io_host_group = str(live.get("io_host_group") or (cfg_ch.io_host_group if cfg_ch else "")).strip()
+        is_local = (
+            is_loopback_host(parsed.hostname)
+            and host_group in ("", "local")
+            and not (capability == "voice" and io_host_group not in ("", "local"))
+        )
         local_service = PORT_TO_LOCAL_SERVICE.get(port, "") if (is_local and port is not None) else ""
         if is_local:
             remote_hint = ""
         else:
-            dev = remote_port_devices.get(port or 0, "")
+            logical_group = io_host_group if capability == "voice" else host_group
+            dev = (
+                logical_group
+                if logical_group in known_remote_devices
+                else remote_port_devices.get(port or 0, "")
+            )
             remote_hint = (
                 t("models.remote_deploy_device", device=dev)
                 if dev
@@ -649,11 +685,19 @@ def collect_inventory(
             if cleaned_val:
                 metadata_fields[field_name] = cleaned_val
 
+        is_default = (
+            bool(live["default"])
+            if isinstance(live.get("default"), bool)
+            else (name == default_channel_name if default_channel_name else False)
+        )
+
         channels_out.append({
             "name": name,
-            "capability": str(live.get("capability") or (cfg_ch.capability if cfg_ch else "unknown")),
+            "capability": capability,
             "energy_class": str(live.get("energy_class") or (cfg_ch.energy_class if cfg_ch else "unknown")),
-            "host_group": str(live.get("host_group") or (cfg_ch.physical_group if cfg_ch else "")),
+            "host_group": host_group,
+            "io_host_group": io_host_group,
+            "default": is_default,
             "base": base,
             "models": bare_models,
             "routes": routes,
@@ -1154,6 +1198,9 @@ def _find_channel_for_route(
     for ch in channels_by_name.values():
         if isinstance(ch, Mapping) and bare in (ch.get("models") or ()):
             return ch
+    for ch in channels_by_name.values():
+        if isinstance(ch, Mapping) and ch.get("default") is True:
+            return ch
     ch = channels_by_name.get("text")
     return ch if isinstance(ch, Mapping) else None
 
@@ -1346,9 +1393,10 @@ def run_benchmark(
         ch_info = channels_by_name.get(ch_prefix) or {}
         base_url = str(ch_info.get("base") or "")
         parsed_base = urllib.parse.urlsplit(base_url)
+        ch_host_group = str(ch_info.get("host_group") or "").strip()
         local_service = (
             PORT_TO_LOCAL_SERVICE.get(parsed_base.port or 0, "")
-            if is_loopback_host(parsed_base.hostname)
+            if is_loopback_host(parsed_base.hostname) and ch_host_group in ("", "local")
             else ""
         )
         # 16 GB Mac ceiling: unload previous distinct local Mac worker before waking another.
@@ -2453,7 +2501,12 @@ def _update_gate_for_local_swap(
         if not isinstance(entry, dict):
             continue
         parsed = urllib.parse.urlsplit(str(entry.get("base") or ""))
-        if is_loopback_host(parsed.hostname) and parsed.port == port:
+        entry_host_group = str(entry.get("host_group") or "").strip()
+        if (
+            is_loopback_host(parsed.hostname)
+            and entry_host_group in ("", "local")
+            and parsed.port == port
+        ):
             matched_channels.append(ch_name)
             models = list(entry.get("models") or [])
             if models:
@@ -2466,6 +2519,31 @@ def _update_gate_for_local_swap(
 
     if not matched_channels:
         return
+    default_channel_name = next(
+        (
+            ch_n
+            for ch_n, entry in channels_obj.items()
+            if isinstance(entry, dict)
+            and entry.get("capability") == "text"
+            and entry.get("default") is True
+        ),
+        None,
+    )
+    if default_channel_name is None:
+        if (
+            isinstance(channels_obj.get("text"), dict)
+            and channels_obj["text"].get("capability") == "text"
+        ):
+            default_channel_name = "text"
+        else:
+            text_names = [
+                ch_n
+                for ch_n, entry in channels_obj.items()
+                if isinstance(entry, dict) and entry.get("capability") == "text"
+            ]
+            if len(text_names) == 1:
+                default_channel_name = text_names[0]
+    default_matched = default_channel_name in matched_channels
     updates["CHANNELS_JSON"] = json.dumps(channels_obj, ensure_ascii=False, separators=(",", ":"))
     for env_key in ("MODEL_SMALL", "MODEL_LARGE", "MODEL_VISION"):
         cur = values.get(env_key, "").strip()
@@ -2474,7 +2552,7 @@ def _update_gate_for_local_swap(
         ch_part, sep, bare = cur.partition(":")
         if sep and ch_part in matched_channels and (not old_alias or bare == old_alias):
             updates[env_key] = f"{ch_part}:{new_alias}"
-        elif not sep and old_alias and cur == old_alias and "text" in matched_channels:
+        elif not sep and old_alias and cur == old_alias and default_matched:
             updates[env_key] = new_alias
 
     raw_pools = values.get("MODEL_POOLS_JSON", "").strip()
@@ -2496,7 +2574,7 @@ def _update_gate_for_local_swap(
                     if sep and ch_p in matched_channels and bare_m == old_alias:
                         item["model"] = f"{ch_p}:{new_alias}"
                         changed = True
-                    elif not sep and cur_m == old_alias and "text" in matched_channels:
+                    elif not sep and cur_m == old_alias and default_matched:
                         item["model"] = new_alias
                         changed = True
                 return changed

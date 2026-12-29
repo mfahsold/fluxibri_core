@@ -143,8 +143,8 @@ ACP editor ──ACP over stdio──► bridges/acp/bridge.py ──HTTP──�
 - Python 3.9+ standard library only (no virtualenv or external packages).
 - A running Powergate endpoint (default `http://127.0.0.1:8091/v1` on the
   workstation). Never point the bridge directly at a local model worker; set
-  `BONSAI_BASE_URL` (or `POWERGATE_BASE_URL`) explicitly on non-workstation
-  hosts because the bridge does not discover hosts or workers.
+  `FLUXIBRI_ACP_BASE_URL` (or `POWERGATE_BASE_URL`) explicitly on
+  non-workstation hosts because the bridge does not discover hosts or workers.
 
 Validate configuration and admission before registering in an editor:
 
@@ -180,19 +180,21 @@ Fluxibri alias such as `"auto"` or `"agent"` (retaining any existing keys):
 
 ## Configuration
 
-Configure via editor process environment variables (or matching CLI flags):
+Configure via editor process environment variables (or matching CLI flags).
+Legacy `BONSAI_*` names remain accepted as a silent fallback when the
+corresponding `FLUXIBRI_ACP_*` variable is unset:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BONSAI_BASE_URL` (or `POWERGATE_BASE_URL`) | `http://127.0.0.1:8091/v1` | Powergate endpoint; never a worker URL |
-| `BONSAI_MODEL` | `auto` | Logical model alias (`auto` applies `plan_turn` with `agent`/`fluxibri-small` + `X-Required-Tier`; set e.g. `fleet` or a configured `channel:model` to override) |
+| `FLUXIBRI_ACP_BASE_URL` (or `POWERGATE_BASE_URL`) | `http://127.0.0.1:8091/v1` | Powergate endpoint; never a worker URL |
+| `FLUXIBRI_ACP_MODEL` | `auto` | Logical model alias (`auto` applies `plan_turn` with `agent`/`fluxibri-small` + `X-Required-Tier`; set e.g. `fleet` or a configured `channel:model` to override) |
 | `POWERGATE_API_KEY` | `local` | Bearer token (only needed with `BYPASS_TOKEN`) |
-| `BONSAI_MAX_STEPS` | `12` | Maximum tool calls per prompt turn |
-| `BONSAI_MAX_TOKENS` | `512` | Token budget for one model reply |
-| `BONSAI_CONTEXT_CHARS` | `24000` | Character budget for retained conversation turns |
-| `BONSAI_RESET_ON_NEW_SESSION` | off | Clear backend state when a new ACP session opens |
-| `BONSAI_CONNECT_ATTEMPTS` | `3` | Connection retries on refused sockets (2 s apart) |
-| `BONSAI_TIMEOUT` | `900` | Seconds to wait for one model reply |
+| `FLUXIBRI_ACP_MAX_STEPS` | `12` | Maximum tool calls per prompt turn |
+| `FLUXIBRI_ACP_MAX_TOKENS` | `512` | Token budget for one model reply |
+| `FLUXIBRI_ACP_CONTEXT_CHARS` | `24000` | Character budget for retained conversation turns |
+| `FLUXIBRI_ACP_RESET_ON_NEW_SESSION` | off | Clear backend state when a new ACP session opens |
+| `FLUXIBRI_ACP_CONNECT_ATTEMPTS` | `3` | Connection retries on refused sockets (2 s apart) |
+| `FLUXIBRI_ACP_TIMEOUT` | `900` | Seconds to wait for one model reply |
 
 If the endpoint stays unreachable, the bridge replies with the reason and start
 command instead of a bare connection error.
@@ -205,7 +207,7 @@ in one step.
 | What you see | Likely cause | Check |
 |---|---|---|
 | `Model endpoint unavailable: ... not reachable` | Powergate is not listening on `:8091` | Run `make doctor`; start gate with `bash install.sh` or `python3 scripts/setup.py --install-gate` |
-| Long wait with no output | Generation in flight (non-streaming bridge) | Check `/power` and gate log; lower `BONSAI_MAX_TOKENS` |
+| Long wait with no output | Generation in flight (non-streaming bridge) | Check `/power` and gate log; lower `FLUXIBRI_ACP_MAX_TOKENS` |
 | Provider lists no model | ACP does not publish a model picker | Add `"customModels": ["auto"]` to `settings.json` |
 
 ## Limits, stated plainly
@@ -216,7 +218,7 @@ in one step.
 - **Bounded history.** Oldest complete turns drop above 24k characters while
   keeping active tool call/result pairs intact.
 - **Four tools.** `read_file`, `write_file`, `list_dir`, and `run_command`.
-- **One configured alias.** Sends `BONSAI_MODEL`; `auto` (and pool aliases such
+- **One configured alias.** Sends `FLUXIBRI_ACP_MODEL`; `auto` (and pool aliases such
   as `agent` or `fleet`) still lets Powergate choose the eligible local worker.
 
 ## Status

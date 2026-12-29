@@ -167,6 +167,47 @@ class LauncherTest(unittest.TestCase):
                         return_value=Response(json.dumps(body).encode())):
             self.assertEqual(fluxibri.status([]), 0)
 
+    def test_hosts_groups_by_logical_host_and_annotates_tunneled_ports(self):
+        payload = {
+            "channels": [
+                {"name": "gpu-text", "capability": "text", "energy_class": "burst",
+                 "base": "http://127.0.0.1:8188/v1", "host_group": "fluxibri-server",
+                 "io_host_group": "fluxibri-server", "draw_w": 180, "on_demand": True,
+                 "models": ["gpu-m"]},
+                {"name": "mac-text", "capability": "text", "energy_class": "burst",
+                 "base": "http://127.0.0.1:8090/v1", "host_group": "local",
+                 "io_host_group": "", "default": True, "draw_w": 35, "on_demand": True,
+                 "models": ["mac-m"]},
+                {"name": "pi-vision", "capability": "vision", "energy_class": "forward",
+                 "base": "http://192.0.2.14:8082/v1", "host_group": "pi",
+                 "io_host_group": "pi", "draw_w": 8, "models": ["ax-vision"]},
+                {"name": "pi-voice", "capability": "voice", "energy_class": "continuous",
+                 "base": "http://192.0.2.14:8085", "host_group": "local",
+                 "io_host_group": "pi", "draw_w": 10, "models": ["chain"]},
+            ]
+        }
+
+        class Response(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+
+        output = io.StringIO()
+        with mock.patch("urllib.request.urlopen",
+                        return_value=Response(json.dumps(payload).encode())), \
+                mock.patch("sys.stdout", output):
+            self.assertEqual(fluxibri.hosts(["--url", "http://127.0.0.1:8091"]), 0)
+        rendered = output.getvalue()
+        self.assertIn("\n  mac (local)\n", rendered)
+        self.assertIn("\n  fluxibri-server\n", rendered)
+        self.assertIn("\n  pi\n", rendered)
+        self.assertNotIn("\n  127.0.0.1\n", rendered)
+        self.assertNotIn("\n  192.0.2.14\n", rendered)
+        self.assertIn("port 8188 (tunnel)", rendered)
+        self.assertLess(rendered.index("\n  mac (local)\n"), rendered.index("\n  fluxibri-server\n"))
+        pi_section = rendered.split("\n  pi\n", 1)[1]
+        self.assertIn("pi-vision", pi_section)
+        self.assertIn("pi-voice", pi_section)
+
     def test_task_gets_the_next_free_slot(self):
         with tempfile.TemporaryDirectory() as tmp:
             tasks = Path(tmp) / "tasks"

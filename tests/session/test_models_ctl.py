@@ -350,6 +350,144 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(len(inv["local_workers"]), 3)
             self.assertEqual(set(inv["rollback_available"]), {"gate", "vision", "smolswarm", "unsloth"})
 
+    def test_tunneled_remote_channels_and_explicit_default_channel_are_classified_accurately(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env_path = root / "powergate.env"
+            channels = {
+                "mac-text": {
+                    "base": "http://127.0.0.1:8090/v1",
+                    "capability": "text",
+                    "default": True,
+                    "models": ["mlx-community/demo-12b"],
+                    "draw_w": 35.0,
+                    "max_inflight": 1,
+                    "context_window": 8192,
+                    "context_counter": "responses",
+                    "on_demand": True,
+                },
+                "gpu-text": {
+                    "base": "http://127.0.0.1:8188/v1",
+                    "capability": "text",
+                    "host_group": "fluxibri-server",
+                    "models": ["gpu-27b"],
+                    "draw_w": 180.0,
+                    "max_inflight": 2,
+                    "on_demand": True,
+                },
+                "t14s-3d": {
+                    "base": "http://127.0.0.1:8097/v1",
+                    "capability": "model3d",
+                    "host_group": "t14s",
+                    "models": ["mesh-9b"],
+                    "draw_w": 35.0,
+                    "max_inflight": 1,
+                },
+                "pi-worker-cpu": {
+                    "base": "http://127.0.0.1:8198/v1",
+                    "capability": "text",
+                    "host_group": "pi-worker",
+                    "models": ["qwen-cpu"],
+                    "draw_w": 12.0,
+                    "max_inflight": 1,
+                },
+                "pi-voice": {
+                    "base": "http://192.0.2.14:8085",
+                    "capability": "voice",
+                    "io_host_group": "pi",
+                    "draw_w": 10.0,
+                },
+            }
+            env_path.write_text(
+                "POWERGATE_BIND=127.0.0.1\nPOWERGATE_PORT=8091\nPOWERGATE_MODE=on\n"
+                "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy\n"
+                f"CHANNELS_JSON={json.dumps(channels, separators=(',', ':'))}\n"
+                "MODEL_SMALL=gpu-text:gpu-27b\nMODEL_LARGE=mlx-community/demo-12b\n"
+                "VOICE_ALIAS=pi-voice:chain\n",
+                encoding="utf-8",
+            )
+            cfg_path = root / "config.json"
+            cfg_path.write_text(json.dumps(user_config.default_config()), encoding="utf-8")
+            live_payload = {
+                "voice_busy": False,
+                "aliases": ["swarm"],
+                "channels": [
+                    {"name": "mac-text", "capability": "text", "energy_class": "burst",
+                     "base": "http://127.0.0.1:8090/v1", "host_group": "local",
+                     "io_host_group": "", "default": True, "draw_w": 35.0, "max_inflight": 1,
+                     "models": ["mlx-community/demo-12b"], "on_demand": True, "backend_running": False},
+                    {"name": "gpu-text", "capability": "text", "energy_class": "burst",
+                     "base": "http://127.0.0.1:8188/v1", "host_group": "fluxibri-server",
+                     "io_host_group": "fluxibri-server", "default": False, "draw_w": 180.0,
+                     "max_inflight": 2, "models": ["gpu-27b"], "on_demand": True, "backend_running": False},
+                    {"name": "t14s-3d", "capability": "model3d", "energy_class": "burst",
+                     "base": "http://127.0.0.1:8097/v1", "host_group": "t14s",
+                     "io_host_group": "t14s", "default": False, "draw_w": 35.0,
+                     "max_inflight": 1, "models": ["mesh-9b"], "on_demand": False, "backend_running": True},
+                    {"name": "pi-worker-cpu", "capability": "text", "energy_class": "burst",
+                     "base": "http://127.0.0.1:8198/v1", "host_group": "pi-worker",
+                     "io_host_group": "pi-worker", "default": False, "draw_w": 12.0,
+                     "max_inflight": 1, "models": ["qwen-cpu"], "on_demand": False, "backend_running": True},
+                    {"name": "pi-voice", "capability": "voice", "energy_class": "continuous",
+                     "base": "http://192.0.2.14:8085", "host_group": "local",
+                     "io_host_group": "pi", "default": False, "draw_w": 10.0,
+                     "max_inflight": None, "models": ["chain"], "on_demand": False, "backend_running": True},
+                ],
+            }
+            opener = FakeOpener(
+                lambda m, u, d, t: _fake_http_response(
+                    live_payload if u.endswith("/channels") else _sample_power_payload()
+                )
+            )
+            inv = models_ctl.collect_inventory(
+                gate_url="http://127.0.0.1:8091",
+                env_path=env_path,
+                config_path=cfg_path,
+                plist_dir=root / "plists",
+                backup_dir=root / "bak",
+                repo_root=user_config.repo_root(),
+                hf_cache_dir=root / "hf",
+                opener=opener,
+            )
+            by_name = {c["name"]: c for c in inv["channels"]}
+            self.assertEqual(by_name["mac-text"]["local_worker_service"], "vision")
+            self.assertEqual(by_name["mac-text"]["remote_deploy_hint"], "")
+            self.assertTrue(by_name["mac-text"]["default"])
+            # Tunneled loopback channels must NOT be misclassified as local Mac workers!
+            for ch_name, expected_dev in (
+                ("gpu-text", "fluxibri-server"),
+                ("t14s-3d", "t14s"),
+                ("pi-worker-cpu", "pi-worker"),
+                ("pi-voice", "pi"),
+            ):
+                with self.subTest(channel=ch_name):
+                    self.assertEqual(by_name[ch_name]["local_worker_service"], "")
+                    self.assertIn(f"fluxibri nodes deploy --device {expected_dev}",
+                                  by_name[ch_name]["remote_deploy_hint"])
+
+            # Bare default-channel model resolves via "default": True even without a channel named "text".
+            found = models_ctl._find_channel_for_route("unlisted-bare-model", by_name)
+            self.assertIsNotNone(found)
+            self.assertEqual(found["name"], "mac-text")
+
+            # Swapping the local worker updates bare MODEL_LARGE when "mac-text" is default=true.
+            models_ctl._update_gate_for_local_swap(
+                service="vision",
+                port=8090,
+                old_alias="mlx-community/demo-12b",
+                new_alias="mlx-community/next-8b",
+                max_kv_size=12288,
+                gate_url="http://127.0.0.1:8091",
+                env_path=env_path,
+                opener=opener,
+                runner=lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "", ""),
+                sleeper=lambda _s: None,
+                monotonic=lambda: 0.0,
+            )
+            updated_text = env_path.read_text(encoding="utf-8")
+            self.assertIn("MODEL_LARGE=mlx-community/next-8b", updated_text)
+            self.assertIn('"context_window":12288', updated_text)
+
     def test_inventory_and_save_apply_omit_empty_and_null_pool_member_fields(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

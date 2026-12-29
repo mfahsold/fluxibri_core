@@ -544,3 +544,206 @@ print(json.dumps(out))
         );
     }
 }
+
+#[test]
+fn channel_default_and_io_host_group_validation_matches_python() {
+    let root = repo_root();
+    let cases: Vec<Value> = vec![
+        // Explicit default on mac-text + explicit io_host_group on pi-voice.
+        json!({
+            "channels": {
+                "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text", "host_group": "fluxibri-server", "draw_w": 180.0, "max_inflight": 2, "models": ["gpu-m"]},
+                "mac-text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": true, "draw_w": 35.0, "max_inflight": 1, "models": ["mac-m"]},
+                "pi-voice": {"base": "http://192.0.2.14:8085", "capability": "voice", "io_host_group": "pi", "draw_w": 8.0},
+            },
+            "small": "gpu-text:gpu-m",
+            "large": "mac-m",
+            "voice": "pi-voice:chain",
+        }),
+        // Explicit default overrides legacy "text" name.
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8088/v1", "capability": "text", "models": ["legacy-m"]},
+                "mac-text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": true, "models": ["mac-m"]},
+            },
+            "small": "text:legacy-m",
+            "large": "mac-m",
+        }),
+        // Legacy "text" config without explicit default stays valid.
+        json!({
+            "channels": {
+                "alpha": {"base": "http://127.0.0.1:8088/v1", "capability": "text", "models": ["alpha-m"]},
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "models": ["legacy-m"]},
+            },
+            "small": "alpha:alpha-m",
+            "large": "legacy-m",
+        }),
+        // Sole non-"text" text channel with explicit default=false stays valid.
+        json!({
+            "channels": {
+                "mac-text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": false, "models": ["mac-m"]},
+            },
+            "small": "mac-m",
+            "large": "mac-m",
+        }),
+        // Explicit io_host_group="local" clears remote I/O group; tunneled voice keeps physical_group="local".
+        json!({
+            "channels": {
+                "mac-text": {"base": "http://192.0.2.20:8080/v1", "capability": "text", "io_host_group": "local", "models": ["mac-m"]},
+                "pi-voice": {"base": "http://127.0.0.1:18085", "capability": "voice", "io_host_group": "pi"},
+            },
+            "small": "mac-m",
+            "large": "mac-m",
+            "voice": "pi-voice:chain",
+        }),
+        // Multiple text channels without "text" or default=true -> reject.
+        json!({
+            "channels": {
+                "mac-text": {"base": "http://127.0.0.1:8090/v1", "capability": "text"},
+                "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text"},
+            },
+        }),
+        // Two text channels with default=true -> reject.
+        json!({
+            "channels": {
+                "mac-text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": true},
+                "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text", "default": true},
+            },
+        }),
+        // default=true on vision -> reject.
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text"},
+                "vision": {"base": "http://127.0.0.1:8082/v1", "capability": "vision", "default": true},
+            },
+            "vision": "vision:vl",
+        }),
+        // default=false on voice -> reject.
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text"},
+                "voice": {"base": "http://192.0.2.14:8085", "capability": "voice", "default": false},
+            },
+            "voice": "voice:chain",
+        }),
+        // Non-boolean default -> reject.
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": null},
+            },
+        }),
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": "true"},
+            },
+        }),
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": 1},
+            },
+        }),
+        // Invalid io_host_group values -> reject.
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "io_host_group": ""},
+            },
+        }),
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "io_host_group": "Bad Group"},
+            },
+        }),
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "io_host_group": "-leading"},
+            },
+        }),
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "io_host_group": null},
+            },
+        }),
+        json!({
+            "channels": {
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "io_host_group": 123},
+            },
+        }),
+    ];
+    let script = r#"import json, sys
+sys.path.insert(0, "powergate")
+import config
+out = []
+for case in json.load(sys.stdin):
+    env = {
+        "POWERGATE_MODE": "off",
+        "CHANNELS_JSON": json.dumps(case["channels"]),
+    }
+    if case.get("small"):
+        env["MODEL_SMALL"] = case["small"]
+    if case.get("large"):
+        env["MODEL_LARGE"] = case["large"]
+    if case.get("vision"):
+        env["MODEL_VISION"] = case["vision"]
+    if case.get("voice"):
+        env["VOICE_ALIAS"] = case["voice"]
+    try:
+        s = config.load(env)
+        out.append({
+            "ok": True,
+            "default_channel": s.default_channel().name,
+            "unknown_route": list(s.route_for("unconfigured-model")),
+            "swarm": [m.model for m in s.swarm_members()],
+            "groups": {
+                name: [c.physical_group, c.io_host_group, c.default]
+                for name, c in sorted(s.channels.items())
+            },
+        })
+    except config.ConfigError:
+        out.append({"ok": False})
+print(json.dumps(out))
+"#;
+    let reference = python(&root, script, &json!(cases));
+    for (idx, case) in cases.iter().enumerate() {
+        let mut pairs = vec![
+            ("POWERGATE_MODE".to_string(), "off".to_string()),
+            ("CHANNELS_JSON".to_string(), case["channels"].to_string()),
+        ];
+        for (field, key) in [
+            ("small", "MODEL_SMALL"),
+            ("large", "MODEL_LARGE"),
+            ("vision", "MODEL_VISION"),
+            ("voice", "VOICE_ALIAS"),
+        ] {
+            if let Some(val) = case.get(field).and_then(Value::as_str) {
+                pairs.push((key.to_string(), val.to_string()));
+            }
+        }
+        let actual = match config::config_from_pairs(&pairs) {
+            Ok(cfg) => {
+                let unknown = cfg.route_for("unconfigured-model").unwrap();
+                let groups: serde_json::Map<String, Value> = cfg
+                    .channels
+                    .iter()
+                    .map(|(name, c)| {
+                        (
+                            name.clone(),
+                            json!([c.physical_group(), c.io_host_group(), c.is_default()]),
+                        )
+                    })
+                    .collect();
+                json!({
+                    "ok": true,
+                    "default_channel": cfg.default_channel().unwrap().name,
+                    "unknown_route": [unknown.0, unknown.1],
+                    "swarm": cfg.swarm_members().into_iter().map(|m| m.model).collect::<Vec<_>>(),
+                    "groups": groups,
+                })
+            }
+            Err(_) => json!({"ok": false}),
+        };
+        assert_eq!(
+            actual, reference[idx],
+            "channel default/io_host_group parity mismatch for case {idx}: {case}"
+        );
+    }
+}

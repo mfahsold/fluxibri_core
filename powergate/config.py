@@ -85,6 +85,12 @@ class Channel:
                   A header the caller sent itself wins.
     host_group    physical host sharing exclusive image resources; declare
                   the remote group when the base is a loopback tunnel
+    configured_io_host_group  optional explicit remote I/O host group (JSON key
+                  "io_host_group"); keeps physical_group=="local" on voice
+                  while identifying the remote board for voice-yield and grouping
+    default       optional bool (capability=="text" only, at most one channel);
+                  marks this text channel as the default route without requiring
+                  the literal name "text"
     on_demand     opening the endpoint can load the worker; diagnostics
                   should use the gate inventory instead of probing directly
     text_only     accept plain text chat without tool protocol
@@ -107,6 +113,8 @@ class Channel:
     max_inflight: int = 0  # 0 retains the backend's own admission behavior
     forced_tool_params: dict = field(default_factory=dict, hash=False)
     host_group: str = ""
+    configured_io_host_group: str = ""
+    default: bool = False
     on_demand: bool = False
     text_only: bool = False
     context_window: int = 0
@@ -140,6 +148,12 @@ class Channel:
         automatically while a voice session is active — and rejoin immediately
         once it ends.
         """
+        if self.configured_io_host_group:
+            return (
+                ""
+                if self.configured_io_host_group == LOCAL_HOST_GROUP
+                else self.configured_io_host_group
+            )
         if self.host_group and self.host_group != LOCAL_HOST_GROUP:
             return self.host_group
         hostname = urllib.parse.urlsplit(self.base).hostname
@@ -220,6 +234,9 @@ class Settings:
         return bool(sep) and bool(bare) and channel_name in self.channels
 
     def default_channel(self) -> Channel:
+        for channel in self.channels.values():
+            if channel.capability == "text" and channel.default:
+                return channel
         named = self.channels.get("text")
         if named is not None and named.capability == "text":
             return named
@@ -277,9 +294,10 @@ class Settings:
             ch for ch in self.channels.values()
             if ch.capability == "text" and ch.name not in seen_channels
         ]
+        default_name = self.default_channel().name
         remaining.sort(key=lambda ch: (
             1 if ch.on_demand else 0,
-            0 if ch.name == "text" else 1,
+            0 if ch.name == default_name else 1,
             -ch.context_window,
             ch.name,
         ))
@@ -436,6 +454,7 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
                 unknown = set(entry) - {"base", "capability", "timeout_s", "session_base",
                                         "models", "draw_w", "params", "headers",
                                         "max_inflight", "forced_tool_params", "host_group",
+                                        "io_host_group", "default",
                                         "on_demand", "text_only", "context_window", "context_counter",
                                         "context_margin_tokens", "family", "accelerator", "size_class"}
                 if unknown:
@@ -508,6 +527,24 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
                         r"[a-z0-9][a-z0-9._-]{0,62}", host_group)):
                     problems.append("channel %r: host_group must be a lowercase host label" % name)
                     continue
+                io_host_group = ""
+                if "io_host_group" in entry:
+                    raw_io_host_group = entry["io_host_group"]
+                    if not isinstance(raw_io_host_group, str) or not re.fullmatch(
+                            r"[a-z0-9][a-z0-9._-]{0,62}", raw_io_host_group):
+                        problems.append("channel %r: io_host_group must be a lowercase host label" % name)
+                        continue
+                    io_host_group = raw_io_host_group
+                is_default = False
+                if "default" in entry:
+                    raw_default = entry["default"]
+                    if type(raw_default) is not bool:
+                        problems.append("channel %r: default must be a boolean" % name)
+                        continue
+                    if capability != "text":
+                        problems.append("channel %r: default is only allowed on text channels" % name)
+                        continue
+                    is_default = raw_default
                 on_demand = entry.get("on_demand", False)
                 if type(on_demand) is not bool:
                     problems.append("channel %r: on_demand must be a boolean" % name)
@@ -576,7 +613,10 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
                                          models=tuple(m.strip() for m in extra),
                                          draw_w=draw, params=params, headers=headers,
                                          max_inflight=capacity, forced_tool_params=forced_params,
-                                         host_group=host_group, on_demand=on_demand, text_only=text_only,
+                                         host_group=host_group,
+                                         configured_io_host_group=io_host_group,
+                                         default=is_default,
+                                         on_demand=on_demand, text_only=text_only,
                                          context_window=window, context_counter=counter,
                                          context_margin_tokens=margin, family=family,
                                          accelerator=accelerator, size_class=size_class)
@@ -609,11 +649,23 @@ def load(environ: Dict[str, str], *, network_path=None) -> Settings:
     text_channels = [c for c in channels.values() if c.capability == "text"]
     if channels and not text_channels:
         problems.append("CHANNELS_JSON must carry at least one channel with capability text")
-    named = [c for c in text_channels if c.name == "text"]
-    default_text = named[0] if named else (text_channels[0] if len(text_channels) == 1 else None)
-    if text_channels and default_text is None:
+    explicit_defaults = [c for c in text_channels if c.default]
+    if len(explicit_defaults) > 1:
         problems.append(
-            "with several text channels one must be named 'text' (the default route)")
+            "at most one text channel may set default=true (found: %s)"
+            % ", ".join(sorted(c.name for c in explicit_defaults)))
+    named = [c for c in text_channels if c.name == "text"]
+    if len(explicit_defaults) == 1:
+        default_text = explicit_defaults[0]
+    elif named:
+        default_text = named[0]
+    elif len(text_channels) == 1:
+        default_text = text_channels[0]
+    else:
+        default_text = None
+    if text_channels and default_text is None and len(explicit_defaults) <= 1:
+        problems.append(
+            "with several text channels one must set default=true or be named 'text' (the default route)")
 
     def resolve_alias(key: str, raw: str, want: str):
         """`channel:model` or a bare model name -> (Channel, upstream name)."""

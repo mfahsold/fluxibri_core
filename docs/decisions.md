@@ -13,6 +13,25 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
+## 2026-12-29 — Three-layer model-agnostic naming taxonomy, `Channel.default` / `Channel.io_host_group`, logical host grouping, and `FLUXIBRI_ACP_*`
+
+- **Shape.**
+  1. **Three-layer model-agnostic naming taxonomy:**
+     - **Layer 1 (Physical hosts — `install.json.device`, `hosts.json`, `host_group`):** Stable host keys (`mac` local / `"local"` in Powergate, `fluxibri-server`, `jetson`, `t14s`, `pi`, `pi-worker`) serve as the 1:1 join key between Powergate `/channels` and host deployment profiles.
+     - **Layer 2 (Channels & service units — `<host>-<role>`, zero model names):** Channels identify hardware host and role (`mac-text`, `mac-vision`, `mac-code`, `mac-image`, `mac-pixelart`, `gpu-text`, `jetson-text`, `t14s-npu`, `t14s-cpu`, `t14s-3d`, `pi-vision`, `pi-voice`, `pi-worker-cpu`) rather than transient model names or bare accelerator tags.
+     - **Layer 3 (Logical pool & capability aliases):** Clients continue addressing Powergate through logical routes (`agent`, `fluxibri-small`, `swarm`, `fleet`, `code`, `fast`, `large`, `small`) without embedding host or channel names.
+  2. **Backwards-compatible `Channel.default` and `Channel.io_host_group` (`powergate/config.py`, `powergate/server.py`, `rust-gate/src/config.rs`, `rust-gate/src/main.rs`):**
+     - Adds optional `"default": bool` on `Channel`, validated strictly as boolean and allowed only on `capability == "text"`, with at most one text channel setting `"default": true` (failing closed otherwise). When set, that text channel is the default route (`default_channel()`, `route_for()`, `swarm_members()`, `/v1/models`) so the default channel can be named `mac-text` without forcing the literal name `"text"`; when omitted, existing resolution (`"text"` or sole text channel) stays unchanged. `GET /channels` emits `"default": bool` identically in Python and Rust.
+     - Adds optional `"io_host_group": str` on `Channel`, validated with the same lowercase host-label rule as `host_group`. Voice channels (`pi-voice`) keep `host_group` unset (`physical_group == "local"`) so workstation image↔voice mutual exclusion in `Reservations` remains intact, while explicit `io_host_group: "pi"` binds voice-yield and host grouping cleanly even when `base` uses raw/Tailscale IPs or a loopback tunnel. Setting `io_host_group: "local"` clears the remote I/O group to `""`.
+  3. **Logical host grouping & tunnel classification (`fluxibri/gate_http.py`, `bin/fluxibri.py`, `fluxibri/fleet.py`, `fluxibri/system_status.py`, `fluxibri/models_ctl.py`):**
+     - Adds shared pure helpers `channel_display_host(ch)` and `channel_is_tunneled(ch)` in `fluxibri/gate_http.py` (preferring `io_host_group` for `voice`, `host_group` otherwise, formatting `"local"`/loopback as `"mac (local)"`, and detecting loopback tunnels to non-local `host_group`s).
+     - Wires both into `fluxibri hosts` and `fluxibri fleet` (grouping by logical host with `mac (local)` first and `(tunnel)` annotations, eliminating the misleading `127.0.0.1` bucket), preserves `host_group` and `io_host_group` in `fluxibri/system_status.py`, and fixes `fluxibri/models_ctl.py` so tunneled loopback channels (`host_group not in ("", "local")`) are classified as remote deploy targets matched via `host_group` rather than local Mac workers, while recognizing `"default": true` alongside legacy `"text"`.
+  4. **ACP bridge naming cleanup (`bridges/acp/bridge.py`, `docs/harness-acp-bridge.md`):**
+     - Adopts `FLUXIBRI_ACP_*` environment variables (`BASE_URL`, `MODEL`, `MAX_STEPS`, `TIMEOUT`, `MAX_TOKENS`, `CONTEXT_CHARS`, `RESET_ON_NEW_SESSION`, `CONNECT_ATTEMPTS`) with silent fallback to legacy `BONSAI_*` when unset, and renames the stderr tag (`[fluxibri-acp]`), `agentInfo.name` (`"fluxibri-acp"`), and session IDs (`fluxibri-N`).
+- **Why.** Baking model names into channels (`t14s-lfm3`, `smolswarm`, `dust`) and grouping strictly by URL hostname dumped tunneled remote workers (`:8188`, `:8097`, `:8198`) under `127.0.0.1`, misclassified them as local workers in `models_ctl.py`, and prevented renaming `"text"` → `"mac-text"` or grouping `pi-voice` with `pi-vision` without risking workstation voice↔image exclusion.
+- **Boundary.** 100% backwards-compatible with existing `powergate.env` and `BONSAI_*` configs, loopback-only, fail-closed, stdlib-only Python, `--locked` Rust (`Cargo.lock` unchanged), zero new network ports, and full Python↔Rust contract parity.
+- **Verification.** `powergate/test_config.py`, `powergate/test_server.py`, `rust-gate/src/config.rs`, `rust-gate/src/main.rs`, `rust-gate/tests/telemetry_parity.rs`, `tests/session/test_{gate_http,shared_core,models_ctl}.py`, `scripts/test_launcher.py`, `bridges/acp/test_bridge.py`, and `scripts/check_{strings,links,ports}.py`.
+
 ## 2026-12-29 — Powergate M2 `/energy` v2 renewable grid signals and pre-proxy unsupported POST rejection
 
 - **Shape.**

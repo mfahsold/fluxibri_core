@@ -514,6 +514,108 @@ class ChannelTest(unittest.TestCase):
                        '"two":{"base":"http://b/v1","capability":"text"}}'})
         self.assertTrue(any("named 'text'" in p for p in caught.exception.problems))
 
+    def test_channel_default_flag_allows_non_text_named_default_and_validates_strictly(self):
+        channels = {
+            "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text",
+                         "host_group": "fluxibri-server", "models": ["gpu-m"],
+                         "draw_w": 180, "max_inflight": 2},
+            "mac-text": {"base": "http://127.0.0.1:8090/v1", "capability": "text",
+                         "default": True, "models": ["mac-m"],
+                         "draw_w": 35, "max_inflight": 1},
+            "pi-voice": {"base": "http://192.0.2.14:8085", "capability": "voice",
+                         "io_host_group": "pi", "draw_w": 10},
+        }
+        settings = self.load({
+            "CHANNELS_JSON": json.dumps(channels),
+            "MODEL_SMALL": "gpu-text:gpu-m",
+            "MODEL_LARGE": "mac-m",
+            "VOICE_ALIAS": "pi-voice:chain",
+        })
+        self.assertEqual(settings.default_channel().name, "mac-text")
+        self.assertEqual(settings.upstream, "http://127.0.0.1:8090/v1")
+        self.assertEqual(settings.route_for("unconfigured-model"), ("mac-text", "unconfigured-model"))
+        self.assertEqual(settings.route_for("mac-m"), ("mac-text", "mac-m"))
+        self.assertEqual(settings.swarm_members()[0].model, "mac-text:mac-m")
+        # Voice keeps physical_group == "local" (Mac image<->voice exclusion) while io_host_group == "pi".
+        self.assertEqual(settings.channels["pi-voice"].physical_group, "local")
+        self.assertEqual(settings.channels["pi-voice"].io_host_group, "pi")
+
+        # Explicit default=true takes precedence even if another text channel is named "text".
+        precedence = self.load({
+            "CHANNELS_JSON": json.dumps({
+                "text": {"base": "http://127.0.0.1:8088/v1", "capability": "text", "models": ["legacy-m"]},
+                "mac-text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": True, "models": ["mac-m"]},
+            }),
+            "MODEL_SMALL": "text:legacy-m",
+            "MODEL_LARGE": "mac-m",
+        })
+        self.assertEqual(precedence.default_channel().name, "mac-text")
+        self.assertEqual(precedence.route_for("mac-m"), ("mac-text", "mac-m"))
+
+        # Two text channels with default=true must fail closed.
+        with self.assertRaisesRegex(config.ConfigError, "at most one text channel"):
+            self.load({
+                "CHANNELS_JSON": json.dumps({
+                    "mac-text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": True},
+                    "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text", "default": True},
+                })
+            })
+
+        # default is rejected on non-text capabilities (both True and False).
+        for cap, extra in (
+            ("vision", {"default": True}),
+            ("vision", {"default": False}),
+            ("voice", {"default": True}),
+            ("image", {"default": True, "models": ["flux"], "draw_w": 30, "max_inflight": 1}),
+            ("model3d", {"default": True, "models": ["mesh"], "draw_w": 30, "max_inflight": 1}),
+        ):
+            with self.subTest(capability=cap, extra=extra):
+                with self.assertRaisesRegex(config.ConfigError, "only allowed on text"):
+                    self.load({
+                        "CHANNELS_JSON": json.dumps({
+                            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text"},
+                            "other": {"base": "http://127.0.0.1:8094/v1", "capability": cap, **extra},
+                        }),
+                        "MODEL_VISION": "other:vl" if cap == "vision" else "",
+                        "VOICE_ALIAS": "other:chain" if cap == "voice" else "",
+                    })
+
+        # Non-boolean default values fail closed.
+        for bad in ("true", 1, 0, None, []):
+            with self.subTest(default=bad):
+                with self.assertRaisesRegex(config.ConfigError, "default must be a boolean"):
+                    self.load({
+                        "CHANNELS_JSON": json.dumps({
+                            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": bad},
+                        })
+                    })
+
+    def test_channel_io_host_group_validation_and_local_override(self):
+        # Tunneled voice over loopback still reports explicit io_host_group="pi" and physical_group="local".
+        settings = self.load({
+            "CHANNELS_JSON": json.dumps({
+                "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text"},
+                "pi-voice": {"base": "http://127.0.0.1:18085", "capability": "voice",
+                             "io_host_group": "pi"},
+                "local-io": {"base": "http://192.0.2.20:8080/v1", "capability": "text",
+                             "io_host_group": "local"},
+            }),
+            "VOICE_ALIAS": "pi-voice:chain",
+        })
+        self.assertEqual(settings.channels["pi-voice"].physical_group, "local")
+        self.assertEqual(settings.channels["pi-voice"].io_host_group, "pi")
+        self.assertEqual(settings.channels["local-io"].io_host_group, "")
+
+        for bad in ("", "Bad Group", "-leading", "a" * 64, None, 123, True, ["pi"]):
+            with self.subTest(io_host_group=bad):
+                with self.assertRaisesRegex(config.ConfigError, "io_host_group must be a lowercase host label"):
+                    self.load({
+                        "CHANNELS_JSON": json.dumps({
+                            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text",
+                                     "io_host_group": bad},
+                        })
+                    })
+
     def test_channel_headers_are_accepted_and_bad_ones_rejected(self):
         settings = self.load({"CHANNELS_JSON":
                               '{"text":{"base":"http://a/v1","capability":"text",'
