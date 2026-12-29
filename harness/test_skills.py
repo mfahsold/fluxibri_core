@@ -133,8 +133,9 @@ class SkillsTest(unittest.TestCase):
 
     def test_the_shipped_library_parses(self):
         catalog = skills.discover(skills.ROOT)
-        self.assertEqual(sorted(catalog),
-                         ["dossier-note", "household-research", "llm-wiki", "solar-status"])
+        self.assertEqual(
+            sorted(catalog),
+            ["dossier-note", "fluxibri-design", "household-research", "llm-wiki", "solar-status"])
         for skill in catalog.values():
             self.assertTrue(skill.description)
             self.assertTrue(skill.body)
