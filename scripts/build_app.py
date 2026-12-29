@@ -35,7 +35,7 @@ AUDIO_SOURCES = REPO / "voice" / "client" / "Shared"
 AUDIO_EXPORTS = ("microphone_allowed", "audio_create", "audio_stop", "audio_release", "audio_run",
                  "audio_toggle_capture", "audio_set_muted", "audio_inputs", "photo_open", "photo_capture",
                  "photo_close", "photo_process", "photo_open_terminal",
-                 "workspace_open", "workspace_set_status", "workspace_close")
+                 "workspace_open", "workspace_set_status", "workspace_set_appearance", "workspace_close")
 
 
 def check():

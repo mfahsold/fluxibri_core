@@ -45,7 +45,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from fluxibri.edgeever_bridge import EdgeEverError, save_edgeever_login
+from fluxibri.edgeever_bridge import EdgeEverError, load_edgeever_login, save_edgeever_login
 
 if __package__:
     from ._hosts import load_hosts, load_profiles, validate_ssh_target
@@ -623,7 +623,8 @@ def _run_remote_install(
 
     remote_dir = DEFAULT_REMOTE_DIR
     effective_bind = validate_bind(bind) if bind else default_remote_bind(target)
-    password = secrets.token_urlsafe(24)
+    stored_login = None if dry_run else load_edgeever_login()
+    password = stored_login[1] if (stored_login and stored_login[1]) else secrets.token_urlsafe(24)
     env_text = render_env(
         password=password,
         bind=effective_bind,
