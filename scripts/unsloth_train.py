@@ -36,6 +36,7 @@ if str(WORKER_DIR) not in sys.path:
 import unsloth_mlx  # noqa: E402 - vendor adapter keeps third-party imports out of this CLI
 
 DEFAULT_MODEL = "mlx-community/gemma-4-12B-it-4bit"
+KV_INVARIANT_LORA_TARGETS = unsloth_mlx.KV_INVARIANT_LORA_TARGETS
 
 
 class TrainingInputError(ValueError):
@@ -153,21 +154,26 @@ def write_artifact_manifest(output: Path, *, backend: str, base_model: str,
         summary = _file_summary(path)
         artifact_files.append({"name": relative, "bytes": summary["bytes"],
                                "sha256": summary["sha256"]})
+    kv_invariant = bool(getattr(args, "kv_invariant_targets", False))
+    training_meta: Dict[str, Any] = {
+        "examples": int(examples),
+        "eval_examples": int(eval_examples),
+        "max_steps": int(args.max_steps),
+        "max_seq_length": int(args.max_seq_length),
+        "lora_rank": int(args.lora_rank),
+        "lora_alpha": int(args.lora_alpha),
+        "seed": int(args.seed),
+        "kv_invariant_targets": kv_invariant,
+    }
+    if kv_invariant:
+        training_meta["lora_target_modules"] = list(KV_INVARIANT_LORA_TARGETS)
     manifest = {
         "schema": 1,
         "kind": "fluxibri-unsloth-artifact",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "backend": backend,
         "base_model": base_model,
-        "training": {
-            "examples": int(examples),
-            "eval_examples": int(eval_examples),
-            "max_steps": int(args.max_steps),
-            "max_seq_length": int(args.max_seq_length),
-            "lora_rank": int(args.lora_rank),
-            "lora_alpha": int(args.lora_alpha),
-            "seed": int(args.seed),
-        },
+        "training": training_meta,
         "artifacts": {
             "adapter": {"path": ".", "files": artifact_files},
         },
@@ -233,6 +239,7 @@ def run_training(args) -> Dict[str, Any]:
         raise TrainingInputError("output directory already exists and is not empty: %s" % output)
 
     output.mkdir(parents=True, exist_ok=True)
+    kv_invariant = bool(getattr(args, "kv_invariant_targets", False))
     result = unsloth_mlx.run_mlx_training(
         model_id=args.model, output=output, examples=examples,
         eval_examples=eval_examples, render_examples=render_examples,
@@ -243,6 +250,7 @@ def run_training(args) -> Dict[str, Any]:
         max_steps=args.max_steps, learning_rate=args.learning_rate,
         logging_steps=args.logging_steps, export_gguf=args.export_gguf,
         gguf_method=args.gguf_method,
+        kv_invariant_targets=kv_invariant,
     )
     metrics = result.get("metrics")
     gguf_files = list(result.get("gguf_files") or [])
@@ -256,9 +264,12 @@ def run_training(args) -> Dict[str, Any]:
         "examples": len(examples),
         "eval_examples": len(eval_examples),
         "max_steps": args.max_steps,
+        "kv_invariant_targets": kv_invariant,
         "adapter": _file_summary(adapter),
         "metrics": metrics if isinstance(metrics, dict) else {"result": str(metrics)},
     }
+    if kv_invariant:
+        summary["lora_target_modules"] = list(KV_INVARIANT_LORA_TARGETS)
     # Keep report JSON-safe, free of training text and local host names.
     if isinstance(summary["metrics"], dict):
         allowed = (
@@ -307,6 +318,12 @@ def parse_args(argv: Optional[Sequence[str]] = None):
     parser.add_argument("--lora-rank", type=int, default=8)
     parser.add_argument("--lora-alpha", type=int, default=16)
     parser.add_argument("--use-rslora", action="store_true")
+    parser.add_argument(
+        "--kv-invariant-targets",
+        action="store_true",
+        help="restrict LoRA target modules to q_proj,o_proj,gate_proj,up_proj,down_proj "
+             "(excludes k_proj/v_proj so static Carrier KV caches stay invariant)",
+    )
     parser.add_argument("--seed", type=int, default=3407)
     parser.add_argument("--logging-steps", type=int, default=1)
     parser.add_argument("--allow-download", action="store_true",

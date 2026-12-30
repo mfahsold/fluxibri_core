@@ -33,7 +33,7 @@ Powergate owns admission and routing across Fluxibri's local worker fleet. It pi
 - **Pure decisions at the center.** Policy, telemetry decoding, routing, context checks, and fleet scoring run as deterministic functions with injected clocks and inputs.
 - **Fail closed with explicit refusals.** Missing draw, stale telemetry, malformed JSON, full slots, or open circuits return a machine-readable `error.type`, `error.code`, and `Retry-After`. Fluxibri never falls back to a cloud API or silently downgrades a tier.
 - **Contracts before implementations.** OpenAI HTTP (`:8091/v1`), `/energy` v2, worker `/healthz`, the Unix session socket, MCP, and ACP stay stable while host profiles and runtimes change underneath.
-- **One state owner per resource.** Powergate owns reservations and voice grants. `fluxibri-sessiond` owns durable conversations, checkpoints, and leases. Workers own model memory, and the scheduler owns its queue.
+- **One state owner per resource.** Powergate owns reservations and voice grants. `fluxibri-sessiond` owns durable conversations, persistent user memory, Shared Context Capsules, checkpoints, and leases. Workers own model memory, and the scheduler owns its queue.
 - **Local by construction.** Inference, memory, notes, and audio stay on your devices. There is no cloud fallback, cluster controller, or web UI.
 
 ### Process boundaries and single authorities
@@ -43,7 +43,7 @@ Five boundaries define the runtime. Host profiles under `deploy/hosts/` supply o
 | Boundary | Owns | Must not | Primary code &amp; seams |
 |---|---|---|---|
 | **Powergate** | Telemetry checks, policy tiers, capability routing, Lean-verified fleet dispatch, slot/watt reservations, voice grants, circuit breakers | Queue requests, import cloud or model SDKs, or admit uncertain signals | `rust-gate/src/`, `verification/{Powergate,FleetDispatch}.lean` |
-| **Session Service** | Durable conversations, work checkpoints, voice lease lifecycle, image/3D/receipt orchestration, Unix control socket | Duplicate energy policy or bypass Powergate | `fluxibri/` (`sessiond`, `api.py`, `gate_config.py`, `network_profile.py`, `task_profile.py`, `placement.py`) |
+| **Session Service** | Durable conversations, persistent user memory (`memory.db`), Shared Context Capsules, work checkpoints, voice lease lifecycle, image/3D/receipt orchestration, Unix control socket | Duplicate energy policy or bypass Powergate | `fluxibri/` (`sessiond`, `api.py`, `memory_store.py`, `memory_capsule.py`, `memory_capture.py`, `gate_config.py`, `network_profile.py`, `task_profile.py`, `placement.py`) |
 | **Harness** | Ask loop, tool checks, pure `turn_budget.py` metering and pruning, household memory, solar scheduler, optional swarm loop | Override gate verdicts, compute energy policy, or start workers directly | `harness/` (`ask.py`, `pi_adapter.py`, `turn_budget.py`, `scheduler.py`, `memory.py`) |
 | **Workers** | Native model, speech, image, and 3D runtimes plus `fluxibri-on-demand` standby proxies | Expose a public routing door or make energy decisions | `workers/`, `fluxibri-on-demand`, `voice/` |
 | **Clients &amp; Bridges** | CLI/TUI, native macOS app, shared Rust socket client, read-only MCP status, ACP editor bridge | Read private session state outside the socket API or hide a second router | `bin/fluxibri.py`, `app/`, `clients/control/`, `bridges/` |
@@ -63,7 +63,7 @@ Fluxibri separates its core energy engine from its lean reference clients and fr
     | Tier | Scope | Primary code &amp; contracts | Posture |
     |---|---|---|---|
     | **Tier 1: Core Layer** *(Primary Investment)* | Rust Powergate, `/energy` v2 renewable signals and bare-metal Rust exporter, `fluxibri-on-demand` standby proxies, native worker bindings, host profiles, Lean 4 proofs, placement and `Wh/req` accounting | `rust-gate/`, `bridges/energy-exporter-rust/`, `workers/{on-demand-rust,unsloth-text,apple-text,gguf-text,pi-vision}`, `deploy/hosts/`, `verification/{Powergate,FleetDispatch}.lean`, `fluxibri/{fleet,placement,network_profile,gate_config,gate_http,models_ctl}.py` | Active core investment: fail-closed guarantees, Lean 4 proofs, and measured hardware evidence |
-    | **Tier 2: Lean Reference Layer** *(Minimal &amp; Stable)* | OpenAI (`:8091/v1`), `/power`, `/channels`, session socket, MCP, and ACP contracts, `fluxibri-sessiond`, CLI/TUI, Voice (default `"dsp"`), macOS app, stdlib doc readers, pure `turn_budget.py` | `fluxibri/{service,api,store,config,tools,tool_access,tui,documents,exports}.py`, `bin/fluxibri.py`, `clients/control/`, `harness/{ask,scheduler,pi_adapter,turn_budget,memory}.py`, `voice/`, `app/`, `bridges/acp/` | Keep minimal, calm, and reliable without growing into a monolithic agent framework |
+    | **Tier 2: Lean Reference Layer** *(Minimal &amp; Stable)* | OpenAI (`:8091/v1`), `/power`, `/channels`, session socket, MCP, and ACP contracts, `fluxibri-sessiond` (incl. SQLite WAL memory &amp; Context Capsule), CLI/TUI, Voice (default `"dsp"`), macOS app, stdlib doc readers, pure `turn_budget.py` | `fluxibri/{service,api,store,memory_store,memory_capsule,memory_capture,config,tools,tool_access,tui,documents,exports}.py`, `bin/fluxibri.py`, `clients/control/`, `harness/{ask,scheduler,pi_adapter,turn_budget,memory}.py`, `voice/`, `app/`, `bridges/acp/` | Keep minimal, calm, and reliable without growing into a monolithic agent framework |
     | **Tier 3: Frozen Optional Extras &amp; BYO Harness** | External coding harnesses on `http://127.0.0.1:8091/v1` (`model="fleet"`), plus frozen studio/household extras (Photo Booth/PixelArt, Sand3D, EdgeEver, Local 3D Maps, DeskDive, local `harness/swarm.py`) | `workers/{pixelart,sand3d}/`, `fluxibri/edgeever_bridge.py`, `harness/{swarm,burst_swarm}.py`, optional bridges | Frozen optional integrations outside the core mission. Powergate's `swarm`/`fleet` routing alias stays Tier 1 |
 
 Turn-scoped prompts share guidance between Ask and Voice with the local clock and at most two skill files (`.agents/skills/`, overridable via `~/.fluxibri/skills`). Tool permissions and placement always stay in code.
@@ -109,6 +109,14 @@ Model identifiers live in deployment config (`MODEL_SMALL`, `MODEL_LARGE`, `MODE
     - Image channels (`/v1/images/generations`, `/v1/images/edits`) reserve their physical `host_group` against concurrent inference and voice leases on the same device.
     - `fluxibri-sessiond` runs a serial image queue (`image.submit`, `image.status`, `image.result`, `image.cancel`) that keeps pre-dispatch refusals retryable.
     - Photo Booth, pixel-art cutouts, and Sand3D renders sit behind the same loopback gate contract. See [Media and 3D contracts](pixelart-pipeline.md) and [optional image worker setup](operations.md#run-the-optional-mac-image-worker).
+
+### Shared Context Capsule and persistent memory
+
+`fluxibri-sessiond` owns durable user memory in `~/.fluxibri/state/memory.db` (SQLite WAL, mode `0600`, stdlib `sqlite3`, zero external DB daemon). On first open it imports legacy `facts.jsonl` and `journal*.jsonl` files without modifying them.
+
+- **Hybrid recall and provenance (`fluxibri/memory_store.py`):** Retrieval fuses FTS5 `word` (keeping `._-:/` for ports, paths, and IDs), FTS5 `trigram` (German compounds and umlauts), and optional 256-d int8 local embeddings via RRF (`k = 60`, falling back to `fts5_only`). Every fact carries `fact_id`, `source_sha256`, `evidence_span.quote_sha256`, authority order (`user_correction > user_explicit > observed > inferred`), credential rejection, bi-temporal `as_of`, scope isolation (`private`, `household`, `project:<id>`), soft tombstone `forget`, and atomic `undo`.
+- **Carrier / Residual prompt split (`fluxibri/memory_capsule.py`):** `messages[0]` holds only the slow-changing `Carrier` so model KV prefix caches stay warm across turns. It combines the static persona, sorted tools, and sealed `[FLUXIBRI_CAPSULE v1 rev=...]` (zero timestamps, ages, or scores; prompt-injection escaped; verified by `capsule_rev`, `carrier_sha256`, and `facts_merkle_sha256`). Per-turn clock, active skills, and query hits outside `carrier_fact_ids` travel in the trailing `Residual` user block.
+- **One surface across every client:** `Fluxibri.app` (`⌘K` Memory Inspector), CLI/TUI, Voice, and ACP (`project:<sha256[:12]>`) call the same `capsule.get` and `memory.*` RPCs over `~/.fluxibri/session.sock`. Stage-1 capture (`fluxibri/memory_capture.py`) runs only on user turns. Stage-2 `memory_dream` creates SHA-256 SQLite snapshots and rolls back on eval regression. `rust-gate/` stays untouched and zero new ports are added.
 
 ## The voice path
 
@@ -165,7 +173,7 @@ The workstation runs `fluxibri-gate --production` (`rust-gate/`) on loopback `:8
 
 Records persist under `~/.fluxibri/state/sessions/` (`0700` dir, `0600` files). A **conversation** holds identity, turns, notes, and work state, while a **lease** tracks only the live voice grant. Disconnecting a text client stops its subprocess while keeping confirmed work, and restarting `fluxibri-sessiond` marks interrupted sessions `failed` (`session_owner_restarted`) without resurrecting leases. The shared Rust client (`clients/control/`) serves AppKit, `fluxibri status --json`, and read-only `fluxibri mcp` ([MCP setup](harness-acp-bridge.md#read-fluxibri-status-from-an-mcp-client)).
 
-??? info "Session service RPC reference (20 methods)"
+??? info "Session service RPC reference (22 method groups)"
 
     | # | Method group | Purpose |
     |---:|---|---|
@@ -189,6 +197,8 @@ Records persist under `~/.fluxibri/state/sessions/` (`0700` dir, `0600` files). 
     | 18 | `task.list`, `task.get`, `task.create` | List, inspect, or enqueue background, receipt, and `model3d` tasks |
     | 19 | `task.cancel`, `task.retry`, `tasks.delete` (`task.delete`) | Cancel or retry jobs, or delete queued/finished tasks (failing closed on `task_active` or unsafe paths) |
     | 20 | `task.share`, `task.artifact` | Share 3D tasks with read-only MCP and read bounded artifact chunks (`shared_only: true`) |
+    | 21 | `capsule.get`, `memory.facts.{list,add,search,pin}` | Fetch sealed Carrier/Residual Context Capsules and list, add, search, or pin scoped facts |
+    | 22 | `memory.{forget,undo,inspect}`, `memory.dream.{run,rollback}` | Tombstone or hard-delete facts, reverse reversible events, inspect SHA-256 lineage, and run or revert dream snapshots |
 
 ### Reference node roles
 

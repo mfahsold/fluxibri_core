@@ -13,7 +13,7 @@ import io
 from pathlib import Path
 import threading
 import time
-from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from worker_contract import (
     Completion,
@@ -339,12 +339,29 @@ class UnslothEngine:
 
 
 
+KV_INVARIANT_LORA_TARGETS: Tuple[str, ...] = (
+    "q_proj",
+    "o_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj",
+)
+
+
+def resolve_lora_target_modules(kv_invariant_targets: bool = False) -> Optional[List[str]]:
+    """Return KV-invariant LoRA target modules when opted in, else None (backend default)."""
+    if kv_invariant_targets:
+        return list(KV_INVARIANT_LORA_TARGETS)
+    return None
+
+
 def run_mlx_training(*, model_id: str, output: Path, examples, eval_examples,
                      render_examples, max_seq_length: int, lora_rank: int,
                      lora_alpha: int, use_rslora: bool, seed: int,
                      batch_size: int, gradient_accumulation: int,
                      max_steps: int, learning_rate: float, logging_steps: int,
-                     export_gguf: bool, gguf_method: str) -> Dict[str, Any]:
+                     export_gguf: bool, gguf_method: str,
+                     kv_invariant_targets: bool = False) -> Dict[str, Any]:
     """Run the Unsloth Core MLX trainer/export path for our CLI wrapper."""
     from unsloth import FastLanguageModel
     from unsloth_zoo.mlx.trainer import MLXTrainer, MLXTrainingConfig
@@ -356,8 +373,7 @@ def run_mlx_training(*, model_id: str, output: Path, examples, eval_examples,
         max_seq_length=max_seq_length,
         load_in_4bit=True,
     )
-    model = FastLanguageModel.get_peft_model(
-        model,
+    peft_kwargs: Dict[str, Any] = dict(
         r=lora_rank,
         lora_alpha=lora_alpha,
         use_rslora=bool(use_rslora),
@@ -367,6 +383,10 @@ def run_mlx_training(*, model_id: str, output: Path, examples, eval_examples,
         random_state=seed,
         max_seq_length=max_seq_length,
     )
+    target_modules = resolve_lora_target_modules(kv_invariant_targets)
+    if target_modules is not None:
+        peft_kwargs["target_modules"] = target_modules
+    model = FastLanguageModel.get_peft_model(model, **peft_kwargs)
     rendered = render_examples(examples, tokenizer)
     dataset = Dataset.from_list(rendered)
     eval_dataset = None

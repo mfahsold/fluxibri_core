@@ -121,6 +121,132 @@ class TrainHelpersTest(unittest.TestCase):
         ])
         self.assertEqual(args.max_steps, 4)
         self.assertFalse(args.export_gguf)
+        self.assertFalse(args.kv_invariant_targets)
+
+    def test_kv_invariant_targets_flag_and_manifest(self):
+        from types import ModuleType, SimpleNamespace
+        import sys
+
+        args = unsloth_train.parse_args([
+            "--dataset", "train.jsonl", "--kv-invariant-targets",
+        ])
+        self.assertTrue(args.kv_invariant_targets)
+        expected = ("q_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
+        self.assertEqual(unsloth_train.KV_INVARIANT_LORA_TARGETS, expected)
+        self.assertNotIn("k_proj", unsloth_train.KV_INVARIANT_LORA_TARGETS)
+        self.assertNotIn("v_proj", unsloth_train.KV_INVARIANT_LORA_TARGETS)
+        self.assertEqual(
+            unsloth_train.unsloth_mlx.resolve_lora_target_modules(True),
+            list(expected),
+        )
+        self.assertIsNone(unsloth_train.unsloth_mlx.resolve_lora_target_modules(False))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            (output / "adapters.safetensors").write_bytes(b"weights")
+            m_args = SimpleNamespace(
+                max_steps=2, max_seq_length=256, lora_rank=8, lora_alpha=16,
+                seed=3407, gguf_method="q8_0", kv_invariant_targets=True,
+            )
+            path = unsloth_train.write_artifact_manifest(
+                output, backend="unsloth-core-mlx", base_model="example/model",
+                args=m_args, examples=2, eval_examples=0,
+            )
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            self.assertTrue(manifest["training"]["kv_invariant_targets"])
+            self.assertEqual(manifest["training"]["lora_target_modules"], list(expected))
+
+            # Verify run_mlx_training passes target_modules strictly when kv_invariant_targets=True.
+            peft_calls = []
+
+            class FakeFastLanguageModel:
+                @staticmethod
+                def from_pretrained(**_kwargs):
+                    return object(), object()
+
+                @staticmethod
+                def get_peft_model(model, **kwargs):
+                    peft_calls.append(kwargs)
+                    return model
+
+            class FakeDataset:
+                @staticmethod
+                def from_list(rows):
+                    return rows
+
+            class FakeTrainer:
+                def __init__(self, **_kwargs):
+                    pass
+
+                def train(self):
+                    return {"train_loss": 0.1}
+
+                def save_model(self, _out):
+                    pass
+
+            fake_unsloth = ModuleType("unsloth")
+            fake_unsloth.FastLanguageModel = FakeFastLanguageModel
+            fake_zoo = ModuleType("unsloth_zoo")
+            fake_zoo_mlx = ModuleType("unsloth_zoo.mlx")
+            fake_zoo_trainer = ModuleType("unsloth_zoo.mlx.trainer")
+            fake_zoo_trainer.MLXTrainer = FakeTrainer
+            fake_zoo_trainer.MLXTrainingConfig = lambda **kw: kw
+            fake_datasets = ModuleType("datasets")
+            fake_datasets.Dataset = FakeDataset
+
+            fake_modules = {
+                "unsloth": fake_unsloth,
+                "unsloth_zoo": fake_zoo,
+                "unsloth_zoo.mlx": fake_zoo_mlx,
+                "unsloth_zoo.mlx.trainer": fake_zoo_trainer,
+                "datasets": fake_datasets,
+            }
+            with mock.patch.dict(sys.modules, fake_modules):
+                unsloth_train.unsloth_mlx.run_mlx_training(
+                    model_id="example/model", output=output, examples=[{"text": "hi"}],
+                    eval_examples=[], render_examples=lambda ex, _tok: ex,
+                    max_seq_length=256, lora_rank=8, lora_alpha=16, use_rslora=False,
+                    seed=3407, batch_size=1, gradient_accumulation=1, max_steps=1,
+                    learning_rate=2e-4, logging_steps=1, export_gguf=False,
+                    gguf_method="q8_0", kv_invariant_targets=True,
+                )
+                unsloth_train.unsloth_mlx.run_mlx_training(
+                    model_id="example/model", output=output, examples=[{"text": "hi"}],
+                    eval_examples=[], render_examples=lambda ex, _tok: ex,
+                    max_seq_length=256, lora_rank=8, lora_alpha=16, use_rslora=False,
+                    seed=3407, batch_size=1, gradient_accumulation=1, max_steps=1,
+                    learning_rate=2e-4, logging_steps=1, export_gguf=False,
+                    gguf_method="q8_0", kv_invariant_targets=False,
+                )
+            self.assertEqual(peft_calls[0]["target_modules"], list(expected))
+            self.assertNotIn("target_modules", peft_calls[1])
+
+            # Verify run_training forwards kv_invariant_targets and records it in summary & manifest.
+            train_file = output / "train.jsonl"
+            train_file.write_text(json.dumps({"text": "Hallo"}) + "\n", encoding="utf-8")
+            run_out = output / "run-kv"
+            captured = {}
+
+            def fake_run_mlx(**kwargs):
+                captured.update(kwargs)
+                Path(kwargs["output"]).mkdir(parents=True, exist_ok=True)
+                (Path(kwargs["output"]) / "adapters.safetensors").write_bytes(b"adapter")
+                return {"metrics": {"train_loss": 0.25}, "gguf_files": [], "train_elapsed_s": 0.1}
+
+            cli_args = unsloth_train.parse_args([
+                "--dataset", str(train_file),
+                "--output", str(run_out),
+                "--max-steps", "1",
+                "--kv-invariant-targets",
+            ])
+            with mock.patch.object(unsloth_train.unsloth_mlx, "run_mlx_training", side_effect=fake_run_mlx):
+                summary = unsloth_train.run_training(cli_args)
+            self.assertTrue(captured["kv_invariant_targets"])
+            self.assertTrue(summary["kv_invariant_targets"])
+            self.assertEqual(summary["lora_target_modules"], list(expected))
+            saved_manifest = json.loads(Path(summary["artifact_manifest"]).read_text(encoding="utf-8"))
+            self.assertTrue(saved_manifest["training"]["kv_invariant_targets"])
+            self.assertEqual(saved_manifest["training"]["lora_target_modules"], list(expected))
 
 if __name__ == "__main__":
     unittest.main()

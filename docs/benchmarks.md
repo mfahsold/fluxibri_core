@@ -1,7 +1,7 @@
 ---
 title: Benchmarks & Model Selection
 description: Measured evaluations, before/after live swarm results, randomized A/B model benchmarks, and mathematical model-selection matrices on the Fluxibri fleet.
-updated: 2026-12-25
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero fx-page-hero-tech">
@@ -180,7 +180,48 @@ Measured live on the heterogeneous fleet (`~/Library/Logs/powergate.log`) during
 
 ---
 
-## 8. Related Technical Pages
+## 8. Deterministic 28-Task Fleet Campaign &amp; Community Harnesses (2026-12-30)
+
+`scripts/bench_campaign.py` replaces ad-hoc model lists with a model-agnostic
+campaign runner backed by `tests/fixtures/bench_campaign_tasks.json`:
+
+- **Live route discovery:** Queries Powergate `GET /channels` passively with zero hardcoded model or host names.
+- **28 deterministic EN/DE tasks (zero LLM-as-judge):** Covers **Logic** (JSON, constraint, and abstention checks), **Math** (`Decimal` arithmetic), **Coding** (isolated `python3 -I` 5 s Python and SQLite sandboxes), and **Business** (strict JSON, `tool_calls`, and `openui` AST checks). Rankings include Wilson 95 % lower confidence bounds (`LCB95`).
+- **Warm/cold separation and workstation safety:** Reports cold-start wake time separately from warm `TTFT p50`, `Lat p50/p95`, and `Decode tok/s`, and stamps `dev-off`, `simulated`, or `real-plant` power mode on every report. `--unload-local-between` unloads local Mac peers between routes so two large models never share 16 GiB RAM.
+- **External community harnesses against `:8091/v1`:** `--community-cmd` prints ready-to-run `lm_eval` (BBH, GSM8K, IFEval, MMLU-Pro), `evalplus` (HumanEval+, MBPP+), and `bfcl` commands pointed at Powergate's OpenAI endpoint.
+
+```bash
+python3 scripts/bench_campaign.py --routes all --unload-local-between \
+  --output /tmp/fleet-campaign.json --markdown /tmp/fleet-campaign.md
+python3 scripts/bench_campaign.py --community-cmd --routes all
+```
+
+*Status:* Automated verifier and runner tests pass (`scripts/test_bench_campaign.py`). **OPEN:** Live multi-node hardware campaign scores and metered `Wh/req` tables remain open until executed on the target fleet.
+
+---
+
+## 9. Memory Recall Gate &amp; Prefix-Cache A/B Harness (2026-12-30)
+
+`scripts/eval_memory.py` validates Fluxibri's M3 SQLite WAL + FTS5/RRF memory engine and Shared Context Capsule across 40 deterministic offline cases (`tests/fixtures/memory_eval_40.json`, 20 DE / 20 EN, `0 W`, `<2 s`):
+
+| Category | Focus | Gate | Offline Result (2026-12-30) |
+| :--- | :--- | :---: | :---: |
+| **Cat A** (8) | German compounds (`Batteriespeicher↔Speicher`, `Wärmepumpenheizung↔Heizung`), umlauts (`Öffnungszeiten↔oeffnungszeit`, `Ärzte↔Arzt`), exact ports/paths/IDs (`8091`, `~/.fluxibri/powergate.env`, `4711-0815`) | `Recall@3 >= 90%` | **8/8 (100.0%)** |
+| **Cat B** (8) | Bi-temporal supersession, `user_correction`, authority protection, `as_of=YYYY-MM-DD`, `forget` + `undo` | `100%` | **8/8 (100.0%)** |
+| **Cat C** (8) | Stage-1 bilingual capture (`pinned_carrier`, SHA-256 provenance), question &amp; credential rejection, stable Carrier sorting | `100%` | **8/8 (100.0%)** |
+| **Cat D** (8) | Negative abstention (0 false positives), `private`/`household`/`project:*` isolation, prompt-injection escaping | `100%` | **8/8 (100.0%)** |
+| **Cat E** (8) | Multi-client capsule consistency, 10-turn Carrier invariance across clock rollovers, dream auto-rollback, JSONL migration, OKF 0.3 roundtrip | `100%` | **8/8 (100.0%)** |
+
+```bash
+python3 scripts/eval_memory.py --gate
+python3 scripts/eval_memory.py --bench-prefix-cache --model fleet --turns 10 --json
+```
+
+*Status:* The 40-case offline gate passes 40/40 (`0 W`). **OPEN:** Live `--bench-prefix-cache` hardware TTFT, `cached_tokens`, and `prefix_cache_hit_ratio` measurements (Legacy vs Carrier/Residual over 10 turns) remain open until measured per host, pack, and power mode.
+
+---
+
+## 10. Related Technical Pages
 
 - [Architecture &amp; Routing](architecture.md) · [Models &amp; Hardware](models.md) · [Formal Proofs (Lean 4)](invariants.md) · [Runtime Bounds &amp; Tuning](models.md#runtime-bounds-security-controls-tuning-levers) · [Operations &amp; Troubleshooting](operations.md)
 

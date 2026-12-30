@@ -13,6 +13,28 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
+## 2026-12-30 — M3 Persistent User Memory, Shared Context Capsule, and 40-case evaluation gate
+
+- **Shape.**
+  1. **Single-authority SQLite WAL + Hybrid FTS5/RRF memory store (`fluxibri/memory_store.py`):**
+     - `fluxibri-sessiond` owns `~/.fluxibri/state/memory.db` (SQLite WAL, `synchronous = FULL`, mode `0600`) using Python stdlib `sqlite3`, `hashlib`, `json`, and `struct` only (zero external DB daemons).
+     - Losslessly auto-imports existing `facts.jsonl`, `journal.jsonl`, and `journal-archive.jsonl` on first open without altering legacy files.
+     - Combines three retrieval lanes via Reciprocal Rank Fusion (`k = 60`) with a negative-abstention score floor: `facts_fts_word` (`unicode61 remove_diacritics 2 tokenchars '._-:/'` for exact ports, paths, and IDs), `facts_fts_trigram` (`trigram case_sensitive 0` for German compounds and inflections), and optional 256-d int8 local embeddings (`embeddings` table, degrading cleanly to `fts5_only` when no local embedder is staged).
+     - Enforces SHA-256 provenance (`fact_id = "f_" + sha256(canonical(...))[:16]`, `source_sha256`, `evidence_span.quote_sha256`), `source_kind` precedence (`user_correction > user_explicit > observed > inferred` — lower authority can never retire higher authority), fail-closed credential rejection (`credential_rejected`), bi-temporal `as_of=YYYY-MM-DD`, soft tombstone `forget` + atomic `undo` (plus irreversible `hard_delete`), and strict scope isolation (`private`, `household`, `project:<id>`).
+  2. **Sealed Shared Context Capsule and Carrier/Residual prompt split (`fluxibri/memory_capsule.py`):**
+     - Splits prompts into an invariant `Carrier` (`messages[0]`: static persona, sorted tool schemas, and sealed `[FLUXIBRI_CAPSULE v1 rev=...]` with zero wall-clock timestamps, ages, or scores, prompt-injection escaped, verified by `capsule_rev`, `carrier_sha256`, and `facts_merkle_sha256`) and a per-turn `Residual` (trailing user message carrying turn clock, active skills, and query-specific hits excluding `carrier_fact_ids`).
+     - Exposed over `~/.fluxibri/session.sock` (`capsule.get`, `memory.facts.{list,add,search,pin}`, `memory.{forget,undo,inspect}`, `memory.dream.{run,rollback}`, plus `memory.changed` notifications) and consumed uniformly by `Fluxibri.app` (`⌘K` Memory Inspector), CLI/TUI, Voice, and ACP (`project:<sha256[:12]>`).
+  3. **Three-stage learning ladder:**
+     - **Stage 1 (0 W deterministic capture):** `fluxibri/memory_capture.py` detects explicit bilingual remember, correction, and preference directives (`pinned_carrier = 1`) strictly on `role="user"` turns, rejecting questions, hypotheticals, negations, and credentials fail-closed.
+     - **Stage 2 (snapshot-backed `memory_dream`):** `harness/memory_dream.py` (`consolidate_store`) creates an atomic SHA-256 SQLite online backup under `~/.fluxibri/state/memory-snapshots/` (`0600`, bounded 10-snapshot ring) before dedup/archival/FTS optimize and auto-rolls back to exact `pre_capsule_rev` on any eval regression.
+     - **Stage 3 (optional post-M3 KV-invariant LoRA):** Opt-in `--kv-invariant-targets` in `scripts/unsloth_train.py` and `workers/unsloth-text/unsloth_mlx.py` restricts LoRA target modules to `q_proj,o_proj,gate_proj,up_proj,down_proj` (excluding `k_proj`/`v_proj`) so static Carrier KV caches remain invariant across adapter swaps.
+  4. **40-case bilingual evaluation gate (`tests/fixtures/memory_eval_40.json`, `scripts/eval_memory.py`):**
+     - Runs offline in `<2 s` (0 W, deterministic) across 20 DE / 20 EN cases in 5 categories: Cat A (`Recall@3 >= 0.90` on compounds, umlauts, and symbols), Cat B–E (`100%` on bi-temporal supersession/undo, Stage-1 capture guardrails, negative abstention/scopes/injection escaping, and multi-client invariance/dream rollback/migration/OKF 0.3).
+     - Provides `--bench-prefix-cache` for live 10-turn Legacy vs Carrier/Residual A/B TTFT and `cached_tokens` benchmarks through Powergate `:8091/v1`.
+- **Why.** Whole-word JSONL scans missed German compounds and exact file paths, per-turn timestamps in `messages[0]` churned prefix caches every minute, and direct-disk memory access split state across App, CLI, Voice, and ACP.
+- **Boundary.** `fluxibri-sessiond` is the single durable memory owner; `rust-gate/` stays untouched; zero new network ports; zero cloud fallback; Lean 4 validity and budget-packing proofs stay in sync (`verification/Memory.lean`, `verification/check_memory.py`). Live hardware prefix-cache TTFT/hit-ratio deltas remain **OPEN** until measured.
+- **Verification.** `python3 scripts/eval_memory.py --gate` (40/40 offline), `python3 -m unittest scripts/test_eval_memory.py scripts/test_unsloth_train.py`, `tests/session/test_memory_engine.py`, `verification/check_memory.py`, and `scripts/check_{strings,links,ports}.py`.
+
 ## 2026-12-30 — Single-authority Rust Powergate and bare-metal Rust `/energy` exporter
 
 - **Shape.**

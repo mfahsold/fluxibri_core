@@ -33,6 +33,7 @@ In the Mac app, click the top Power pill to open System Overview, or click Model
 | **Leave a task for a sunny period** | Open **Tasks** or press `4`, then `n` in Terminal. [Tasks for later](#tasks-for-later) |
 | **Find, filter, or delete saved chats and tasks** | Open **Conversations** (`c` in Terminal) for chats and notes, or **Tasks** (`4`) for queued results. [Find a saved result](#find-a-saved-result) |
 | **Create a 3D object** *(optional)* | Choose **3D** in Ask or press `b` in Terminal. [Make a 3D design](#make-a-3d-design) |
+| **Inspect, pin, or undo saved memories** | Press `⌘K` in the Mac app and open **Memory Inspector**, press `m` in Terminal, or run `fluxibri memory search`. [Review memories](#review-memories) |
 | **Compare or reorder local models** | Click **Models** in the Mac app, press `o` in Terminal, or run `fluxibri models`. [Model swaps](operations.md#qualifying-models-and-routing-changes) |
 | **Try Photo Booth** *(optional)* | Send `/cheese` on a Mac, or Option-click **Fluxibri** in the menu bar. [Photo Booth](#photo-booth-on-the-mac) |
 
@@ -236,11 +237,12 @@ Reopen finished jobs under **Tasks** to preview the render, export the `GLB` mod
 
 ## Review memories
 
-Ask *"Was steht in meinem Gedächtnis zur Papiertonne?"* to query saved household facts. Add *"ohne Gedächtnis"* to ignore saved memory for one turn. See [release status](prd.md#published-and-development-versions) if an older CLI lacks the memory menu.
+`fluxibri-sessiond` stores durable memory in `~/.fluxibri/state/memory.db` and serves one verified **Shared Context Capsule** across `Fluxibri.app`, Terminal TUI/CLI, Voice, and ACP. Ask *"Was steht in meinem Gedächtnis zur Papiertonne?"* to query saved household facts, or add *"ohne Gedächtnis"* to skip memory for one turn.
 
-- Memories only: Choose **More → Settings → Saved memories only** (or `fluxibri ask --memory-only "..."`) to answer strictly from saved facts with web search and new writes off.
-- Instant local search: Run `fluxibri memory search "Papiertonne"` (optionally `--as-of 2024-02-01`) without waking any local AI model.
-- Human review first: Nothing enters durable memory without your approval. Press `m` in Terminal, or run `fluxibri memory review --session SESSION_ID` or `fluxibri memory export ~/fluxibri-knowledge`, to inspect quotes, approve changes, or export your vault.
+- **Memory Inspector (`⌘K`):** Press `⌘K` in `Fluxibri.app` and open **Memory Inspector** to browse scoped facts (`household`, `private`, or `project:<id>`). You can inspect source quotes and SHA-256 provenance, pin rules to the Carrier prefix, soft-forget entries, or undo the last change.
+- **Explicit capture with guardrails:** Tell Fluxibri *"Merke dir: Unser Stromtarif kostet 29 Cent"*, *"Korrektur: Die Papiertonne kommt donnerstags"*, or *"I prefer concise metric answers"* on a normal turn. Fluxibri rejects questions, hypotheticals, and credentials (`ghp_...`, `sk-...`) fail-closed, and keeps `private` notes out of `household` and project scopes unless you opt in.
+- **Memories only:** Choose **More → Settings → Saved memories only** (or `fluxibri ask --memory-only "..."`) to answer strictly from saved facts with web search and new writes off.
+- **Instant local search &amp; export:** Run `fluxibri memory search "Speicher"` (with German compound, umlaut, and path matching, plus optional `--as-of 2025-03-15`) without waking any AI model. Press `m` in Terminal or run `fluxibri memory export ~/fluxibri-knowledge` to export an OKF 0.3 vault. [Memory evaluation gate and snapshots](operations.md#memory-evaluation-gate-and-dream-snapshots)
 
 ## Personal voice settings
 

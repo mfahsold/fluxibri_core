@@ -1,6 +1,6 @@
 ---
 description: Operate Fluxibri locally, verify Powergate and model channels, and diagnose or resume interrupted voice and text work.
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero" markdown>
@@ -132,6 +132,58 @@ Do not compare results from different modes or memory states as one series.
   captures after recording the evidence. A dated report belongs with the
   measured host/pack conditions; do not copy local paths or hostnames into
   tracked docs.
+
+### Run the 28-task fleet benchmark campaign
+
+`scripts/bench_campaign.py` discovers active text routes live from Powergate
+`GET /channels` (no hardcoded model or host names), grades 28 deterministic
+EN/DE tasks (`logic`, `math`, `coding` in isolated `python3 -I` 5 s sandboxes,
+`business` with JSON/tool/OpenUI checks — zero LLM-as-judge), and separates
+cold-start wake time from warm `TTFT p50`, `Lat p50/p95`, and `Decode tok/s`:
+
+```bash
+# Full sequential fleet sweep (unloads local Mac peers between routes)
+python3 scripts/bench_campaign.py --routes all --unload-local-between \
+  --output /tmp/fleet-campaign.json --markdown /tmp/fleet-campaign.md
+
+# Print ready-to-run community harness commands (lm_eval, evalplus, bfcl) against :8091/v1
+python3 scripts/bench_campaign.py --community-cmd --routes all
+```
+
+Always pass `--unload-local-between` on a 16 GiB Mac so two large resident
+workers never coexist. If you enabled `make dev-on` for a benchmark, restore
+production mode with `make dev-off` and confirm `make dev-status` afterward.
+
+### Memory evaluation gate and dream snapshots
+
+Run the 40-case bilingual (20 DE / 20 EN) offline memory gate (`0 W`, `<2 s`)
+before changing memory storage, capture, or capsule code:
+
+```bash
+python3 scripts/eval_memory.py --gate          # exit 0 on pass, exit 1 on regression
+python3 scripts/eval_memory.py --gate --json   # machine-readable per-category metrics
+```
+
+To compare legacy mutated-system prompts against invariant Carrier/Residual
+prompts on a live worker through Powergate, run:
+
+```bash
+python3 scripts/eval_memory.py --bench-prefix-cache --model fleet --turns 10 --json
+```
+
+Record host, served model, channel, and power mode alongside `--bench-prefix-cache`
+outputs; hardware TTFT and `prefix_cache_hit_ratio` numbers stay **OPEN** until
+measured on the target device.
+
+Stage-2 consolidation (`memory.dream.run` over `~/.fluxibri/session.sock` or
+`harness.memory_dream.consolidate_store`) writes an atomic SHA-256 SQLite
+backup into `~/.fluxibri/state/memory-snapshots/snap_<ts>_<sha12>.db` (mode
+`0600`, bounded 10-snapshot ring) before merging duplicates, archiving episodes
+older than 30 days, and optimizing FTS5. If the post-pass eval gate reports any
+regression, `consolidate_store` rolls back automatically to the snapshot and
+restores exact `pre_capsule_rev`. To revert a committed dream pass manually,
+invoke `memory.dream.rollback` (or `memory.undo` on the `dream_commit` event
+ID); tampered snapshot files fail closed with `corrupt_snapshot`.
 
 ## Daily commands
 
@@ -1902,7 +1954,10 @@ workers/unsloth-text/.venv/bin/python scripts/unsloth_train.py \
 
 The script is offline by default (`--allow-download` is explicit), picks up
 `eval.jsonl` from a dataset directory, supports plain JSONL files and records
-an `artifact.json` manifest with file hashes. Pass the adapter output
+an `artifact.json` manifest with file hashes. Pass `--kv-invariant-targets` to
+restrict LoRA target modules to `q_proj,o_proj,gate_proj,up_proj,down_proj`
+(excluding `k_proj`/`v_proj` so static Carrier KV caches stay invariant across
+adapter swaps). Pass the adapter output
 directory as `UNSLOTH_MODEL` for the Mac worker; use the exported `gguf/`
 artifact on Jetson/T14s llama.cpp nodes after promoting and qualifying it.
 `--export-gguf` uses Unsloth's llama.cpp export
