@@ -1,7 +1,7 @@
 ---
 title: "Decisions"
 description: "Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice."
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero" markdown>
@@ -12,6 +12,23 @@ updated: 2026-12-29
 Fluxibri architecture decisions for solar-aware model routing, local voice and tools, and durable work across text and voice.
 
 </div>
+
+## 2026-12-30 — Session ergonomics RPCs (`session.ask.cancel`, delete, EdgeEver) and Powergate `X-Fluxibri-Trace` / token telemetry
+
+- **Shape.**
+  1. **New `fluxibri-sessiond` control-socket RPCs (`fluxibri/api.py`, `fluxibri/service.py`, `fluxibri/text_runtime.py`, `fluxibri/store.py`, `fluxibri/tasks.py`):**
+     - `session.ask` accepts an optional validated `request_id` (`[A-Za-z0-9_.-]{1,64}`) alongside `session_id`; `session.ask.cancel` idempotently stops matching in-flight Ask subprocess group(s) via `SIGTERM -> 2 s -> SIGKILL`, records pre-cancellations for racing requests, and returns `{"ok": true, "cancelled": bool}` (a cancelled Ask returns `exit_code: 130`, `cancelled: true`, `receipt.error_type: "cancelled"`).
+     - `conversations.delete` (alias `session.delete`) idempotently deletes a saved conversation record and directory (`session_id` or `id`), emitting `session.deleted`, and fails closed with `session_active` when a voice or Ask session is running, attached, non-terminal, or referenced by another active session.
+     - `tasks.delete` (alias `task.delete`) idempotently removes queued or finished task files (`pending`, `done`, `results`, `.receipts`) under the directory lock, emitting `task.deleted`; it fails closed with `task_active` when the scheduler is executing that task and rejects malformed IDs, path traversal, symlinks, and `m3-*` 3D task IDs (which use `task.cancel`).
+     - `workspace.edgeever.status` and `workspace.edgeever.resolve` move EdgeEver health checks and `@fluxibri` comment resolution onto `fluxibri-sessiond`, replacing hardcoded repository-path subprocess lookups in `Fluxibri.app`. `workspace.edgeever.resolve` serializes notebook-wide vs single-note work with single-flight deduplication (`deduplicated: true`) and bounded timeouts (`90 s` default, `180 s` cap), while redacting tokens from errors and logs.
+     - `system.capabilities` advertises `ask_cancel`, `conversations_delete`, `tasks_delete`, and `workspace_edgeever`.
+  2. **Powergate `X-Fluxibri-Trace` correlation, prompt-free token telemetry, and MLX SSE `stream_options.include_usage` (`powergate/server.py`, `rust-gate/src/proxy.rs`, `rust-gate/src/main.rs`, `workers/apple-text/server.py`, `workers/unsloth-text/worker_contract.py`, `scripts/stats.py`):**
+     - Both Powergate implementations validate optional incoming `X-Fluxibri-Trace` headers strictly (`[A-Za-z0-9._-]`, max 64 chars after HTTP OWS trimming). Valid values are echoed on Powergate responses and forwarded upstream; invalid values and channel/upstream spoofing are stripped without echoing.
+     - `gate.forward` logs prompt-free `trace_id` (sanitized caller trace ID, falling back to `X-Fluxibri-Request`) plus optional non-negative integer `prompt_tokens` and `completion_tokens` extracted from non-streaming 2xx JSON bodies or bounded (`<= 64 KiB` per line, zero full-body buffering) SSE inspection (`SseInspector`). `scripts/stats.py` aggregates these token counts additively overall and per channel (`upstream.tokens`).
+     - `workers/apple-text/server.py` and `workers/unsloth-text/worker_contract.py` validate OpenAI `stream_options.include_usage` (object with boolean flag) and emit a final `choices: []` usage chunk right before `data: [DONE]` when requested.
+- **Why.** Desktop ergonomics (stopping a slow Ask turn, deleting stale conversations or tasks, and resolving EdgeEver comments) belong behind `fluxibri-sessiond`'s single-owner socket contract rather than shelling out to guessed repo paths or touching state files from UI code. Correlating multi-step harness turns with `X-Fluxibri-Trace` and logging upstream token counts without retaining prompts gives operators verifiable token accounting across Python and Rust gates.
+- **Boundary.** Loopback-only, fail-closed, stdlib-only Python, `--locked` Rust (`Cargo.lock` unchanged), zero new network ports, zero prompt/secret logging, and 100% Python↔Rust Powergate contract parity.
+- **Verification.** `tests/session/test_ergonomics_rpc.py`, `powergate/test_proxy.py`, `rust-gate/tests/proxy_parity.rs`, `scripts/test_stats.py`, `workers/apple-text/test_server.py`, `workers/unsloth-text/test_worker_contract.py`, and `scripts/check_{strings,links,ports}.py`.
 
 ## 2026-12-29 — Bare-metal Rust `/energy` v2 renewable-grid exporter (`bridges/energy-exporter-rust/`)
 

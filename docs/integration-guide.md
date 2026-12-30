@@ -1,7 +1,7 @@
 ---
 title: Implementation & integration guide
 description: One place for client implementations, the Powergate refusal contract, on-demand workers, CLI, MCP and GUI surfaces, code ownership, and verification.
-updated: 2026-12-29
+updated: 2026-12-30
 search:
   boost: 1.5
 ---
@@ -16,9 +16,9 @@ One place for client implementations, the Powergate refusal contract, on-demand 
 </div>
 
 This is the entry point for implementing a client, worker, harness, or UI
-against Fluxibri. Detailed wire specs live in their reference pages; this page
-connects them and gives the implementation order, refusal handling, and code
-ownership map.
+against Fluxibri. Detailed wire specs live in their reference pages. This page
+connects them and lays out how to implement a client, handle refusals, and find
+the owning code.
 
 ## Guide map
 
@@ -56,33 +56,33 @@ directly to a worker port. The gate is the single admission authority.
   `surplus_w`.
 - `vision` (when configured) carries the multimodal chat verdict (`allowed`,
   `reason`, `code`, `model`, `surplus_w`, `min_surplus_w`, `retry_after_s`).
-  Vision requires live surplus at `vision_min_surplus_w`; battery buffer and
+  Vision requires live surplus at `vision_min_surplus_w`. Battery buffer and
   tariff paths do not fund it.
 - `voice` (when configured) reports voice session eligibility (`allowed`,
   `reason`, `code`, `seconds`, `busy`, `image_busy`, `retry_after_s`).
 - `burst` reports multi-model solar-burst eligibility (`allowed`,
-  `min_surplus_w`, driven by `Policy.burst_min_surplus_w`, default `500.0 W`;
-  `true` in `mode=off`, fail-closed on stale or refused signals).
+  `min_surplus_w`, driven by `Policy.burst_min_surplus_w`, default `500.0 W`).
+  It returns `true` in `mode=off` and fails closed on stale or refused signals.
 - `mode`/`source` distinguish development bypass (`off`) from simulated or
   exported readings (`mode=on` with a simulated plant still enforces policy).
-- `/power` is for planning and UI only. Every `POST` is admitted or refused on
-  its own; never treat `decision.allowed` as a reservation.
+- `/power` is for planning and UI only. Powergate admits or refuses every
+  `POST` on its own, so never treat `decision.allowed` as a reservation.
 
 ### Inspecting channels with `GET /channels`
 
 `/channels` is a passive inventory read. It may query an on-demand worker's
-`/healthz` without waking the backend to report `backend_running`. `GET /v1/models`
-uses the same passive `WarmProbe`: when the default `text` channel is a cold
-standby `on_demand` worker, Powergate answers directly from configured
+`/healthz` without waking the backend to report `backend_running`.
+`GET /v1/models` uses the same passive `WarmProbe`. When the default `text`
+channel is a cold standby `on_demand` worker, Powergate answers from configured
 `fluxibri-pool` aliases and `fluxibri-channel` entries (including optional
-`family`, `accelerator`, and `size_class`) without waking the backend, and
+`family`, `accelerator`, and `size_class`) without waking the backend. It
 prepends live upstream models only when the channel is warm or direct.
 
 | Field | Meaning |
 |---|---|
-| `on_demand` | Worker sleeps idle behind `fluxibri-on-demand` / `workers/on_demand.py`; `/healthz` stays passive, the first admitted request wakes the backend, and an idle window stops it (900 s models, 1800 s audio) |
-| `backend_running` | Passive warm state from `/healthz` (`true` = warm; otherwise treated as cold) |
-| `circuit_open`, `circuit_failures` | Breaker state (trips after repeated observed failures; **not** a liveness flag) and failure count since last success |
+| `on_demand` | Worker sleeps idle behind `fluxibri-on-demand` / `workers/on_demand.py`. `/healthz` stays passive, the first admitted request wakes the backend, and an idle window stops it (900 s models, 1800 s audio) |
+| `backend_running` | Passive warm state from `/healthz` (`true` = warm, otherwise treated as cold) |
+| `circuit_open`, `circuit_failures` | Breaker state (trips after repeated observed failures, **not** a liveness flag) and failure count since last success |
 | `last_outcome`, `last_status`, `wanted` | Last observed upstream result (`null` before first call) and requests rejected while the breaker was open |
 | `inflight`, `max_inflight`, `energy` | Active slot usage and served watt-hours |
 | `family`, `accelerator`, `size_class` | Optional declarative `CHANNELS_JSON` metadata (`gpu\|npu\|cpu\|apple`, `small\|medium\|large`), echoed only when set so callers never guess hardware from names or watts |
@@ -94,44 +94,53 @@ or `fluxibri doctor` for active diagnostics on resident channels.
 ### Refusal contract
 
 Match `error.code` (or `X-Fluxibri-Error-Code`) first, then `error.type`
-(`X-Fluxibri-Error-Type`), then HTTP status — never parse the human `message`.
+(`X-Fluxibri-Error-Type`), then HTTP status. Never parse the human `message`.
 
 | Status | `error.type` | `error.code` | Client action |
 |---|---|---|---|
-| `503` | `power` | `insufficient_surplus` | Defer; retry after `Retry-After` / `error.retry_after_s` |
+| `503` | `power` | `insufficient_surplus` | Defer and retry after `Retry-After` / `error.retry_after_s` |
 | `503` | `power` | `background_wait` | Keep in background queue until batch surplus arrives |
-| `503` | `power` | `stale_signal` | Fail closed; retry later, never fall back to cloud |
-| `503` | `power` | `power_deferred` | Generic deferred power verdict; honor wait |
-| `503` | `power_busy` | — | Active work or voice lease holds surplus; honor `Retry-After` |
-| `503` | `power_budget` | — | Daily background Wh budget spent; wait for next window |
-| `429` | `capacity` | — | All eligible worker slots busy; retry after `Retry-After` |
-| `503` | `model_loading` | `model_loading` | On-demand model still starting (`loading: true`, `retry_after_s`); retry within a bounded window |
-| `503` | `context_unavailable` | `context_unavailable` | Worker could not verify input tokens; bounded worker retry |
-| `503` | `upstream` | — | Worker/connection error; bounded backoff while breaker recovers |
+| `503` | `power` | `stale_signal` | Fail closed and retry later. Never fall back to cloud |
+| `503` | `power` | `power_deferred` | Generic deferred power verdict. Honor the wait |
+| `503` | `power_busy` | — | Active work or voice lease holds surplus. Honor `Retry-After` |
+| `503` | `power_budget` | — | Daily background Wh budget spent. Wait for next window |
+| `429` | `capacity` | — | All eligible worker slots busy. Retry after `Retry-After` |
+| `503` | `model_loading` | `model_loading` | On-demand model still starting (`loading: true`, `retry_after_s`). Retry within a bounded window |
+| `503` | `context_unavailable` | `context_unavailable` | Worker could not verify input tokens. Use bounded worker retry |
+| `503` | `upstream` | — | Worker/connection error. Use bounded backoff while breaker recovers |
 | `503` | `image_unavailable` | — | No image channel configured or image health is false |
-| `400` | `bad_request` / `unsupported_capability` | — | Fix request payload (e.g. valid JSON object with non-empty `messages` objects on `/v1/chat/completions`, or `width`/`height`/`target` on image endpoints); rejected pre-proxy with zero worker wakes |
-| `404` | `unsupported_endpoint` | `unsupported_endpoint` | Unsupported `/v1/*` path (e.g. `/v1/messages`, `/v1/responses`); rejected pre-proxy with zero worker wakes |
-| `410` | `session` | — | Voice grant revoked or expired; end session cleanly |
+| `400` | `bad_request` / `unsupported_capability` | — | Fix request payload (e.g. valid JSON object with non-empty `messages` objects on `/v1/chat/completions`, or `width`/`height`/`target` on image endpoints). Rejected pre-proxy with zero worker wakes |
+| `404` | `unsupported_endpoint` | `unsupported_endpoint` | Unsupported `/v1/*` path (e.g. `/v1/messages`, `/v1/responses`). Rejected pre-proxy with zero worker wakes |
+| `410` | `session` | — | Voice grant revoked or expired. End session cleanly |
 
 Accepted responses carry `X-Fluxibri-Channel`, `X-Fluxibri-Request`,
 `X-Power-Model`, and where granted `X-Power-Tier`, `X-Power-Surplus-W`,
-`X-Power-Job-Class`, and `X-Power-Tokens`. Log `X-Fluxibri-Request` to correlate
-client errors with gate logs.
+`X-Power-Job-Class`, and `X-Power-Tokens`. Callers may also send an optional
+`X-Fluxibri-Trace` correlation header (`[A-Za-z0-9._-]`, max 64 chars).
+Powergate echoes valid trace IDs on responses, forwards them upstream, and drops
+invalid values. Both Python and Rust gates record prompt-free `trace_id`,
+`prompt_tokens`, and `completion_tokens` in `gate.forward`, and
+`scripts/stats.py` aggregates those counts additively. On MLX streaming workers
+(`workers/apple-text/server.py` and `workers/unsloth-text/worker_contract.py`),
+pass `stream_options: {"include_usage": true}` to emit a final `choices: []`
+usage chunk before `[DONE]`. Log `X-Fluxibri-Request` or `X-Fluxibri-Trace` to
+correlate client errors with gate logs.
 
 ### Client implementation order
 
-1. **Plan, then request.** Poll `/power` for UI and scheduling; treat the
+1. **Plan, then request.** Poll `/power` for UI and scheduling, and treat the
    actual `POST` verdict as authoritative.
-2. **Route by capability.** Text/vision use `/v1/chat/completions`; images use
-   `/v1/images/*` with `model: image:<name>`; voice uses `POST /v1/session`.
+2. **Route by capability.** Use `/v1/chat/completions` for text and vision,
+   `/v1/images/*` with `model: image:<name>` for images, and `POST /v1/session`
+   for voice.
 3. **Treat `503` and `429` as scheduling answers.** Queue work until
    `Retry-After`, never retry hot or add cloud fallback. Treat `503 model_loading`
    as a bounded cold-start wait, not a dead worker.
 4. **Classify by code, expect cold starts.** Use `error.code` / `error.type`,
    set realistic timeouts, and never probe or start worker ports from a client.
 5. **Parse headers and media layers defensively.** Honor the served model and
-   channel; read `data[0].b64_json` and optional `data[0].layers.cutout`.
-6. **Respect voice lifecycle.** Renew grants at turn boundaries; on `410` close
+   channel. Read `data[0].b64_json` and optional `data[0].layers.cutout`.
+6. **Respect voice lifecycle.** Renew grants at turn boundaries. On `410`, close
    the session audibly rather than leaving a dead microphone.
 
 ### Media and print consumers
@@ -153,11 +162,11 @@ to inspect live power verdicts and queue state alongside inference.
 
 | Client | Connection | Context & prompt notes |
 |---|---|---|
-| **OpenCode** | `@ai-sdk/openai-compatible` → `http://127.0.0.1:8091/v1` | ~5–7.6K base prompt; target a `>=16K` lane (`code` / `fleet`), set `limit.context`, and set unused tools to `"deny"` (not `"ask"`) so their schemas drop from the prompt |
-| **Aider** | `OPENAI_API_BASE=http://127.0.0.1:8091/v1` (`openai/fleet`) | Lean ~1.5–3K prompt (`--map-tokens 1024`); diff edits fit `large_max_tokens=2048` and 8K–16K lanes cleanly |
-| **Zed** | `fluxibri acp` (stdio) **or** direct `openai_compatible` provider | ACP fits 8K slots and renders `503 Retry-After` as a readable turn ([ACP setup](harness-acp-bridge.md)); direct `openai_compatible` adds native streaming and full Agent Panel tools on 16K+ lanes |
-| **Pi Coding Agent** | `api: "openai-completions"` → `http://127.0.0.1:8091/v1` | Fluxibri's reference harness (~0.5–2K prompt, fits 8K–16K; set `maxTokensField: "max_tokens"` and `supportsStore: false`, mirroring `deploy/harness/pi/models.json.example`) |
-| **Continue** | `provider: openai`, `apiBase: http://127.0.0.1:8091/v1` | Fits 8K–16K in chat/edit; use a `>=16K` lane with explicit `contextLength` for agent mode (`capabilities: [tool_use]`) |
+| **OpenCode** | `@ai-sdk/openai-compatible` → `http://127.0.0.1:8091/v1` | ~5–7.6K base prompt. Target a `>=16K` lane (`code` / `fleet`), set `limit.context`, and set unused tools to `"deny"` (not `"ask"`) so their schemas drop from the prompt |
+| **Aider** | `OPENAI_API_BASE=http://127.0.0.1:8091/v1` (`openai/fleet`) | Lean ~1.5–3K prompt (`--map-tokens 1024`). Diff edits fit `large_max_tokens=2048` and 8K–16K lanes cleanly |
+| **Zed** | `fluxibri acp` (stdio) **or** direct `openai_compatible` provider | ACP streams SSE incrementally, fits 8K slots, and turns `503` and `429` `Retry-After` refusals into readable turns ([ACP setup](harness-acp-bridge.md)). Direct `openai_compatible` adds full Agent Panel tools on 16K+ lanes. |
+| **Pi Coding Agent** | `api: "openai-completions"` → `http://127.0.0.1:8091/v1` | Fluxibri's reference harness (~0.5–2K prompt, fits 8K–16K). Set `maxTokensField: "max_tokens"` and `supportsStore: false`, mirroring `deploy/harness/pi/models.json.example` |
+| **Continue** | `provider: openai`, `apiBase: http://127.0.0.1:8091/v1` | Fits 8K–16K in chat/edit. Use a `>=16K` lane with explicit `contextLength` for agent mode (`capabilities: [tool_use]`) |
 | **Cline / Roo Code** | `OpenAI Compatible` → `http://127.0.0.1:8091/v1` | Enable **Settings → Features → Use Compact Prompt** (shrinks the ~10–15K default prompt to ~1–3K) and target a 16K–32K lane |
 
 #### Minimal OpenCode snippet (`~/.config/opencode/opencode.json`)
@@ -216,12 +225,13 @@ provider pointing `api_url` at `http://127.0.0.1:8091/v1` with `model: "code"`
 ### Operator tuning: `code` alias and `large_max_tokens`
 
 - **Define `MODEL_POOLS_JSON.aliases.code` (`>=16K` tool-capable lanes):**
-  Built-in Powergate aliases are `agent`, `fluxibri-small`, and `swarm`; logical
-  aliases such as `fleet` and `code` are configured in `MODEL_POOLS_JSON.aliases`.
-  Because Powergate's input-token pre-check skips requests carrying non-empty
-  `tools`, tool-bearing coding harnesses do not trigger automatic `413`
-  wider-peer failover. Restrict `aliases.code` to `>=16K` tool-capable lanes
-  (excluding 4K–8K slots) so heavy coding prompts never land on an 8K worker.
+  Built-in Powergate aliases are `agent`, `fluxibri-small`, and `swarm`.
+  Configure logical aliases such as `fleet` and `code` in
+  `MODEL_POOLS_JSON.aliases`. Because Powergate's input-token pre-check skips
+  requests carrying non-empty `tools`, tool-bearing coding harnesses do not
+  trigger automatic `413` wider-peer failover. Restrict `aliases.code` to
+  `>=16K` tool-capable lanes (excluding 4K–8K slots) so heavy coding prompts
+  never land on an 8K worker.
 - **Raise `large_max_tokens` for whole-file edits:** Powergate caps output
   tokens at `min(caller, decision.max_tokens)` (default `small=512`,
   `large=2048`, `batch=8192`). If whole-file tool edits hit
@@ -231,14 +241,14 @@ provider pointing `api_url` at `http://127.0.0.1:8091/v1` with `model: "code"`
 ### Unsupported `/v1/*` protocols fail closed pre-proxy
 
 Powergate serves `/v1/chat/completions`, `/v1/models`, `/v1/images/*`, and
-`/v1/session*`. Unsupported `/v1/*` endpoints — including Anthropic
-`/v1/messages` (Claude Code) and OpenAI `/v1/responses` (Codex CLI `>=0.95`) —
-fail closed pre-proxy with HTTP `404` (`error.type` / `error.code`:
+`/v1/session*`. Unsupported `/v1/*` endpoints (including Anthropic
+`/v1/messages` for Claude Code and OpenAI `/v1/responses` for Codex CLI
+`>=0.95`) fail closed pre-proxy with HTTP `404` (`error.type` and `error.code`:
 `unsupported_endpoint`) without sampling power or waking any cold `on_demand`
-worker. Clients that require `/v1/messages` or `/v1/responses` should run a
-separate external loopback translator forwarding to
-`http://127.0.0.1:8091/v1/chat/completions` on a 16K–32K+ lane (preserving
-`503` and `Retry-After`) rather than adding stateful protocol adapters to
+worker. Clients that need `/v1/messages` or `/v1/responses` should run a separate
+external loopback translator forwarding to
+`http://127.0.0.1:8091/v1/chat/completions` on a 16K–32K+ lane. That preserves
+`503` and `Retry-After` rather than adding stateful protocol adapters to
 Powergate.
 
 ## Desktop control bridge (DeskDive)
@@ -251,18 +261,18 @@ through Powergate (`http://127.0.0.1:8091/v1`, alias `fleet`,
 no cloud keys and preserving DeskDive's local Confirm gate.
 
 - **Install & configure:** Verify the pinned DeskDive release (`v0.4.2`)
-  against `SHA256SUMS`, place `deskdive` on `PATH` (or `DESKDIVE_BIN`), then
-  run `fluxibri desktop setup`, `status`, and `doctor` (macOS requires Screen
-  Recording and Accessibility permissions; Linux X11 has full control while
-  Wayland stays capture-only). Override with `FLUXIBRI_URL`,
+  against `SHA256SUMS` and place `deskdive` on `PATH` (or `DESKDIVE_BIN`).
+  Then run `fluxibri desktop setup`, `status`, and `doctor`. macOS requires
+  Screen Recording and Accessibility permissions, while Linux X11 has full
+  control and Wayland stays capture-only. Override defaults with `FLUXIBRI_URL`,
   `FLUXIBRI_DESKDIVE_CONFIG`, or `FLUXIBRI_DESKDIVE_MODEL`.
 - **Run & MCP:** Use `fluxibri desktop run --text-only`, `ui`, `daemon ...`,
   or `session ...`. For active agent desktop tools over stdio, register
-  `fluxibri desktop mcp` (`--print-config`; headless by default, separate from
-  the read-only `fluxibri mcp` status server, which reports bridge readiness
-  via `fluxibri_desktop_status`).
-- **Optional VM:** Run DeskDive directly on the visible desktop host; if an
-  isolated Linux X11 VM is needed for headless browser checks, manage it as an
+  `fluxibri desktop mcp` (`--print-config`). It runs headless by default and
+  stays separate from the read-only `fluxibri mcp` status server, which reports
+  bridge readiness via `fluxibri_desktop_status`.
+- **Optional VM:** Run DeskDive directly on the visible desktop host. If you
+  need an isolated Linux X11 VM for headless browser checks, manage it as an
   ordinary host without adding a cluster controller.
 
 ## Where to change what
@@ -278,7 +288,7 @@ no cloud keys and preserving DeskDive's local Confirm gate.
 | Worker or media operation | `workers/<name>/`, `fluxibri/image_runtime.py`, `fluxibri/matting.py`, `fluxibri/pipeline.py`, `tests/session/test_*` |
 | On-demand worker lifecycle | `workers/on_demand.py`, `fluxibri-on-demand`, `scripts/setup.py`, `deploy/hosts/`, `tests/session/test_on_demand.py` |
 | CLI, MCP, or macOS app | `bin/fluxibri.py`, `fluxibri/ui_strings.py`, `clients/control/src/mcp.rs`, `app/src/`, `scripts/test_launcher.py` |
-| Documentation and navigation | `docs/`, `mkdocs.yml`, `README.md`; run `make links` and `make ports` |
+| Documentation and navigation | `docs/`, `mkdocs.yml`, `README.md` (run `make links` and `make ports`) |
 
 ## CLI, MCP and Mac app surfaces
 
@@ -291,8 +301,14 @@ All three surfaces share `fluxibri-sessiond` and the same Powergate contract:
   `fluxibri_queue`, `fluxibri_desktop_status`, and `fluxibri_3d_status`
   (`fluxibri://3d/...` resources for explicitly shared tasks).
   [ACP and MCP setup](harness-acp-bridge.md#read-fluxibri-status-from-an-mcp-client).
-- **Mac app (`app/`):** Menu-bar UI (**Ask**, **Conversations**, **Tasks**,
-  **More → Settings / Diagnostics**) backed by the same socket API.
+- **Mac app (`app/`):** Menu-bar Studio Glass UI (**Ask**, **Conversations**,
+  **Tasks**, **More → Settings / Diagnostics**) backed by `fluxibri-sessiond`.
+  Includes Markdown bubbles, a `⌘K` Command Palette, live Light/Dark/System
+  theme switching, and a file dropzone. Supports Ask Stop/Cancel
+  (`session.ask.cancel`), Conversation Continue and Delete
+  (`conversations.delete`), Task Delete (`tasks.delete`), and EdgeEver actions
+  over `workspace.edgeever.{status,resolve}` RPCs with zero hardcoded
+  repository-path subprocesses.
 
 ## Verification and rollout
 

@@ -37,8 +37,9 @@ also work with a local exporter such as a script that reads your inverter.
 }
 ```
 
-Only `pv_w` is required; every other key falls back to a default (0 W battery
-charge, 120 W house load, 0 % battery, no price). These aliases are accepted:
+Only `pv_w` is mandatory. Every other key falls back to a default (0 W battery
+charge, 120 W house load, 0 % battery, no price). Powergate accepts these
+aliases:
 
 | Field | Keys |
 |---|---|
@@ -51,15 +52,16 @@ charge, 120 W house load, 0 % battery, no price). These aliases are accepted:
 | grid carbon intensity (v2, optional) | `grid_co2_g_kwh`, `co2_g_kwh`, `carbon_intensity_g_kwh` |
 | surplus / spot price (v2, optional) | `surplus_price_eur_kwh`, `spot_price_eur_kwh` |
 
-Send the key your exporter reports. If several aliases are present, the gate
-uses the first listed alias. Each provided measurement must be finite.
-Production, household load, battery charging, and `grid_co2_g_kwh` must be
-nonnegative; battery state of charge and `grid_renewable_pct` must be within
-0–100 percent; `surplus_price_eur_kwh` accepts any finite number including
-negative European renewable surplus prices (for example `-0.05`). A missing
-optional measurement uses its documented default (or stays absent for the
-three `/energy` v2 grid fields, which `GET /power["signals"]` echoes only when
-present). An invalid measurement (non-finite, boolean, wrong type, or
+Send the key your exporter reports. If several aliases appear, the gate uses
+the first listed alias. Each provided measurement must be finite. Production,
+household load, battery charging, and `grid_co2_g_kwh` must be nonnegative.
+Battery state of charge and `grid_renewable_pct` must stay within 0–100 percent,
+while `surplus_price_eur_kwh` accepts any finite number including negative
+European renewable surplus prices (for example `-0.05`).
+
+A missing optional measurement uses its documented default, or stays absent for
+the three `/energy` v2 grid fields (which `GET /power["signals"]` echoes only
+when present). An invalid measurement (non-finite, boolean, wrong type, or
 out-of-range) invalidates the snapshot immediately and fails closed.
 
 `make check-exporter URL=http://host:9100/energy` applies this table to a real
@@ -72,7 +74,7 @@ surplus = pv_w - load_w - battery_charge_w - policy.reserve_w
 ```
 
 `reserve_w` (default 100 W) belongs to the house. Charging the battery is not
-free power, so it is subtracted before anything else happens.
+free power, so Powergate subtracts it before anything else happens.
 
 ## Tiers
 
@@ -103,8 +105,8 @@ is strictly fail-closed:
   `grid_renewable_pct >= green_grid_min_renewable_pct` **or**
   `surplus_price_eur_kwh <= green_grid_max_price_eur_kwh`.
 - Enforces the CO₂ veto: whenever `grid_co2_g_kwh` is present, it must
-  satisfy `grid_co2_g_kwh <= green_grid_max_co2_g_kwh`; a high-CO₂ grid is
-  never admitted even at a negative spot price.
+  satisfy `grid_co2_g_kwh <= green_grid_max_co2_g_kwh`. Powergate never admits
+  a high-CO₂ grid, even at a negative spot price.
 - Stale or missing signals always fail closed (`stale_signal`), even when
   `allow_green_grid` is `true`.
 
@@ -116,23 +118,24 @@ POLICY_JSON='{"reserve_w": 150, "large_threshold_w": 600, "burst_min_surplus_w":
 ```
 
 `burst_min_surplus_w` (default `500.0 W`, finite `>= 0.0`) governs the
-`GET /power["burst"]` verdict (`{"allowed": bool, "min_surplus_w": float}`)
-used by multi-model solar-burst research runs; like every other threshold, it
-fails closed on stale or refused readings.
+`GET /power["burst"]` verdict (`{"allowed": bool, "min_surplus_w": float}`) for
+multi-model solar-burst runs. Like every other threshold, it fails closed on
+stale or refused readings.
 
-Unknown keys are rejected at startup instead of being silently ignored, as
-are thresholds that do not ascend (`small <= large <= batch`) and token caps
-outside 1–32768. `make config ENV_FILE=powergate.env` prints the resolved
-policy without starting anything.
+Powergate rejects unknown keys at startup instead of ignoring them silently. It
+also rejects thresholds that do not ascend (`small <= large <= batch`) and
+token caps outside 1–32768. `make config ENV_FILE=powergate.env` prints the
+resolved policy without starting anything.
 
 ### Retry guidance
 
 `interactive_retry_after_s` (120 s) covers an unpaid interactive request or
-tier floor. `scarcity_retry_after_s` (300 s) applies when text is refused
-with the battery below its floor and PV production below `low_production_w`
-(50 W), or when voice is refused with zero or negative surplus. These fields
-change the suggested wait. The admission thresholds above still decide
-whether work can run. Background jobs use `background_retry_after_s` (900 s).
+tier floor. `scarcity_retry_after_s` (300 s) applies when Powergate refuses
+text with the battery below its floor and PV production below
+`low_production_w` (50 W), or refuses voice with zero or negative surplus.
+These fields change the suggested wait. The admission thresholds above still
+decide whether work can run. Background jobs use `background_retry_after_s`
+(900 s).
 
 ## Renewable grid exporter
 
@@ -149,44 +152,44 @@ Powergate stays loopback-only and free of public-web fetching):
   reference implementation kept in cross-language contract parity by
   `bridges/energy-exporter-rust/tests/python_parity.rs`.
 
-Both accept the exact same CLI flags and merge Fraunhofer Energy-Charts
-(`--energy-charts-country de`), Bundesnetzagentur SMARD
-(`--smard-renewable-url` / `--smard-url` + `--smard-total-url`, and optional
-`--smard-price-url`), aWATTar spot prices (`--awattar-region de|at`), and an
-optional local `evcc` meter (`--evcc-url`). In grid-only renter mode they emit
-explicit `pv_w: 0.0` (with `load_w: 120.0`, `battery_soc: 0.0`,
-`battery_charge_w: 0.0`); in hybrid mode they combine local
-PV/load/battery/CO₂ readings with public grid signals. Both bind loopback-only
-by default (requiring `--allow-non-loopback` for external interfaces), cap
-upstream reads at `<= 2 MiB` with `<= 10 s` socket deadlines, forbid HTTP
-redirects, and redact URL credentials and query strings from diagnostics.
+Both accept the same CLI flags and merge Fraunhofer Energy-Charts
+(`--energy-charts-country de`), Bundesnetzagentur SMARD (`--smard-renewable-url`
+/ `--smard-url` + `--smard-total-url`, plus optional `--smard-price-url`),
+aWATTar spot prices (`--awattar-region de|at`), and an optional local `evcc`
+meter (`--evcc-url`). In grid-only renter mode they emit explicit `pv_w: 0.0`
+(`load_w: 120.0`, `battery_soc: 0.0`, `battery_charge_w: 0.0`). In hybrid mode
+they combine local PV, load, battery, and CO₂ readings with public grid signals.
+Both bind loopback-only by default (requiring `--allow-non-loopback` for
+external interfaces). They cap upstream reads at `<= 2 MiB` with `<= 10 s`
+socket deadlines, forbid HTTP redirects, and redact URL credentials and query
+strings from diagnostics.
 
 For SMARD `chart_data` JSON endpoints (`{"series": [[ts_ms, value], ...]}`):
 
-- `--smard-renewable-url` (alias `--smard-url`) and `--smard-total-url` must be
-  paired together; the exporter matches the latest aligned non-null bucket
-  `<= now` within `--max-age-s` and emits `grid_renewable_pct`
-  (`min(100.0, ren / total * 100.0)` so net-export periods against domestic
-  load clamp cleanly at `100.0`, while `ren < 0` or `total <= 0` fail closed).
+- Pair `--smard-renewable-url` (alias `--smard-url`) with `--smard-total-url`.
+  The exporter matches the latest aligned non-null bucket `<= now` within
+  `--max-age-s` and emits `grid_renewable_pct` (`min(100.0, ren / total * 100.0)`).
+  Net-export periods against domestic load clamp at `100.0`, while `ren < 0` or
+  `total <= 0` fail closed.
 - `--smard-price-url` parses a SMARD day-ahead wholesale price series in
   EUR/MWh (`value / 1000.0` -> `surplus_price_eur_kwh`, preserving negative
   prices).
-- Trailing `null` buckets (standard in weekly SMARD chunks) and future slots
-  are skipped cleanly; non-finite values (`NaN`, `Infinity`), booleans,
-  corrupt pairs, and stale or backwards timestamps fail closed immediately.
+- Both exporters skip trailing `null` buckets (standard in weekly SMARD chunks)
+  and future slots. Non-finite values (`NaN`, `Infinity`), booleans, corrupt
+  pairs, and stale or backwards timestamps fail closed immediately.
 
 Every configured upstream must succeed, keep monotonic `ts`, and stay within
 `--max-age-s` (default `900` s). If any configured upstream fails, returns
-malformed or backwards-timestamped data, or goes stale, `GET /energy` fails
-closed with HTTP `503 {"error": "stale_upstream"}` so CO₂ veto fields
-(`grid_co2_g_kwh`) and local meter values are never silently dropped.
+malformed or backwards-timestamped data, or goes stale, `GET /energy` returns
+HTTP `503 {"error": "stale_upstream"}`. Failing closed guarantees CO₂ veto
+fields (`grid_co2_g_kwh`) and local meter values are never silently dropped.
 
-Because Energy-Charts and quarter-hour SMARD series publish 15-minute slots
-(up to 899 s old) and cached aWATTar/`evcc` readings retain their source `ts`
-across `--cache-s 300`, Powergate's default `ENERGY_STALE_MAX=30` will reject
-them as stale. Set **`ENERGY_STALE_MAX=900`** (matching `--max-age-s 900`, or
-`3600` when consuming hourly SMARD price feeds) and enable `allow_green_grid`
-when pairing Powergate with either exporter:
+Energy-Charts and quarter-hour SMARD series publish 15-minute slots (up to
+899 s old), and cached aWATTar/`evcc` readings keep their source `ts` across
+`--cache-s 300`. Powergate's default `ENERGY_STALE_MAX=30` will reject them as
+stale. Set **`ENERGY_STALE_MAX=900`** (matching `--max-age-s 900`, or `3600`
+for hourly SMARD price feeds) and enable `allow_green_grid` when pairing
+Powergate with either exporter:
 
 ```bash
 # Bare-metal Rust exporter (build once, then run Energy-Charts + aWATTar)
@@ -219,10 +222,10 @@ Any language, any host, as long as it answers `/energy` with the JSON above.
 A Shelly plug that reports the house load, an inverter cloud API, or Home
 Assistant template sensor all work. Keep it boring:
 
-- refresh every 5–15 s, the gate caches for `ENERGY_TTL` seconds;
-- report watts as numbers, not strings with units;
-- when a value is unknown, omit the key rather than sending `-1`;
-- put it behind the same loopback boundary as the gate if it exposes credentials.
+- refresh every 5–15 s, since the gate caches for `ENERGY_TTL` seconds
+- report watts as numbers, not strings with units
+- omit unknown keys rather than sending `-1`
+- put it behind the same loopback boundary as the gate if it exposes credentials
 
 ## Checking an exporter
 
@@ -285,12 +288,14 @@ both clocks must use the same time origin. For example:
 
 The closed-loop experiment tries one synthetic text request at each tick
 when its slot is free. The configured draw runs for the request's length
-even if solar power falls during that interval. Later probes see the
-changed battery state. It records house and inference demand, charge,
-discharge, losses, and grid import and export. It checks the AC balance and
-the battery's change in stored energy. Charge and discharge efficiencies
-each default to 95% offline. Repeat with
-`--inference-w 0` for a same-seed reference without inference draw.
+even if solar power falls during that interval, so later probes see the
+changed battery state.
+
+It records house and inference demand, charge, discharge, losses, and grid
+import and export. It checks the AC balance and the battery's change in
+stored energy, using a 95% default for both charge and discharge efficiency
+offline. Repeat with `--inference-w 0` for a same-seed reference without
+inference draw.
 
 Both experiments use Powergate's text policy and freshness rule. They
 omit live routing, worker and circuit health, the daily admission ledger
@@ -299,12 +304,14 @@ in place of hardware measurements.
 
 ## When the signal is missing
 
-When the exporter cannot be reached, Powergate uses a last valid snapshot
-only within `ENERGY_STALE_MAX` (default 30 s for fast local solar meters; set
-`ENERGY_STALE_MAX=900` to match `--max-age-s 900` when using 15-minute grid
-signals from `fluxibri-energy-exporter` or `scripts/grid_energy_exporter.py`). The same cache interval limits
-retries after an error. A malformed, expired or out-of-order export closes
-admission immediately until a valid reading arrives. The chat and voice
-preview, voice renewal and actual request all use the same freshness decision.
-Development mode supplies a simulated reading. Operator views identify it,
-and the model's power-status tool only reports that the values are simulated.
+When the exporter cannot be reached, Powergate reuses a last valid snapshot only
+within `ENERGY_STALE_MAX`. The default is 30 s for fast local solar meters.
+Set `ENERGY_STALE_MAX=900` to match `--max-age-s 900` when reading 15-minute
+grid signals from `fluxibri-energy-exporter` or `scripts/grid_energy_exporter.py`.
+
+The same cache interval limits retries after an error. A malformed, expired or
+out-of-order export closes admission immediately until a valid reading arrives.
+The chat and voice preview, voice renewal and actual request all use the same
+freshness decision. Development mode supplies a simulated reading. Operator
+views identify it, and the model's power-status tool only reports that the
+values are simulated.

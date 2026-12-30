@@ -1,7 +1,7 @@
 ---
 title: Project status and release roadmap
 description: See which Fluxibri features are released, what is in development, and what needs testing before the next release.
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero" markdown>
@@ -41,18 +41,18 @@ energy change. A different client can use the same underlying contracts.
 
 Fluxibri is **energy-aware local AI infrastructure and bare-metal heterogeneous
 inference bindings behind open contracts** for a trusted household or small
-lab — not another generic agent-harness framework, model trainer, cloud
-gateway, or multi-tenant serving platform. Its unique value comes from making
-live renewable energy (rooftop/balcony solar, home battery, and green grid
-surplus), affordable mixed hardware (Mac, ROCm GPU, Jetson, Snapdragon Hexagon
-NPU, Raspberry Pi behind `fluxibri-on-demand`), and durable local contracts
-(`:8091/v1`, `/power`, `/channels`, session sockets, MCP, ACP) first-class so
-both the lean built-in clients and any external harness (`model="fleet"`) run
-honestly without cloud fallback. See the
+lab. It is not another generic agent-harness framework, model trainer, cloud
+gateway, or multi-tenant serving platform. Its core value combines live
+renewable energy (rooftop/balcony solar, home battery, and green grid surplus),
+affordable mixed hardware (Mac, ROCm GPU, Jetson, Snapdragon Hexagon NPU, and
+Raspberry Pi behind `fluxibri-on-demand`), and durable local contracts
+(`:8091/v1`, `/power`, `/channels`, session sockets, MCP, and ACP). Both the
+lean built-in clients and any external harness (`model="fleet"`) run honestly
+without cloud fallback. See the
 [3-Tier focus boundary](architecture.md#three-tier-focus-boundary).
 
-1. **Energy is a scheduling input, not a dashboard afterthought.** Every model
-   call can be explained by the current signal, policy and reservation state.
+1. **Energy is a scheduling input, not a dashboard afterthought.** The current
+   signal, policy, and reservation state explain every model call.
 2. **The gate is auditable and fail-closed.** The decision authority stays
    small, dependency-free and testable; uncertain signals refuse.
 3. **Native runtimes, common contracts.** CPU, GPU and NPU workers use their
@@ -174,14 +174,18 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
    large tier before any tool executes. Browser handoffs and saved work have
    their own execution paths.
 6. A person can ask about a named local file through the text client.
-   Extraction uses an allowed path and local tools. Plain text and tables
-   work directly. PDF text extraction, bounded local OCR of image-only PDF
-   pages and text recognition in images use their installed local converters
-   (`pdftotext`, `pdftoppm`, `tesseract`; `pdfinfo` fallback for compressed
-   page trees). Output identifies the extraction method and marks an excerpt
-   when the page or text budget is exceeded.
-   Reading printed words from an image and interpreting a picture are
-   separate capabilities. [Document journey](user-journey.md#j-hand-over-a-document-from-disk)
+   Extraction uses an allowed path and local tools. Plain text, tables, and
+   `.docx`, `.xlsx`, and `.odt` archives work directly with Python stdlib,
+   enforcing zip-bomb and XXE limits. PDF text extraction, bounded local OCR of
+   image-only PDF pages, and image OCR use installed local converters
+   (`pdftotext`, `pdftoppm`, `tesseract`, with `pdfinfo` fallback for
+   compressed page trees). `.pptx` files still require an optional external
+   converter. Exports neutralize spreadsheet formula prefixes across `.xlsx`,
+   `.ods`, and `.csv`, and fall back to pure-stdlib PDF 1.4 when no external
+   PDF converter is available. Output identifies the extraction method and
+   marks an excerpt when the page or text budget is exceeded. Reading printed
+   words from an image and interpreting a picture are separate capabilities.
+   [Document journey](user-journey.md#j-hand-over-a-document-from-disk)
 7. The optional Photo Booth can preview a camera frame or local file, isolate
    the subject, and export a PNG. It shows a queued render's position or
    reason for waiting and supports cancellation before dispatch. The
@@ -342,16 +346,17 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
 7. **Measurement discipline.** Separate warm and cold-start timings,
    simulated/development energy from real readings, and sequential from
    concurrent load. Record host, pack, quantization, mode and workload. Do not
-   run two large resident workers on a 16 GiB workstation for a comparison; a
+   run two large resident workers on a 16 GiB workstation for a comparison. A
    200 response alone does not prove NPU execution, output quality or energy
    savings.
-8. **Model artifact governance.** Keep operator inventories local and ignored;
-   catalog active, legacy and experimental packs before deleting anything.
-   Remove only disposable logs/caches/stale locks; weights stay outside Git.
-9. **Release and rollback.** Verify before push/deploy; deploy a known commit
-   through host profiles; confirm readiness and installed revision; leave no
-   development override or stale secret behind; roll back by deploying the
-   last known-good revision.
+8. **Model artifact governance.** Keep operator inventories local and ignored,
+   and catalog active, legacy and experimental packs before deleting anything.
+   Remove only disposable logs, caches, or stale locks, and keep weights outside
+   Git.
+9. **Release and rollback.** Verify before pushing or deploying, and deploy a
+   known commit through host profiles. Confirm readiness and installed revision,
+   leave no development override or stale secret behind, and roll back by
+   deploying the last known-good revision.
 10. **Optionality stays honest.** Experiments are disabled by default, do not
     enter production routes implicitly and document their license and resource
     boundaries. A feature flag must not create an unreported security or
@@ -396,36 +401,38 @@ fleet scheduling, voice grants, proxy helpers and context budgeting. It proxies
 gated POST inference with SSE streaming, model-slot reservations and
 `chat`/`responses` context counting/peer fitting, writes bounded
 `gate.request`/`gate.forward`/`gate.session` logs, and exposes `/channels`,
-`/v1/models`, `/network` and `/healthz`. The stdlib Python `powergate/` remains
-the reference and documented rollback gate; `--experimental` stays available
-for isolated non-8091 parity drills. The default-off Webxtract article
-extractor, the isolated Pokka TTS worker, the optional small Unsloth Core
-MLX text pilot, and the opt-in neural turn-detection sidecar (`smart_turn_v3`,
-`atd_nano`) remain optional experiments outside release acceptance; the
-unified Mac Gemma worker uses Unsloth Core MLX in production.
+`/v1/models`, `/network` and `/healthz`. The stdlib Python `powergate/` remains the reference and documented rollback
+gate, while `--experimental` stays available for isolated non-8091 parity
+drills. Optional experiments outside release acceptance are the default-off
+Webxtract article extractor, the isolated Pokka TTS worker, the optional small
+Unsloth Core MLX text pilot, and the opt-in neural turn-detection sidecar
+(`smart_turn_v3`, `atd_nano`). The unified Mac Gemma worker uses Unsloth Core
+MLX in production.
 
 | Area | Evidence | Status |
 |---|---|---|
-| Gate | `make verify-local`: policy (incl. `burst_min_surplus_w` / `/power["burst"]`), configuration (incl. declarative `family`/`accelerator`/`size_class` tags), passive `GET /v1/models` (zero cold wakes), pre-proxy `POST /v1/chat/completions` validation, HTTP, and daily scenarios green in Python↔Rust parity | Automated gate/tool/bridge and Rust parity coverage green; rerun on the release commit |
-| Turn hygiene | Pure stdlib `harness/turn_budget.py` observational context/gate metering (`X-Power-Tier`, `X-Power-Tokens`, `X-Power-Surplus-W`) and strictly idempotent stale-tool-output pruning across Ask, Pi adapter, and swarm, plus tightened prompt/tool-schema diet (`-32%` static chars/tokens) | Automated unit and adversarial regression coverage green (`harness/test_turn_budget.py`); live fleet `Wh/req` and pass-rate deltas remain open until measured on hardware |
+| Gate | `make verify-local`: policy (incl. `burst_min_surplus_w` / `/power["burst"]`, `/energy` v2 green-grid CO₂ veto), configuration (incl. `Channel.default`, `Channel.io_host_group`, declarative `family`/`accelerator`/`size_class` tags), passive `GET /v1/models` (zero cold wakes), pre-proxy `POST /v1/chat/completions` and `404 unsupported_endpoint` guards, `X-Fluxibri-Trace` correlation and prompt-free `prompt_tokens`/`completion_tokens` `gate.forward` logging (`scripts/stats.py` aggregation), MLX SSE `stream_options.include_usage` (`workers/apple-text`, `workers/unsloth-text`), and daily scenarios green in Python↔Rust parity | Automated gate/tool/bridge, worker usage, and Rust parity coverage green; **OPEN:** live real-meter `POWERGATE_MODE=on` & hardware-rail `Wh/req` measurements and local/CI `lake` / `make verify-lean` proof execution |
+| Turn hygiene &amp; core harness | Pure stdlib `harness/turn_budget.py` metering and idempotent pruning mirrored verbatim in `harness/pi/fluxibri-tools.ts` (`pi.on("context")`, protecting durable write receipts), −32% prompt/schema token diet, natural German prompts (`prompts/*.txt`), strict `boolean`/`array` validation in `fluxibri/tool_access.py`, bounded memory supersession in `harness/memory_facts.py`, true SSE streaming and HTTP `429`/`503` `Retry-After` handling in `bridges/acp/bridge.py`, and stale-run cursor/tempdir fixes in `harness/swarm.py` | Automated unit, Pi extension, ACP, and regression coverage green (`harness/test_turn_budget.py`, `test_pi_adapter.py`, `test_memory.py`, `bridges/acp/test_bridge.py`, `harness/test_swarm.py`). `harness/swarm.py` remains an optional Tier-3 prototype (not a `claude-flow` replacement). **OPEN:** live fleet `Wh/req` and pass-rate deltas measured on hardware |
+| Documents &amp; exports | Pure-stdlib `.docx`/`.xlsx`/`.odt` reading (`fluxibri/documents.py`) with zip-bomb and XXE limits, spreadsheet formula-injection neutralization across `.xlsx`/`.ods`/`.csv`, and pure-stdlib PDF 1.4 export fallback (`fluxibri/exports.py`) | Automated extraction, security-limit, formula-neutralization, and PDF 1.4 tests green (`harness/test_documents.py`, `tests/session/test_exports.py`); `.pptx` still requires an optional external converter |
+| Formal proofs (Lean 4) | Lean 4 policy, fleet-dispatch, artifact-promotion, memory, swarm, receipt, and tool-access models under `verification/` (`make verify-lean`) | Lean sources tracked alongside Python models; **OPEN:** `lake` / `lean` toolchain is not installed by default locally and `make verify-lean` is not wired into GitHub Actions CI |
 | Model benchmarks &amp; hot-swap | `fluxibri models` CLI, `models.*` sessiond RPCs (`models.inventory`, streaming `models.benchmark`, `models.routing.save_apply`, loopback `models.local.{unload,swap}`, `models.rollback`), and native **Models &amp; Benchmarks…** Settings window | Automated tests in `tests/session/test_models_ctl.py`, `test_api.py`, `clients/control/`, and AppKit layout snapshots; remote Linux updates stay behind SSH profiles |
 | Fluxibri Voice runtime | `make verify-voice`: active chain tests and imports green; no Haru import or fallback | Automated runtime coverage exists; rerun on the release commit |
 | Voice routing | Tests for evidence-backed search, tool-free capability questions, bounded tool rounds, and progress tied to execution | Automated voice tests cover routing. The reference operator reports successful day-to-day Voice use. |
 | Speech recognition | Retry submitted audio on the Pi recognizer if the local one produces no words. Keep any nonempty local transcript | Automated fallback tests passed. A synthetic German replay went from an empty local transcript to a Pi transcript with recognition errors. Check device permissions and playback on a clean install. |
-| Speech synthesis | Switch workers through the existing TTS contract and verify both voice aliases | The Pi 5 served 12 valid 24 kHz WAV responses using both sanoTTS aliases. A managed Voice session recognized a German clock question through Vosk and returned 6.56 seconds of 48 kHz audio. The Phonon run also produced spoken German from injected audio. Physical microphone and speaker qualification remains open. [Measurements](models.md#pi-5-shared-voice-cpu-2026-12-10) |
-| Opt-in neural turn detection | Offline German qualification (`scripts/bench_turn_detection.py`): `false_stop_side_talk < 10%`, `false_stop_backchannel < 15%`, `premature_eot < 5%`, `step_p95_ms < 200 ms`, plus unit/failure tests (`test_turn_worker.py`, Swift `protocol`/`turn_audio` tests) and safe tool-boundary cancellation | Opt-in experiment (default `"dsp"`): unit, config, SHA-256 verification, and cancellation-guard tests covered; Mac M2 Pro latency, RSS, CPU %, draw, and German household qualification remain OPEN until measured ([Operations](operations.md#opt-in-neural-turn-detection), [Models](models.md#opt-in-local-neural-turn-detection-experimental-2026-12-27)) |
-| Mac app | Type in the workspace, hold a conversation, and review and copy its saved work | The reference Mac built and ran the Rust/AppKit app. Native layout and typed-character checks exercise Ask, Photo Booth and standard window behavior. Repeat installation and verify these interactions on the next release candidate. |
+| Speech synthesis | Switch workers through the existing TTS contract and verify both voice aliases | The Pi 5 served 12 valid 24 kHz WAV responses using both sanoTTS aliases. A managed Voice session recognized a German clock question through Vosk and returned 6.56 seconds of 48 kHz audio. The Phonon run also produced spoken German from injected audio. **OPEN:** physical microphone and speaker qualification. [Measurements](models.md#pi-5-shared-voice-cpu-2026-12-10) |
+| Opt-in neural turn detection | Offline German qualification (`scripts/bench_turn_detection.py`): `false_stop_side_talk < 10%`, `false_stop_backchannel < 15%`, `premature_eot < 5%`, `step_p95_ms < 200 ms`, plus unit/failure tests (`test_turn_worker.py`, Swift `protocol`/`turn_audio` tests) and safe tool-boundary cancellation | Opt-in experiment (default `"dsp"`): unit, config, SHA-256 verification, and cancellation-guard tests covered; **OPEN:** Mac M2 Pro latency, RSS, CPU %, draw, and German household qualification benchmarks ([Operations](operations.md#opt-in-neural-turn-detection), [Models](models.md#opt-in-local-neural-turn-detection-experimental-2026-12-27)) |
+| Mac app | Studio Glass layout, Markdown bubbles, `⌘K` Command Palette, live Light/Dark/System theme switcher, file dropzone, Ask Stop/Cancel, Conversation Continue/Delete, Task Delete, and RPC-backed EdgeEver panel (`app/EdgeEverPanel.swift`, hardened `--bind` and Keychain reuse in `scripts/install_edgeever.py`) | The reference Mac built and ran the Rust/AppKit app, with automated layout checks and `tests/session/test_ergonomics_rpc.py` green (zero hardcoded repo-path subprocesses in `workspace_panel.rs`). **OPEN:** 0.0.3 clean-VM installation, physical audio/camera, and release-candidate verification. |
 | Terminal client / CLI | Open the menu and managed voice, resolve commands from outside the checkout, and read a confirmed note in the requesting conversation | In a local terminal run with simulated power, the original conversation displayed the note after resumption in a separate text turn. The release workflow checks command resolution from outside the checkout on clean macOS. Interactive audio and individual subcommands are checked separately |
 | Integration | OpenAI, energy, worker, harness, and ACP contracts are usable without the TUI | Automated HTTP, harness, and ACP coverage. Verify no-TUI access on the target installation |
-| Session service | Managed voice sessions acquire/renew/release Powergate leases, clean up on refusal/expiry/disconnect, and expose a private local API | Automated coverage, injected audio, and simulated lease admission and release. |
+| Session service | Managed voice leases plus `session.ask.cancel` (`SIGTERM -> 2 s -> SIGKILL`), `conversations.delete` (`session_active`), `tasks.delete` (`task_active`/traversal rejection), and `workspace.edgeever.{status,resolve}` single-flight RPCs over the private local socket | Automated coverage (`tests/session/test_ergonomics_rpc.py`), injected audio, and simulated lease admission and release. |
 | Failure and recovery | Fail a local write and a lease release. Check the client error, shared state and a retry or repeated close | Local socket tests inject storage failure, then verify one saved task or conversation on retry. Session tests cover explicit stop and audio runtime exit with an unconfirmed release. |
 | Pi harness adapter | `ask`, managed voice, and background tasks can use Pi RPC behind adapters; local inference and refusals preserve the gate contract | Local Ask and voice inference exercised under simulated power. Live refusal handling and background execution on a real plant remain open |
 | Tool evidence | Exercise varied phrasing, capability questions, declined writes, absent records, and interrupted work. Inspect saved content and source applicability | A local run with simulated power recovered from a connection interruption after fetching an official museum page. It saved the dated closure in one note and returned that same file on repetition. Wider coverage of dates and sources remains open |
 | Reviewed memory | Show the exact source excerpt and any prior fact. Approve a replacement from the terminal and check recall, history, and export | Synthetic replacement and upstream OKF tool checks passed in the development checkout |
 | Memory-only Ask | Answer from saved evidence and preserve that scope during retry and after restart | Isolated Gate and session tests cover evidence, an empty lookup, and a power refusal followed by a scoped retry. A live local-model run answered from the synthetic fact store. |
-| Photo Booth queue | Explain why a render is waiting and allow cancellation before dispatch | A Mac image render and T14s Dust inference overlapped with simulated surplus in development mode. A queued image could be cancelled while the active image completed. Verify the configured limits with real readings. |
-| 3D design | Verify saved source, one GLB and PNG preview, and explicit artifact sharing | Under simulated power, the AppKit and CLI restart journey recovered a failed export from the saved source. MCP returned the same GLB as the CLI, and its scene measured 40 × 30 × 20 mm. Real-plant refusal remains open. [3D acceptance](operations.md#cross-client-3d-acceptance) |
-| Installation | Preserve household configuration and data during fresh install, upgrade, repeat install and uninstall | Staged fresh and 0.0.2 upgrade runs passed with a signed app and data-preserving uninstall on the reference Mac. Clean Apple Silicon VM qualification for the development candidate and optional workers remains open. [Release evidence](operations.md#staged-macos-installation-check) |
+| Photo Booth &amp; Media Lab (Tier-3 experimental) | Explain why a render is waiting and allow cancellation before dispatch | **Experimental Tier-3 integration.** A Mac image render and T14s Dust inference overlapped with simulated surplus in development mode, and a queued image could be cancelled while the active image completed. **OPEN:** verify configured limits with real plant readings. |
+| 3D design (Tier-3 experimental) | Verify saved source, one GLB and PNG preview, and explicit artifact sharing | **Experimental Tier-3 integration.** Under simulated power, the AppKit and CLI restart journey recovered a failed export from the saved source. MCP returned the same GLB as the CLI, and its scene measured 40 × 30 × 20 mm. **OPEN:** real-plant refusal acceptance. [3D acceptance](operations.md#cross-client-3d-acceptance) |
+| Installation | Preserve household configuration and data during fresh install, upgrade, repeat install and uninstall | Staged fresh and 0.0.2 upgrade runs passed with a signed app and data-preserving uninstall on the reference Mac. **OPEN:** clean Apple Silicon VM qualification for 0.0.3, physical audio/camera checks, and optional workers. [Release evidence](operations.md#staged-macos-installation-check) |
 | Documentation | English-only project documents; links and anchors checked; paths and commands match | Review and `make links` required before claiming complete |
 | Operations | `make doctor` shows the real chain; production gate back to `on` | Runtime-dependent; verify on the target installation |
 | Worker rollouts | Verify remote checkout revisions, model readiness and a completed request | The installer records a revision after its readiness probe. The workstation separately checks explicit MLX model readiness. An enrolled SSH key and a healthy endpoint verify the deploy path. Generation and physical I/O have separate acceptance checks. [Upgrade procedure](operations.md#upgrades) |
@@ -433,13 +440,14 @@ unified Mac Gemma worker uses Unsloth Core MLX in production.
 ### Release verification
 
 Run `make verify`, `make verify-native` and `make doctor-dev` for the source
-revision. Run live `make doctor` for installation acceptance. Exercise the
-native layout and typing checks. Check fresh install, upgrade from the
-previous release, repeat install, and uninstall on clean Apple Silicon VMs
-using the candidate revision. The manual macOS release workflow covers
-these installation paths. Before tagging, verify version agreement among
-the CLI, session service and Mac app and match deployed worker revisions
-to the candidate with `make release-audit`. Record physical audio and
+revision, and run live `make doctor` for installation acceptance. Exercise the
+native layout and typing checks.
+
+Check fresh install, upgrade from the previous release, repeat install, and
+uninstall on clean Apple Silicon VMs using the candidate revision (the manual
+macOS release workflow covers these paths). Before tagging, verify version
+agreement among the CLI, session service and Mac app, and match deployed worker
+revisions to the candidate with `make release-audit`. Record physical audio and
 plant tests separately. [Release evidence](operations.md#staged-macos-installation-check)
 
 ### Engineering release gate
@@ -503,29 +511,29 @@ in strict mode, and its query tool found the approved fact.
 
 ### Milestone Plan (M1-M4)
 
-Fluxibri sequences active engineering around its core differentiators —
+Fluxibri sequences active engineering around its core differentiators:
 **Powergate energy admission** and **bare-metal heterogeneous inference
-bindings up to open contracts** — while keeping the reference layer lean and
-freezing Tier-3 vertical extras (see
+bindings up to open contracts**. The reference layer stays lean, and Tier-3
+vertical extras stay frozen (see
 [Architecture — Three-tier focus boundary](architecture.md#three-tier-focus-boundary)
 and the 2026-12-29 alignment record in [Decisions](decisions.md)):
 
 | Milestone | Status | Core scope & exit criteria |
 |---|---|---|
-| **M1 — Hardened Energy-Aware Core & Project Hygiene** | Completed (2026-12-29) | 5/5 fleet synced; Rust↔Python Powergate hardening (passive `GET /v1/models` with zero cold wakes, pre-proxy `POST /v1/chat/completions` validation, locked unknown-model routing parity, declarative `family`/`accelerator`/`size_class` channel metadata, `/power["burst"]`); P0/P1/P2 security, stability & resource-leak cleanup (fail-closed ACP permission handling, bounded worker/gate request & response reads, atomic `0600` credential/state writes, bounded `sessiond` locks, clean subprocess/pipe reaping); drain-safe T14s Hexagon NPU rollouts; lean `.gitattributes` edge exports excluding `archive/`, `docs/`, `media/`, and `app/`; pure idempotent `harness/turn_budget.py` + −32% prompt/schema token diet; authoritative `DESIGN.md` + `fluxibri-design` skill and refreshed native macOS, Voice UI, and docs (live Voice cluster/pipeline visibility, **Models & Benchmarks…** settings with declarative metadata, live `turn_budget` meter in `ActivityCard`). **Exit:** Automated checks green; rerun live `make verify`, `make verify-native`, and `make doctor-dev` at release. |
-| **M2 — Ubiquitous Renewable Grid Signals (`/energy` v2)** | In Progress — Software Deliverables Complete (Live Hardware Measurements Open) | Landed: `/energy` v2 optional fail-closed fields (`grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh`) and green-grid CO₂ veto with 100% Python↔Rust parity, Lean 4 policy theorems in `verification/Powergate.lean`, pre-proxy `404 unsupported_endpoint` for unsupported `/v1/*` routes, the fail-closed stdlib Python reference `scripts/grid_energy_exporter.py`, and the bare-metal Rust exporter `bridges/energy-exporter-rust/` (`fluxibri-energy-exporter`, built offline with `cargo --locked` strictly outside `rust-gate/`, 100% contract parity for Energy-Charts, SMARD renewable/total & price, aWATTar, and local `evcc`, `ENERGY_STALE_MAX=900` alignment). **Remaining to close M2:** only live real-meter/grid-signal & hardware-rail `Wh/req` measurements recorded alongside simulated baselines. **Exit:** Python↔Rust parity & failure tests green, Lean 4 proofs verified (`make verify-lean`), and live real-meter + grid-signal + hardware `Wh/req` evidence recorded. |
-| **M3 — Bare-Metal Hardware Qualification & Fleet Efficiency** | Planned | Sustained 5-node `Wh/req`, thermal, cold-start, and memory-ceiling qualification across Mac, ROCm GPU, Jetson CUDA, T14s Hexagon NPU / Oryon CPU, and Raspberry Pi workers; unified model hot-swap (`fluxibri models` / **Models & Benchmarks…**) and offline quality gates (including the German turn-detection qualification gate `scripts/bench_turn_detection.py` before any change to `"dsp"`); selective bare-metal hardening where latency, memory, or watt-hour ROI is measured. **Exit:** Host- and pack-attributed `Wh/req` and thermal envelopes documented in `docs/models.md` and `docs/benchmarks.md`. |
-| **M4 — Deferred Horizon** | Deferred (Post-M2/M3) | Clean-room follow-on slices explicitly deferred until M2 and M3 are proven: (1) hybrid verifiable immutable spans + `sqlite-vec` associative memory; (2) calibrated `logprobs` confidence escalation & feedback-driven `routing-calibration.json` (keeping `ToolAccess` and Powergate strictly deterministic); (3) Surplus-Nap LoRA cartridges (`llama-server /lora-adapters`, `mlx-lm --adapter-path`) gated by `quality_gate.py` and Lean-4-checked `artifact_promotion.py` into atomic SHA-256 `~/.fluxibri/epochs/<id>.json` rollback snapshots. **Exit:** Independent qualification gate, rollback drill, and zero regression on Tier-1 energy invariants before promotion. |
+| **M1: Hardened Energy-Aware Core & Project Hygiene** | Completed (2026-12-30) | 5/5 fleet synced. Landed Rust↔Python Powergate hardening (passive `GET /v1/models` with zero cold wakes, pre-proxy `POST /v1/chat/completions` validation, locked unknown-model parity, declarative channel metadata, `/power["burst"]`, `X-Fluxibri-Trace` correlation and prompt-free token telemetry parity + `scripts/stats.py` aggregation, MLX SSE `stream_options.include_usage`). Landed security and reliability hardening across `tool_access.py`, `harness/pi/fluxibri-tools.ts` (`pi.on("context")` pruning matching `turn_budget.py`), `memory_facts.py`, `bridges/acp/bridge.py` (true SSE streaming + `429`), stdlib Office reading + formula-safe exports + PDF 1.4 fallback, `sessiond` ergonomics RPCs (`session.ask.cancel`, `conversations.delete`, `tasks.delete`, `workspace.edgeever.{status,resolve}`), and refreshed native macOS UI (Studio Glass, Markdown bubbles, `⌘K` palette, theme switcher, dropzone, hardened EdgeEver bind). **Exit:** Automated checks green. Rerun live `make verify`, `make verify-native`, and `make doctor-dev` at release. |
+| **M2: Ubiquitous Renewable Grid Signals (`/energy` v2)** | In Progress: Software Complete (**OPEN:** Hardware &amp; Lean CI) | Landed `/energy` v2 optional fail-closed fields (`grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh`), green-grid CO₂ veto with 100% Python↔Rust parity, Lean 4 policy sources in `verification/Powergate.lean`, pre-proxy `404 unsupported_endpoint`, stdlib Python `scripts/grid_energy_exporter.py`, and bare-metal Rust `bridges/energy-exporter-rust/` (`fluxibri-energy-exporter`, `cargo --locked`, 100% contract parity). **OPEN to close M2:** (1) live real-meter `POWERGATE_MODE=on` & hardware-rail `Wh/req` measurements alongside simulated baselines; (2) automated `lake` / `make verify-lean` proof checking locally and in CI. |
+| **M3: Bare-Metal Hardware Qualification & Fleet Efficiency** | Planned | Sustained 5-node `Wh/req`, thermal, cold-start, and memory-ceiling qualification across Mac, ROCm GPU, Jetson CUDA, T14s Hexagon NPU / Oryon CPU, and Raspberry Pi workers. Includes unified model hot-swap (`fluxibri models` / **Models & Benchmarks…**), offline quality gates (including `scripts/bench_turn_detection.py` before any change to `"dsp"`), and selective bare-metal hardening where latency, memory, or watt-hour ROI is measured. **Exit:** Host- and pack-attributed `Wh/req` and thermal envelopes documented in `docs/models.md` and `docs/benchmarks.md`. |
+| **M4: Deferred Horizon** | Deferred (Post-M2/M3) | Clean-room follow-on slices deferred until M2 and M3 are proven: (1) hybrid verifiable immutable spans + `sqlite-vec` associative memory; (2) calibrated `logprobs` confidence escalation & feedback-driven `routing-calibration.json` (keeping `ToolAccess` and Powergate strictly deterministic); (3) Surplus-Nap LoRA cartridges (`llama-server /lora-adapters`, `mlx-lm --adapter-path`) gated by `quality_gate.py` and Lean-4-checked `artifact_promotion.py` into atomic SHA-256 `~/.fluxibri/epochs/<id>.json` rollback snapshots. **Exit:** Independent qualification gate, rollback drill, and zero regression on Tier-1 energy invariants before promotion. |
 
 **Tier-3 Freeze Policy (Explicit Non-Expansion):** Optional studio and
-household vertical extras — Photo Booth / PixelArt / PxlTshirt, Sand3D,
-EdgeEver Workspace, Local 3D Maps / Tachyon, DeskDive, and the local
-multi-agent `harness/swarm.py` / `harness/burst_swarm.py` loops — are **frozen
-as optional integrations** and candidates for external extraction. Existing
-contracts and tests stay intact, but new investment stays in Tier 1 (Core
-Layer) and M2/M3. External agent and coding harnesses connect directly to
-`http://127.0.0.1:8091/v1` with `model="fleet"`; Powergate's `fleet`/`swarm`
-routing alias remains Tier 1.
+household vertical extras (Photo Booth / PixelArt / PxlTshirt, Sand3D,
+EdgeEver Workspace, Local 3D Maps / Tachyon, DeskDive, and local
+`harness/swarm.py` / `harness/burst_swarm.py` loops) are **frozen as optional
+integrations** and candidates for external extraction. Existing contracts and
+tests stay intact, while new investment stays in Tier 1 (Core Layer) and M2/M3.
+External agent and coding harnesses connect directly to
+`http://127.0.0.1:8091/v1` with `model="fleet"`, and Powergate's
+`fleet`/`swarm` routing alias remains Tier 1.
 
 ### Remaining acceptance work
 
@@ -547,10 +555,10 @@ routing alias remains Tier 1.
 
 ### Ongoing evaluation
 
-- Calibrate the model router from evidence before replacing the task prior:
-  join `task.requirement` and the gate's served model with explicit
-  `fluxibri feedback` labels, estimate per-bucket failure rates with their
-  confidence bounds, and only then move a bucket to the small model.
+- Calibrate the model router from evidence before replacing the task prior.
+  Join `task.requirement` and the gate's served model with explicit
+  `fluxibri feedback` labels, estimate per-bucket failure rates with confidence
+  bounds, and only then move a bucket to the small model.
 - Review the active language-model portfolio against current open-weight
   candidates, including Qwen4, on fixed German tasks and per-host runtimes.
   Record host, checkpoint, quantization, engine/kernel, memory, latency,
@@ -577,30 +585,30 @@ routing alias remains Tier 1.
   is available.
 - Operate the Rust Powergate as production authority and keep `powergate/` as
   the parity-tested rollback gate. Benchmark the Rust gate against the Python
-  reference on the release host (control-plane latency, throughput, memory and
-  streaming/first-token overhead), review remaining central Python components
+  reference on the release host (control-plane latency, throughput, memory, and
+  streaming/first-token overhead). Review remaining central Python components
   for high-value Rust ports, and record each migration slice with contract,
-  failure and rollback evidence.
+  failure, and rollback evidence.
 - Measure the 16 GiB workstation co-residency boundary for large local
   packs. On-demand cold-start context counting is now surfaced as a bounded
-  `model_loading` state; see [Operations](operations.md#benchmark-and-capacity-test-protocol).
+  `model_loading` state (see [Operations](operations.md#benchmark-and-capacity-test-protocol)).
 - Qualify the T14s Adreno Rusticl/Vulkan and Hexagon NPU paths under sustained
   load with hardware power telemetry, including the FastRPC fork patches and
   firmware/package baseline.
 - Qualify the opt-in local turn-detection adapters (`smart_turn_v3` pause EOT
   and `atd_nano` AEC-guarded barge-in) on Apple M2 Pro with
-  `scripts/bench_turn_detection.py` against German household recordings
-  (`false_stop_side_talk < 10%`, `false_stop_backchannel < 15%`,
-  `premature_eot < 5%`, `step_p95_ms < 200 ms`) before considering any change
-  to the `"dsp"` default.
+  `scripts/bench_turn_detection.py` against German household recordings.
+  Confirm `false_stop_side_talk < 10%`, `false_stop_backchannel < 15%`,
+  `premature_eot < 5%`, and `step_p95_ms < 200 ms` before considering any
+  change to the `"dsp"` default.
 
 Record further acceptance evidence in
 [Operations](operations.md#acceptance-evidence). Separate automated checks,
 simulated power, real plant readings, and physical audio tests.
 
-*(Note: The clean-room slices previously listed as a flat "Planned Horizon"
-have been sequenced into **M2** — Ubiquitous Renewable Grid Signals, in
-progress — and **M4** — Deferred Horizon post-M2/M3 — in the
+*(Note: The clean-room slices previously listed as a flat "Planned Horizon" now
+live in **M2** (Ubiquitous Renewable Grid Signals, in progress) and **M4**
+(Deferred Horizon, post-M2/M3) in the
 [Milestone Plan (M1-M4)](#milestone-plan-m1-m4) above and in
 [Decisions](decisions.md).)*
 

@@ -1,7 +1,7 @@
 ---
 title: "Changelog"
 summary: "What changed in the inference layer, newest first"
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Changelog
@@ -11,6 +11,71 @@ All notable changes to this project will be documented in this file.
 <!-- markdownlint-disable MD007 MD025 MD030 -->
 
 ## Unreleased
+
+- **Native macOS Studio Glass UX, `⌘K` Command Palette, Ask stop/cancel, conversation/task deletion, and EdgeEver RPCs (`app/`, `fluxibri/`).**
+  Elevated the native macOS workspace (`app/src/views.rs`, `app/src/main.rs`,
+  `app/src/markdown.rs`) with Studio Glass card surfaces, fixed Markdown
+  message bubbles, a keyboard-navigable `⌘K` Command Palette
+  (`app/src/command_palette.rs`), live System/Light/Dark appearance switching
+  (propagated live to the EdgeEver panel via `workspace_set_appearance`), and a
+  drag-and-drop file dropzone; silenced debug-only `layout_check` dead-code
+  warnings in release builds. Added four `fluxibri-sessiond` control-socket
+  RPCs (`fluxibri/api.py`, `fluxibri/service.py`, `fluxibri/text_runtime.py`,
+  `fluxibri/store.py`, `fluxibri/tasks.py`, `tests/session/test_ergonomics_rpc.py`):
+  `session.ask.cancel` (idempotent Ask subprocess-group cancellation via
+  `SIGTERM -> 2 s -> SIGKILL` with optional `request_id` pre-cancel),
+  `conversations.delete` (`session.delete` alias, fail-closed `session_active`),
+  `tasks.delete` (`task.delete` alias, fail-closed `task_active` and path
+  traversal/symlink/`m3-*` rejection), and `workspace.edgeever.status` /
+  `workspace.edgeever.resolve` (serialized single-flight RPC replacing
+  hardcoded repository-path subprocess lookup in `app/src/workspace_panel.rs`).
+- **Powergate `X-Fluxibri-Trace` correlation, prompt-free token telemetry parity, `stats.py` aggregation, and MLX SSE `stream_options.include_usage`.**
+  Added sanitized `X-Fluxibri-Trace` correlation headers (`[A-Za-z0-9._-]`,
+  max 64 chars) echoed on responses and forwarded upstream with prompt-free
+  `trace_id`, `prompt_tokens`, and `completion_tokens` logging in `gate.forward`
+  (extracting usage from non-streaming 2xx JSON or bounded `<= 64 KiB`
+  line-by-line SSE inspection) with full Python↔Rust parity
+  (`powergate/server.py`, `rust-gate/src/proxy.rs`, `rust-gate/src/main.rs`,
+  `powergate/test_proxy.py`, `rust-gate/tests/proxy_parity.rs`). Extended
+  `scripts/stats.py` to aggregate `prompt`, `completion`, and `total` token
+  counts overall and per channel (`upstream.tokens`), and added OpenAI
+  `stream_options.include_usage` final SSE usage chunks on both
+  `workers/apple-text/server.py` and `workers/unsloth-text/worker_contract.py`.
+- **Core harness, ACP bridge, memory, and swarm reliability hardening (`fluxibri/tool_access.py`, `harness/`, `bridges/acp/`).**
+  Extended `fluxibri/tool_access.py` with strict recursive `boolean` and
+  bounded `array` validation (`MAX_ARRAY_ITEMS=64`, `MAX_SCHEMA_DEPTH=2`,
+  type-strict `enum` checks) covering `dossier_settings.reset` and
+  `workspace_write.tags`. Wired real outbound stale-tool context pruning into
+  `harness/pi/fluxibri-tools.ts` (`pi.on("context")`, configured via
+  `FLUXIBRI_PI_CONTEXT_WINDOW` from `harness/pi_adapter.py`) matching
+  `harness/turn_budget.py` verbatim, protecting durable `repeat_safe_write`
+  tool receipts and preserving `status=ok|error` + confinement markers.
+  Tightened `harness/memory_facts.py` fact supersession to bounded exact,
+  numeric-topic, or ordered >=75%-Jaccard matches (recording `superseded_by`).
+  Upgraded `bridges/acp/bridge.py` to true SSE streaming (`stream: true`,
+  `256 KiB` line / `4 MiB` response caps) and HTTP `429` + `503` `Retry-After`
+  refusal formatting. Fixed stale-run `after=` board cursors and tempdir
+  cleanup in `harness/swarm.py` (which remains a Tier-3 optional prototype).
+- **Stdlib Office document reading, pure-stdlib PDF 1.4 export fallback, and spreadsheet formula-injection neutralization (`fluxibri/documents.py`, `fluxibri/exports.py`).**
+  Added zero-dependency stdlib readers (`zipfile` + `xml.etree.ElementTree`)
+  for `.docx`, `.xlsx`, and `.odt` in `fluxibri/documents.py` with zip-bomb and
+  XXE limits (max 512 archive members, 8 MiB/member, 24 MiB total uncompressed,
+  encrypted-entry refusal, 32 sheets / 5,000 rows / 128 cols, `DOCTYPE`/`ENTITY`
+  rejection). Hardened `fluxibri/exports.py` across `.xlsx`, `.ods`, and `.csv`
+  to neutralize untrusted formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`) and
+  restrict explicit opt-in formulas to 20 pure arithmetic/aggregation functions,
+  and added a pure-stdlib PDF 1.4 export fallback (`engine: "stdlib-pdf"`) when
+  no external PDF converter is available.
+- **EdgeEver panel unification, hardened private-IP bind, Keychain reuse, and natural German assistant prompts (`app/EdgeEverPanel.swift`, `scripts/install_edgeever.py`, `prompts/`).**
+  Unified `app/EdgeEverPanel.swift` to Minimalist Studio Glossy with English UI
+  labels and a live appearance hook; hardened `scripts/install_edgeever.py`
+  with `--bind` defaulting remote installs to the literal SSH host IP or
+  `127.0.0.1` instead of `0.0.0.0` (avoiding Docker iptables UFW bypass) and
+  reusing the stored Keychain password when recreating `.env`. Cleaned up
+  German assistant prompts (`prompts/ask.txt`, `prompts/answer.txt`,
+  `prompts/turn_context.txt`, `prompts/personas/default.txt`,
+  `fluxibri/edgeever_bridge.py`, `fluxibri/tools.json`) so answers read
+  naturally without echoing internal system rules or tool names.
 
 - **M2 bare-metal Rust `/energy` v2 renewable-grid exporter (`bridges/energy-exporter-rust/`, binary `fluxibri-energy-exporter`).**
   Added a standalone, bare-metal Rust `/energy` v2 exporter strictly outside

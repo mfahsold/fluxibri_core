@@ -1,7 +1,7 @@
 ---
 title: Architecture and routing
 description: Fluxibri's solar-powered inference architecture — timeless process boundaries and routing rules, followed by reference contracts, node roles, and port conventions.
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero" markdown>
@@ -9,7 +9,7 @@ updated: 2026-12-29
 
 # Architecture and routing
 
-Fluxibri's solar-powered inference architecture — timeless process boundaries and routing rules, followed by reference contracts, node roles, and port conventions.
+Fluxibri's solar-powered inference architecture: timeless process boundaries and routing rules, followed by reference contracts, node roles, and port conventions.
 
 </div>
 
@@ -19,10 +19,10 @@ capability, and capacity, allowing concurrent work across devices within those
 limits. Voice composes speech recognition, language inference, and speech
 synthesis as independent stages that can run on different hosts.
 
-This page is split into two parts: **Part I** defines the stable conceptual
-architecture and routing model (independent of specific model packs); **Part II**
-documents the reference contracts, Rust/Python gate parity, node roles, and
-port conventions.
+This page has two parts. **Part I** defines the stable conceptual architecture
+and routing model, independent of specific model packs. **Part II** documents
+the reference contracts, Rust/Python gate parity, node roles, and port
+conventions.
 
 ---
 
@@ -41,13 +41,13 @@ flowchart LR
 ```
 
 *Audio frames travel directly between the audio client and voice runtime over a
-local socket; Powergate grants, meters, and revokes the voice session without
+local socket. Powergate grants, meters, and revokes the voice session without
 proxying audio.*
 
 ### Architectural principles
 
 - **Single decision authority.** Powergate alone decides whether and where a
-  model call runs. Workers advertise capability and capacity; clients,
+  model call runs. Workers advertise capability and capacity, while clients,
   harnesses, and schedulers submit requests and honor the verdict.
 - **Pure decisions at the center.** Policy, telemetry decoding, routing,
   context accounting, and fleet scheduling are deterministic pure functions
@@ -55,27 +55,27 @@ proxying audio.*
   tests fast and reproducible.
 - **Fail closed with explicit refusals.** Missing draw, stale telemetry,
   invalid payloads, full capacity, and open circuits produce a machine-readable
-  `error.type`, `error.code`, and `Retry-After` — never a cloud fallback or
+  `error.type`, `error.code`, and `Retry-After`, never a cloud fallback or
   silent downgrade.
 - **Contracts before implementations.** OpenAI-compatible HTTP, the JSON energy
   snapshot, worker `/healthz` and `/v1/models`, the session socket API, and ACP
   are the durable seams. Service managers, model paths, device runtimes, and
   optional experiments stay behind them.
 - **One state owner per resource.** Powergate owns in-memory reservations and
-  voice grants; the session service owns durable conversations, work records,
-  and leases; workers own local runtimes and model memory; the scheduler owns
-  its task queue. Callers confirm side effects with the owner before reporting
-  success.
+  voice grants, and the session service owns durable conversations, work
+  records, and leases. Workers own local runtimes and model memory, and the
+  scheduler owns its task queue. Callers confirm side effects with the owner
+  before reporting success.
 - **Local by construction.** Inference, household memory, and audio stay on the
-  installation. There is no cloud fallback, cluster control plane, or web UI;
-  optional web, speech, or workspace extensions are opt-in and fail safe.
+  installation. There is no cloud fallback, cluster control plane, or web UI.
+  Optional web, speech, or workspace extensions stay opt-in and fail safe.
 - **Rust authority with Python reference and rollback.** The Rust gate is the
-  production authority on loopback `:8091`; the dependency-free stdlib Python
+  production authority on loopback `:8091`. The dependency-free stdlib Python
   gate remains runnable and parity-tested as the immediate rollback gate.
 
 ### Process boundaries and single authorities
 
-Five cooperating boundaries define the runtime; host profiles under
+Five cooperating boundaries define the runtime. Host profiles under
 `deploy/hosts/` supply only OS supervision and channel configuration below
 them.
 
@@ -95,24 +95,27 @@ plug in without expanding the core runtime:
 
 | Tier | Scope | Code & contracts | Posture |
 |---|---|---|---|
-| **Tier 1 — Core Layer** *(Primary Investment)* | Energy-aware admission & routing, `/energy` renewable signals, bare-metal standby proxies, native heterogeneous worker bindings & host deploy profiles, core Lean 4 proofs, fleet placement & `Wh/req` accounting | `rust-gate/`, `powergate/`, `workers/{on-demand-rust,on_demand.py,unsloth-text,apple-text,gguf-text,pi-vision}`, `deploy/hosts/`, `verification/{Powergate,FleetDispatch}.lean`, `fluxibri/{fleet,placement,network,gate_http,models_ctl}.py` | Primary investment — strict Python↔Rust parity, fail-closed guarantees, and measured hardware evidence |
-| **Tier 2 — Lean Reference Layer** *(Minimal & Stable)* | Public local contracts (OpenAI `:8091/v1`, `/power`, `/channels`, session socket, MCP, ACP), `fluxibri-sessiond`, minimal CLI/Voice/macOS Desktop clients, bounded household tools, and pure idempotent turn hygiene | `fluxibri/{service,api,store,config,tools,tool_access,tui}.py`, `bin/fluxibri.py`, `clients/control/`, `harness/{ask,scheduler,pi_adapter,turn_budget,memory}.py`, `voice/` (default `"dsp"`), `app/`, `bridges/acp/` | Keep minimal, calm, and bug-fixed; do not expand into a general-purpose agent framework |
-| **Tier 3 — Frozen Optional Integrations & BYO Harness** | Bring-your-own external agent or coding harness over `http://127.0.0.1:8091/v1` (`model="fleet"`), plus optional studio/household extras (Media/PixelArt, Sand3D, EdgeEver, Local 3D Maps, DeskDive, local `harness/swarm.py` / `burst_swarm.py`) | `workers/{pixelart,sand3d}/`, `fluxibri/edgeever_bridge.py`, `harness/{swarm,burst_swarm}.py`, optional bridges | Frozen optional integrations outside the core mission (candidates for external extraction); Powergate's `swarm`/`fleet` routing alias stays Tier 1 |
+| **Tier 1: Core Layer** *(Primary Investment)* | Energy-aware admission & routing, `/energy` renewable signals, bare-metal standby proxies, native heterogeneous worker bindings & host deploy profiles, core Lean 4 proofs, fleet placement & `Wh/req` accounting | `rust-gate/`, `powergate/`, `workers/{on-demand-rust,on_demand.py,unsloth-text,apple-text,gguf-text,pi-vision}`, `deploy/hosts/`, `verification/{Powergate,FleetDispatch}.lean`, `fluxibri/{fleet,placement,network,gate_http,models_ctl}.py` | Primary investment: strict Python↔Rust parity, fail-closed guarantees, and measured hardware evidence |
+| **Tier 2: Lean Reference Layer** *(Minimal & Stable)* | Public local contracts (OpenAI `:8091/v1`, `/power`, `/channels`, session socket, MCP, ACP), `fluxibri-sessiond`, minimal CLI/Voice/macOS Desktop clients, bounded household tools, and pure idempotent turn hygiene | `fluxibri/{service,api,store,config,tools,tool_access,tui}.py`, `bin/fluxibri.py`, `clients/control/`, `harness/{ask,scheduler,pi_adapter,turn_budget,memory}.py`, `voice/` (default `"dsp"`), `app/`, `bridges/acp/` | Keep minimal, calm, and bug-fixed. Do not expand into a general-purpose agent framework |
+| **Tier 3: Frozen Optional Integrations & BYO Harness** | Bring-your-own external agent or coding harness over `http://127.0.0.1:8091/v1` (`model="fleet"`), plus optional studio/household extras (Media/PixelArt, Sand3D, EdgeEver, Local 3D Maps, DeskDive, local `harness/swarm.py` / `burst_swarm.py`) | `workers/{pixelart,sand3d}/`, `fluxibri/edgeever_bridge.py`, `harness/{swarm,burst_swarm}.py`, optional bridges | Frozen optional integrations outside the core mission (candidates for external extraction). Powergate's `swarm`/`fleet` routing alias stays Tier 1 |
 
-Turn-scoped instructions share response guidance between Ask and Voice, pass
-the local clock and selected skills (`.agents/skills/`, overridable via
-`~/.fluxibri/skills` or `FLUXIBRI_SKILLS_DIR`), and keep tool permissions,
-work confirmation, and placement strictly outside the model.
+Turn-scoped instructions share response guidance between Ask and Voice and pass
+the local clock plus selected skills (`.agents/skills/`, overridable via
+`~/.fluxibri/skills` or `FLUXIBRI_SKILLS_DIR`). Tool permissions, work
+confirmation, and placement stay outside the model.
 
 Pure turn hygiene lives in `harness/turn_budget.py` (zero I/O, zero clocks,
-stdlib-only) and is shared across `harness/ask.py`, `harness/pi_adapter.py`,
-and `harness/swarm.py`: `TurnBudget` and `format_turn_meter()` surface
-observational KV usage, tool-round progress, and Powergate's response headers
-(`X-Power-Tier`, `X-Power-Tokens`, `X-Power-Surplus-W`) without duplicating
-energy policy, while `prune_stale_tool_outputs()` deterministically and
-idempotently compacts oldest oversized tool results above the active channel's
-trigger fraction (preserving recent tool results and explicit confinement
-markers such as `PRIVATE_RESULT`).
+stdlib-only) and runs across `harness/ask.py`, `harness/pi_adapter.py`, and
+`harness/swarm.py`. `TurnBudget` and `format_turn_meter()` surface KV usage,
+tool-round progress, and Powergate's response headers (`X-Power-Tier`,
+`X-Power-Tokens`, `X-Power-Surplus-W`) without duplicating energy policy.
+`prune_stale_tool_outputs()` compacts the oldest oversized tool results above
+the active channel's trigger fraction deterministically and idempotently. It
+preserves recent tool results, durable `repeat_safe_write` receipts
+(`memory_save`, `note_write`, `document_export`, `dossier_settings`,
+`workspace_write`), `status=ok|error` tags, and confinement markers such as
+`PRIVATE_RESULT`. The Pi extension `harness/pi/fluxibri-tools.ts` mirrors this
+logic verbatim in `pi.on("context")` for live outbound context pruning.
 
 ### How a request picks a model
 
@@ -187,22 +190,22 @@ tier models are unset.
   updates channel health.
 - **Control snapshots (`/power`, `/channels`, `/v1/models`):** `/power` exposes
   the active verdicts (`decision`, plus `voice`, `vision`, and `burst` when
-  configured — `burst` derives from `Policy.burst_min_surplus_w` and fails
-  closed on stale or refused signals). `/channels` echoes optional declarative
+  configured). `burst` derives from `Policy.burst_min_surplus_w` and fails
+  closed on stale or refused signals. `/channels` echoes optional declarative
   `family`, `accelerator` (`gpu|npu|cpu|apple`), and `size_class`
   (`small|medium|large`) metadata so callers never guess hardware or model
   classes from names or watts. `GET /v1/models` uses the same passive
-  `WarmProbe` so cold `on_demand` workers are never woken during model
-  discovery; it returns configured `fluxibri-pool` and `fluxibri-channel`
-  entries (with optional metadata) when cold, and prepends live upstream models
-  when warm or direct.
+  `WarmProbe` so cold `on_demand` workers never wake during model discovery. It
+  returns configured `fluxibri-pool` and `fluxibri-channel` entries (with
+  optional metadata) when cold, and prepends live upstream models when warm or
+  direct.
 - **Images and 3D (`/v1/images/generations`, `/v1/images/edits`, 3D render):**
   Image channels reserve their physical `host_group` against concurrent
   inference and voice leases on the same machine. The session service runs an
   independent serial image queue (`image.submit`, `image.status`,
   `image.result`, `image.cancel`) that keeps pre-dispatch refusals eligible for
-  retry; photo-booth and print pipelines compose stateless vision design,
-  image editing, and native foreground masking behind the same gate contract.
+  retry. Photo-booth and print pipelines compose stateless vision design, image
+  editing, and native foreground masking behind the same gate contract.
   See [Media and 3D contracts](pixelart-pipeline.md) and
   [optional image worker setup](operations.md#run-the-optional-mac-image-worker).
 
@@ -247,13 +250,13 @@ Microphone -> ASR -> Brain (through Powergate) -> TTS -> Speaker
    half-duplex DSP VAD and commits turns via `UTTERANCE (0x04)`. Opting into
    local CPU neural end-of-turn or continuous barge-in (with opt-in AEC)
    streams fixed 320 ms 16 kHz mono PCM `AUDIO (0x01)` chunks over the existing
-   local voice socket to an isolated CPU subprocess (`HF_HUB_OFFLINE=1`,
-   SHA-256 weight check, `<200 ms` step deadline, fail-closed fallback to
-   `"dsp"`). Barge-in uses bidirectional `INTERRUPT (0x05)` to flush TTS
-   playback or abort brain generation while strictly honoring durable tool
-   boundaries (`note_write`, `work_checkpoint` finish before cancellation).
-   This sidecar uses stdin/stdout IPC behind the local voice socket and opens
-   **zero new network ports**.
+   local voice socket to an isolated CPU subprocess. That sidecar runs with
+   `HF_HUB_OFFLINE=1`, SHA-256 weight checks, a `<200 ms` step deadline, and
+   fail-closed fallback to `"dsp"`. Barge-in uses bidirectional
+   `INTERRUPT (0x05)` to flush TTS playback or abort brain generation while
+   honoring durable tool boundaries (`note_write` and `work_checkpoint` finish
+   before cancellation). This sidecar uses stdin/stdout IPC behind the local
+   voice socket and opens **zero new network ports**.
 
 Web search sits behind one seam (a self-hosted metasearch door when
 `runtime.searxng_url` is set, otherwise a public RSS fallback), with bounded
@@ -264,19 +267,20 @@ never imported or started by the active chain.
 
 ### Multi-agent swarm path
 
-*Tier-3 frozen optional reference integration:* external agent and coding
-harnesses connect directly through Powergate (`http://127.0.0.1:8091/v1`,
-`model="fleet"`), while Powergate's built-in `swarm`/`fleet` routing alias
-remains a Tier-1 core capability. Tasks spanning two or more files can still
-run through the headless local team loop (`harness/swarm.py` + `pi-swarm`),
-while single-file tasks stay with one agent:
+*Tier-3 frozen optional prototype:* external agent and coding harnesses connect
+directly through Powergate (`http://127.0.0.1:8091/v1`, `model="fleet"`), while
+Powergate's built-in `swarm`/`fleet` routing alias remains a Tier-1 core
+capability. The headless local team loop (`harness/swarm.py` + `pi-swarm`)
+remains an optional prototype for two-or-more-file tasks (not a `claude-flow`
+replacement), with stale-run `after=` board cursors and temporary plan-dir
+cleanup fixed; single-file tasks stay with one agent:
 
 1. **Plan with memory:** The harness calls Powergate once to split the goal
    into `{file, instruction}` pairs, injecting relevant past lessons from
    household memory.
 2. **Isolated worktrees:** Each member gets its own git worktree
    (`swarm/<run-id>/<member>`) and a brief addressed by `@member` forbidding
-   edits outside its file. All members send the `fleet` alias — Powergate
+   edits outside its file. All members send the `fleet` alias, so Powergate
    remains the sole router and members never name a worker.
 3. **Prompt contract & verification:** `.pi/SWARM.md` defines the operational
    rules (landing commits, handling push rejections, parking via the
@@ -300,23 +304,33 @@ single-slot workers; use multi-slot profiles for larger teams).
   accelerator, and storage limits, ranking plans by placed weight, weighted fit,
   and fewer active nodes. Functions score by `tokens` (unknown draw earns zero
   background efficiency credit), `service` (resource fit without inferring LLM
-  speed), or `task_latency` (reciprocal median seconds for verified runs — see
+  speed), or `task_latency` (reciprocal median seconds for verified runs. See
   [models.md](models.md#bounded-task-latency-and-jetson-energy-2026-12-11)).
   The shared turn plan (`fluxibri/task_profile.py`) and one-way intent layer
   (`fluxibri/tool_intent.py`) propagate floors uniformly across Ask, Voice,
   scheduler, ACP, and direct OpenAI callers
   ([routing decision](decisions.md#2026-12-10-research-and-synthesis-may-use-different-local-models)).
 - **Observability at the gate:** Every request gets an `X-Fluxibri-Request` ID
-  and bounded `gate.request` / `gate.forward` logs (never prompts, credentials,
-  or raw session grants). `/healthz` proves control-plane readiness, not model
-  warmth; doctor and passive fleet views inspect `/healthz`, `/power`, and
+  and bounded `gate.request` and `gate.forward` logs (never prompts,
+  credentials, or raw session grants). Callers may also pass an optional
+  `X-Fluxibri-Trace` correlation header (`[A-Za-z0-9._-]`, max 64 chars).
+  Powergate echoes valid trace IDs, forwards them upstream, and strips invalid
+  values. Both Python and Rust gates log prompt-free `trace_id`,
+  `prompt_tokens`, and `completion_tokens` in `gate.forward`, extracting usage
+  from 2xx JSON or bounded `<= 64 KiB` line-by-line SSE inspection, and
+  `scripts/stats.py` aggregates those counts additively. Both MLX workers
+  (`workers/apple-text/server.py` and `workers/unsloth-text/worker_contract.py`)
+  support `stream_options.include_usage` to emit a final `choices: []` usage
+  chunk before `[DONE]`. `/healthz` proves control-plane readiness, not model
+  warmth. Doctor and passive fleet views inspect `/healthz`, `/power`, and
   `/channels` without waking `on_demand` workers. Record host, pack, warm/cold
-  state, concurrency, and power source in benchmarks; never co-host two large
-  resident models on a 16 GiB workstation.
-- **Deliberate limits:** Loopback or trusted LAN only (no custom auth layer);
-  no hidden queue inside Powergate; no weights or auto-downloads in Git; no
-  cluster controller, web UI, or ungated home-automation actions; no electrical
-  safety claims about physical PV hardware.
+  state, concurrency, and power source in benchmarks, and never co-host two
+  large resident models on a 16 GiB workstation.
+- **Deliberate limits:** Fluxibri targets loopback or a trusted LAN only, with
+  no custom auth layer and no hidden queue inside Powergate. There are no
+  weights or auto-downloads in Git, no cluster controller, no web UI, no
+  ungated home-automation actions, and no electrical safety claims about
+  physical PV hardware.
 
 ---
 
@@ -334,7 +348,7 @@ gate; `--experimental` runs isolated drills on a non-8091 loopback port.
 | Telemetry, freshness & trend | `powergate/telemetry.py`, `server.py` | Production `/power` incl. `burst` verdict | `rust-gate/tests/telemetry_parity.rs`, live doctor checks |
 | Policy & config schema | `policy.py`, `config.py` | Full channel metadata, aliases, pools, `POLICY_JSON`, sibling `network.json` | `policy_parity.rs`, `telemetry_parity.rs`, config tests |
 | Fleet scheduler | `fleet_scheduler.py`, Lean model | Eligibility, scoring, slots, concurrency, EWMA latency | `fleet_parity.rs` grid & fixed-clock cases |
-| Routing & response proxy | `routing.py`, `server.py` | Gated POST, ungated GET, SSE truncation, context counting, room fitting (`413`), `model_loading`, bounded logs | `proxy.rs`, `context_budget.rs`, `proxy_parity.rs`, `context_parity.rs` |
+| Routing & response proxy | `routing.py`, `server.py` | Gated POST, ungated GET, SSE truncation, context counting, room fitting (`413`), `model_loading`, `X-Fluxibri-Trace` correlation, prompt-free `prompt_tokens`/`completion_tokens` `gate.forward` logs | `proxy.rs`, `context_budget.rs`, `proxy_parity.rs`, `context_parity.rs` |
 | Reservations & voice leases | `reservations.py` | `/v1/session*` lifecycle, slot acquire/release, `429`, breakers, hashed grant logs | Rust lifecycle & HTTP concurrency tests |
 | Artifact promotion policy | `fluxibri/artifact_promotion.py` | Canonical runtime normalization & safety decision theorem | `verification/ArtifactPromotion.lean`, `make verify-lean` |
 | `/channels`, `/v1/models`, `/network` | `server.py`, `network.py` | Passive inventory, live inflight, circuits, latency, voice yield, network-profile URL rewriting | Rust inventory/proxy & `network.rs` tests |
@@ -353,17 +367,19 @@ See [Operations](operations.md#production-rust-powergate-and-rollback) and
 | `config.effective`, `config.reload` | Resolved profile snapshot; re-read user config |
 | `status.get` | Full status snapshot including session list |
 | `workspace.status`, `workspace.queue` | Compact power fields, persona, optional recent sessions (`1–50`), queue counts, and scheduler retry state |
+| `workspace.edgeever.status`, `workspace.edgeever.resolve` | Secret-free EdgeEver config/health probe and single-flight serialized `@fluxibri` comment resolution (replacing hardcoded repo-path subprocess lookups in `Fluxibri.app`; `system.capabilities.workspace_edgeever`) |
 | `image.design` | Stateless multimodal slogan/prompt/layout derivation from a local photo |
 | `image.submit`, `image.status`, `image.result`, `image.cancel` | Queue `generate` or `edit` renders, inspect queue position/retry time, fetch finished artifacts, or cancel waiting jobs |
 | `session.create`, `session.start`, `session.end` | Open a conversation, start voice runtime, or stop runtime and release lease |
-| `session.ask`, `session.ask_memory` | Submit a question (up to 4,000 chars), resume a work ID, or answer strictly from saved local memories; `progress: true` streams `ask.output` |
+| `session.ask`, `session.ask_memory`, `session.ask.cancel` | Submit a question (up to 4,000 chars, optional `request_id` `[A-Za-z0-9_.-]{1,64}`), resume a work ID, query saved local memories, or idempotently cancel in-flight Ask subprocess group(s) via `SIGTERM -> 2 s -> SIGKILL`; `progress: true` streams `ask.output` |
+| `conversations.delete` (`session.delete`) | Idempotently delete a saved conversation (`session_id` / `id`), failing closed with `session_active` if running, attached, non-terminal, or referenced by an active session |
 | `session.renew`, `session.activity`, `session.tts_voice` | Turn-boundary lease renewal, user-visible stage updates, and active speech tier reporting |
 | `session.transcript`, `session.answer`, `session.turn_failed` | Persist turn inputs/outputs or record display-safe turn failures |
 | `session.history`, `session.recent`, `session.note` | Durable turns, confirmed note references, conversation summaries, and bounded note reads |
 | `session.work_checkpoint`, `session.work_release`, `session.work_recall` | Record confirmed multi-step progress, release active turn claim, or focus saved work by topic |
 | `session.get`, `session.list`, `session.attach`, `session.subscribe` | Inspect sessions, hold frontend attachment, and subscribe to events |
 | `diagnostics.run` | Sessions plus live power summary |
-| `task.list`, `task.get`, `task.create`, `task.cancel`, `task.retry`, `task.share`, `task.artifact` | Manage background, receipt, and `kind: model3d` tasks; read bounded artifact chunks (`shared_only: true` for MCP) |
+| `task.list`, `task.get`, `task.create`, `task.cancel`, `task.retry`, `tasks.delete` (`task.delete`), `task.share`, `task.artifact` | Manage background, receipt, and `kind: model3d` tasks; idempotently delete queued/finished tasks (failing closed with `task_active` if running and rejecting path traversal, symlinks, and `m3-*` IDs); read bounded artifact chunks (`shared_only: true` for MCP) |
 
 The shared Rust control client (`clients/control/`) frames single-line JSON
 requests with bounded replies, serving AppKit in-process plus `fluxibri status --json`
@@ -394,12 +410,13 @@ model packs, quantizations, memory budgets, and measured throughput live in
 - **Low-power CUDA edge node (`jetson`):** Always-ready voice brain and small
   text/tool-calling lane (`:8080`, channel `jetson-text`; historical `:8090`
   gate retired).
-- **NPU/ARM laptop node (`t14s`):** Multi-session Hexagon NPU text/tool lane
-  (`:8087`, `t14s-npu`, `fluxibri-worker@npu.service`), optional SSD-backed
-  ARM64 CPU lane (`:8089`, `t14s-cpu`, `fluxibri-worker@cpu.service`),
-  on-demand 3D model worker (`:8096`, `t14s-3d`, `fluxibri-worker@3d.service`),
-  and optional self-hosted SearXNG web-search door (`:8092`, outside gate
-  routing). The earlier 4-HTP 9B lane (`:8098`) is retired.
+- **NPU/ARM laptop node (`t14s`):** Runs the multi-session Hexagon NPU
+  text/tool lane (`:8087`, `t14s-npu`, `fluxibri-worker@npu.service`), an
+  optional SSD-backed ARM64 CPU lane (`:8089`, `t14s-cpu`,
+  `fluxibri-worker@cpu.service`), and the on-demand 3D worker (`:8096`,
+  `t14s-3d`, `fluxibri-worker@3d.service`). It also hosts the optional
+  self-hosted SearXNG search door (`:8092`, outside gate routing). The earlier
+  4-HTP 9B lane (`:8098`) is retired.
 - **Dedicated vision & audio edge node (`pi`):** NPU vision (`:8082`,
   `pi-vision`), German TTS tiers (`:8186`, `:8185`, `:8085`, `pi-voice` with
   `io_host_group: "pi"`), and resident ASR (`:8086`); legacy CPU text slots
@@ -457,8 +474,8 @@ this table (`scripts/check_ports.py`, run in `make verify-local`):
 
 On-demand public ports (`:8090`, `:8080`, `:8082`, `:8085`, `:8087`, `:8088`,
 `:8089`, `:8094`, `:8095`, `:8096`, `:8098`, `:8185`, `:8186`, `:8191`) run
-`fluxibri-on-demand` (with `workers/on_demand.py` installed alongside as the
-stdlib rollback): `/healthz` answers passively without waking the model, the
+`fluxibri-on-demand` with `workers/on_demand.py` installed alongside as the
+stdlib rollback. `/healthz` answers passively without waking the model. The
 first admitted request starts the loopback backend (`82xx`/`180xx`/`8192`), and
 an idle window stops it again. Pi Vosk ASR (`:8086`) stays resident because SD
 cold load exceeds the voice fallback deadline. Run `fluxibri hosts` to inspect

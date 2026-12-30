@@ -1,7 +1,7 @@
 ---
 title: OpenAI-compatible local AI API and harness contract
 description: Connect any agent harness or client to Fluxibri's local Powergate gateway, handle Retry-After refusals, and integrate tools, documents, workspaces, and household memory.
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero" markdown>
@@ -64,10 +64,11 @@ the scheduling answer, already timed by `Retry-After`.
 | `503` `context_unavailable` | failed token count | Worker could not verify its input token count or an on-demand start failed. Keep it a bounded worker retry; do not confuse it with `model_loading` or a permanent outage. |
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class`, `X-Power-Tokens` | response headers | Treat as observation, not control. Powergate already picked and rewrote the request; `X-Power-Tokens` is the applied completion ceiling. |
 | `X-Fluxibri-Channel` | response header | Identifies the chosen backend channel even when multiple channels advertise the same model name. |
+| `X-Fluxibri-Trace` | optional request/response header | Optional caller correlation ID matching ASCII `[A-Za-z0-9._-]` (max 64 chars after HTTP OWS trimming). Both Python and Rust gates echo valid values on responses, forward them upstream, strip invalid or spoofed values, and log prompt-free `trace_id` (falling back to `X-Fluxibri-Request`), `prompt_tokens`, and `completion_tokens` in `gate.forward` (extracting usage from 2xx JSON or bounded `<= 64 KiB` line-by-line SSE inspection; aggregated additively by `scripts/stats.py`). |
 | model rewrite & `max_tokens` cap | request body | Expect the served model to differ from the requested alias; Powergate lowers `max_tokens` under the tier ceiling and never allows a caller to raise it. Unconfigured/unknown text model names (e.g. `gpt-4` or arbitrary client defaults) intentionally fall back to the granted tier's configured model (`MODEL_SMALL`/`MODEL_LARGE`) identically in `mode=on` (under surplus) and `mode=off` (development supply), while dark/stale `mode=on` still refuses `503`. Only explicit `X-Power-Bypass` passes an unconfigured model through verbatim to the default `text` channel. Specialist capabilities (`image`, `model3d`, and `voice` on chat) fail closed (`400`/`503`). |
 | `POST /v1/chat/completions` body | pre-proxy validation | Send a valid JSON object containing a non-empty `messages` array of JSON objects. Malformed JSON, non-object roots, and missing, non-array, empty, or non-object-entry `messages` return `400` (`error.type=bad_request`) before signal sampling, route selection, leasing, or waking any `on_demand` worker. |
 | Unsupported `POST` paths (`404` `unsupported_endpoint`) | pre-proxy route guard | Powergate serves `POST /v1/chat/completions`, `POST /v1/images/*`, `POST /v1/session*`, and `GET /v1/models` (plus `GET /v1/session/<id>`). Unmatched `POST` paths such as `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses`, or `/v1/completions` are rejected pre-proxy with HTTP `404`, JSON `error.type=unsupported_endpoint` / `error.code=unsupported_endpoint`, and headers `X-Fluxibri-Error-Type` / `X-Fluxibri-Error-Code` before admission or waking any cold `on_demand` worker. |
-| `stream: true` | chat request | Forwarded line by line until `[DONE]`. If upstream closes early, Powergate emits an SSE error and updates channel health. Buffered worker responses retain their content type; pre-dispatch refusals use JSON + `Retry-After`; client disconnect closes upstream. |
+| `stream: true` | chat request | Forwarded line by line until `[DONE]`. If upstream closes early, Powergate emits an SSE error and updates channel health. MLX text workers (`workers/apple-text/server.py` and `workers/unsloth-text/worker_contract.py`) validate OpenAI `stream_options: {"include_usage": true}` (object with boolean flag) and emit a final `choices: []` usage chunk right before `data: [DONE]`. Buffered worker responses retain their content type; pre-dispatch refusals use JSON + `Retry-After`; client disconnect closes upstream. |
 | channel `params` & `headers` | `CHANNELS_JSON` | Merged as upstream request defaults; **caller body/header fields always win**. Thinking-model channels set `num_predict` high enough for reasoning + answer within the cap; configured `headers` stay redacted from `/channels`. |
 | HTTP request body | transport | Send one `Content-Length` up to 32 MiB (`413` above the bound, `400` for unsupported framing). |
 | `/power[?class=]` | control channel | Poll to plan, never to hold a reservation. Returns text `decision`, optional `voice` (`allowed, reason, code, seconds, busy, retry_after_s`), optional `vision` (`allowed, reason, code, model, surplus_w, min_surplus_w, retry_after_s`), `burst` (`allowed, min_surplus_w`, driven by `Policy.burst_min_surplus_w`, default `500.0 W`, `true` in `mode=off`, fail-closed on stale/refused signals), optional `energy` ledger (`budget_wh, used_wh, remaining_wh`), and feasibility hints (`next_window_s`, `window_len_s`). |
@@ -190,11 +191,20 @@ expected by the loopback-only gate.
   research. An unpinned read-only Ask turn may retry once at `large` within its
   original deadline if a small model hits its output cap before any tool runs;
   any retained partial text is marked incomplete and kept out of recall.
-- **Tool-round budgets:** `FLUXIBRI_PI_TOOL_ROUNDS` caps rounds per prompt
-  (`1` default / voice latency budget; `3` in Ask). A forced tool narrows the
-  offered set until it succeeds, then releases for one follow-up round (so a
-  voice turn can search and save a note in one turn while a failed forced tool
-  retains the demand; enforced in both the extension and Python bridge).
+- **Tool-round budgets & outbound context pruning:** `FLUXIBRI_PI_TOOL_ROUNDS`
+  caps rounds per prompt (`1` default / voice latency budget; `3` in Ask). A
+  forced tool narrows the offered set until it succeeds, then releases for one
+  follow-up round (so a voice turn can search and save a note in one turn while
+  a failed forced tool retains the demand; enforced in both the extension and
+  Python bridge). Before every provider call, `harness/pi/fluxibri-tools.ts`
+  (`pi.on("context")`) runs outbound stale-tool context pruning matching
+  `harness/turn_budget.py` verbatim (`FLUXIBRI_PI_CONTEXT_WINDOW` set by
+  `harness/pi_adapter.py`, plus `FLUXIBRI_PI_PRUNE_TRIGGER_RATIO` and
+  `FLUXIBRI_PI_KEEP_RECENT_TOOL_RESULTS`). Pruning compacts the oldest oversized
+  tool results into SHA-256 handles tagged with `status=ok|error` and preserved
+  confinement markers, while keeping durable `repeat_safe_write` receipts
+  (`memory_save`, `note_write`, `document_export`, `dossier_settings`,
+  `workspace_write`) verbatim.
 
 ### Interactive tool authorization
 
@@ -207,28 +217,36 @@ parameters to the model while keeping effect and planning rules local.
 - **Intersection & argument binding:** Before dispatch, the executor intersects
   registered tools, turn grants, evidence scope, offered tools, and the pending
   work step, validating arguments after binding request- or work-controlled
-  URLs, document paths, or note names. Refused calls return a tool error with
-  zero execution; saved work steps advance only after the owner accepts the
-  receipt. A preparation route requires a `"preparation": true` catalog
-  declaration, and a bridge-backed session requires the catalog to register its
-  tools; a standalone Pi extension can still shape ordinary requests without a
-  bridge or catalog.
+  URLs, document paths, or note names. `fluxibri/tool_access.py` recursively
+  validates schema types up to `MAX_SCHEMA_DEPTH = 2`: non-empty `string`,
+  bounded non-boolean `integer`, strict `boolean` (rejecting truthy strings or
+  integers, e.g. `dossier_settings.reset`), bounded `array` with typed `items`
+  (`MAX_ARRAY_ITEMS = 64`, e.g. `workspace_write.tags`), and type-strict
+  `enum` values. Refused calls return a tool error with zero execution; saved
+  work steps advance only after the owner accepts the receipt. A preparation
+  route requires a `"preparation": true` catalog declaration, and a
+  bridge-backed session requires the catalog to register its tools; a
+  standalone Pi extension can still shape ordinary requests without a bridge or
+  catalog.
 - **Private-result confinement:** Web reads and browser handoffs close for any
   turn or conversation branch that receives a `"private_result": true` result
   (protected before dispatch so adjacent tool calls in the same model reply
   share the restriction, and projected across saved results and resumption). A
   fresh conversation retains its own public research grants.
 - **Clock, capability answers, and search grounding:** Capability questions
-  describe configured tools without executing them. Every Ask and Voice turn
-  receives the local clock in context (`current_time` remains available for
-  longer turns); explicit full dates bind to search planning and are preserved
-  when broadening queries, and dated opening-hours answers still require
-  matching read evidence. Ordinary interactive search reads up to three
-  relevant pages (allowing one bounded follow-up web read when detail is
-  missing); failed HTML parses yield no evidence, though a completed separate
-  extractor excerpt may stand in if article reparsing fails. Tool results
-  report confirmed actions or explicit absence (`status: not_found`), and
-  simulated power readings are flagged and withheld from model reasoning.
+  describe configured tools without executing them. Household German prompts
+  (`prompts/ask.txt`, `prompts/answer.txt`, `prompts/turn_context.txt`,
+  `prompts/personas/default.txt`) keep answers natural and forbid echoing
+  internal system rules or tool names. Every Ask and Voice turn receives the
+  local clock in context (`current_time` remains available for longer turns);
+  explicit full dates bind to search planning and are preserved when broadening
+  queries, and dated opening-hours answers still require matching read
+  evidence. Ordinary interactive search reads up to three relevant pages
+  (allowing one bounded follow-up web read when detail is missing); failed HTML
+  parses yield no evidence, though a completed separate extractor excerpt may
+  stand in if article reparsing fails. Tool results report confirmed actions or
+  explicit absence (`status: not_found`), and simulated power readings are
+  flagged and withheld from model reasoning.
 
 #### Opt-in external workspace seam (EdgeEver reference)
 
@@ -238,6 +256,16 @@ never coupled to Powergate. When an operator enables the optional external
 `fluxibri/edgeever_bridge.py` so `fluxibri_core` remains MIT-clean),
 `workspace_list`, `workspace_read`, and `workspace_write` enter the authorized
 tool set with revision checks (`expected_revision`) and redacted event logs.
+
+`fluxibri-sessiond` exposes `workspace.edgeever.status` (secret-free config and
+health probe) and `workspace.edgeever.resolve` (single-flight serialized
+`@fluxibri` comment resolution with deduplication and bounded timeouts up to
+`180 s`, default `90 s`; `system.capabilities.workspace_edgeever`), replacing
+hardcoded repository-path subprocess lookups in `Fluxibri.app`. The installer
+`scripts/install_edgeever.py` defaults remote container binds (`--bind`) to the
+literal SSH host IP or `127.0.0.1` instead of `0.0.0.0` (preventing Docker's
+iptables rules from bypassing UFW) and reuses the stored Keychain password when
+recreating `.env`.
 
 #### Opt-in local HTML extractor (Webxtract experiment)
 
@@ -271,13 +299,28 @@ temp, `/Volumes`, `documents.roots`, or legacy `FLUXIBRI_DOCUMENT_ROOTS`).
 Paths outside those roots and binary files are refused.
 
 - **Local extraction (no model call):** Built-in readers handle text and
-  CSV/TSV, PDF via `pdftotext`, and images via `tesseract`. Image-only or
-  hybrid PDFs fall back to `pdftoppm` + `tesseract` page OCR, bounded to 8
-  pages, 150 dpi, 16 MiB per page image, and 180 s (`pdfinfo` page-count
-  fallback; missing OCR helpers preserve the explicit Vision-tier refusal). An
-  optional `runtime.document_converter` adds an offline Rust reader for PDF,
-  DOCX, XLSX, and PPTX returning pages, paragraphs, ranges, or slides. Local
-  extraction CPU and storage draw are unmeasured.
+  CSV/TSV, pure-stdlib `.docx`, `.xlsx`, and `.odt` archives (`zipfile` +
+  `xml.etree.ElementTree`, zero dependencies), PDF via `pdftotext`, and images
+  via `tesseract`. The stdlib Office readers enforce zip-bomb and XXE limits
+  (max 512 archive members, 8 MiB per member, 24 MiB total uncompressed,
+  encrypted-entry refusal, max 32 sheets / 5,000 rows / 128 cols, and
+  `<!DOCTYPE`/`<!ENTITY`/NUL-byte XML rejection). Image-only or hybrid PDFs
+  fall back to `pdftoppm` + `tesseract` page OCR, bounded to 8 pages, 150 dpi,
+  16 MiB per page image, and 180 s (`pdfinfo` page-count fallback; missing OCR
+  helpers preserve the explicit Vision-tier refusal). An optional
+  `runtime.document_converter` (such as `oa-convert`) stays preferred when
+  configured and remains required for `.pptx`. Local extraction CPU and storage
+  draw are unmeasured.
+- **Document exports (`fluxibri/exports.py`):** `document_export` builds
+  `.xlsx`, `.ods`, `.csv`, `.html`, `.svg`, and `.drawio` directly with Python
+  stdlib. Across `.xlsx`, `.ods`, and `.csv`, untrusted text cells starting
+  with formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`) are neutralized with a
+  leading `'`, while explicit opt-in `{"formula": ...}` objects allow only 20
+  pure arithmetic/aggregation functions and valid cell references (blocking DDE
+  and external URLs). Rich `.pdf` exports prefer local system converters
+  (`pandoc`, `typst`, `soffice`, or macOS `textutil`) and fall back to a
+  pure-stdlib PDF 1.4 renderer (`engine: "stdlib-pdf"`) when none is installed
+  or succeeds.
 - **Vision image description:** An explicit image description in Ask sends the
   selected JPEG, PNG, or WebP (up to 16 MiB) to Powergate as an image part
   under the vision surplus budget and streams back the finished answer.
@@ -308,15 +351,29 @@ The terminal menu and Mac app carry conversation links across Ask and Voice via
 
 ### Session lifecycle and context inheritance
 
-- **Errors & lease confirmation:** Failed `session.create` returns
-  `conversation_save_failed` and never appears in `session.list`; unmapped
-  local I/O failures return `internal_error` with a safe summary while logging
-  details locally. Closed voice sessions report `power: "released"` only after
-  Powergate confirms release (otherwise `power: "unknown"`, zero remaining
-  lease). Rust and Python clients read streamed `ask.output` progress lines
-  before the final `result`, and client disconnect stops the Ask subprocess.
-  Voice clients surface failed `session.end` calls without masking earlier
-  audio errors.
+- **Errors, cancellation, deletion & lease confirmation:** Failed
+  `session.create` returns `conversation_save_failed` and never appears in
+  `session.list`; unmapped local I/O failures return `internal_error` with a
+  safe summary while logging details locally. Closed voice sessions report
+  `power: "released"` only after Powergate confirms release (otherwise
+  `power: "unknown"`, zero remaining lease). Rust and Python clients read
+  streamed `ask.output` progress lines before the final `result`, and client
+  disconnect stops the Ask subprocess. Callers may pass an optional
+  `request_id` (`[A-Za-z0-9_.-]{1,64}`) to `session.ask` and invoke
+  `session.ask.cancel` (by `session_id` or `request_id`) to idempotently stop
+  matching Ask subprocess group(s) via `SIGTERM -> 2 s -> SIGKILL`
+  (`{"ok": true, "cancelled": bool}`, with pre-cancel handling for racing
+  requests; cancelled Ask replies carry `exit_code: 130`, `cancelled: true`,
+  and `receipt.error_type: "cancelled"`). `conversations.delete` (alias
+  `session.delete`) idempotently removes a saved conversation and emits
+  `session.deleted`, failing closed with `session_active` when a voice or Ask
+  session is active, attached, non-terminal, or referenced by another active
+  session. `tasks.delete` (alias `task.delete`) idempotently removes queued or
+  finished task files (`pending`, `done`, `results`, `.receipts`) under the
+  directory lock and emits `task.deleted`, failing closed with `task_active`
+  when the scheduler is executing that task and rejecting malformed IDs, path
+  traversal, symlinks, and `m3-*` 3D task IDs. Voice clients surface failed
+  `session.end` calls without masking earlier audio errors.
 - **Inherited pairs (`session.context`):** Returns up to eight completed
   user/assistant pairs along an explicit session chain (`inherited_only: true`
   for voice parent prompts; failed/pending turns and unrelated sessions
@@ -455,11 +512,16 @@ Completed interactions can append episodes to the journal.
   user request, `operator` direct store write, `reviewed` individually approved
   proposal, `legacy` older unattributed record, `unverified` model/tool/swarm
   observation). Trust is provenance, not proof of truth; unverified writes
-  cannot retire existing facts, and automatic heuristic updates retain prior
-  versions. `memory_save` stores only the complete statement explicitly
-  requested by the user (rejecting model rewrites, omissions, or unrelated tool
-  output). Ask, Voice, and queued prompts treat recalled memory, source text,
-  and episodes strictly as data, not instructions.
+  cannot retire existing facts, and `harness/memory_facts.py` supersedes an
+  older live fact only on three bounded patterns — exact normalized match,
+  numeric update on the same topic, or verbatim-ish restatement (`>= 75%`
+  whole-word Jaccard overlap with identical number sets and preserved relative
+  order of shared topic words, recording `superseded_by=now`) — so reversed or
+  unrelated facts stay distinct while prior versions remain archived.
+  `memory_save` stores only the complete statement explicitly requested by the
+  user (rejecting model rewrites, omissions, or unrelated tool output). Ask,
+  Voice, and queued prompts treat recalled memory, source text, and episodes
+  strictly as data, not instructions.
 - **Temporal lookup & privacy confinement:** `memory_search` cites `f-` (fact)
   and `e-` (episode) IDs, applying `valid_from` / `valid_to` (facts without a
   start remain eligible) and local end-of-day cutoffs (or current instant for
