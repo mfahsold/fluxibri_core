@@ -15,7 +15,7 @@
   "probe": "curl -fsS -m 3 http://127.0.0.1:8088/healthz",
   "artifact_targets": {
     "qwen4-35b-a3b": {
-      "runtime": "llama.cpp",
+      "runtime": "llama-cpp",
       "path": "/opt/fluxibri/models/qwen4-35b-a3b-ud35-iq3_s/Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf",
       "service": "rocm-llama.service"
     }

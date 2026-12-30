@@ -13,7 +13,7 @@
   "probe": "curl -fsS -m 3 http://127.0.0.1:8087/healthz",
   "artifact_targets": {
     "qwen3.5-4b": {
-      "runtime": "llama.cpp",
+      "runtime": "llama-cpp",
       "path": "$HOME/models/qwen3.5-4b-q4_0/Qwen3.5-4B-Q4_0.gguf",
       "service": "fluxibri-worker@npu.service"
     }

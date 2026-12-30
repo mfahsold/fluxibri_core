@@ -1,5 +1,4 @@
-//! Pure context-window translation and completion fitting — port of
-//! `powergate/context_budget.py`. No I/O, no clock.
+//! Pure context-window translation and completion fitting. No I/O, no clock.
 
 use serde_json::{json, Map, Value};
 

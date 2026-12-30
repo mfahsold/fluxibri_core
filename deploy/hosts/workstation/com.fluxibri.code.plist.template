@@ -30,6 +30,8 @@
         <string>http://127.0.0.1:8094/_fluxibri/unload</string>
         <string>--release-url</string>
         <string>http://127.0.0.1:8096/_fluxibri/unload</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8099/_fluxibri/unload</string>
         <string>--</string>
         <string>@LLAMA_SERVER@</string>
         <string>-m</string>

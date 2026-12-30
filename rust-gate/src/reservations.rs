@@ -1,6 +1,4 @@
 //! Atomic power reservations for model requests and the continuous voice lease.
-//!
-//! Port of `powergate/reservations.py`.
 
 use crate::circuits::Circuits;
 use crate::config::{GateConfig, LOCAL_HOST_GROUP};
@@ -583,7 +581,7 @@ impl Reservations {
                 blocker.get_or_insert(("voice_yield", grant_prefix.clone()));
                 continue;
             }
-            if active_slots >= limit {
+            if limit > 0 && active_slots >= limit {
                 blocker = Some(("slot_full", None));
                 continue;
             }
@@ -766,5 +764,43 @@ mod tests {
             reservations.renew_voice_at("missing", 60, &policy, Some(500.0), 30.0),
             (None, Some("expired"))
         );
+    }
+
+    #[test]
+    fn busy_blocker_classifies_unlimited_channel_as_single_slot_not_slot_full() {
+        let reservations = Reservations::new();
+        let channels = serde_json::json!({
+            "text": {
+                "base": "http://127.0.0.1:8090/v1",
+                "capability": "text",
+                "models": ["m"],
+                "draw_w": 20.0
+            }
+        })
+        .to_string();
+        let settings = crate::config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels),
+            ("MODEL_SMALL".into(), "text:m".into()),
+            ("MODEL_LARGE".into(), "text:m".into()),
+        ])
+        .unwrap();
+        let ch = settings.channels["text"].clone();
+        assert_eq!(settings.max_inflight(&ch), 0);
+        // Simulate another active request on a different backend while `single = true`.
+        reservations.state.lock().unwrap().active.insert(
+            "http://127.0.0.1:8095/v1".into(),
+            ActiveBackend {
+                host_group: "other".into(),
+                image: false,
+                draws: vec![20.0],
+            },
+        );
+        let candidate = crate::routing::Route {
+            channel: Some(ch),
+            ..Default::default()
+        };
+        let (blocker, _) = reservations.busy_blocker(&[candidate], &settings, true);
+        assert_eq!(blocker, "single_slot");
     }
 }

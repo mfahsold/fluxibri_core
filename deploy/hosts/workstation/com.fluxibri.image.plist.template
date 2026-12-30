@@ -3,7 +3,7 @@
 <!--
   Rendered by the gate installer into ~/Library/LaunchAgents.
   Runs the workstation image worker script, which fronts the MFLUX backend
-  with workers/on_demand.py on :8094.
+  with fluxibri-on-demand on :8094.
 -->
 <plist version="1.0">
 <dict>

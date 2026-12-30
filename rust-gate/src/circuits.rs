@@ -12,13 +12,20 @@ struct CircuitRow {
     open_until: f64,
     probing: bool,
     probe_attempt: Option<u64>,
+    probe_deadline: f64,
     last_outcome: Option<String>,
     last_status: Option<u32>,
 }
 
+/// Default upper bound on how long a half-open probe may hold a channel before
+/// the breaker allows a fresh probe, preventing a permanent deadlock even if a
+/// caller fails to cancel a probe.
+pub const DEFAULT_PROBE_TIMEOUT_S: f64 = 120.0;
+
 pub struct Circuits {
     failures_threshold: u32,
     cooldown_s: f64,
+    probe_timeout_s: f64,
     rows: Mutex<HashMap<String, CircuitRow>>,
 }
 
@@ -27,8 +34,14 @@ impl Circuits {
         Circuits {
             failures_threshold: failures,
             cooldown_s,
+            probe_timeout_s: cooldown_s.max(DEFAULT_PROBE_TIMEOUT_S),
             rows: Mutex::new(HashMap::new()),
         }
+    }
+
+    pub fn with_probe_timeout(mut self, probe_timeout_s: f64) -> Self {
+        self.probe_timeout_s = probe_timeout_s.max(1.0);
+        self
     }
 
     /// Read-only check: seconds to wait without claiming a half-open probe.
@@ -45,7 +58,10 @@ impl Circuits {
             return ((row.open_until - now + 0.999).ceil() as u32).max(1);
         }
         if row.probing {
-            return ((row.open_until + self.cooldown_s - now + 0.999).ceil() as u32).max(1);
+            if now >= row.probe_deadline {
+                return 0;
+            }
+            return ((row.probe_deadline - now).ceil() as u32).max(1);
         }
         0
     }
@@ -58,6 +74,7 @@ impl Circuits {
             open_until: 0.0,
             probing: false,
             probe_attempt: None,
+            probe_deadline: 0.0,
             last_outcome: None,
             last_status: None,
         });
@@ -69,10 +86,16 @@ impl Circuits {
             return ((row.open_until - now + 0.999).ceil() as u32).max(1);
         }
         if row.probing {
-            return ((row.open_until + self.cooldown_s - now + 0.999).ceil() as u32).max(1);
+            if now < row.probe_deadline {
+                return ((row.probe_deadline - now).ceil() as u32).max(1);
+            }
+            row.probing = false;
+            row.probe_attempt = None;
+            row.probe_deadline = 0.0;
         }
         row.probing = true;
         row.probe_attempt = attempt;
+        row.probe_deadline = now + self.probe_timeout_s;
         0
     }
 
@@ -97,6 +120,7 @@ impl Circuits {
             open_until: 0.0,
             probing: false,
             probe_attempt: None,
+            probe_deadline: 0.0,
             last_outcome: None,
             last_status: None,
         });
@@ -120,6 +144,7 @@ impl Circuits {
             row.open_until = 0.0;
             row.probing = false;
             row.probe_attempt = None;
+            row.probe_deadline = 0.0;
             return;
         }
 
@@ -127,6 +152,7 @@ impl Circuits {
             row.open_until = now + self.cooldown_s;
             row.probing = false;
             row.probe_attempt = None;
+            row.probe_deadline = 0.0;
             row.failures = 0;
             return;
         }
@@ -148,6 +174,7 @@ impl Circuits {
             if row.probing && row.probe_attempt == Some(attempt) {
                 row.probing = false;
                 row.probe_attempt = None;
+                row.probe_deadline = 0.0;
             }
         }
     }
@@ -160,6 +187,7 @@ impl Circuits {
             open_until: 0.0,
             probing: false,
             probe_attempt: None,
+            probe_deadline: 0.0,
             last_outcome: None,
             last_status: None,
         });
@@ -173,6 +201,7 @@ impl Circuits {
         if row.probing {
             row.probing = false;
             row.probe_attempt = None;
+            row.probe_deadline = 0.0;
         }
     }
 
@@ -242,5 +271,27 @@ mod tests {
         c.cancel_probe("ch1", 42);
         // Should be able to probe again
         assert_eq!(c.blocked("ch1", Some(43), 35.0), 0);
+    }
+
+    #[test]
+    fn test_stuck_probe_expires_at_deadline_and_stale_verdict_is_ignored() {
+        let c = Circuits::new(2, 30.0).with_probe_timeout(20.0);
+        c.record("ch1", false, None, 0.0);
+        c.record("ch1", false, None, 1.0);
+        assert!(c.wait_seconds("ch1", 10.0) > 0);
+        // Claim half-open probe at t=35; deadline is t=55.
+        assert_eq!(c.blocked("ch1", Some(10), 35.0), 0);
+        // Second caller before deadline must wait.
+        assert_eq!(c.wait_seconds("ch1", 45.0), 10);
+        assert_eq!(c.blocked("ch1", Some(11), 45.0), 10);
+        // Once probe deadline expires without cancel_probe, channel is no longer wedged.
+        assert_eq!(c.wait_seconds("ch1", 55.0), 0);
+        assert_eq!(c.blocked("ch1", Some(12), 55.0), 0);
+        // Late verdict from abandoned probe 10 is ignored.
+        c.record("ch1", false, Some(10), 56.0);
+        assert_eq!(c.wait_seconds("ch1", 56.0), 19);
+        // Active probe 12 closes the circuit cleanly.
+        c.record("ch1", true, Some(12), 57.0);
+        assert_eq!(c.wait_seconds("ch1", 57.0), 0);
     }
 }

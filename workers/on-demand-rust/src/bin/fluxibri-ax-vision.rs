@@ -15,13 +15,15 @@ use std::net::{Shutdown, TcpListener, TcpStream};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_REQUEST_BODY_BYTES: usize = 32 * 1024 * 1024;
+const MAX_INITIAL_BODY_ALLOC: usize = 64 * 1024;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
+const MAX_CONCURRENT_CONNS: usize = 32;
 const REQUEST_IDLE_TIMEOUT_S: u64 = 5;
 const SUBPROCESS_TIMEOUT_S: u64 = 90;
 
@@ -382,7 +384,7 @@ fn format_vision_lines(objects: &[Detection], tags: &[Tag]) -> String {
     if !tags.is_empty() {
         let items: Vec<String> = tags
             .iter()
-            .map(|t| format!("{} {:.1}%", t.label, t.confidence))
+            .map(|t| format!("{} {:.1}%", t.label, t.confidence * 100.0))
             .collect();
         lines.push(format!("Scene guess: {}.", items.join(", ")));
     }
@@ -486,11 +488,21 @@ fn run_npu_tool(program: &Path, args: &[String], lib_dir: &str, workdir: &Path) 
                         libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
                     }
                     let _ = child.wait();
+                    let _ = out_reader.join();
+                    let _ = err_reader.join();
                     return Err(format!("{} timed out after {}s", program.display(), SUBPROCESS_TIMEOUT_S));
                 }
                 thread::sleep(Duration::from_millis(15));
             }
-            Err(e) => return Err(format!("{}: {e}", program.display())),
+            Err(e) => {
+                unsafe {
+                    libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL);
+                }
+                let _ = child.wait();
+                let _ = out_reader.join();
+                let _ = err_reader.join();
+                return Err(format!("{}: {e}", program.display()));
+            }
         }
     };
 
@@ -624,7 +636,7 @@ impl ConnReader {
     }
 
     fn read_exact_bytes(&mut self, mut len: usize) -> io::Result<Vec<u8>> {
-        let mut out = Vec::with_capacity(len);
+        let mut out = Vec::with_capacity(len.min(MAX_INITIAL_BODY_ALLOC));
         while len > 0 {
             if self.pos < self.buf.len() {
                 let avail = (self.buf.len() - self.pos).min(len);
@@ -652,6 +664,7 @@ fn reason_phrase(status: u16) -> &'static str {
         405 => "Method Not Allowed",
         413 => "Payload Too Large",
         500 => "Internal Server Error",
+        503 => "Service Unavailable",
         505 => "HTTP Version Not Supported",
         _ => "OK",
     }
@@ -818,6 +831,17 @@ fn handle_client(stream: TcpStream, config: Arc<Config>, lock: Arc<Mutex<()>>) {
             break;
         }
 
+        if clean_path != "/v1/chat/completions" {
+            let _ = send_json(
+                &mut write_stream,
+                method,
+                404,
+                &json!({"error": {"message": "not found"}}),
+                true,
+            );
+            break;
+        }
+
         if headers
             .iter()
             .any(|(k, _)| k.eq_ignore_ascii_case("transfer-encoding"))
@@ -959,6 +983,25 @@ fn handle_client(stream: TcpStream, config: Arc<Config>, lock: Arc<Mutex<()>>) {
     }
 }
 
+struct ActiveConnGuard(Arc<AtomicUsize>);
+
+impl ActiveConnGuard {
+    fn try_acquire(counter: &Arc<AtomicUsize>, limit: usize) -> Option<Self> {
+        let prev = counter.fetch_add(1, Ordering::SeqCst);
+        if prev >= limit {
+            counter.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(ActiveConnGuard(Arc::clone(counter)))
+    }
+}
+
+impl Drop for ActiveConnGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 fn main() -> ExitCode {
     let config = match parse_config(env::args().skip(1)) {
         Ok(cfg) => Arc::new(cfg),
@@ -986,19 +1029,40 @@ fn main() -> ExitCode {
     };
     let _ = listener.set_nonblocking(true);
     let lock = Arc::new(Mutex::new(()));
+    let active_conns = Arc::new(AtomicUsize::new(0));
 
     while !STOPPING.load(Ordering::Relaxed) {
         match listener.accept() {
-            Ok((stream, _)) => {
+            Ok((mut stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                let Some(conn_guard) =
+                    ActiveConnGuard::try_acquire(&active_conns, MAX_CONCURRENT_CONNS)
+                else {
+                    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+                    let _ = send_json(
+                        &mut stream,
+                        "GET",
+                        503,
+                        &json!({"error": {"message": "too many concurrent connections"}}),
+                        true,
+                    );
+                    let _ = stream.shutdown(Shutdown::Both);
+                    continue;
+                };
                 let cfg = Arc::clone(&config);
                 let dev_lock = Arc::clone(&lock);
-                thread::spawn(move || handle_client(stream, cfg, dev_lock));
+                let _ = thread::Builder::new()
+                    .name("ax-vision-http".to_string())
+                    .spawn(move || {
+                        let _guard = conn_guard;
+                        handle_client(stream, cfg, dev_lock);
+                    });
             }
             Err(ref e) if e.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(25));
             }
             Err(_) => {
-                thread::sleep(Duration::from_millis(25));
+                thread::sleep(Duration::from_millis(50));
             }
         }
     }
@@ -1038,8 +1102,37 @@ mod tests {
         let formatted = format_vision_lines(&[det], &[tag]);
         assert_eq!(
             formatted,
-            "Detected: bicycle 87% at [12, 34, 210, 415].\nScene guess: mountain bike 0.6%."
+            "Detected: bicycle 87% at [12, 34, 210, 415].\nScene guess: mountain bike 64.5%."
         );
+    }
+
+    #[test]
+    fn post_rejects_unknown_routes_with_404() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let cfg = Arc::new(Config {
+            bind: "127.0.0.1".into(),
+            port: addr.port(),
+            base_dir: PathBuf::from("/nonexistent"),
+            lib_dir: String::new(),
+            axcl_cfg: String::new(),
+            model_id: "ax-vision".into(),
+        });
+        let lock = Arc::new(Mutex::new(()));
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            handle_client(stream, cfg, lock);
+        });
+        let mut client = TcpStream::connect(addr).unwrap();
+        client
+            .write_all(
+                b"POST /v1/other HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}",
+            )
+            .unwrap();
+        let mut resp = String::new();
+        client.read_to_string(&mut resp).unwrap();
+        server.join().unwrap();
+        assert!(resp.starts_with("HTTP/1.1 404 Not Found\r\n"), "{resp}");
     }
 
     #[test]

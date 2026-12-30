@@ -1571,7 +1571,11 @@ private final class EdgeEverPanelController: NSObject, WKNavigationDelegate, NSW
                 }
                 let board = NSPasteboard.general
                 board.clearContents()
-                board.setString(creds.password, forType: .string)
+                let item = NSPasteboardItem()
+                item.setString(creds.password, forType: .string)
+                item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+                item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+                board.writeObjects([item])
                 self.setStatus("Login copied · \(creds.username) + ⌘V", reload: false)
             }
         }

@@ -16,7 +16,7 @@ Environment=TARKH_BACKEND_PORT=8192
 EnvironmentFile=-/etc/fluxibri/tarkh.env
 ExecStart=/opt/npu-vision/fluxibri-on-demand \
     --host 127.0.0.1 --port 8191 \
-    --backend-host 127.0.0.1 --backend-port 8192 \
+    --backend-host 127.0.0.1 --backend-port ${TARKH_BACKEND_PORT} \
     --idle-seconds 900 --start-timeout 180 \
     -- \
     /opt/fluxibri/tarkh/quanta_core --serve --compute-mode cpu --no-spec \

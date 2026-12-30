@@ -14,7 +14,7 @@ use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::os::unix::io::AsRawFd;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, ExitCode, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -22,7 +22,19 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const DEFAULT_IDLE_SECONDS: f64 = 900.0;
 const DEFAULT_START_TIMEOUT: f64 = 180.0;
 const MAX_HEADER_BYTES: usize = 64 * 1024;
+const MAX_UPSTREAM_HEADERS: usize = 256;
 const MAX_BODY_BYTES: usize = 256 * 1024 * 1024;
+const MAX_UNLOAD_BODY_BYTES: usize = 4 * 1024;
+const MAX_INITIAL_BODY_ALLOC: usize = 64 * 1024;
+const MAX_CONCURRENT_CONNS: usize = 64;
+
+fn format_host_header(host: &str, port: u16) -> String {
+    if host.contains(':') && !(host.starts_with('[') && host.ends_with(']')) {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
+}
 
 static STOPPING: AtomicBool = AtomicBool::new(false);
 
@@ -381,11 +393,7 @@ impl Backend {
             };
             let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
             let _ = stream.set_write_timeout(Some(Duration::from_secs(1)));
-            let host_hdr = if peer.host.contains(':') {
-                format!("[{}]:{}", peer.host, peer.port)
-            } else {
-                format!("{}:{}", peer.host, peer.port)
-            };
+            let host_hdr = format_host_header(&peer.host, peer.port);
             let req = format!(
                 "POST {} HTTP/1.1\r\nHost: {host_hdr}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                 peer.path
@@ -455,9 +463,9 @@ impl Backend {
             };
             let _ = stream.set_read_timeout(Some(timeout));
             let _ = stream.set_write_timeout(Some(timeout));
+            let host_hdr = format_host_header(&self.host, self.port);
             let req = format!(
-                "GET {path} HTTP/1.1\r\nHost: {}:{}\r\nConnection: close\r\n\r\n",
-                self.host, self.port
+                "GET {path} HTTP/1.1\r\nHost: {host_hdr}\r\nConnection: close\r\n\r\n"
             );
             if stream.write_all(req.as_bytes()).is_err() {
                 continue;
@@ -733,7 +741,7 @@ impl ConnReader {
     }
 
     fn read_exact_bytes(&mut self, mut len: usize) -> io::Result<Vec<u8>> {
-        let mut out = Vec::with_capacity(len);
+        let mut out = Vec::with_capacity(len.min(MAX_INITIAL_BODY_ALLOC));
         while len > 0 {
             if self.pos < self.buf.len() {
                 let avail = (self.buf.len() - self.pos).min(len);
@@ -829,6 +837,7 @@ fn send_protocol_error(stream: &mut TcpStream, status: u16, quiet: bool) {
 fn read_request_body(
     reader: &mut ConnReader,
     headers: &[(String, String)],
+    max_bytes: usize,
 ) -> Result<Option<Vec<u8>>, String> {
     if headers
         .iter()
@@ -850,7 +859,7 @@ fn read_request_body(
     let parsed = raw_len
         .parse::<i64>()
         .map_err(|_| "invalid Content-Length".to_string())?;
-    if parsed < 0 || (parsed as usize) > MAX_BODY_BYTES {
+    if parsed < 0 || (parsed as usize) > max_bytes {
         return Err("invalid Content-Length".to_string());
     }
     let len = parsed as usize;
@@ -1050,7 +1059,7 @@ fn handle_client(stream: TcpStream, backend: Arc<Backend>, config: Arc<Config>) 
                 );
                 break;
             }
-            if let Err(err) = read_request_body(&mut reader, &headers) {
+            if let Err(err) = read_request_body(&mut reader, &headers, MAX_UNLOAD_BODY_BYTES) {
                 log_req(400);
                 let _ = send_json_reply(
                     &mut write_stream,
@@ -1112,7 +1121,7 @@ fn handle_client(stream: TcpStream, backend: Arc<Backend>, config: Arc<Config>) 
             continue;
         }
 
-        let body = match read_request_body(&mut reader, &headers) {
+        let body = match read_request_body(&mut reader, &headers, MAX_BODY_BYTES) {
             Ok(body) => body,
             Err(err) => {
                 log_req(400);
@@ -1189,9 +1198,9 @@ where
         let _ = upstream.set_read_timeout(Some(Duration::from_secs(1800)));
         let _ = upstream.set_write_timeout(Some(Duration::from_secs(1800)));
 
+        let host_hdr = format_host_header(&backend.host, backend.port);
         let mut req_head = format!(
-            "{method} {raw_target} HTTP/1.1\r\nHost: {}:{}\r\nConnection: close\r\n",
-            backend.host, backend.port
+            "{method} {raw_target} HTTP/1.1\r\nHost: {host_hdr}\r\nConnection: close\r\n"
         );
         for (name, val) in headers {
             let lower = name.to_ascii_lowercase();
@@ -1235,6 +1244,7 @@ where
         let reason = sp.next().unwrap_or(reason_phrase(code)).to_string();
 
         let mut up_headers = Vec::new();
+        let mut up_header_bytes = status_line.len();
         loop {
             let line = up_reader.read_line(16384)?.ok_or_else(|| {
                 io::Error::new(
@@ -1242,6 +1252,13 @@ where
                     "truncated backend response headers",
                 )
             })?;
+            up_header_bytes += line.len();
+            if up_header_bytes > MAX_HEADER_BYTES || up_headers.len() >= MAX_UPSTREAM_HEADERS {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "backend response headers too large",
+                ));
+            }
             let clean = line.trim_end_matches(&['\r', '\n'][..]);
             if clean.is_empty() {
                 break;
@@ -1398,6 +1415,37 @@ fn wait_readable(fd: libc::c_int, timeout_ms: libc::c_int) -> bool {
     rc > 0 && (pfd.revents & libc::POLLIN) != 0
 }
 
+struct ActiveConnGuard(Arc<AtomicUsize>);
+
+impl ActiveConnGuard {
+    fn try_acquire(counter: &Arc<AtomicUsize>, limit: usize) -> Option<Self> {
+        let prev = counter.fetch_add(1, Ordering::SeqCst);
+        if prev >= limit {
+            counter.fetch_sub(1, Ordering::SeqCst);
+            return None;
+        }
+        Some(ActiveConnGuard(Arc::clone(counter)))
+    }
+}
+
+impl Drop for ActiveConnGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+fn send_capacity_503(stream: &mut TcpStream) {
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    let _ = send_json_reply(
+        stream,
+        "GET",
+        503,
+        &json!({"error": {"type": "capacity", "message": "too many concurrent connections"}}),
+        true,
+    );
+    let _ = stream.shutdown(Shutdown::Both);
+}
+
 fn run(config: Config) -> Result<(), String> {
     let listener = TcpListener::bind((config.host.as_str(), config.port))
         .map_err(|err| format!("failed to bind {}:{}: {err}", config.host, config.port))?;
@@ -1425,6 +1473,7 @@ fn run(config: Config) -> Result<(), String> {
         .spawn(move || idle_backend.idle_loop())
         .map_err(|err| format!("failed to spawn idle monitor: {err}"))?;
 
+    let active_conns = Arc::new(AtomicUsize::new(0));
     let raw_fd = listener.as_raw_fd();
     while !STOPPING.load(Ordering::Relaxed) {
         if !wait_readable(raw_fd, 250) {
@@ -1432,14 +1481,36 @@ fn run(config: Config) -> Result<(), String> {
         }
         loop {
             match listener.accept() {
-                Ok((stream, _addr)) => {
+                Ok((mut stream, _addr)) => {
                     let _ = stream.set_nonblocking(false);
+                    let Some(conn_guard) =
+                        ActiveConnGuard::try_acquire(&active_conns, MAX_CONCURRENT_CONNS)
+                    else {
+                        send_capacity_503(&mut stream);
+                        continue;
+                    };
                     let backend_ref = Arc::clone(&backend);
                     let config_ref = Arc::clone(&config);
-                    let _ = thread::spawn(move || handle_client(stream, backend_ref, config_ref));
+                    if thread::Builder::new()
+                        .name("on-demand-http".to_string())
+                        .spawn(move || {
+                            let _guard = conn_guard;
+                            handle_client(stream, backend_ref, config_ref);
+                        })
+                        .is_err()
+                        && !config.quiet
+                    {
+                        write_log("spawn_error status=503", false);
+                    }
                 }
                 Err(err) if err.kind() == io::ErrorKind::WouldBlock => break,
-                Err(_) => break,
+                Err(err) => {
+                    if !config.quiet {
+                        write_log(&format!("accept_error err={err}"), false);
+                    }
+                    thread::sleep(Duration::from_millis(50));
+                    break;
+                }
             }
         }
     }
@@ -1595,5 +1666,38 @@ mod tests {
         backend.release_idle_peers();
         handle.join().unwrap();
         assert!(seen.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn host_header_brackets_ipv6_unload_caps_body_and_conn_guard_bounds_threads() {
+        assert_eq!(format_host_header("127.0.0.1", 8090), "127.0.0.1:8090");
+        assert_eq!(format_host_header("::1", 8090), "[::1]:8090");
+        assert_eq!(format_host_header("[::1]", 8090), "[::1]:8090");
+
+        // Unload rejects > 4 KiB Content-Length before reading the body.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server_handle = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = ConnReader::new(stream);
+            let headers = vec![(
+                "Content-Length".to_string(),
+                (MAX_UNLOAD_BODY_BYTES + 1).to_string(),
+            )];
+            read_request_body(&mut reader, &headers, MAX_UNLOAD_BODY_BYTES)
+        });
+        let _client = TcpStream::connect(addr).unwrap();
+        assert!(server_handle.join().unwrap().is_err());
+
+        // Atomic connection guard enforces saturation limit and releases on drop.
+        let counter = Arc::new(AtomicUsize::new(0));
+        let g1 = ActiveConnGuard::try_acquire(&counter, 2).unwrap();
+        let g2 = ActiveConnGuard::try_acquire(&counter, 2).unwrap();
+        assert!(ActiveConnGuard::try_acquire(&counter, 2).is_none());
+        assert_eq!(counter.load(Ordering::SeqCst), 2);
+        drop(g1);
+        assert!(ActiveConnGuard::try_acquire(&counter, 2).is_some());
+        drop(g2);
+        assert_eq!(counter.load(Ordering::SeqCst), 0);
     }
 }

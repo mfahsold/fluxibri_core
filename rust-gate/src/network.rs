@@ -1,8 +1,8 @@
-//! Network profile and endpoint rewriting — port of `powergate/network.py`.
+//! Network profile and endpoint rewriting for Powergate.
 //!
 //! The profile maps LAN worker hostnames to Tailscale addresses when the
-//! household switches networking mode. Validation and revision hashing match
-//! the Python gate so `/network` and endpoint rewriting stay interchangeable.
+//! household switches networking mode, validating and hashing `/network`
+//! state deterministically.
 
 use reqwest::Url;
 use serde_json::{json, Value};

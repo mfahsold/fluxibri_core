@@ -95,6 +95,7 @@ pub struct GridEnergyCache {
     pub default_load_w: f64,
     fetcher: FetcherFn,
     clock: ClockFn,
+    fetch_lock: Mutex<()>,
     state: Mutex<CacheState>,
 }
 
@@ -198,6 +199,7 @@ impl GridEnergyCache {
             default_load_w,
             fetcher,
             clock,
+            fetch_lock: Mutex::new(()),
             state: Mutex::new(CacheState {
                 last_emitted_ts: None,
                 entries,
@@ -247,13 +249,20 @@ impl GridEnergyCache {
         let mut errors: BTreeMap<String, String> = BTreeMap::new();
         let mut valid_readings: Vec<Reading> = Vec::with_capacity(self.sources.len());
 
-        let mut guard = self
-            .state
+        // Serialize upstream fetches across concurrent `/energy` callers while
+        // keeping `self.state` unlocked during blocking network I/O so passive
+        // `/healthz` probes never stall behind slow upstreams.
+        let _fetch_guard = self
+            .fetch_lock
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
 
         for spec in &self.sources {
             let needs_fetch = {
+                let guard = self
+                    .state
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 let entry = guard.entries.get(&spec.kind).expect("source entry");
                 !self.entry_fresh(entry, now)
             };
@@ -295,6 +304,10 @@ impl GridEnergyCache {
                         }
                     };
 
+                let mut guard = self
+                    .state
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
                 let entry = guard.entries.get_mut(&spec.kind).expect("source entry");
                 let checked = fetch_result.and_then(|(reading, valid_until)| {
                     if let Some(prev_ts) = entry.last_ts {
@@ -337,6 +350,10 @@ impl GridEnergyCache {
                 }
             }
 
+            let guard = self
+                .state
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
             let entry = guard.entries.get(&spec.kind).expect("source entry");
             if !entry.last_error.is_empty() {
                 errors.insert(spec.kind.as_str().to_string(), entry.last_error.clone());
@@ -353,6 +370,10 @@ impl GridEnergyCache {
         }
 
         let merged = merge_readings(&valid_readings, self.default_load_w)?;
+        let mut guard = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(prev_emitted) = guard.last_emitted_ts {
             if merged.ts < prev_emitted {
                 errors.insert(
@@ -747,5 +768,63 @@ mod tests {
         assert!(snap2.is_none());
         assert!(!err2["smard-renewable"].contains("rensecret"));
         assert!(!err2["smard-renewable"].contains("totsecret"));
+    }
+
+    #[test]
+    fn health_does_not_block_while_snapshot_fetches_upstream() {
+        use std::sync::{Barrier, Condvar};
+
+        let entered = Arc::new(Barrier::new(2));
+        let release = Arc::new((Mutex::new(false), Condvar::new()));
+        let entered_c = Arc::clone(&entered);
+        let release_c = Arc::clone(&release);
+
+        let fetcher: FetcherFn = Arc::new(move |_url, _timeout| {
+            entered_c.wait();
+            let (lock, cvar) = &*release_c;
+            let mut ready = lock.lock().unwrap();
+            while !*ready {
+                ready = cvar.wait(ready).unwrap();
+            }
+            Ok(json!({
+                "unix_seconds": [1735560000i64],
+                "ren_share": [82.0],
+            }))
+        });
+
+        let cache = Arc::new(
+            GridEnergyCache::new(
+                vec![SourceSpec::single(
+                    SourceKind::EnergyCharts,
+                    "http://127.0.0.1:9999/ec",
+                )],
+                60.0,
+                900.0,
+                5.0,
+                120.0,
+                fetcher,
+                Arc::new(|| 1735560005.0),
+            )
+            .unwrap(),
+        );
+
+        let cache_bg = Arc::clone(&cache);
+        let handle = std::thread::spawn(move || cache_bg.snapshot(None));
+        // Wait until the background thread is blocked inside the upstream fetcher.
+        entered.wait();
+        // Passive health() must succeed immediately while fetcher is blocked.
+        let health = cache.health(None).unwrap();
+        assert_eq!(health["ok"], json!(true));
+        assert_eq!(health["has_fresh_snapshot"], json!(false));
+
+        // Release the blocked fetcher and confirm snapshot finishes cleanly.
+        {
+            let (lock, cvar) = &*release;
+            *lock.lock().unwrap() = true;
+            cvar.notify_all();
+        }
+        let (snap, errs) = handle.join().unwrap().unwrap();
+        assert!(errs.is_empty());
+        assert_eq!(snap.unwrap().grid_renewable_pct, Some(82.0));
     }
 }

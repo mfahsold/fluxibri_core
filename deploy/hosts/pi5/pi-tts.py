@@ -17,7 +17,7 @@ and returns waveform plus per-token durations (durations unused here).
 Sentence-splitting and phonemization are the repo's own, so a word can
 never drift between the repo's numbers and this worker's audio.
 """
-import io, json, os, re, socket, sys, threading, types, wave
+import io, json, math, os, re, socket, sys, threading, types, wave
 from pathlib import Path
 
 os.environ.setdefault("TINY_VOCA_FRONTEND", "de")
@@ -229,14 +229,20 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(400, {"error": {"type": "request", "message": "invalid JSON body"}})
         if not isinstance(req, dict):
             return self._send_json(400, {"error": {"type": "request", "message": "JSON body must be an object"}})
+        raw_speed = req.get("speed", 1.0)
+        if isinstance(raw_speed, bool):
+            return self._send_json(400, {"error": {"type": "request", "message": "invalid speed"}})
         try:
-            speed = float(req.get("speed", 1.0))
+            speed = float(raw_speed)
         except (TypeError, ValueError):
+            return self._send_json(400, {"error": {"type": "request", "message": "invalid speed"}})
+        if not math.isfinite(speed) or speed <= 0.0:
             return self._send_json(400, {"error": {"type": "request", "message": "invalid speed"}})
         try:
             wav = synth(req.get("text", ""), req.get("voice", "DE-F"), speed)
         except Exception as error:  # never a silent 200
-            return self._send_json(500, {"error": {"type": "tts", "message": repr(error)}})
+            sys.stderr.write("tts synthesis failed (%s)\n" % type(error).__name__)
+            return self._send_json(500, {"error": {"type": "tts", "message": "speech synthesis failed"}})
         self.send_response(200)
         self.send_header("Content-Type", "audio/wav")
         self.send_header("Content-Length", str(len(wav)))

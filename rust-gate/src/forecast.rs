@@ -1,6 +1,4 @@
 //! Trend and window estimates from one ordered snapshot of surplus samples.
-//!
-//! Port of `powergate/forecast.py`.
 
 use serde::{Deserialize, Serialize};
 

@@ -32,6 +32,8 @@
         <string>http://127.0.0.1:8095/_fluxibri/unload</string>
         <string>--release-url</string>
         <string>http://127.0.0.1:8096/_fluxibri/unload</string>
+        <string>--release-url</string>
+        <string>http://127.0.0.1:8099/_fluxibri/unload</string>
         <string>--</string>
         <string>@PYTHON@</string>
         <string>@SERVER@</string>

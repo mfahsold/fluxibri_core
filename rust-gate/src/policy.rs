@@ -224,17 +224,31 @@ impl Policy {
         remaining_w: Option<f64>,
         adaptive_tts: bool,
     ) -> Option<(String, f64)> {
+        if !self.voice_draw_w.is_finite()
+            || self.voice_draw_w < 0.0
+            || !self.voice_quality_draw_w.is_finite()
+            || self.voice_quality_draw_w < 0.0
+            || !self.voice_quality_min_surplus_w.is_finite()
+            || self.voice_quality_min_surplus_w < 0.0
+        {
+            return None;
+        }
+        if let Some(remaining) = remaining_w {
+            if !remaining.is_finite() {
+                return None;
+            }
+        }
         let quality_floor = self
             .voice_quality_draw_w
             .max(self.voice_quality_min_surplus_w);
         if adaptive_tts
             && self.voice_quality_draw_w > 0.0
-            && remaining_w.is_none_or(|remaining| remaining >= quality_floor)
+            && remaining_w.is_none_or(|remaining| remaining.is_finite() && remaining >= quality_floor)
         {
             return Some(("quality".into(), self.voice_quality_draw_w));
         }
         if let Some(remaining) = remaining_w {
-            if remaining < self.voice_draw_w {
+            if !remaining.is_finite() || remaining < self.voice_draw_w {
                 return None;
             }
         }
@@ -242,6 +256,34 @@ impl Policy {
             if adaptive_tts { "economy" } else { "standard" }.into(),
             self.voice_draw_w,
         ))
+    }
+
+    /// True when the incoming plant signals and reserve produce finite, physically valid inputs.
+    pub fn signals_valid(&self, signals: &Signals) -> bool {
+        let surplus = surplus_w(signals, self);
+        [
+            signals.pv_w,
+            signals.load_w,
+            signals.battery_soc,
+            signals.battery_charge_w,
+            self.reserve_w,
+            surplus,
+        ]
+        .iter()
+        .all(|value| value.is_finite())
+            && signals.price_eur_kwh.is_none_or(f64::is_finite)
+            && signals
+                .grid_renewable_pct
+                .is_none_or(|value| value.is_finite() && (0.0..=100.0).contains(&value))
+            && signals
+                .grid_co2_g_kwh
+                .is_none_or(|value| value.is_finite() && value >= 0.0)
+            && signals.surplus_price_eur_kwh.is_none_or(f64::is_finite)
+            && signals.pv_w >= 0.0
+            && signals.load_w >= 0.0
+            && signals.battery_charge_w >= 0.0
+            && (0.0..=100.0).contains(&signals.battery_soc)
+            && self.reserve_w >= 0.0
     }
 
     pub fn solar_floor_w(&self, job_class: &str) -> f64 {
@@ -279,6 +321,23 @@ impl Policy {
     pub fn decide_vision(&self, signals: &Signals, model: &str) -> Decision {
         let surplus = surplus_w(signals, self);
         let rounded = round_surplus(surplus);
+        let valid = self.signals_valid(signals)
+            && self.vision_min_surplus_w.is_finite()
+            && self.vision_min_surplus_w >= 0.0
+            && self.interactive_retry_after_s > 0;
+        if !valid {
+            return Decision {
+                allowed: false,
+                tier: "idle".into(),
+                model: model.into(),
+                max_tokens: 0,
+                reason: "invalid power signal or model configuration".into(),
+                retry_after_s: self.interactive_retry_after_s.max(1),
+                surplus_w: rounded,
+                seconds: 0,
+                job_class: "interactive".into(),
+            };
+        }
         if surplus >= self.vision_min_surplus_w {
             Decision {
                 allowed: true,
@@ -312,6 +371,27 @@ impl Policy {
     pub fn decide_voice(&self, signals: &Signals, model: &str) -> Decision {
         let surplus = surplus_w(signals, self);
         let rounded = round_surplus(surplus);
+        let valid = self.signals_valid(signals)
+            && self.voice_min_surplus_w.is_finite()
+            && self.voice_min_surplus_w >= 0.0
+            && self.voice_draw_w.is_finite()
+            && self.voice_draw_w >= 0.0
+            && (1..=120).contains(&self.voice_max_minutes)
+            && self.interactive_retry_after_s > 0
+            && self.scarcity_retry_after_s > 0;
+        if !valid {
+            return Decision {
+                allowed: false,
+                tier: "idle".into(),
+                model: model.into(),
+                max_tokens: 0,
+                reason: "invalid power signal or model configuration".into(),
+                retry_after_s: self.interactive_retry_after_s.max(1),
+                surplus_w: rounded,
+                seconds: 0,
+                job_class: "interactive".into(),
+            };
+        }
         let need = self.voice_min_surplus_w.max(self.voice_draw_w);
         if surplus >= need {
             Decision {
@@ -356,7 +436,12 @@ impl Policy {
         job_class: &str,
     ) -> Decision {
         let surplus = surplus_w(signals, self);
-        let allowed = draw_w > 0.0 && surplus >= draw_w.max(self.solar_floor_w(job_class));
+        let floor = self.solar_floor_w(job_class);
+        let valid = self.signals_valid(signals)
+            && draw_w.is_finite()
+            && floor.is_finite()
+            && floor >= 0.0;
+        let allowed = valid && draw_w > 0.0 && surplus >= draw_w.max(floor);
         Decision {
             allowed,
             tier: if allowed {
@@ -366,7 +451,9 @@ impl Policy {
             },
             model: model.into(),
             max_tokens: 0,
-            reason: if allowed {
+            reason: if !valid {
+                "invalid power signal or model configuration".into()
+            } else if allowed {
                 "surplus covers image rendering".into()
             } else {
                 "not enough surplus for image rendering".into()
@@ -374,7 +461,7 @@ impl Policy {
             retry_after_s: if allowed {
                 0
             } else {
-                self.retry_after(job_class)
+                self.retry_after(job_class).max(1)
             },
             surplus_w: round_surplus(surplus),
             seconds: 0,
@@ -422,41 +509,21 @@ impl Policy {
         } else {
             self.interactive_retry_after_s
         };
-        let valid = [
-            signals.pv_w,
-            signals.load_w,
-            signals.battery_soc,
-            signals.battery_charge_w,
-            self.reserve_w,
-            self.small_threshold_w,
-            self.large_threshold_w,
-            self.batch_threshold_w,
-            self.battery_floor,
-            self.battery_buffer,
-            self.cheap_price_eur_kwh,
-            self.green_grid_min_renewable_pct,
-            self.green_grid_max_co2_g_kwh,
-            self.green_grid_max_price_eur_kwh,
-            self.low_production_w,
-            surplus,
-        ]
-        .iter()
-        .all(|value| value.is_finite())
-            && signals.price_eur_kwh.is_none_or(f64::is_finite)
-            && signals
-                .grid_renewable_pct
-                .is_none_or(|value| value.is_finite() && (0.0..=100.0).contains(&value))
-            && signals
-                .grid_co2_g_kwh
-                .is_none_or(|value| value.is_finite() && value >= 0.0)
-            && signals.surplus_price_eur_kwh.is_none_or(f64::is_finite)
-            // Mirrors the physical ranges checked by Python telemetry.
-            // Freshness and exporter validation are separate, not done here.
-            && signals.pv_w >= 0.0
-            && signals.load_w >= 0.0
-            && signals.battery_charge_w >= 0.0
-            && (0.0..=100.0).contains(&signals.battery_soc)
-            && self.reserve_w >= 0.0
+        let valid = self.signals_valid(signals)
+            && [
+                self.small_threshold_w,
+                self.large_threshold_w,
+                self.batch_threshold_w,
+                self.battery_floor,
+                self.battery_buffer,
+                self.cheap_price_eur_kwh,
+                self.green_grid_min_renewable_pct,
+                self.green_grid_max_co2_g_kwh,
+                self.green_grid_max_price_eur_kwh,
+                self.low_production_w,
+            ]
+            .iter()
+            .all(|value| value.is_finite())
             && self.small_threshold_w >= 0.0
             && self.small_threshold_w <= self.large_threshold_w
             && self.large_threshold_w <= self.batch_threshold_w
@@ -676,9 +743,8 @@ mod tests {
     }
 
     #[test]
-    fn text_decisions_match_python_policy_golden_cases() {
-        // Generated with Python powergate.policy.decide and dataclasses.asdict,
-        // using Policy(allow_cheap_grid=True) and these exact fixture models.
+    fn text_decisions_match_policy_golden_cases() {
+        // Golden contract matrix with Policy(allow_cheap_grid=True) and fixture models.
         let p = Policy {
             allow_cheap_grid: true,
             ..Default::default()
@@ -1119,5 +1185,45 @@ mod tests {
         ] {
             assert!(!bad.validate().is_empty());
         }
+    }
+
+    #[test]
+    fn nan_and_negative_inputs_fail_closed_across_all_policy_helpers() {
+        let policy = Policy {
+            voice_quality_draw_w: 40.0,
+            voice_quality_min_surplus_w: 200.0,
+            ..Default::default()
+        };
+        assert_eq!(policy.voice_allocation(Some(f64::NAN), false), None);
+        assert_eq!(policy.voice_allocation(Some(f64::NAN), true), None);
+        assert_eq!(policy.voice_allocation(Some(f64::INFINITY), true), None);
+        assert_eq!(policy.voice_allocation(Some(f64::NEG_INFINITY), false), None);
+
+        let negative_load = Signals {
+            pv_w: 1000.0,
+            load_w: -50.0,
+            battery_soc: 80.0,
+            ..Default::default()
+        };
+        let nan_pv = Signals {
+            pv_w: f64::NAN,
+            load_w: 100.0,
+            battery_soc: 80.0,
+            ..Default::default()
+        };
+        for bad_signals in [&negative_load, &nan_pv] {
+            assert!(!policy.decide(bad_signals, "interactive").allowed);
+            assert!(!policy.decide_vision(bad_signals, "vision").allowed);
+            assert!(!policy.decide_voice(bad_signals, "voice").allowed);
+            assert!(!policy.decide_image(bad_signals, "image", 50.0, "interactive").allowed);
+        }
+        let good = Signals {
+            pv_w: 1200.0,
+            load_w: 100.0,
+            battery_soc: 80.0,
+            ..Default::default()
+        };
+        assert!(!policy.decide_image(&good, "image", f64::NAN, "interactive").allowed);
+        assert!(!policy.decide_image(&good, "image", f64::INFINITY, "interactive").allowed);
     }
 }

@@ -1,4 +1,4 @@
-//! Pure model selection — port of `powergate/routing.py`.
+//! Pure model selection for Powergate routing.
 //!
 //! Request plus verdict in, one Route out. No sockets, no clock.
 
@@ -13,10 +13,14 @@ pub const AUTO_ROUTE: &str = "agent";
 pub const SWARM_ROUTE: &str = "swarm";
 pub const CHAT_COMPLETIONS_PATH: &str = "/v1/chat/completions";
 pub const MODEL3D_TASK: &str = "model3d";
-pub const IMAGE_PATHS: &[&str] = &["/v1/images/generations", "/v1/images/edits"];
+pub const IMAGE_PATHS: &[&str] = &[
+    "/v1/images/generations",
+    "/v1/images/edits",
+    "/v1/images/sprite-sheet",
+];
 
 pub fn is_image_path(path: &str) -> bool {
-    path.starts_with("/v1/images/")
+    IMAGE_PATHS.contains(&path)
 }
 
 #[derive(Clone, Debug)]
@@ -444,6 +448,13 @@ fn supports_chat(
             .small
             .iter()
             .chain(settings.model_pools.large.iter())
+            .chain(
+                settings
+                    .model_pools
+                    .aliases
+                    .values()
+                    .flat_map(|alias| alias.members.iter()),
+            )
             .any(|member| {
                 member.text_only
                     && settings.route_for(&member.model)
@@ -645,13 +656,39 @@ pub fn select_route(
                         ..Default::default()
                     };
                 }
+                if requested_channel.capability == "voice" {
+                    return Route {
+                        capability: "text".into(),
+                        requested,
+                        status: 400,
+                        error_type: "session".into(),
+                        error_message:
+                            "voice is a session, not a request: POST /v1/session first".into(),
+                        ..Default::default()
+                    };
+                }
                 if settings.routes_model(&requested)
+                    && path != "/v1/models"
                     && !supports_chat(settings, requested_channel, &requested_model, payload, path)
                 {
                     return unsupported_chat(capability, &requested);
                 }
             }
         }
+    }
+
+    if capability != "vision"
+        && !settings.voice_model.is_empty()
+        && requested == settings.voice_model
+    {
+        return Route {
+            capability: "text".into(),
+            requested,
+            status: 400,
+            error_type: "session".into(),
+            error_message: "voice is a session, not a request: POST /v1/session first".into(),
+            ..Default::default()
+        };
     }
 
     if capability == "vision" && settings.vision_model.is_empty() {
@@ -737,9 +774,13 @@ pub fn select_route(
         } else {
             (settings.default_channel().cloned(), model.clone())
         };
-        let supports = match &channel {
-            Some(channel) => supports_chat(settings, channel, &served, payload, path),
-            None => false,
+        let supports = if path == "/v1/models" {
+            channel.is_some()
+        } else {
+            match &channel {
+                Some(channel) => supports_chat(settings, channel, &served, payload, path),
+                None => false,
+            }
         };
         if !supports {
             return unsupported_chat(capability, &requested);
@@ -1015,7 +1056,7 @@ pub fn select_image_route(
                 }
             }
         }
-        if selected.is_none() {
+        if selected.is_none() && prefix.is_none() {
             if let Some(candidate) = settings
                 .channels
                 .values()
@@ -1321,5 +1362,65 @@ mod tests {
         assert_eq!(fields["rejected"], json!("text"));
         assert_eq!(fields["warm"], json!(true));
         assert_eq!(fields["score"], json!("0,0,0,0,140,140,0,0"));
+    }
+
+    #[test]
+    fn voice_rejected_even_unmetered_image_prefix_does_not_fallback_and_alias_text_only_enforced() {
+        let channels = json!({
+            "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "default": true, "text_only": true, "models": ["gemma-12b"], "draw_w": 35.0, "max_inflight": 1},
+            "vision": {"base": "http://127.0.0.1:8090/v1", "capability": "vision", "draw_w": 35.0},
+            "alias-ch": {"base": "http://127.0.0.1:8091/v1", "capability": "text", "models": ["plain-m"], "draw_w": 20.0, "max_inflight": 1},
+            "img-a": {"base": "http://127.0.0.1:8094/v1", "capability": "image", "models": ["flux"], "draw_w": 50.0, "max_inflight": 1},
+            "img-b": {"base": "http://127.0.0.1:8096/v1", "capability": "image", "models": ["pixel"], "draw_w": 25.0, "max_inflight": 1},
+            "voice": {"base": "http://127.0.0.1:8085", "capability": "voice", "draw_w": 10.0}
+        }).to_string();
+        let pools = json!({
+            "aliases": {
+                "draft": [{"model": "alias-ch:plain-m", "text_only": true}]
+            }
+        }).to_string();
+        let cfg = settings(&[
+            ("CHANNELS_JSON", channels.as_str()),
+            ("MODEL_SMALL", "text:gemma-12b"),
+            ("MODEL_LARGE", "text:gemma-12b"),
+            ("VOICE_ALIAS", "voice:chain"),
+            ("MODEL_POOLS_JSON", pools.as_str()),
+        ]);
+
+        // 1. Voice capability / voice alias is rejected even when metered=false (bypass).
+        for model in ["voice:chain", "chain"] {
+            let payload = json!({"model": model, "messages": [{"role": "user", "content": "hi"}]});
+            let route = select_route(Some(&payload), "interactive", false, &cfg, None, false, "", CHAT_COMPLETIONS_PATH, None);
+            assert_eq!(route.status, 400, "model={model}");
+            assert_eq!(route.error_type, "session", "model={model}");
+        }
+
+        // 2. Explicit channel:model image prefix does not silently fall back to another image channel.
+        let bad_prefix = select_image_route(&cfg, "img-b:flux", "interactive", false, None, false);
+        assert_eq!(bad_prefix.status, 400);
+        let good_bare = select_image_route(&cfg, "flux", "interactive", false, None, false);
+        assert_eq!(good_bare.status, 200);
+        assert_eq!(good_bare.channel_name(), Some("img-a"));
+
+        // 3. Alias member `text_only: true` rejects tool-calling payloads.
+        let tool_payload = json!({
+            "model": "alias-ch:plain-m",
+            "messages": [{"role": "user", "content": "hi"}],
+            "tools": [{"type": "function", "function": {"name": "ping"}}]
+        });
+        let rejected = select_route(Some(&tool_payload), "interactive", false, &cfg, None, false, "", CHAT_COMPLETIONS_PATH, None);
+        assert_eq!(rejected.status, 400);
+
+        // 4. GET /v1/models bypasses supports_chat even when default channel has text_only=true.
+        let models_route = select_route(None, "interactive", false, &cfg, None, false, "", "/v1/models", None);
+        assert_eq!(models_route.status, 200);
+        assert_eq!(models_route.channel_name(), Some("text"));
+
+        // 5. Image allowlist rejects traversal and unknown subpaths.
+        assert!(is_image_path("/v1/images/generations"));
+        assert!(is_image_path("/v1/images/edits"));
+        assert!(is_image_path("/v1/images/sprite-sheet"));
+        assert!(!is_image_path("/v1/images/../../_fluxibri/unload"));
+        assert!(!is_image_path("/v1/images/other"));
     }
 }

@@ -900,9 +900,14 @@ fn parse_pool_members(raw: &serde_json::Value, label: &str) -> Result<Vec<PoolMe
         let quality_rank = match object.get("quality_rank") {
             None => None,
             Some(serde_json::Value::Number(value)) => {
-                let number = value.as_i64().ok_or_else(|| format!("{label} quality_rank must be an integer"))?;
-                if number < 0 {
-                    return Err(format!("{label} quality_rank must be >= 0"));
+                let number = value
+                    .as_i64()
+                    .ok_or_else(|| format!("{label} quality_rank must be an integer"))?;
+                if number < 0 || number > i64::from(i32::MAX) {
+                    return Err(format!(
+                        "{label} quality_rank must be between 0 and {}",
+                        i32::MAX
+                    ));
                 }
                 Some(number as i32)
             }
@@ -1080,6 +1085,16 @@ fn load_model_pools(
         }
     }
     Ok(pools)
+}
+
+/// True when `bind` is a loopback address (`localhost`, `127.0.0.0/8`, `::1`).
+pub fn is_loopback_bind(bind: &str) -> bool {
+    let trimmed = bind.trim();
+    trimmed.eq_ignore_ascii_case("localhost")
+        || trimmed
+            .parse::<std::net::IpAddr>()
+            .map(|ip| ip.is_loopback())
+            .unwrap_or(false)
 }
 
 /// Apply validated values from either the env file or the process environment.
@@ -1286,6 +1301,9 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
     }
     if cfg.bind.trim().is_empty() {
         return Err("POWERGATE_BIND must not be empty".into());
+    }
+    if !is_loopback_bind(&cfg.bind) {
+        return Err("POWERGATE_BIND must be a loopback address".into());
     }
     if !cfg.bypass.is_empty() && cfg.bypass.len() < 12 {
         return Err("BYPASS_TOKEN must be at least 12 characters or empty".into());
@@ -1973,5 +1991,42 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn rejects_non_loopback_bind_and_out_of_range_quality_rank() {
+        for bad_bind in ["0.0.0.0", "::", "192.0.2.10", "example.com"] {
+            assert!(
+                config_from_pairs(&[
+                    ("POWERGATE_MODE".into(), "off".into()),
+                    ("POWERGATE_BIND".into(), bad_bind.into()),
+                ])
+                .is_err(),
+                "bind={bad_bind}"
+            );
+        }
+        for ok_bind in ["127.0.0.1", "127.0.0.2", "::1", "localhost"] {
+            assert!(
+                config_from_pairs(&[
+                    ("POWERGATE_MODE".into(), "off".into()),
+                    ("POWERGATE_BIND".into(), ok_bind.into()),
+                ])
+                .is_ok(),
+                "bind={ok_bind}"
+            );
+        }
+        let channels = r#"{"text":{"base":"http://127.0.0.1:8090/v1","capability":"text","draw_w":20.0,"max_inflight":1,"models":["m"]}}"#;
+        let overflow_rank = format!(
+            r#"{{"aliases":{{"code":[{{"model":"text:m","quality_rank":{}}}]}}}}"#,
+            i64::from(i32::MAX) + 1
+        );
+        assert!(config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.into()),
+            ("MODEL_SMALL".into(), "text:m".into()),
+            ("MODEL_LARGE".into(), "text:m".into()),
+            ("MODEL_POOLS_JSON".into(), overflow_rank),
+        ])
+        .is_err());
     }
 }

@@ -48,6 +48,9 @@ pub trait Fetcher: Send + Sync {
     fn fetch<'a>(&'a self, url: &'a str, timeout_s: f64) -> FetchFuture<'a>;
 }
 
+/// Maximum telemetry response body size read from the energy exporter.
+pub const MAX_TELEMETRY_BODY_BYTES: usize = 256 * 1024;
+
 #[derive(Clone)]
 pub struct HttpFetcher {
     client: reqwest::Client,
@@ -59,10 +62,26 @@ impl Default for HttpFetcher {
     }
 }
 
+fn redact_url_for_error(raw: &str) -> String {
+    let Ok(mut parsed) = reqwest::Url::parse(raw) else {
+        return "<invalid-url>".into();
+    };
+    let _ = parsed.set_username("");
+    let _ = parsed.set_password(None);
+    parsed.set_query(None);
+    parsed.set_fragment(None);
+    parsed.to_string()
+}
+
+fn format_fetch_error(error: reqwest::Error, redacted_url: &str) -> String {
+    format!("{} ({redacted_url})", error.without_url())
+}
+
 impl HttpFetcher {
     pub fn new() -> Self {
         let client = reqwest::Client::builder()
             .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
         HttpFetcher { client }
@@ -72,22 +91,38 @@ impl HttpFetcher {
 impl Fetcher for HttpFetcher {
     fn fetch<'a>(&'a self, url: &'a str, timeout_s: f64) -> FetchFuture<'a> {
         Box::pin(async move {
+            let redacted = redact_url_for_error(url);
             let timeout = Duration::from_secs_f64(timeout_s.max(0.001));
-            let response = self
+            let mut response = self
                 .client
                 .get(url)
                 .timeout(timeout)
                 .send()
                 .await
-                .map_err(|error| error.to_string())?;
-            let response = response
-                .error_for_status()
-                .map_err(|error| error.to_string())?;
-            response
-                .bytes()
-                .await
-                .map(|bytes| bytes.to_vec())
-                .map_err(|error| error.to_string())
+                .map_err(|error| format_fetch_error(error, &redacted))?;
+            let status = response.status();
+            if status.is_redirection() {
+                return Err(format!("exporter returned redirect {status} ({redacted})"));
+            }
+            if !status.is_success() {
+                return Err(format!("exporter returned HTTP {status} ({redacted})"));
+            }
+            let mut out = Vec::new();
+            loop {
+                match response.chunk().await {
+                    Ok(Some(chunk)) => {
+                        if out.len().saturating_add(chunk.len()) > MAX_TELEMETRY_BODY_BYTES {
+                            return Err(format!(
+                                "exporter response exceeds {} KiB ({redacted})",
+                                MAX_TELEMETRY_BODY_BYTES / 1024
+                            ));
+                        }
+                        out.extend_from_slice(&chunk);
+                    }
+                    Ok(None) => return Ok(out),
+                    Err(error) => return Err(format_fetch_error(error, &redacted)),
+                }
+            }
         })
     }
 }
@@ -551,5 +586,66 @@ mod tests {
         assert_eq!(trend.w_per_min, Some(60.0));
         assert_eq!(start, Some(70.0));
         assert_eq!(len, None);
+    }
+
+    #[test]
+    fn http_fetcher_rejects_redirects_oversized_bodies_and_redacts_urls() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let fetcher = HttpFetcher::new();
+
+        // 1. Redirect is rejected and URL credentials/query are redacted.
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:9/other\r\nContent-Length: 0\r\n\r\n",
+                );
+            }
+        });
+        let secret_url = format!("http://user:supersecret@127.0.0.1:{port}/energy?token=topsecret");
+        let err = runtime.block_on(fetcher.fetch(&secret_url, 2.0)).unwrap_err();
+        assert!(err.contains("redirect"), "{err}");
+        assert!(!err.contains("supersecret"), "{err}");
+        assert!(!err.contains("topsecret"), "{err}");
+        assert!(!err.contains("user:"), "{err}");
+
+        // 2. Oversized body (> 256 KiB) is rejected while reading chunks.
+        let big_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let big_port = big_listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = big_listener.accept() {
+                let mut buf = [0u8; 1024];
+                let _ = stream.read(&mut buf);
+                let body = vec![b'a'; MAX_TELEMETRY_BODY_BYTES + 1024];
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&body);
+            }
+        });
+        let big_url = format!("http://127.0.0.1:{big_port}/energy?api_key=leakme");
+        let err = runtime.block_on(fetcher.fetch(&big_url, 2.0)).unwrap_err();
+        assert!(err.contains("exceeds"), "{err}");
+        assert!(!err.contains("leakme"), "{err}");
+
+        // 3. Transport errors also redact credentials/query strings.
+        let dead_listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let dead_port = dead_listener.local_addr().unwrap().port();
+        drop(dead_listener);
+        let dead_url = format!("http://op:pw123@127.0.0.1:{dead_port}/energy?secret=xyz");
+        let err = runtime.block_on(fetcher.fetch(&dead_url, 1.0)).unwrap_err();
+        assert!(!err.contains("pw123"), "{err}");
+        assert!(!err.contains("secret=xyz"), "{err}");
     }
 }

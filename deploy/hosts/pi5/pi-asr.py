@@ -30,6 +30,8 @@ def transcribe_wav_meta(raw: bytes, recognizer) -> dict:
         if handle.getnchannels() != 1 or handle.getsampwidth() != 2:
             raise ValueError("expected mono 16-bit WAV")
         rate = handle.getframerate()
+        if rate <= 0:
+            raise ValueError("expected positive sample rate")
         frames = handle.getnframes()
         rec = recognizer(rate)
         if hasattr(rec, "SetWords"):
@@ -82,8 +84,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/asr":
             return self.send_error(404)
+        if hasattr(self.headers, "get_all"):
+            lengths = self.headers.get_all("Content-Length") or []
+            transfer = self.headers.get_all("Transfer-Encoding") or []
+        else:
+            raw_len = self.headers.get("Content-Length")
+            lengths = [raw_len] if raw_len is not None else []
+            raw_te = self.headers.get("Transfer-Encoding")
+            transfer = [raw_te] if raw_te is not None else []
+        if transfer or len(lengths) != 1:
+            return self._error(400, "A single Content-Length without Transfer-Encoding is required.")
         try:
-            size = int(self.headers.get("Content-Length", 0))
+            size = int(lengths[0])
             if size <= 0:
                 raise ValueError("invalid length")
         except ValueError:
@@ -118,5 +130,6 @@ if __name__ == "__main__":
     port = int(os.environ.get("ASR_PORT", "8086"))
     bind = os.environ.get("ASR_BIND", "0.0.0.0")
     with ThreadingHTTPServer((bind, port), Handler) as server:
+        server.daemon_threads = True
         server.recognizer = lambda rate: KaldiRecognizer(model, rate)
         server.serve_forever()

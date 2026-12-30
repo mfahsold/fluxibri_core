@@ -16,7 +16,6 @@ use actix_web::{middleware, web, App, HttpRequest, HttpResponse, HttpServer};
 use fluxibri_gate::circuits::Circuits;
 use fluxibri_gate::config::{self, GateConfig};
 use fluxibri_gate::context_budget;
-use fluxibri_gate::dynamic_inflight::dynamic_max_inflight;
 use fluxibri_gate::fleet::{
     auto_concurrency, select as select_worker, worker_free_slots, DispatchRequest, LatencyTracker,
     Worker,
@@ -37,6 +36,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::env;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -61,25 +61,31 @@ struct ActiveRequest {
 }
 
 #[derive(Default)]
-struct ActiveRequests(Mutex<HashMap<String, ActiveRequest>>);
+struct ActiveRequests {
+    next_key: AtomicU64,
+    entries: Mutex<HashMap<u64, ActiveRequest>>,
+}
 
 impl ActiveRequests {
-    fn insert(&self, req: ActiveRequest) {
-        self.0.lock().unwrap().insert(req.id.clone(), req);
+    fn insert(&self, req: ActiveRequest) -> u64 {
+        let key = self.next_key.fetch_add(1, Ordering::Relaxed) + 1;
+        self.entries.lock().unwrap().insert(key, req);
+        key
     }
 
-    fn set_phase(&self, id: &str, phase: &'static str) {
-        if let Some(entry) = self.0.lock().unwrap().get_mut(id) {
+    fn set_phase(&self, key: u64, phase: &'static str) {
+        if let Some(entry) = self.entries.lock().unwrap().get_mut(&key) {
             entry.phase = phase;
         }
     }
 
-    fn remove(&self, id: &str) {
-        self.0.lock().unwrap().remove(id);
+    fn remove(&self, key: u64) {
+        self.entries.lock().unwrap().remove(&key);
     }
 
     fn snapshot(&self) -> Vec<Value> {
-        let mut entries: Vec<ActiveRequest> = self.0.lock().unwrap().values().cloned().collect();
+        let mut entries: Vec<ActiveRequest> =
+            self.entries.lock().unwrap().values().cloned().collect();
         entries.sort_by_key(|entry| entry.started);
         entries
             .into_iter()
@@ -1111,11 +1117,10 @@ async fn channel_inventory(data: &AppState) -> Value {
             names.dedup();
             let latency = data.latencies.latency_ms(&c.name, Some(now));
             let base_limit = data.config.max_inflight(c);
-            let dynamic = dynamic_max_inflight(latency, base_limit);
-            let max_inflight = if dynamic == 0 {
+            let max_inflight = if base_limit == 0 {
                 Value::Null
             } else {
-                json!(dynamic)
+                json!(base_limit)
             };
             let voice_yield = !voice_io_group.is_empty()
                 && c.capability == "text"
@@ -1181,9 +1186,7 @@ async fn channel_inventory(data: &AppState) -> Value {
             Some("upstream_error" | "upstream_truncated")
         );
         let active_slots = occupied.get(&channel.base).copied().unwrap_or(0) as i32;
-        let max_slots =
-            dynamic_max_inflight(data.latencies.latency_ms(&channel.name, Some(now)), base_slots)
-                as i32;
+        let max_slots = base_slots as i32;
         swarm_workers.push(Worker {
             id: index as i32,
             host_group: host_id,
@@ -1260,14 +1263,26 @@ fn header_value(req: &HttpRequest, name: &str) -> Option<String> {
 struct ReservationGuard {
     reservations: Arc<Reservations>,
     active: Arc<ActiveRequests>,
-    request_id: String,
+    circuits: Arc<Circuits>,
+    active_key: u64,
+    channel_name: String,
+    probe_attempt: Option<u64>,
     base: String,
     draw_w: f64,
 }
 
+impl ReservationGuard {
+    fn disarm_probe(&mut self) {
+        self.probe_attempt = None;
+    }
+}
+
 impl Drop for ReservationGuard {
     fn drop(&mut self) {
-        self.active.remove(&self.request_id);
+        if let Some(attempt) = self.probe_attempt.take() {
+            self.circuits.cancel_probe(&self.channel_name, attempt);
+        }
+        self.active.remove(self.active_key);
         self.reservations.release(&self.base, self.draw_w);
     }
 }
@@ -1543,6 +1558,15 @@ fn build_upstream_headers(
         "host",
         "content-length",
         "connection",
+        "keep-alive",
+        "proxy-authenticate",
+        "proxy-authorization",
+        "proxy-connection",
+        "te",
+        "trailer",
+        "trailers",
+        "transfer-encoding",
+        "upgrade",
         "x-required-tier",
         "x-power-bypass",
         "x-fluxibri-task",
@@ -1550,10 +1574,21 @@ fn build_upstream_headers(
         "x-fluxibri-request",
         "x-fluxibri-trace",
     ];
+    let mut connection_tokens: HashSet<String> = HashSet::new();
+    for value in req.headers().get_all("connection") {
+        if let Ok(text) = value.to_str() {
+            for token in text.split(',') {
+                let name = token.trim().to_ascii_lowercase();
+                if !name.is_empty() {
+                    connection_tokens.insert(name);
+                }
+            }
+        }
+    }
     let mut sent: HashSet<String> = HashSet::new();
     for (name, value) in req.headers() {
         let lower = name.as_str().to_ascii_lowercase();
-        if skipped.contains(&lower.as_str()) {
+        if skipped.contains(&lower.as_str()) || connection_tokens.contains(&lower) {
             continue;
         }
         if let (Ok(header_name), Ok(header_value)) = (
@@ -1633,6 +1668,15 @@ async fn send_upstream(
     body: Vec<u8>,
     timeout_s: f64,
 ) -> Result<reqwest::Response, UpstreamError> {
+    let path_only = path_with_query
+        .split('?')
+        .next()
+        .unwrap_or(path_with_query);
+    if proxy::has_unsafe_path_syntax(path_only) {
+        return Err(UpstreamError::Other(
+            "invalid upstream request path".to_string(),
+        ));
+    }
     let joined = proxy::upstream_url(&channel.base, path_with_query);
     let url = fluxibri_gate::network::endpoint(&joined, &data.config.network_profile)
         .map_err(UpstreamError::Other)?;
@@ -2661,7 +2705,7 @@ async fn proxy_inference(
                     .is_some_and(|other| other.base != channel.base)
             });
         let is_warm = chosen.warm.unwrap_or(true);
-        data.active.insert(ActiveRequest {
+        let active_key = data.active.insert(ActiveRequest {
             id: id.to_string(),
             requested: chosen.requested.clone(),
             channel: channel.name.clone(),
@@ -2674,10 +2718,13 @@ async fn proxy_inference(
             surplus_w: chosen.decision.as_ref().map(|d| d.surplus_w),
             rejected: chosen.rejected.clone().unwrap_or_default(),
         });
-        let guard = ReservationGuard {
+        let mut guard = ReservationGuard {
             reservations: data.reservations.clone(),
             active: data.active.clone(),
-            request_id: id.to_string(),
+            circuits: data.circuits.clone(),
+            active_key,
+            channel_name: channel.name.clone(),
+            probe_attempt: attempt,
             base: channel.base.clone(),
             draw_w: channel.draw_w,
         };
@@ -2738,6 +2785,7 @@ async fn proxy_inference(
                         denied.retry_after_s,
                         &extra,
                     );
+                    guard.disarm_probe();
                     finish_forward(
                         &data,
                         &channel,
@@ -2814,6 +2862,7 @@ async fn proxy_inference(
         {
             Ok(response) => response,
             Err(detail) => {
+                guard.disarm_probe();
                 finish_forward(
                     &data,
                     &channel,
@@ -2844,7 +2893,7 @@ async fn proxy_inference(
                 );
             }
         };
-        data.active.set_phase(id, "generating");
+        data.active.set_phase(active_key, "generating");
         let status = response.status().as_u16();
         let headers = upstream_headers(&response);
         let is_stream = routed_payload
@@ -2893,6 +2942,7 @@ async fn proxy_inference(
                 usage: proxy::TokenUsage::default(),
                 done: false,
             };
+            guard.disarm_probe();
             let state = StreamState {
                 response,
                 sse: proxy::SseInspector::default(),
@@ -2978,6 +3028,7 @@ async fn proxy_inference(
         let bytes = match read_bounded_body(response, MAX_UPSTREAM_BODY_BYTES).await {
             Ok(bytes) => bytes,
             Err(error) => {
+                guard.disarm_probe();
                 finish_forward(
                     &data,
                     &channel,
@@ -3014,6 +3065,7 @@ async fn proxy_inference(
         } else {
             proxy::TokenUsage::default()
         };
+        guard.disarm_probe();
         finish_forward(
             &data,
             &channel,
@@ -3066,6 +3118,10 @@ async fn proxy_fallback_inner(
     trace: Option<&str>,
 ) -> HttpResponse {
     let id = request_id(&req);
+    let path = req.path();
+    if proxy::has_unsafe_path_syntax(path) {
+        return json_error(&id, 400, "bad_request", "invalid request path", &[]);
+    }
     let method = req.method().as_str().to_string();
     if method == "GET" {
         if header_value(&req, "X-Fluxibri-Task").is_some() {
@@ -3077,13 +3133,30 @@ async fn proxy_fallback_inner(
                 &[],
             );
         }
-        if is_image_path(req.path()) {
+        if is_image_path(path) {
             return json_error(&id, 405, "bad_request", "use POST", &[]);
+        }
+        if path != "/v1/models" {
+            return response_with(
+                &id,
+                HttpResponse::build(actix_web::http::StatusCode::NOT_FOUND),
+                json!({
+                    "error": {
+                        "type": "unsupported_endpoint",
+                        "code": "unsupported_endpoint",
+                        "message": proxy::UNSUPPORTED_ENDPOINT_MESSAGE,
+                    }
+                }),
+                &[
+                    ("X-Fluxibri-Error-Type", "unsupported_endpoint".to_string()),
+                    ("X-Fluxibri-Error-Code", "unsupported_endpoint".to_string()),
+                ],
+            );
         }
         return proxy_ungated(&req, &data, &id, &body).await;
     }
     if method == "POST" {
-        if !proxy::is_supported_post_path(req.path()) {
+        if !proxy::is_supported_post_path(path) {
             return response_with(
                 &id,
                 HttpResponse::build(actix_web::http::StatusCode::NOT_FOUND),
@@ -3211,13 +3284,7 @@ fn validate_isolation(config: &GateConfig, production: bool) -> std::io::Result<
             "experimental mode cannot use the production port 8091",
         ));
     }
-    let loopback = config.bind == "localhost"
-        || config
-            .bind
-            .parse::<std::net::IpAddr>()
-            .map(|ip| ip.is_loopback())
-            .unwrap_or(false);
-    if !loopback {
+    if !config::is_loopback_bind(&config.bind) {
         return Err(invalid(
             "Rust gate requires a loopback --bind address",
         ));
@@ -6678,5 +6745,253 @@ mod tests {
             &[],
         );
         assert!(buffered.headers().get("X-Fluxibri-Trace").is_none());
+    }
+
+    #[test]
+    fn reservation_guard_drop_cancels_unfinished_half_open_probe() {
+        let circuits = Arc::new(Circuits::new(2, 30.0));
+        let reservations = Arc::new(Reservations::new());
+        let active = Arc::new(ActiveRequests::default());
+        circuits.record("text", false, None, 0.0);
+        circuits.record("text", false, None, 1.0);
+        assert_eq!(circuits.blocked("text", Some(77), 35.0), 0);
+        assert!(circuits.wait_seconds("text", 35.0) > 0);
+
+        let key = active.insert(ActiveRequest {
+            id: "probe-1".into(),
+            requested: "agent".into(),
+            channel: "text".into(),
+            model: "m".into(),
+            pool: "large".into(),
+            required_tier: String::new(),
+            warm: false,
+            phase: "waking",
+            started: Instant::now(),
+            surplus_w: None,
+            rejected: Vec::new(),
+        });
+        let guard = ReservationGuard {
+            reservations: reservations.clone(),
+            active: active.clone(),
+            circuits: circuits.clone(),
+            active_key: key,
+            channel_name: "text".into(),
+            probe_attempt: Some(77),
+            base: "http://127.0.0.1:8090/v1".into(),
+            draw_w: 35.0,
+        };
+        // Dropping guard simulates client disconnect mid-await before FinishContext exists.
+        drop(guard);
+        assert_eq!(circuits.wait_seconds("text", 35.0), 0);
+        assert_eq!(circuits.blocked("text", Some(78), 35.0), 0);
+        assert!(active.snapshot().is_empty());
+
+        // Once disarmed on handoff to FinishContext, dropping guard does NOT cancel probe 78.
+        let mut handed_off = ReservationGuard {
+            reservations,
+            active,
+            circuits: circuits.clone(),
+            active_key: 999,
+            channel_name: "text".into(),
+            probe_attempt: Some(78),
+            base: "http://127.0.0.1:8090/v1".into(),
+            draw_w: 35.0,
+        };
+        handed_off.disarm_probe();
+        drop(handed_off);
+        assert!(circuits.wait_seconds("text", 35.0) > 0);
+    }
+
+    #[test]
+    fn build_upstream_headers_strips_hop_by_hop_headers() {
+        use actix_web::test;
+        let channel = config::Channel {
+            name: "text".into(),
+            base: "http://127.0.0.1:18090/v1".into(),
+            capability: "text".into(),
+            ..config::Channel::default()
+        };
+        let req = test::TestRequest::post()
+            .uri("/v1/chat/completions")
+            .insert_header(("Content-Type", "application/json"))
+            .insert_header(("Transfer-Encoding", "chunked"))
+            .insert_header(("Keep-Alive", "timeout=5"))
+            .insert_header(("TE", "trailers"))
+            .insert_header(("Trailer", "X-Checksum"))
+            .insert_header(("Upgrade", "h2c"))
+            .insert_header(("Connection", "keep-alive, X-Custom-Hop"))
+            .insert_header(("X-Custom-Hop", "drop-me"))
+            .insert_header(("X-App-Safe", "keep-me"))
+            .to_http_request();
+        let headers = build_upstream_headers(&req, &channel, "req-hop");
+        for stripped in [
+            "transfer-encoding",
+            "keep-alive",
+            "te",
+            "trailer",
+            "upgrade",
+            "connection",
+            "x-custom-hop",
+        ] {
+            assert!(
+                headers.get(stripped).is_none(),
+                "hop-by-hop header {stripped} must be stripped"
+            );
+        }
+        assert_eq!(
+            headers.get("content-type").and_then(|v| v.to_str().ok()),
+            Some("application/json")
+        );
+        assert_eq!(
+            headers.get("x-app-safe").and_then(|v| v.to_str().ok()),
+            Some("keep-me")
+        );
+    }
+
+    #[test]
+    fn active_requests_do_not_collide_on_duplicate_request_id() {
+        let active = ActiveRequests::default();
+        let mk = |channel: &str| ActiveRequest {
+            id: "dup-id".into(),
+            requested: "agent".into(),
+            channel: channel.into(),
+            model: "m".into(),
+            pool: "large".into(),
+            required_tier: String::new(),
+            warm: true,
+            phase: "waking",
+            started: Instant::now(),
+            surplus_w: None,
+            rejected: Vec::new(),
+        };
+        let k1 = active.insert(mk("ch-a"));
+        let k2 = active.insert(mk("ch-b"));
+        assert_ne!(k1, k2);
+        active.set_phase(k1, "generating");
+        assert_eq!(active.snapshot().len(), 2);
+        active.remove(k1);
+        let remaining = active.snapshot();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0]["channel"], "ch-b");
+        assert_eq!(remaining[0]["phase"], "waking");
+    }
+
+    #[actix_web::test]
+    async fn path_traversal_and_unknown_get_paths_never_touch_upstream() {
+        use actix_web::test;
+        let upstream = StubServer::start(|_| json_reply(200, json!({"ok": true})));
+        let channels = json!({
+            "text": {
+                "base": upstream.url() + "/v1",
+                "capability": "text",
+                "default": true,
+                "on_demand": true,
+                "draw_w": 20.0,
+                "max_inflight": 1,
+                "models": ["m"]
+            },
+            "img": {
+                "base": upstream.url() + "/v1",
+                "capability": "image",
+                "on_demand": true,
+                "draw_w": 45.0,
+                "max_inflight": 1,
+                "models": ["flux"]
+            }
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("MODEL_SMALL".into(), "text:m".into()),
+            ("MODEL_LARGE".into(), "text:m".into()),
+        ])
+        .unwrap();
+        let app = test::init_service(
+            App::new()
+                .app_data(web::Data::new(state(cfg)))
+                .configure(configure),
+        )
+        .await;
+
+        for (method, uri, expected_status) in [
+            ("POST", "/v1/images/../../_fluxibri/unload", 400u16),
+            ("POST", "/v1/images/%2e%2e/%2e%2e/_fluxibri/unload", 400u16),
+            ("POST", "/v1/images/other", 404u16),
+            ("GET", "/../slots", 400u16),
+            ("GET", "/v1/%2e%2e/slots", 400u16),
+            ("GET", "/v1/models%2f..%2fslots", 400u16),
+            ("GET", "/v1/models%5c..%5cslots", 400u16),
+            ("GET", "/favicon.ico", 404u16),
+            ("GET", "/v1/slots", 404u16),
+        ] {
+            let req = if method == "POST" {
+                test::TestRequest::post()
+                    .uri(uri)
+                    .insert_header(("Content-Type", "application/json"))
+                    .set_payload("{}")
+                    .to_request()
+            } else {
+                test::TestRequest::get().uri(uri).to_request()
+            };
+            let resp = test::call_service(&app, req).await;
+            assert_eq!(
+                resp.status().as_u16(),
+                expected_status,
+                "method={method} uri={uri}"
+            );
+        }
+        assert!(
+            upstream.requests().is_empty(),
+            "traversal/unknown paths must never contact upstream: {:?}",
+            upstream.requests()
+        );
+    }
+
+    #[actix_web::test]
+    async fn channels_reports_authoritative_max_inflight_regardless_of_latency() {
+        use actix_web::test;
+        let channels = json!({
+            "fast-one": {
+                "base": "http://127.0.0.1:18090/v1",
+                "capability": "text",
+                "default": true,
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "models": ["m1"]
+            },
+            "slow-two": {
+                "base": "http://127.0.0.1:18095/v1",
+                "capability": "text",
+                "draw_w": 40.0,
+                "max_inflight": 2,
+                "models": ["m2"]
+            }
+        });
+        let cfg = config::config_from_pairs(&[
+            ("POWERGATE_MODE".into(), "off".into()),
+            ("CHANNELS_JSON".into(), channels.to_string()),
+            ("MODEL_SMALL".into(), "fast-one:m1".into()),
+            ("MODEL_LARGE".into(), "slow-two:m2".into()),
+        ])
+        .unwrap();
+        let app_state = web::Data::new(state(cfg));
+        // Record a fast 100ms sample on 1-slot channel and slow 6000ms sample on 2-slot channel.
+        let now = mono_now();
+        app_state.latencies.record("fast-one", 0.1, Some(now));
+        app_state.latencies.record("slow-two", 6.0, Some(now));
+        let app = test::init_service(App::new().app_data(app_state).configure(configure)).await;
+        let resp = test::call_service(
+            &app,
+            test::TestRequest::get().uri("/channels").to_request(),
+        )
+        .await;
+        assert_eq!(resp.status().as_u16(), 200);
+        let body: Value = test::read_body_json(resp).await;
+        let list = body["channels"].as_array().unwrap();
+        let fast = list.iter().find(|c| c["name"] == "fast-one").unwrap();
+        let slow = list.iter().find(|c| c["name"] == "slow-two").unwrap();
+        assert_eq!(fast["max_inflight"], json!(1));
+        assert_eq!(slow["max_inflight"], json!(2));
+        assert_eq!(body["swarm"]["total_slots"], json!(3));
     }
 }

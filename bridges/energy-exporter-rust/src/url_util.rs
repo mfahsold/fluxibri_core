@@ -149,11 +149,13 @@ pub fn parse_upstream_url(url: &str) -> Result<ParsedUrl, String> {
             if port_str.is_empty() {
                 None
             } else {
-                Some(
-                    port_str
-                        .parse::<u16>()
-                        .map_err(|_| "upstream URL has invalid port".to_string())?,
-                )
+                let parsed = port_str
+                    .parse::<u16>()
+                    .map_err(|_| "upstream URL has invalid port".to_string())?;
+                if parsed == 0 {
+                    return Err("upstream URL port must be between 1 and 65535".to_string());
+                }
+                Some(parsed)
             }
         } else {
             return Err("upstream URL has trailing characters after IPv6 host".to_string());
@@ -166,11 +168,13 @@ pub fn parse_upstream_url(url: &str) -> Result<ParsedUrl, String> {
         let port = if port_str.is_empty() {
             None
         } else {
-            Some(
-                port_str
-                    .parse::<u16>()
-                    .map_err(|_| "upstream URL has invalid port".to_string())?,
-            )
+            let parsed = port_str
+                .parse::<u16>()
+                .map_err(|_| "upstream URL has invalid port".to_string())?;
+            if parsed == 0 {
+                return Err("upstream URL port must be between 1 and 65535".to_string());
+            }
+            Some(parsed)
         };
         (h.to_ascii_lowercase(), port)
     } else {
@@ -255,6 +259,8 @@ mod tests {
             "ftp://127.0.0.1/x",
             "http:///nohost",
             "http://user:pass@/path",
+            "http://127.0.0.1:0/a",
+            "http://[::1]:0/a",
             "http://127.0.0.1:99999/a",
             "http://127.0.0.1/bad path",
             "http://127.0.0.1/bad\r\n",

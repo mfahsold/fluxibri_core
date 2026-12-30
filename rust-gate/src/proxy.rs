@@ -154,11 +154,38 @@ impl SseInspector {
     }
 }
 
+/// True when a request path contains dot-segments, backslashes, control chars,
+/// or percent-encoded dot/slash/backslash/NUL escapes that could traverse
+/// upstream worker endpoints.
+pub fn has_unsafe_path_syntax(path: &str) -> bool {
+    if !path.starts_with('/') {
+        return true;
+    }
+    if path
+        .bytes()
+        .any(|b| b == b'\\' || b == b'\0' || b < 0x20 || b == 0x7f)
+    {
+        return true;
+    }
+    if path
+        .split('/')
+        .any(|segment| segment == ".." || segment == ".")
+    {
+        return true;
+    }
+    let lower = path.to_ascii_lowercase();
+    lower.contains("%2e")
+        || lower.contains("%2f")
+        || lower.contains("%5c")
+        || lower.contains("%00")
+}
+
 /// True for the documented POST routes handled by Powergate.
 pub fn is_supported_post_path(path: &str) -> bool {
-    path == crate::routing::CHAT_COMPLETIONS_PATH
-        || crate::routing::is_image_path(path)
-        || matches!(path, "/v1/session" | "/v1/session/renew" | "/v1/session/end")
+    !has_unsafe_path_syntax(path)
+        && (path == crate::routing::CHAT_COMPLETIONS_PATH
+            || crate::routing::is_image_path(path)
+            || matches!(path, "/v1/session" | "/v1/session/renew" | "/v1/session/end"))
 }
 
 /// Validate a `POST /v1/chat/completions` JSON request body before routing,
@@ -186,8 +213,7 @@ pub fn validate_chat_completions_body(body: &[u8]) -> Result<serde_json::Value, 
 
 /// Join the configured base and the client path without duplicating `/v1`.
 pub fn upstream_url(base: &str, path: &str) -> String {
-    // Configuration trims trailing slashes from channel bases; this matches
-    // Python `powergate.server.upstream_url` exactly for the inputs it gets.
+    // Configuration trims trailing slashes from channel bases.
     if base.ends_with("/v1") && path.starts_with("/v1/") {
         format!("{}{}", base, &path[3..])
     } else {
@@ -373,10 +399,34 @@ mod tests {
             "/v1/responses",
             "/v1/completions",
             "/v1/models",
+            "/v1/images/../../_fluxibri/unload",
+            "/v1/images/other",
             "/v1/session/unknown",
             "/unknown",
         ] {
             assert!(!is_supported_post_path(rejected), "{rejected}");
+        }
+        for unsafe_path in [
+            "/../slots",
+            "/v1/images/../../_fluxibri/unload",
+            "/v1/./models",
+            "/v1/models\\..\\slots",
+            "/v1/%2e%2e/slots",
+            "/v1/%2E%2E/slots",
+            "/v1/models%2f..%2fslots",
+            "/v1/images/%5cunload",
+            "/v1/models%00",
+        ] {
+            assert!(has_unsafe_path_syntax(unsafe_path), "{unsafe_path}");
+        }
+        for safe_path in [
+            "/v1/models",
+            "/v1/chat/completions",
+            "/v1/images/generations",
+            "/v1/images/edits",
+            "/v1/images/sprite-sheet",
+        ] {
+            assert!(!has_unsafe_path_syntax(safe_path), "{safe_path}");
         }
     }
 

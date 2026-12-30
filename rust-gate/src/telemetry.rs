@@ -125,108 +125,191 @@ pub fn signals_from(payload: &Value) -> Result<Signals, String> {
     Ok(signals)
 }
 
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+fn is_leap_year(year: i64) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+}
+
+fn days_in_month(year: i64, month: i64) -> i64 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if is_leap_year(year) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 0,
+    }
+}
+
+fn parse_ascii_digits(bytes: &[u8]) -> Option<i64> {
+    if bytes.is_empty() {
+        return None;
+    }
+    let mut acc: i64 = 0;
+    for &b in bytes {
+        if !b.is_ascii_digit() {
+            return None;
+        }
+        acc = acc.checked_mul(10)?.checked_add(i64::from(b - b'0'))?;
+    }
+    Some(acc)
+}
+
+fn days_from_civil(year: i64, month: i64, day: i64) -> Option<i64> {
     // Howard Hinnant's civil-to-days algorithm; 1970-01-01 is day 0.
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = if year >= 0 { year } else { year - 399 } / 400;
-    let yoe = year - era * 400;
-    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146097 + doe - 719468
+    let year = if month <= 2 {
+        year.checked_sub(1)?
+    } else {
+        year
+    };
+    let era = if year >= 0 {
+        year
+    } else {
+        year.checked_sub(399)?
+    } / 400;
+    let yoe = year.checked_sub(era.checked_mul(400)?)?;
+    let doy = (153i64
+        .checked_mul(month.checked_add(if month > 2 { -3 } else { 9 })?)?
+        .checked_add(2)?
+        / 5)
+    .checked_add(day)?
+    .checked_sub(1)?;
+    let doe = yoe
+        .checked_mul(365)?
+        .checked_add(yoe / 4)?
+        .checked_sub(yoe / 100)?
+        .checked_add(doy)?;
+    era.checked_mul(146097)?
+        .checked_add(doe)?
+        .checked_sub(719468)
 }
 
 /// Parse the ISO 8601 forms an exporter emits into epoch seconds.
 ///
-/// Supports `YYYY-MM-DD[T ]HH:MM[:SS[.frac]][Z|±HH:MM]` and date-only values.
-/// Naive timestamps are interpreted as UTC, matching Python `telemetry.py`.
+/// Supports `YYYY-MM-DD[T ]HH:MM[:SS[.frac]][Z|±HH:MM|±HHMM]` and date-only values.
+/// Naive timestamps are interpreted as UTC. Rejects non-ASCII input, invalid
+/// calendar dates, and out-of-range years (`1970..=9999`) fail-closed.
 pub fn parse_iso8601(raw: &str) -> Result<f64, String> {
     let text = raw.trim();
     let invalid = || format!("expected ISO 8601 timestamp, got {raw:?}");
-    let (date, rest) = if let Some((date, rest)) = text.split_once('T') {
-        (date, Some(rest))
-    } else if let Some((date, rest)) = text.split_once(' ') {
-        (date, Some(rest.trim_start()))
-    } else if let Some((date, rest)) = text.split_once('t') {
-        (date, Some(rest))
-    } else {
-        (text, None)
-    };
-    let mut date_parts = date.split('-');
-    let year: i64 = date_parts
-        .next()
-        .and_then(|v| v.parse().ok())
-        .ok_or_else(invalid)?;
-    let month: i64 = date_parts
-        .next()
-        .and_then(|v| v.parse().ok())
-        .ok_or_else(invalid)?;
-    let day: i64 = date_parts
-        .next()
-        .and_then(|v| v.parse().ok())
-        .ok_or_else(invalid)?;
-    if date_parts.next().is_some() || !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+    if !text.is_ascii() {
         return Err(invalid());
     }
-    let mut seconds = (days_from_civil(year, month, day) * 86400) as f64;
-    if let Some(rest) = rest {
-        let (time, zone) = if let Some(time) = rest.strip_suffix('Z') {
-            (time, Some(0i64))
-        } else if let Some(time) = rest.strip_suffix('z') {
-            (time, Some(0i64))
-        } else if let Some(index) = rest.rfind(['+', '-']) {
-            let (time, offset) = rest.split_at(index);
-            let sign = if offset.starts_with('-') { -1 } else { 1 };
-            let offset = &offset[1..];
-            let (hours, minutes) = if let Some((h, m)) = offset.split_once(':') {
-                (h, m)
-            } else if offset.len() == 4 {
-                (&offset[..2], &offset[2..])
+    let bytes = text.as_bytes();
+    if bytes.len() < 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return Err(invalid());
+    }
+    let year = parse_ascii_digits(&bytes[0..4]).ok_or_else(invalid)?;
+    let month = parse_ascii_digits(&bytes[5..7]).ok_or_else(invalid)?;
+    let day = parse_ascii_digits(&bytes[8..10]).ok_or_else(invalid)?;
+    if !(1970..=9999).contains(&year)
+        || !(1..=12).contains(&month)
+        || day < 1
+        || day > days_in_month(year, month)
+    {
+        return Err(invalid());
+    }
+    let days = days_from_civil(year, month, day).ok_or_else(invalid)?;
+    let mut whole_seconds = days.checked_mul(86400).ok_or_else(invalid)?;
+    let mut fraction = 0.0_f64;
+
+    if bytes.len() > 10 {
+        let sep = bytes[10];
+        let rest = if sep == b'T' || sep == b't' {
+            &bytes[11..]
+        } else if sep == b' ' {
+            let mut idx = 11;
+            while idx < bytes.len() && bytes[idx] == b' ' {
+                idx += 1;
+            }
+            &bytes[idx..]
+        } else {
+            return Err(invalid());
+        };
+        if rest.len() < 5 || rest[2] != b':' {
+            return Err(invalid());
+        }
+        let hour = parse_ascii_digits(&rest[0..2]).ok_or_else(invalid)?;
+        let minute = parse_ascii_digits(&rest[3..5]).ok_or_else(invalid)?;
+        if !(0..=23).contains(&hour) || !(0..=59).contains(&minute) {
+            return Err(invalid());
+        }
+        let mut pos = 5usize;
+        let mut second = 0i64;
+        if pos < rest.len() && rest[pos] == b':' {
+            if rest.len() < pos + 3 {
+                return Err(invalid());
+            }
+            second = parse_ascii_digits(&rest[pos + 1..pos + 3]).ok_or_else(invalid)?;
+            if !(0..=60).contains(&second) {
+                return Err(invalid());
+            }
+            pos += 3;
+            if pos < rest.len() && rest[pos] == b'.' {
+                pos += 1;
+                let frac_start = pos;
+                while pos < rest.len() && rest[pos].is_ascii_digit() {
+                    pos += 1;
+                }
+                if pos == frac_start {
+                    return Err(invalid());
+                }
+                let mut num = 0.0_f64;
+                let mut denom = 1.0_f64;
+                for &digit in &rest[frac_start..pos.min(frac_start + 9)] {
+                    num = num * 10.0 + f64::from(digit - b'0');
+                    denom *= 10.0;
+                }
+                fraction = num / denom;
+            }
+        }
+        let mut zone_offset: i64 = 0;
+        if pos < rest.len() {
+            let tz = &rest[pos..];
+            if tz == b"Z" || tz == b"z" {
+                zone_offset = 0;
+            } else if tz[0] == b'+' || tz[0] == b'-' {
+                let sign: i64 = if tz[0] == b'-' { -1 } else { 1 };
+                let digits = &tz[1..];
+                let (hours, minutes) = if digits.len() == 5 && digits[2] == b':' {
+                    (
+                        parse_ascii_digits(&digits[0..2]).ok_or_else(invalid)?,
+                        parse_ascii_digits(&digits[3..5]).ok_or_else(invalid)?,
+                    )
+                } else if digits.len() == 4 {
+                    (
+                        parse_ascii_digits(&digits[0..2]).ok_or_else(invalid)?,
+                        parse_ascii_digits(&digits[2..4]).ok_or_else(invalid)?,
+                    )
+                } else {
+                    return Err(invalid());
+                };
+                if !(0..=23).contains(&hours) || !(0..=59).contains(&minutes) {
+                    return Err(invalid());
+                }
+                zone_offset = hours
+                    .checked_mul(3600)
+                    .and_then(|h| h.checked_add(minutes.checked_mul(60)?))
+                    .and_then(|total| sign.checked_mul(total))
+                    .ok_or_else(invalid)?;
             } else {
                 return Err(invalid());
-            };
-            let hours: i64 = hours.parse().map_err(|_| invalid())?;
-            let minutes: i64 = minutes.parse().map_err(|_| invalid())?;
-            if hours > 23 || minutes > 59 {
-                return Err(invalid());
             }
-            (time, Some(sign * (hours * 3600 + minutes * 60)))
-        } else {
-            (rest, None)
-        };
-        let mut time_parts = time.split(':');
-        let hour: i64 = time_parts
-            .next()
-            .and_then(|v| v.parse().ok())
+        }
+        let time_of_day = hour
+            .checked_mul(3600)
+            .and_then(|v| v.checked_add(minute.checked_mul(60)?))
+            .and_then(|v| v.checked_add(second))
             .ok_or_else(invalid)?;
-        let minute: i64 = time_parts
-            .next()
-            .and_then(|v| v.parse().ok())
+        whole_seconds = whole_seconds
+            .checked_add(time_of_day)
+            .and_then(|v| v.checked_sub(zone_offset))
             .ok_or_else(invalid)?;
-        let second_part = time_parts.next().unwrap_or("0");
-        if time_parts.next().is_some() || hour > 23 || minute > 59 || hour < 0 || minute < 0 {
-            return Err(invalid());
-        }
-        let (second_text, fraction_text) = match second_part.split_once('.') {
-            Some((sec, frac)) => (sec, Some(frac)),
-            None => (second_part, None),
-        };
-        let second: i64 = second_text.parse().map_err(|_| invalid())?;
-        if !(0..=60).contains(&second) {
-            return Err(invalid());
-        }
-        let fraction = if let Some(frac) = fraction_text {
-            if frac.is_empty() || !frac.chars().all(|c| c.is_ascii_digit()) {
-                return Err(invalid());
-            }
-            format!("0.{frac}").parse::<f64>().map_err(|_| invalid())?
-        } else {
-            0.0
-        };
-        seconds += (hour * 3600 + minute * 60 + second) as f64 + fraction;
-        if let Some(offset) = zone {
-            seconds -= offset as f64;
-        }
     }
+    let seconds = whole_seconds as f64 + fraction;
     if !seconds.is_finite() {
         return Err(invalid());
     }
@@ -343,6 +426,25 @@ mod tests {
         ] {
             assert!(sample_timestamp(&bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn rejects_non_ascii_offsets_calendar_rollovers_and_out_of_range_years() {
+        // Non-ASCII 4-byte UTF-8 timezone offset previously panicked on &offset[..2].
+        assert!(parse_iso8601("2026-01-01T00:00:00+€1").is_err());
+        assert!(parse_iso8601("2026-01-01T00:00:00-€1").is_err());
+        // Calendar rollovers must fail closed.
+        assert!(parse_iso8601("2026-02-31T00:00:00Z").is_err());
+        assert!(parse_iso8601("2026-02-29T00:00:00Z").is_err());
+        assert!(parse_iso8601("2026-04-31T00:00:00Z").is_err());
+        assert!(parse_iso8601("2024-02-29T12:00:00Z").is_ok());
+        // Huge or pre-epoch years must fail closed without integer overflow.
+        assert!(parse_iso8601("999999999999999-01-01T00:00:00Z").is_err());
+        assert!(parse_iso8601("10000-01-01T00:00:00Z").is_err());
+        assert!(parse_iso8601("1969-12-31T23:59:59Z").is_err());
+        // Compact ±HHMM offsets and space separators remain supported.
+        assert_eq!(parse_iso8601("2023-11-14T23:13:20+0100").unwrap(), 1700000000.0);
+        assert_eq!(parse_iso8601("2023-11-14 22:13:20Z").unwrap(), 1700000000.0);
     }
 
     #[test]

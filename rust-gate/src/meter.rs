@@ -35,26 +35,34 @@ fn round4(value: f64) -> f64 {
 
 impl EnergyMeter {
     pub fn snapshot(&self, budget_wh: f64) -> Option<Value> {
-        if budget_wh <= 0.0 {
+        if !budget_wh.is_finite() || budget_wh <= 0.0 {
             return None;
         }
         let mut state = self.state.lock().unwrap();
         state.roll();
+        let (used_wh, remaining_wh) = if state.used_wh.is_finite() {
+            (round4(state.used_wh), round4(budget_wh - state.used_wh))
+        } else {
+            (round4(budget_wh), 0.0)
+        };
         Some(json!({
             "budget_wh": round4(budget_wh),
-            "used_wh": round4(state.used_wh),
-            "remaining_wh": round4(budget_wh - state.used_wh),
+            "used_wh": used_wh,
+            "remaining_wh": remaining_wh,
         }))
     }
 
     pub fn exhausted(&self, budget_wh: f64) -> bool {
+        if !budget_wh.is_finite() || budget_wh <= 0.0 {
+            return true;
+        }
         let mut state = self.state.lock().unwrap();
         state.roll();
-        state.used_wh >= budget_wh
+        !state.used_wh.is_finite() || state.used_wh >= budget_wh
     }
 
     pub fn charge(&self, wh: f64) {
-        if wh <= 0.0 {
+        if !wh.is_finite() || wh <= 0.0 {
             return;
         }
         let mut state = self.state.lock().unwrap();
@@ -94,15 +102,18 @@ struct LedgerRow {
 
 impl ChannelLedger {
     pub fn charge(&self, channel: &str, draw_w: f64, seconds: f64) {
-        if seconds <= 0.0 {
+        if !seconds.is_finite() || seconds <= 0.0 {
             return;
         }
         let mut rows = self.rows.lock().unwrap();
         let row = rows.entry(channel.to_string()).or_default();
         row.requests += 1;
         row.seconds += seconds;
-        if draw_w > 0.0 {
-            row.wh += draw_w * seconds / 3600.0;
+        if draw_w.is_finite() && draw_w > 0.0 {
+            let wh = draw_w * seconds / 3600.0;
+            if wh.is_finite() && wh > 0.0 {
+                row.wh += wh;
+            }
         }
     }
 
@@ -153,5 +164,31 @@ mod tests {
     #[test]
     fn seconds_to_midnight_is_at_least_one_minute() {
         assert!(seconds_to_midnight() >= 60);
+    }
+
+    #[test]
+    fn non_finite_charges_never_poison_meter_or_ledger() {
+        let meter = EnergyMeter::default();
+        meter.charge(f64::NAN);
+        meter.charge(f64::INFINITY);
+        meter.charge(f64::NEG_INFINITY);
+        meter.charge(-5.0);
+        assert!(!meter.exhausted(10.0));
+        meter.charge(10.0);
+        assert!(meter.exhausted(10.0));
+        assert!(meter.exhausted(f64::NAN));
+        assert!(meter.snapshot(f64::NAN).is_none());
+
+        // Even if used_wh were somehow non-finite, exhausted() fails closed.
+        meter.state.lock().unwrap().used_wh = f64::NAN;
+        assert!(meter.exhausted(10.0));
+
+        let ledger = ChannelLedger::default();
+        ledger.charge("text", f64::NAN, 10.0);
+        ledger.charge("text", 35.0, f64::NAN);
+        ledger.charge("text", f64::INFINITY, 10.0);
+        let snap = ledger.snapshot();
+        assert_eq!(snap["text"]["wh"], 0.0);
+        assert_eq!(snap["text"]["seconds"], 20.0);
     }
 }
