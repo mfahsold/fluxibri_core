@@ -111,20 +111,22 @@ again acquires a fresh lease.
 
 ### F. Review a saved conversation
 
-Press `v` to open a saved voice or text conversation. Confirmed notes appear
-below the turn that created them. Use `/copy-message` to copy one message, or
-`/results` to read, copy, or open a saved note in the default app. Enter `/back`
-to return to the menu. In the Mac app, each reply bubble has inline Copy and
-Share buttons, while Conversations adds **Continue in Ask** and **Delete**.
-Reviewing saved turns and notes needs no inference call or voice lease.
+Press `c` in Terminal to filter saved chats by `/keyword`, inspect OpenUI replies, resume (`r`), or delete (`x`). Press `v` to open a saved voice or text conversation directly. Confirmed notes appear below the turn that created them. Use `/copy-message` to copy one message, `/results` to read or open a saved note, and `/back` to return to the menu.
+
+In the Mac app, each reply bubble has inline Copy and Share buttons, while Conversations adds Filter conversations…, a wide two-column split, Continue in Ask, and Delete. Reviewing saved turns and notes needs no inference call or voice lease.
 
 ### G. Wait while a text question runs
 
-Choose `2` (or type a question directly at the menu) to run a turn with a live
-elapsed-time indicator. In the Mac app, press `⌘.` or click **Stop** to cancel
-an in-flight Ask turn cleanly. Paste multi-line blocks and press Enter once to
-send them together. Press `k` afterward to copy the latest reply with original
-line breaks.
+Type a question directly at the Terminal menu prompt (or choose `2`) to run a turn with a live elapsed-time indicator. In the Mac app, click one of the four Ask starter cards or type in the composer. Press `⌘.` or click Stop to cancel an in-flight turn cleanly. Paste multi-line blocks and press Enter once to send them together. Press `k` afterward to copy the latest reply with original line breaks.
+
+When an answer compares household readings, options, or device metrics, Fluxibri can reply with native OpenUI-Lang cards. The Mac app draws KPI tiles, proportional bar charts, and tables with one-click TSV Copy. Terminal renders Unicode boxes and bars, while Voice strips widget blocks before speaking.
+
+<figure class="fx-screen-card fx-screen-card--single" markdown>
+![Fluxibri native OpenUI comparison cards in Ask](assets/screens/openui-light.png#only-light){ loading=lazy }
+![Fluxibri native OpenUI comparison cards in Ask](assets/screens/openui-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Structured household comparison:</strong> Native AppKit OpenUI-Lang KPI cards, decode bar chart, telemetry table with TSV Copy, callout, and status badges inside a regular Ask turn.</figcaption>
+</figure>
 
 If a read-only turn hits a smaller tier's output ceiling with no tool run, Ask
 can retry once on a larger tier within the same time budget. Otherwise it shows

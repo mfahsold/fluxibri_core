@@ -25,6 +25,22 @@ Fluxibri is local AI infrastructure, not another generic agent framework. One fa
   <tr>
     <td align="center" width="50%">
       <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/ask-empty-dark.png">
+        <img src="docs/assets/screens/ask-empty-light.png" alt="Fluxibri Ask empty state with four starter cards and unified titlebar" width="420">
+      </picture>
+      <br><sub><strong>Studio Glossy Ask:</strong> Unified titlebar, clickable solar pill, 1-click Models button, starter cards, and inline Voice composer.</sub>
+    </td>
+    <td align="center" width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/openui-dark.png">
+        <img src="docs/assets/screens/openui-light.png" alt="Fluxibri native AppKit OpenUI-Lang KPI cards, bar chart, and table" width="280">
+      </picture>
+      <br><sub><strong>Native OpenUI-Lang widgets (zero JS/WebView):</strong> AppKit KPI cards, gradient bars, TSV-copy tables, callouts, and badges.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/ask-live-dark.png">
         <img src="docs/assets/screens/ask-live-light.png" alt="Fluxibri Ask live telemetry and solar bar" width="420">
       </picture>
@@ -71,7 +87,7 @@ Stop the local demo cleanly with `make down`. Next: [Install on your workstation
 ## What works today (and what is open)
 
 - Tier 1 core (production-ready): Single Rust Powergate (`rust-gate/` on `:8091`) with passive `/v1/models` (zero cold wakes) and pre-proxy `400`/`404` checks. It adds declarative channel tags, `/power["burst"]`, `X-Fluxibri-Trace` token logs, `/energy` v2 CO₂ veto, bare-metal Rust `fluxibri-energy-exporter` (~1.2 MiB stripped), and `fluxibri-on-demand` proxies.
-- Tier 2 lean reference stack: `fluxibri-sessiond`, pure `harness/turn_budget.py`, live Voice status, and stdlib `.docx`/`.xlsx`/`.odt` reading with PDF 1.4 export fallback. Native macOS `Fluxibri.app` adds `⌘K` palette, live `System / Light / Dark` appearance, dropzone, Ask Stop, and conversation/task controls. Clean-VM checks and physical audio sign-off remain open.
+- Tier 2 lean reference stack: `fluxibri-sessiond`, pure `harness/turn_budget.py`, live Voice status, and stdlib `.docx`/`.xlsx`/`.odt` reading with PDF 1.4 export fallback. Native macOS `Fluxibri.app` adds a unified titlebar, clickable Power and Models shortcuts, Ask starter cards, searchable Conversations, and Tasks filters. It also includes the `⌘K` palette, live appearance switching, file dropzone, and Ask Stop. Structured replies render native OpenUI-Lang v1 widgets in AppKit with zero JS or WebView (KPI cards, bar charts, TSV-copy tables, callouts, badges). The Terminal TUI and CLI draw the same widgets as Unicode boxes, while Voice strips widget blocks before speech. Clean-VM checks and physical audio sign-off remain open.
 - Open, experimental, or frozen: Live real-meter `POWERGATE_MODE=on` runs and hardware-rail `Wh/req` measurements remain **OPEN** (green suites run on fixtures and simulated curves). Running `make verify-lean` requires a local Lean 4 (`lean`/`lake`) install (**OPEN** in CI). Opt-in neural turn detection (`smart_turn_v3`, `atd_nano`) stays behind `"dsp"` until German qualification, and Tier-3 extras (Photo Booth, 3D, EdgeEver, Local 3D Maps, `harness/swarm.py`) remain frozen.
 
 ## Milestone plan (M1-M4)

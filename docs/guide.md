@@ -20,20 +20,20 @@ search:
 
 After installing Fluxibri, click the **Fluxibri** hummingbird icon in the Mac menu bar or run `fluxibri` in Terminal. The status bar shows right away whether the house has enough solar power to answer. Controls are in English and the default assistant speaks German.
 
-In the Mac app, press `⌘K` (or click `⌘K` in the top bar) to open the Command Palette for quick access to views, settings, EdgeEver, and appearance. Switch between System, Light, and Dark under **More → Appearance** or from `⌘K`. Drag the window by its title bar to move it, close it with `⌘W`, or minimize it with `⌘M`. Click **Fluxibri** in the menu bar anytime to return to your draft.
+In the Mac app, click the top Power pill to open System Overview, or click Models in the navigation bar to open Models &amp; Benchmarks. Press `⌘K` (or click `⌘K`) for the Command Palette to reach views, settings, EdgeEver, and appearance. Switch between System, Light, and Dark under **More → Appearance** or from `⌘K`. Drag the window by its unified title bar to move it, close it with `⌘W`, or minimize it with `⌘M`. Click **Fluxibri** in the menu bar anytime to return to your draft.
 
 | I want to… | Start here |
 |---|---|
-| **Ask a quick question** | Click **Fluxibri** in the menu bar or press `2` in Terminal. [Ask questions](#ask-questions) |
-| **Speak instead of typing** | Select **Start voice** or press Enter in Terminal. [Talk to the house](#talk-to-the-house) |
+| **Ask a quick question** | Click **Fluxibri** in the menu bar, or type directly at the Terminal menu prompt (or press `2`). [Ask questions](#ask-questions) |
+| **Speak instead of typing** | Click **Voice** inside the Ask composer, choose **Start voice**, or press Enter in Terminal. [Talk to the house](#talk-to-the-house) |
 | **Jump to any action or theme** | Press `⌘K` in the Mac app, or open **More → Appearance**. |
 | **Work in shared notebooks** *(optional)* | Open **More → Workspace (EdgeEver)…** to dock your notebook side by side. [EdgeEver Workspace](#work-side-by-side-in-edgeever) |
 | **Export a note to DOCX, PDF, XLSX, or diagram** | Ask Fluxibri to export any saved note to `~/.fluxibri/exports/`. [Export documents locally](#export-documents-locally) |
-| **Understand why the house is waiting** | Check the solar bar at the top of the window or press `3`. [When something does not work](#when-something-does-not-work) |
+| **Understand why the house is waiting** | Click the solar pill at the top of the window or press `3` in Terminal. [When something does not work](#when-something-does-not-work) |
 | **Leave a task for a sunny period** | Open **Tasks** or press `4`, then `n` in Terminal. [Tasks for later](#tasks-for-later) |
-| **Find or manage saved chats and tasks** | Open **Conversations** (`v`) for chats and notes, or **Tasks** (`4`) for queued results. [Find a saved result](#find-a-saved-result) |
+| **Find, filter, or delete saved chats and tasks** | Open **Conversations** (`c` in Terminal) for chats and notes, or **Tasks** (`4`) for queued results. [Find a saved result](#find-a-saved-result) |
 | **Create a 3D object** *(optional)* | Choose **3D** in Ask or press `b` in Terminal. [Make a 3D design](#make-a-3d-design) |
-| **Compare or swap local models** | Open **More → Settings → Models &amp; Benchmarks…** or run `fluxibri models`. [Model swaps](operations.md#qualifying-models-and-routing-changes) |
+| **Compare or reorder local models** | Click **Models** in the Mac app, press `o` in Terminal, or run `fluxibri models`. [Model swaps](operations.md#qualifying-models-and-routing-changes) |
 | **Try Photo Booth** *(optional)* | Send `/cheese` on a Mac, or Option-click **Fluxibri** in the menu bar. [Photo Booth](#photo-booth-on-the-mac) |
 
 ## What is it?
@@ -51,6 +51,57 @@ Follow the [Apple Silicon installation guide](install.md#workstation-macos-apple
 - Voice needs setup / Ask needs setup: the voice worker or local assistant runner still needs configuration.
 
 Open **More → Getting started** (or press `5` in Terminal) for first steps. Run `fluxibri doctor` (or open **More → Diagnostics**) whenever a check needs attention. Do not run `make up` alongside installed services, because installed services already start automatically at sign-in.
+
+## Native OpenUI widgets and desktop click-paths
+
+When an answer compares figures, device telemetry, or options, Fluxibri renders structured OpenUI-Lang v1 widgets alongside regular Markdown. On macOS, `Fluxibri.app` draws native AppKit KPI cards, gradient bar charts, data tables with one-click Copy (TSV/Markdown), callouts, and badges. It uses zero JavaScript and no WebView. In Terminal, live replies and saved chats or notes render as rounded Unicode boxes and proportional bars. Clipboard copy and `--json` keep the raw text, and Voice strips widget blocks before speaking.
+
+<figure class="fx-screen-card fx-screen-card--single" markdown>
+![Fluxibri native AppKit OpenUI-Lang widgets](assets/screens/openui-light.png#only-light){ loading=lazy }
+![Fluxibri native AppKit OpenUI-Lang widgets](assets/screens/openui-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Native OpenUI-Lang v1 widgets:</strong> AppKit KPI cards, gradient bar chart, Carbon telemetry table with TSV Copy, status callout, and badges rendered with zero JS or WebView.</figcaption>
+</figure>
+
+The desktop workspace keeps daily actions one click away without extra toolbars:
+
+- One-click top bar: The unified transparent titlebar keeps the top Power pill clickable to open System Overview, and places a Models button beside `⌘K` and More.
+- Calm Ask empty state and inline composer: A new chat (`⌘N`) shows four one-click starter cards for solar status, OpenUI comparisons, queued tasks, and local files. Voice (and Notes, when notes exist) sit inside the composer. The microphone picker and level meter expand only while a voice session runs.
+- Searchable Conversations and filtered Tasks: Conversations filters saved threads by keyword (`Filter conversations…`) in a two-column split on wide windows with Continue in Ask, Copy, and Delete. Tasks adds All, Waiting, and Done status pills above the selectable list.
+- Visual `fleet` routing priority: Under **Models → Routing &amp; Fleet**, use the `▲` and `▼` rank buttons to reorder `fleet` alias priority (`rank 0` first) before clicking Save &amp; Apply.
+
+<div class="fx-screen-grid" markdown>
+<figure class="fx-screen-card" markdown>
+![Fluxibri Ask empty state with four starter cards](assets/screens/ask-empty-light.png#only-light){ loading=lazy }
+![Fluxibri Ask empty state with four starter cards](assets/screens/ask-empty-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Ask empty state &amp; unified chrome:</strong> Clickable Power pill, 1-click Models button, four starter cards, and inline Voice button inside the composer.</figcaption>
+</figure>
+
+<figure class="fx-screen-card" markdown>
+![Fluxibri Models Routing and Fleet priority controls](assets/screens/models-routing-light.png#only-light){ loading=lazy }
+![Fluxibri Models Routing and Fleet priority controls](assets/screens/models-routing-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Routing &amp; Fleet priority:</strong> Reorder <code>fleet</code> alias ranks with <code>▲</code>/<code>▼</code>, toggle thinking mode per channel, and apply changes through Powergate.</figcaption>
+</figure>
+</div>
+
+<figure class="fx-screen-card fx-visual-figure" markdown>
+![Fluxibri wide Conversations two-column split](assets/screens/conversations-split-light.png#only-light){ loading=lazy }
+![Fluxibri wide Conversations two-column split](assets/screens/conversations-split-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Searchable Conversations split:</strong> Filter saved threads by keyword on the left while reading full replies, copying turns, or clicking <strong>Continue in Ask</strong> on the right.</figcaption>
+</figure>
+
+### Terminal TUI and CLI shortcuts
+
+Running `fluxibri` in Terminal opens a compact rounded header card with live power readiness, a proportional solar/surplus bar, active device counts, and a two-zone menu:
+
+- Direct question typing: Type any question right at the menu prompt (`Ask directly, or choose [1-4, c, o, f, ?]:`) without pressing `2` first.
+- `c` (Conversations): Browse recent threads, filter by `/keyword`, inspect replies with terminal OpenUI rendering, resume (`r`), copy raw Markdown (`k`), or delete (`x`) with confirmation. Legacy `v` and `r` shortcuts still work.
+- `o` (Models and Routing): Read passive `models.inventory` channels, `fleet` routes, and pool status in an OpenUI terminal summary without waking sleeping workers.
+- `4` (Tasks): Filter queued and finished runs by status (`f`: `all`, `waiting`, `done`) and cancel or delete (`x`) from the same view.
+- Unified `runtime.model` default: Both `fluxibri` and direct `harness/ask.py` calls read `runtime.model` from `~/.fluxibri/config.json` automatically (for example `"fleet"`). Missing config falls back safely to `"agent"`, and `--model` or `FLUXIBRI_ASK_MODEL` still overrides it.
 
 ## Ask questions
 
@@ -149,11 +200,11 @@ If solar power or the optional image worker is unavailable, Photo Booth explains
 | **A reply in a conversation** | Open **Conversations** (**Continue in Ask**, **Delete**, and **Copy** / **Share** on every bubble), or press `v` and enter `/copy-message` in Terminal. |
 | **A background task** | Open **Tasks** (**Cancel** queued jobs or **Remove** finished ones), or press `4` in Terminal and choose the task number (`k` copies it). |
 
-In Conversations on the Mac, select any saved chat and click **Continue in Ask** to keep talking in that thread, or **Delete** to remove it. Use the footer Copy button or `⌘⇧C` to copy the active reply, note, or task result. From Terminal, `fluxibri chats SESSION_ID` and `fluxibri tasks TASK_ID` print saved records directly.
+In Conversations on the Mac, use Filter conversations… to narrow threads and select any saved chat. Click Continue in Ask to keep talking in that thread, or Delete to remove it. Use the footer Copy button or `⌘⇧C` to copy the active reply, note, or task result. In Terminal, press `c` (or `v`) for saved chats, or run `fluxibri chats SESSION_ID` and `fluxibri tasks TASK_ID`. Adding `--note` renders OpenUI widgets on interactive TTYs while preserving raw output in pipes and `--json`.
 
 ## Talk to the house
 
-Select **Start voice** in the Mac menu bar, press Enter in Terminal, or run `fluxibri voice`. The voice card shows the live state: listening, hearing you, transcribing, thinking, or speaking. It also shows the active microphone, level meter, and speech tier (**Economy voice** or **Quality voice**).
+Click Voice in the Ask composer, choose Start voice in the Mac menu bar, press Enter in Terminal, or run `fluxibri voice`. While active, the expandable voice strip shows the live state: listening, hearing you, transcribing, thinking, or speaking. It also shows the active microphone, level meter, and speech tier (Economy voice or Quality voice). When voice ends, the strip collapses cleanly back into the composer.
 
 - Manual turn capture: If room noise or a quiet pause causes automatic listening to miss your turn, click **Record**, speak, and click **Send turn**.
 - Mute, stop, and resume: Click **Mute mic** (`m` in Terminal) to pause listening while a reply finishes cleanly. Choose **Stop voice** (`Ctrl+C`) to end. Resume anytime with `fluxibri voice --resume` (`r` in the menu) and rate replies with `fluxibri feedback gut` or `fluxibri feedback schlecht`.
@@ -164,7 +215,7 @@ Select **Start voice** in the Mac menu bar, press Enter in Terminal, or run `flu
 
 When solar power is low, or when a long report or receipt check can wait for midday surplus, queue it as a background task. Open **Tasks** in the Mac app, press `4` then `n` in Terminal, or run `fluxibri task "Suggest three meals using potatoes and beans"`. Include enough context for the task to stand alone.
 
-The **Tasks** list reports whether the solar scheduler (`fluxibri scheduler start` / `stop`) is waiting, paused, or running. In the Mac app, click **Cancel** on a queued task to stop it before dispatch, or **Remove** to clear a task from the list. Finished results live under `tasks/results/`.
+The Tasks list reports whether the solar scheduler (`fluxibri scheduler start` / `stop`) is waiting, paused, or running. In the Mac app, switch between All, Waiting, and Done filter pills. Click Cancel on a queued task to stop it before dispatch, or Remove to clear a task from the list. In Terminal, press `4` then `f` to filter or `x` to cancel or delete. Finished results live under `tasks/results/`.
 
 ### Compare two receipts
 
@@ -218,7 +269,7 @@ Your personal `~/.fluxibri/config.json` controls voice persona, audio devices, a
 }
 ```
 
-Choose `DE-F` or `DE-M`, `half_duplex` or `full_duplex`, and `local` or `pi` speech recognition. Leave audio device strings empty to follow the macOS default. Both `gate_url` and `chat_url` stay local to Powergate (`model` is a logical alias, never a bypass). After editing, run `fluxibri service validate && fluxibri service reload`.
+Choose `DE-F` or `DE-M`, `half_duplex` or `full_duplex`, and `local` or `pi` speech recognition. Leave audio device strings empty to follow the macOS default. Both `gate_url` and `chat_url` stay local to Powergate. The `model` field sets a logical alias such as `"agent"` or `"fleet"` for both `fluxibri` and `harness/ask.py`, never a bypass. After editing, run `fluxibri service validate && fluxibri service reload`.
 
 ## Connect the inverter
 
