@@ -79,6 +79,7 @@ Environment overrides for `start.sh` / the pilot:
 | `UNSLOTH_MAX_OUTPUT_TOKENS` | `8192` | per-request completion limit |
 | `FLUXIBRI_ON_DEMAND_IDLE_SECONDS` | `900` | idle stop window for the proxy |
 | `FLUXIBRI_ON_DEMAND_START_TIMEOUT` | `300` | backend cold-start deadline |
+| `FLUXIBRI_MLX_PREFIX_CACHE` | enabled (`1`) | single-slot bounded text prefix cache for Carrier/system prompts (`0`/`false`/`off` disables; image requests always bypass) |
 
 ## Worker contract
 
@@ -90,7 +91,8 @@ Environment overrides for `start.sh` / the pilot:
   OpenAI tool calls (Gemma 4 uses `mlx_vlm`'s `gemma4` parser, other models
   fall back to common JSON/`<|python_tag|>` formats); `stop`,
   `max_tokens`/`max_completion_tokens`, `temperature`, `top_p`, `top_k`,
-  `logit_bias`, `chat_template_kwargs`
+  `logit_bias`, `chat_template_kwargs`; JSON and `stream_options.include_usage`
+  SSE `usage` payloads expose `prompt_tokens_details.cached_tokens`
 - `POST /v1/chat/completions/input_tokens` and
   `POST /v1/responses/input_tokens`: exact prompt token count for Powergate's
   `chat` / `responses` context counters (`{"input_tokens": N}`)

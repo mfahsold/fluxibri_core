@@ -73,6 +73,21 @@ class Completion:
     finish_reason: str
     prompt_tokens: int
     completion_tokens: int
+    cached_tokens: int = 0
+
+
+def _usage_payload(completion: Completion) -> Dict[str, Any]:
+    prompt_tokens = max(0, int(completion.prompt_tokens))
+    completion_tokens = max(0, int(completion.completion_tokens))
+    cached_tokens = max(0, int(getattr(completion, "cached_tokens", 0) or 0))
+    return {
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "total_tokens": prompt_tokens + completion_tokens,
+        "prompt_tokens_details": {
+            "cached_tokens": cached_tokens,
+        },
+    }
 
 
 @dataclass(frozen=True)
@@ -1216,11 +1231,7 @@ class Handler(BaseHTTPRequestHandler):
                     "message": message,
                     "finish_reason": finish_reason,
                 }],
-                "usage": {
-                    "prompt_tokens": completion.prompt_tokens,
-                    "completion_tokens": completion.completion_tokens,
-                    "total_tokens": completion.prompt_tokens + completion.completion_tokens,
-                },
+                "usage": _usage_payload(completion),
             }
             self._send_json(response)
             self._log_completion("ok", started, completion)
@@ -1267,19 +1278,13 @@ class Handler(BaseHTTPRequestHandler):
         }
 
     def _usage_chunk(self, completion: Completion) -> Dict[str, Any]:
-        prompt_tokens = max(0, int(completion.prompt_tokens))
-        completion_tokens = max(0, int(completion.completion_tokens))
         return {
             "id": self._current_id,
             "object": "chat.completion.chunk",
             "created": self._created,
             "model": self.server.model_name,
             "choices": [],
-            "usage": {
-                "prompt_tokens": prompt_tokens,
-                "completion_tokens": completion_tokens,
-                "total_tokens": prompt_tokens + completion_tokens,
-            },
+            "usage": _usage_payload(completion),
         }
 
     def _stream_live(self, messages, *, max_tokens, temperature, top_p, top_k, stop,
@@ -1413,10 +1418,11 @@ class Handler(BaseHTTPRequestHandler):
     def _log_completion(self, mode: str, started: float, completion: Completion):
         if getattr(self.server, "quiet", False):
             return
+        cached_tokens = max(0, int(getattr(completion, "cached_tokens", 0) or 0))
         sys.stderr.write(
-            "[unsloth-text] mode=%s status=200 elapsed=%.2fs prompt_tokens=%d completion_tokens=%d\n"
+            "[unsloth-text] mode=%s status=200 elapsed=%.2fs prompt_tokens=%d cached_tokens=%d completion_tokens=%d\n"
             % (mode, time.perf_counter() - started,
-               completion.prompt_tokens, completion.completion_tokens)
+               completion.prompt_tokens, cached_tokens, completion.completion_tokens)
         )
         sys.stderr.flush()
 

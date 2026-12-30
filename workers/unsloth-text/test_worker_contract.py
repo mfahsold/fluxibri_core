@@ -21,12 +21,13 @@ class FakeEngine:
     supports_vision = False
 
     def __init__(self, text="Hallo Welt", finish="stop", prompt_tokens=14,
-                 completion_tokens=5, midstream_error=None, deltas=None,
-                 on_delta=None):
+                 completion_tokens=5, cached_tokens=0, midstream_error=None,
+                 deltas=None, on_delta=None):
         self.text = text
         self.finish = finish
         self.prompt_tokens = prompt_tokens
         self.completion_tokens = completion_tokens
+        self.cached_tokens = cached_tokens
         self.midstream_error = midstream_error
         self.deltas = deltas
         self.on_delta = on_delta
@@ -39,6 +40,7 @@ class FakeEngine:
             self.text, self.finish,
             prompt_tokens=self.prompt_tokens,
             completion_tokens=self.completion_tokens,
+            cached_tokens=self.cached_tokens,
         )
 
     def stream(self, messages, **kwargs):
@@ -62,6 +64,7 @@ class FakeEngine:
                     self.text, self.finish,
                     prompt_tokens=self.prompt_tokens,
                     completion_tokens=self.completion_tokens,
+                    cached_tokens=self.cached_tokens,
                 )
             )
         return run()
@@ -147,7 +150,12 @@ class UnslothStreamUsageTests(unittest.TestCase):
         self.assertEqual(usage_chunk["choices"], [])
         self.assertEqual(
             usage_chunk["usage"],
-            {"prompt_tokens": 31, "completion_tokens": 9, "total_tokens": 40},
+            {
+                "prompt_tokens": 31,
+                "completion_tokens": 9,
+                "total_tokens": 40,
+                "prompt_tokens_details": {"cached_tokens": 0},
+            },
         )
 
     def test_live_stream_omits_usage_chunk_when_omitted_or_false(self):
@@ -202,7 +210,12 @@ class UnslothStreamUsageTests(unittest.TestCase):
         self.assertEqual(chunks[-1]["choices"], [])
         self.assertEqual(
             chunks[-1]["usage"],
-            {"prompt_tokens": 50, "completion_tokens": 11, "total_tokens": 61},
+            {
+                "prompt_tokens": 50,
+                "completion_tokens": 11,
+                "total_tokens": 61,
+                "prompt_tokens_details": {"cached_tokens": 0},
+            },
         )
 
         # Without stream_options, buffered tool stream stays backwards compatible.
@@ -257,6 +270,62 @@ class UnslothStreamUsageTests(unittest.TestCase):
         self.assertEqual(chunks[-1]["choices"][0]["finish_reason"], "error")
         for chunk in chunks:
             self.assertNotIn("usage", chunk)
+
+    def test_json_and_sse_usage_expose_cached_tokens_details(self):
+        self.assertEqual(contract.Completion("ok", "stop", 10, 2).cached_tokens, 0)
+
+        for cached in (0, 1200):
+            with self.subTest(cached=cached, mode="json"):
+                engine = FakeEngine(
+                    prompt_tokens=1350, completion_tokens=12, cached_tokens=cached
+                )
+                status, _, body = _dispatch_post(
+                    engine,
+                    "/v1/chat/completions",
+                    {
+                        "model": "gemma-4-12b",
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "stream": False,
+                    },
+                )
+                self.assertEqual(status, 200)
+                parsed = json.loads(body)
+                self.assertEqual(
+                    parsed["usage"],
+                    {
+                        "prompt_tokens": 1350,
+                        "completion_tokens": 12,
+                        "total_tokens": 1362,
+                        "prompt_tokens_details": {"cached_tokens": cached},
+                    },
+                )
+
+            with self.subTest(cached=cached, mode="sse"):
+                engine = FakeEngine(
+                    prompt_tokens=1350, completion_tokens=12, cached_tokens=cached
+                )
+                status, _, body = _dispatch_post(
+                    engine,
+                    "/v1/chat/completions",
+                    {
+                        "model": "gemma-4-12b",
+                        "messages": [{"role": "user", "content": "Hello"}],
+                        "stream": True,
+                        "stream_options": {"include_usage": True},
+                    },
+                )
+                self.assertEqual(status, 200)
+                lines, chunks = _parse_sse(body)
+                self.assertEqual(lines[-1], "data: [DONE]")
+                self.assertEqual(
+                    chunks[-1]["usage"],
+                    {
+                        "prompt_tokens": 1350,
+                        "completion_tokens": 12,
+                        "total_tokens": 1362,
+                        "prompt_tokens_details": {"cached_tokens": cached},
+                    },
+                )
 
 
 class UnslothToolStreamingAndThoughtStripTests(unittest.TestCase):
@@ -334,7 +403,12 @@ class UnslothToolStreamingAndThoughtStripTests(unittest.TestCase):
         self.assertEqual(chunks[-2]["choices"][0]["finish_reason"], "stop")
         self.assertEqual(
             chunks[-1]["usage"],
-            {"prompt_tokens": 42, "completion_tokens": 7, "total_tokens": 49},
+            {
+                "prompt_tokens": 42,
+                "completion_tokens": 7,
+                "total_tokens": 49,
+                "prompt_tokens_details": {"cached_tokens": 0},
+            },
         )
 
     def test_live_prose_after_gemma_thought_with_tools_flushes_incrementally(self):
@@ -464,7 +538,12 @@ class UnslothToolStreamingAndThoughtStripTests(unittest.TestCase):
                 self.assertEqual(chunks[-2]["choices"][0]["finish_reason"], "tool_calls")
                 self.assertEqual(
                     chunks[-1]["usage"],
-                    {"prompt_tokens": 64, "completion_tokens": 15, "total_tokens": 79},
+                    {
+                        "prompt_tokens": 64,
+                        "completion_tokens": 15,
+                        "total_tokens": 79,
+                        "prompt_tokens_details": {"cached_tokens": 0},
+                    },
                 )
 
     def test_mixed_prose_then_tool_call_streams_prose_and_hides_tool_markup(self):
