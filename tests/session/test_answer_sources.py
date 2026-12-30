@@ -268,5 +268,63 @@ class AnswerSourcesTests(unittest.TestCase):
         self.assertIn(3, [card["number"] for card in cards])
 
 
+class PresentationThoughtStripTests(unittest.TestCase):
+    def test_strip_model_thought_tags_and_clean_answer_handle_gemma_and_think(self):
+        from fluxibri.presentation import clean_answer, strip_model_thought_tags
+
+        cases = (
+            ("<|channel>thought\n<channel|>Hallo Welt", "Hallo Welt"),
+            ("<|channel>thought\nKurz ueberlegt.\n<channel|>\nDie Antwort ist 42.", "Die Antwort ist 42."),
+            ("<|channel>thought\nUnclosed leading thought", ""),
+            ("<channel|>Direkter Text", "Direkter Text"),
+            ("<think>internal</think>\nFinal.", "Final."),
+            ("Start <|channel>thought\nhidden<channel|> end", "Start end"),
+            ("Unveraenderter Text.", "Unveraenderter Text."),
+        )
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(strip_model_thought_tags(raw), expected)
+                self.assertEqual(clean_answer(raw), expected)
+
+    def test_draft_stream_filter_strips_gemma_channel_thought_and_halts_on_calls(self):
+        from fluxibri.presentation import DraftStreamFilter
+
+        filt = DraftStreamFilter(min_interval_s=0.0)
+        self.assertIsNone(filt.feed("<|chan"))
+        self.assertIsNone(filt.feed("nel>thought\n"))
+        self.assertTrue(filt.in_thinking)
+        self.assertIsNone(filt.feed("Geheim"))
+        self.assertIsNone(filt.feed("<channel|>"))
+        self.assertFalse(filt.in_thinking)
+        self.assertEqual(filt.feed("Hallo ", force=True), "Hallo")
+        self.assertEqual(filt.feed("Welt!", force=True), "Hallo Welt!")
+
+        # Gemma call protocol suppresses further draft updates.
+        call_filter = DraftStreamFilter(min_interval_s=0.0)
+        self.assertIsNone(call_filter.feed("<|channel>thought\n<channel|>", force=True))
+        self.assertIsNone(call_filter.feed("<|call:web_search{query:<|\"|>x<|\"|>}|>", force=True))
+        self.assertIsNone(call_filter.feed("mehr text", force=True))
+
+    def test_explain_http_reply_and_answer_with_sources_strip_gemma_thoughts(self):
+        from fluxibri.presentation import answer_with_sources, explain_http_reply
+
+        payload = {
+            "choices": [{
+                "message": {
+                    "content": "<|channel>thought\n<channel|>\nDie Sonne scheint.",
+                }
+            }]
+        }
+        self.assertEqual(explain_http_reply(200, payload), "Die Sonne scheint.")
+        rendered = answer_with_sources(
+            "<|channel>thought\n<channel|>Die Sonne scheint [1].",
+            [{"number": 1, "title": "Wetter", "url": "https://example.test/wetter"}],
+        )
+        self.assertTrue(rendered.startswith("Die Sonne scheint [1]."))
+        self.assertNotIn("<|channel>", rendered)
+        # Without thought tags, trailing line breaks remain untouched.
+        self.assertEqual(answer_with_sources("Zeile 1\n", []), "Zeile 1\n")
+
+
 if __name__ == "__main__":
     unittest.main()

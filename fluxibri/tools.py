@@ -1023,6 +1023,8 @@ def search_with_source(
     logger_obj: Optional[logging.Logger] = None,
     required_dates: frozenset = frozenset(),
     sources: Optional[SourceCollector] = None,
+    excerpt_chars: Optional[int] = None,
+    max_sources: Optional[int] = None,
 ) -> str:
     """Search, then read a bounded set of relevant results."""
     do_search = search_fn or web_search
@@ -1087,11 +1089,19 @@ def search_with_source(
     primary_urls = all_urls[:3]
     backup_urls = all_urls[3:6]
 
+    passage_budget = (
+        max(1, int(excerpt_chars))
+        if excerpt_chars is not None
+        else (1750 if rich or interactive_search else 3500)
+    )
+    source_cap = max(1, int(max_sources)) if max_sources is not None else None
+
     def _source_limit() -> int:
         has_media = (rich and sources is not None
                      and any(card.get("image_url") or card.get("video_url")
                              for card in sources.cards))
-        return (2 if has_media else 3) if (rich or interactive_search) else 1
+        default_limit = (2 if has_media else 3) if (rich or interactive_search) else 1
+        return min(default_limit, source_cap) if source_cap is not None else default_limit
 
     read_pages: Dict[str, str] = {}
 
@@ -1115,7 +1125,7 @@ def search_with_source(
                 continue
             cleaned_body = evidence.cleaned_text or raw_source
             source = (calendar_passages(cleaned_body, required_dates) if required_dates
-                      else select_passages(cleaned_body, query, 1750 if rich or interactive_search else 3500))
+                      else select_passages(cleaned_body, query, passage_budget))
             if not source:
                 continue
             if evidence.evergreen_overview:

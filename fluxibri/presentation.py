@@ -40,6 +40,59 @@ _TRAILING_CITE_LABEL_RE = re.compile(
     r"[\s,;:\-–—]+(?:die\s+)?(?:quelle|quellen|quellenlage|beleg|belege|source|sources)\s*:\s*$",
     re.IGNORECASE,
 )
+_UNCLOSED_THINK_RE = re.compile(r"<\s*think\b[^>]*>[\s\S]*$", re.IGNORECASE)
+_CLOSED_CHANNEL_THOUGHT_RE = re.compile(
+    r"<\|channel>\s*thought\b[\s\S]*?<channel\|>\s*", re.IGNORECASE
+)
+_UNCLOSED_CHANNEL_THOUGHT_RE = re.compile(
+    r"<\|channel>\s*thought\b[\s\S]*$", re.IGNORECASE
+)
+_LEADING_ORPHAN_CHANNEL_END_RE = re.compile(r"^\s*<channel\|>\s*", re.IGNORECASE)
+_DRAFT_TRAILING_PREFIX_MARKERS = (
+    "<|channel>thought",
+    "<channel|>",
+    "<think",
+    "<|tool_call>",
+    "<|call:",
+    "<tool_call",
+)
+
+
+def strip_model_thought_tags(text: str) -> str:
+    """Strip ``<think>`` and Gemma 4 ``<|channel>thought...<channel|>`` blocks.
+
+    Handles empty thought blocks (``<|channel>thought\\n<channel|>``), unclosed
+    leading/trailing thought preambles, and orphan leading ``<channel|>`` end
+    markers from any worker backend.
+    """
+    raw = str(text or "")
+    if not raw:
+        return ""
+    cleaned = _CLOSED_THINK_RE.sub("", raw)
+    cleaned = _CLOSED_CHANNEL_THOUGHT_RE.sub("", cleaned)
+    cleaned = _UNCLOSED_THINK_RE.sub("", cleaned)
+    cleaned = _UNCLOSED_CHANNEL_THOUGHT_RE.sub("", cleaned)
+    cleaned = _LEADING_ORPHAN_CHANNEL_END_RE.sub("", cleaned)
+    return cleaned.strip()
+
+
+def clean_answer(text: str) -> str:
+    """Clean final assistant prose across all front doors."""
+    return strip_model_thought_tags(text)
+
+
+def _trim_trailing_marker_prefix(text: str) -> str:
+    """Trim a partial trailing thought/tool marker prefix while streaming."""
+    lower = text.lower()
+    max_trim = 0
+    for marker in _DRAFT_TRAILING_PREFIX_MARKERS:
+        limit = min(len(marker) - 1, len(lower))
+        for size in range(limit, 0, -1):
+            if lower.endswith(marker[:size]):
+                if size > max_trim:
+                    max_trim = size
+                break
+    return text[:-max_trim] if max_trim else text
 
 
 def format_live_event(**fields: Any) -> str:
@@ -65,9 +118,9 @@ def _short_domain(url: str) -> str:
 class DraftStreamFilter:
     """Sanitize incremental assistant text deltas for live draft display.
 
-    Strips ``<think>...</think>`` blocks, holds back while an unclosed
-    ``<think>`` block is streaming, and halts draft emission if raw tool-call
-    protocol appears.
+    Strips ``<think>...</think>`` and Gemma 4 ``<|channel>thought...<channel|>``
+    blocks, holds back while an unclosed thought block is streaming, and halts
+    draft emission if raw tool-call protocol appears.
     """
 
     def __init__(self, min_interval_s: float = 0.06):
@@ -90,20 +143,21 @@ class DraftStreamFilter:
             return None
         self._raw += delta
         cleaned = _CLOSED_THINK_RE.sub("", self._raw)
+        cleaned = _CLOSED_CHANNEL_THOUGHT_RE.sub("", cleaned)
+        cleaned = _LEADING_ORPHAN_CHANNEL_END_RE.sub("", cleaned)
         lower = cleaned.lower()
         think_idx = lower.find("<think")
-        if think_idx >= 0:
+        channel_match = re.search(r"<\|channel>\s*thought\b", lower)
+        channel_idx = channel_match.start() if channel_match else -1
+        open_indices = [idx for idx in (think_idx, channel_idx) if idx >= 0]
+        if open_indices:
             self.in_thinking = True
-            cleaned = cleaned[:think_idx]
+            cleaned = cleaned[:min(open_indices)]
         else:
-            # Guard against a partial "<thi" prefix at the trailing edge.
-            for prefix in ("<thi", "<th", "<t"):
-                if lower.endswith(prefix):
-                    cleaned = cleaned[:-len(prefix)]
-                    break
+            cleaned = _trim_trailing_marker_prefix(cleaned)
             self.in_thinking = False
         lower_clean = cleaned.lower()
-        for marker in ("<tool_call", "<function=", "```tool_call"):
+        for marker in ("<tool_call", "<|tool_call", "<|call:", "<function=", "```tool_call"):
             idx = lower_clean.find(marker)
             if idx >= 0:
                 cleaned = cleaned[:idx]
@@ -243,9 +297,16 @@ def format_answer_sources(value: Any, *, markdown: bool = False) -> str:
     return "\n".join([t("ask.sources"), *lines]) if lines else ""
 
 
+_ANY_THOUGHT_MARKER_RE = re.compile(
+    r"<\s*think\b|<\|channel>\s*thought\b|^\s*<channel\|>", re.IGNORECASE
+)
+
+
 def answer_with_sources(answer: str, sources: Any, *, markdown: bool = False) -> str:
+    text = str(answer or "")
+    cleaned = clean_answer(text) if _ANY_THOUGHT_MARKER_RE.search(text) else text
     references = format_answer_sources(sources, markdown=markdown)
-    return f"{answer}\n\n{references}" if references else answer
+    return f"{cleaned}\n\n{references}" if references else cleaned
 
 
 def sanitize_out_of_range_citations(
@@ -487,7 +548,7 @@ def explain_http_reply(status: int, payload: Any,
     """Render a Powergate HTTP response or refusal."""
     hdrs = headers or {}
     if status == 200:
-        return extract_choice_text(payload) or t("http.empty_assistant")
+        return clean_answer(extract_choice_text(payload)) or t("http.empty_assistant")
     error = (payload or {}).get("error", {}) if isinstance(payload, dict) else {}
     kind = error.get("type", "")
     wait = format_wait(hdrs.get("Retry-After"))

@@ -96,13 +96,18 @@ from fluxibri.gate_http import (
     fetch_cluster_summary,
     parse_surplus_header,
     parse_warm_header,
-    strip_think_tags,
     suppress_thinking,
 )
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.network_profile import open_endpoint
 from fluxibri.search_core import dated_opening_request, single_page_url
-from fluxibri.presentation import format_answer_sources, is_short_draft, summarize_tool_finding
+from fluxibri.presentation import (
+    clean_answer,
+    format_answer_sources,
+    is_short_draft,
+    strip_model_thought_tags,
+    summarize_tool_finding,
+)
 from fluxibri.i18n import is_tool_error, wrap_tool_error
 from fluxibri.ui_strings import fail, model_text, speak, t
 from fluxibri.skills import for_turn as skills_for_turn
@@ -128,6 +133,8 @@ STEP_MS = 100.0
 SEND_PACE = 0.025               # frames leave at 4x realtime: buffer-friendly
 FINAL_MAX_TOKENS = 220          # one or two spoken sentences, no essay
 TOOL_CALL_MAX_TOKENS = 96       # a tool call is JSON, not a preamble
+VOICE_SEARCH_EXCERPT_CHARS = 900  # compact spoken-turn budget per read source
+VOICE_SEARCH_MAX_SOURCES = 2    # cap Voice web_search reads to avoid prefill bloat
 PROGRESS_TTS_TIMEOUT_S = 3.0
 IN_RATE = 48000                 # the client speaks 48 kHz float32
 ASR_RATE = 16000                # what Vosk wants to hear
@@ -675,7 +682,10 @@ class ChainServer(ToolIntent):
             # Lambdas resolve the module globals at call time, so patching
             # chain.web_fetch / chain.get_json keeps working in tests.
             search_with_source_fn=lambda query, n, **kwargs: search_with_source(
-                query, n, logger_obj=logger, **kwargs),
+                query, n, logger_obj=logger,
+                excerpt_chars=VOICE_SEARCH_EXCERPT_CHARS,
+                max_sources=VOICE_SEARCH_MAX_SOURCES,
+                **kwargs),
             web_fetch_fn=lambda url, **kwargs: web_fetch(url, **kwargs),
             get_json_fn=lambda url, timeout: get_json(url, timeout),
             logger_obj=logger,
@@ -2607,7 +2617,7 @@ class ChainServer(ToolIntent):
                 message += t("work.later")
             raise VoiceFailure(code, message, stage="brain",
                                retryable=True, hint=fail("voice", "brain_output_limit", "tip"))
-        answer = result["text"].strip()
+        answer = clean_answer(result["text"])
         if tracking and self.work_checkpoint["note"]:
             confirm_saved_note()
         missing = expected - self._successful_tools
@@ -2952,7 +2962,7 @@ class ChainServer(ToolIntent):
                             stage="brain", detail=repr(obj)[:1000], retryable=True,
                             hint=fail("voice", "brain_invalid", "tip"))
                     message = (obj.get("choices") or [{}])[0].get("message") or {}
-                    text = extract_choice_text(obj)
+                    text = clean_answer(extract_choice_text(obj))
                     calls = message.get("tool_calls") or []
                     # a tool-choice round may carry "Gerne, ich suche …" beside
                     # the real call. Speaking it before the filler produces two
@@ -3018,7 +3028,7 @@ class ChainServer(ToolIntent):
                         if fn.get("arguments"):
                             slot["function"]["arguments"] += fn["arguments"]
                 calls = [by_index[k] for k in sorted(by_index)]
-                reply = strip_think_tags("".join(parts))
+                reply = strip_model_thought_tags("".join(parts))
                 if calls:
                     # The tool wins. Any prose streamed beside its call was a
                     # preamble/announcement and must stay out of the mouth;

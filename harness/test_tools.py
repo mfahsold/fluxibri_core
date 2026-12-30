@@ -265,6 +265,81 @@ class SearchWithSourceTest(unittest.TestCase):
         fetch.assert_not_called()
         self.assertIn("keine passenden treffer", out)
 
+    def test_search_with_source_optional_budget_caps_excerpts_and_sources_without_altering_defaults(self):
+        import fluxibri.tools as tools
+
+        urls = [
+            "https://example.test/fusion-1",
+            "https://example.test/fusion-2",
+            "https://example.test/fusion-3",
+        ]
+        feed = "\n".join(
+            f"{i}. Fusionskraftwerk Europa Bericht {i} — {url}"
+            for i, url in enumerate(urls, 1)
+        )
+        body_template = (
+            "Das europaeische Fusionskraftwerk Projekt ITER in Cadarache erreicht neue "
+            "Meilensteine fuer die Energieversorgung in Europa mit stabilen Messwerten. "
+        ) * 28
+        pages = {
+            url: f"Abschnitt {idx}: {body_template}"
+            for idx, url in enumerate(urls, 1)
+        }
+
+        default_sources = tools.SourceCollector(previews=False)
+        default_out = tools.search_with_source(
+            "Fusionskraftwerk Europa",
+            search_fn=lambda *_: feed,
+            fetch_fn=lambda url, _limit: pages[url],
+            sources=default_sources,
+        )
+        default_evidence = tools.read_source_block(default_out)
+        self.assertEqual(len(default_sources.cards), 3)
+        self.assertIn("Beleg [3]", default_evidence)
+
+        compact_sources = tools.SourceCollector(previews=False)
+        compact_out = tools.search_with_source(
+            "Fusionskraftwerk Europa",
+            search_fn=lambda *_: feed,
+            fetch_fn=lambda url, _limit: pages[url],
+            sources=compact_sources,
+            excerpt_chars=900,
+            max_sources=2,
+        )
+        compact_evidence = tools.read_source_block(compact_out)
+        self.assertEqual(len(compact_sources.cards), 2)
+        self.assertEqual([c["url"] for c in compact_sources.cards], urls[:2])
+        self.assertIn("Beleg [1]", compact_evidence)
+        self.assertIn("Beleg [2]", compact_evidence)
+        self.assertNotIn("Beleg [3]", compact_evidence)
+        # Compact Voice budget cuts total evidence size by >50% while keeping citations intact.
+        self.assertLess(len(compact_evidence), len(default_evidence) * 0.5)
+        for card in compact_sources.cards:
+            self.assertLessEqual(len(card["excerpt"]), 900)
+
+    def test_search_with_source_max_sources_does_not_inflate_single_source_mode(self):
+        import fluxibri.tools as tools
+
+        urls = [
+            "https://example.test/solar-1",
+            "https://example.test/solar-2",
+        ]
+        feed = "\n".join(f"{i}. Solarstrom Europa {i} — {url}" for i, url in enumerate(urls, 1))
+        long_text = "Solarstrom und Photovoltaik Ausbau in Europa mit aktuellen Zahlen. " * 40
+        out = tools.search_with_source(
+            "Solarstrom Europa",
+            search_fn=lambda *_: feed,
+            fetch_fn=lambda url, _limit: long_text,
+            sources=None,
+            excerpt_chars=900,
+            max_sources=2,
+        )
+        evidence = tools.read_source_block(out)
+        self.assertIn(f"Quelle: {urls[0]}", evidence)
+        self.assertNotIn(f"Quelle: {urls[1]}", evidence)
+        body = evidence.partition("\n")[2]
+        self.assertLessEqual(len(body), 900)
+
 
 class ExtractionTest(unittest.TestCase):
     def test_incompatible_optional_trafilatura_import_uses_stdlib(self):

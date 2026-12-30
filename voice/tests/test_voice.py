@@ -2253,3 +2253,104 @@ class ToolRoutingRegressionTests(unittest.TestCase):
         self.assertNotIn("Akku: 29 %", out)
         self.assertNotIn("9900", out)
         self.assertIn("Testmodus: AKTIV", out)
+
+    def test_voice_toolbox_applies_compact_search_budget_with_accurate_citations(self):
+        from unittest import mock
+        from fluxibri.answer_sources import SourceCollector
+
+        urls = [
+            "https://example.test/hamburg-1",
+            "https://example.test/hamburg-2",
+            "https://example.test/hamburg-3",
+        ]
+        feed = "\n".join(
+            f"{i}. Hafen Hamburg Veranstaltung {i} — {url}"
+            for i, url in enumerate(urls, 1)
+        )
+        long_page = (
+            "Der Hamburger Hafen feiert das Hafenfest mit Programm am Landungsbruecken Pier "
+            "und zusaetzlichen Informationen zu Anreise, Zeiten und Tickets fuer Besucher. "
+        ) * 28
+        pages = {url: f"Quelle {i}: {long_page}" for i, url in enumerate(urls, 1)}
+
+        server = chain.ChainServer("/unused")
+        server._turn_sources = SourceCollector(previews=False)
+        server._current_heard = "Was ist am Hamburger Hafen los?"
+        with mock.patch("fluxibri.tools.web_search", return_value=feed), \
+                mock.patch("fluxibri.tools.web_fetch", side_effect=lambda url, _limit=1500: pages[url]):
+            voice_out = server.run_tool("web_search", {"query": "Hafen Hamburg Veranstaltung"})
+            default_collector = SourceCollector(previews=False)
+            default_out = chain.search_with_source(
+                "Hafen Hamburg Veranstaltung", sources=default_collector
+            )
+
+        self.assertEqual(len(server._turn_sources.cards), chain.VOICE_SEARCH_MAX_SOURCES)
+        self.assertEqual([c["url"] for c in server._turn_sources.cards], urls[:2])
+        self.assertIn("Beleg [1]", voice_out)
+        self.assertIn("Beleg [2]", voice_out)
+        self.assertNotIn("Beleg [3]", voice_out)
+        for card in server._turn_sources.cards:
+            self.assertLessEqual(len(card["excerpt"]), chain.VOICE_SEARCH_EXCERPT_CHARS)
+        # Voice payload stays compact (>50% smaller than full 3-source Ask budget).
+        self.assertLess(len(voice_out), len(default_out.split("Suchtreffer")[0]) * 0.5)
+
+    def test_voice_strips_gemma_channel_thought_tags_in_stream_round_and_pi(self):
+        from unittest import mock
+
+        class _FakeSSEResponse:
+            status = 200
+            headers = {"Content-Type": "text/event-stream"}
+
+            def __init__(self, lines):
+                self._lines = lines
+
+            def __iter__(self):
+                return iter(self._lines)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        server = chain.ChainServer("/unused")
+        server.gate_url = ""
+        spoken = []
+        server.say = lambda conn, sentence, rounds, counter, t_start, **kw: (
+            spoken.append(sentence),
+            rounds.__setitem__("text", (rounds["text"] + " " + sentence).strip()),
+        )
+        sse_lines = [
+            b'data: {"choices":[{"delta":{"content":"<|channel>thought\\n<channel|>"}}]}\n',
+            b'data: {"choices":[{"delta":{"content":"Es sind 18 Grad."}}]}\n',
+            b"data: [DONE]\n",
+        ]
+        rounds = {"buf": "", "text": "", "said": False, "first_audio": None}
+        with mock.patch("urllib.request.urlopen", return_value=_FakeSSEResponse(sse_lines)):
+            reply, calls = server._stream_round(
+                None, {"model": "agent", "messages": []}, rounds, [0], 0.0
+            )
+        self.assertEqual(calls, [])
+        self.assertEqual(reply, "Es sind 18 Grad.")
+        self.assertEqual(spoken, ["Es sind 18 Grad."])
+        self.assertNotIn("<|channel>", reply)
+        self.assertNotIn("<channel|>", reply)
+
+        # Also verify Pi path strips Gemma 4 channel thought tags before speaking.
+        pi_server = chain.ChainServer("/unused")
+        pi_server.gate_url = ""
+        pi_server.harness = "pi"
+        pi_spoken = []
+        pi_server.say = lambda conn, sentence, rounds, counter, t_start, **kw: (
+            pi_spoken.append(sentence),
+            rounds.__setitem__("text", (rounds["text"] + " " + sentence).strip()),
+        )
+        pi_server.pi_session = mock.Mock()
+        pi_server.pi_session.prompt.return_value = {
+            "text": "<|channel>thought\nKurz ueberlegt.\n<channel|>\nGuten Abend.",
+            "stop_reason": "stop",
+        }
+        answer, _ = pi_server._think_speak_pi(mock.Mock(), "Guten Abend", 0.0)
+        self.assertEqual(answer, "Guten Abend.")
+        self.assertEqual(pi_spoken, ["Guten Abend."])
+        self.assertNotIn("<|channel>", answer)

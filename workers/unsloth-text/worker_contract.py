@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import math
+import re
 import sys
 import time
 import uuid
@@ -262,6 +263,450 @@ def normalize_tools(tools: Any) -> Optional[List[Dict[str, Any]]]:
     return cleaned
 
 
+_CLOSED_CHANNEL_THOUGHT_RE = re.compile(
+    r"<\|channel>\s*thought\b[\s\S]*?<channel\|>\s*", re.IGNORECASE
+)
+_UNCLOSED_CHANNEL_THOUGHT_RE = re.compile(
+    r"<\|channel>\s*thought\b[\s\S]*$", re.IGNORECASE
+)
+_LEADING_ORPHAN_CHANNEL_END_RE = re.compile(r"^\s*<channel\|>\s*", re.IGNORECASE)
+_CLOSED_THINK_RE = re.compile(
+    r"<\s*think\b[^>]*>[\s\S]*?<\s*/\s*think\s*>\s*", re.IGNORECASE
+)
+_UNCLOSED_THINK_RE = re.compile(r"<\s*think\b[^>]*>[\s\S]*$", re.IGNORECASE)
+_CLOSE_THINK_TAG_RE = re.compile(r"<\s*/\s*think\s*>", re.IGNORECASE)
+_CHANNEL_THOUGHT_OPEN_START_RE = re.compile(
+    r"^<\|channel>\s*thought(?=$|[^A-Za-z0-9_])", re.IGNORECASE
+)
+_THINK_OPEN_START_RE = re.compile(r"^<\s*think\b[^>]*>", re.IGNORECASE)
+_THINK_OPEN_PENDING_RE = re.compile(r"^<\s*think\b[^>]{0,64}$", re.IGNORECASE)
+_UNCLOSED_LEADING_THOUGHT_RE = re.compile(
+    r"^\s*(?:<\|channel>\s*thought\b|<\s*think\b)", re.IGNORECASE
+)
+_GEMMA_CALL_HEAD_RE = re.compile(
+    r"<\|(?:tool_call>\s*call:|call:)\s*([A-Za-z0-9_.:-]+)\s*(?=\{)"
+)
+_GEMMA_NUM_RE = re.compile(r"-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?")
+_GEMMA_BARE_KEY_RE = re.compile(r"[A-Za-z0-9_.-]+")
+_TOOL_WRAPPER_RE = re.compile(
+    r"<tool_call\b[^>]*>[\s\S]*?</tool_call\s*>|"
+    r"```tool_call[\s\S]*?```|"
+    r"<\|python_tag\|>[\s\S]*$",
+    re.IGNORECASE,
+)
+_STREAM_TOOL_TAG_PREFIXES = (
+    "<|tool_call>",
+    "<|tool_call_start|>",
+    "<|call:",
+    "<|python_tag|>",
+    "<tool_call>",
+    "<tool_call ",
+    "<function=",
+)
+
+
+def strip_model_thought_tags(text: str) -> str:
+    """Remove Gemma 4 ``<|channel>thought...<channel|>`` and ``<think>`` blocks.
+
+    Handles empty thought blocks (``<|channel>thought\\n<channel|>``), unclosed
+    trailing/leading thought preambles, and orphan leading ``<channel|>`` end
+    markers when a chat template injected the opening tag into the prompt.
+    """
+    raw = str(text or "")
+    if not raw:
+        return ""
+    cleaned = _CLOSED_CHANNEL_THOUGHT_RE.sub("", raw)
+    cleaned = _CLOSED_THINK_RE.sub("", cleaned)
+    cleaned = _UNCLOSED_CHANNEL_THOUGHT_RE.sub("", cleaned)
+    cleaned = _UNCLOSED_THINK_RE.sub("", cleaned)
+    cleaned = _LEADING_ORPHAN_CHANNEL_END_RE.sub("", cleaned)
+    return cleaned.strip()
+
+
+def _skip_ws(text: str, pos: int) -> int:
+    n = len(text)
+    while pos < n and text[pos].isspace():
+        pos += 1
+    return pos
+
+
+_MAX_GEMMA_PARSE_DEPTH = 16
+
+
+def _parse_gemma_value(text: str, pos: int, depth: int = 0) -> Tuple[Any, int]:
+    if depth > _MAX_GEMMA_PARSE_DEPTH:
+        raise ValueError("Gemma call nesting too deep")
+    pos = _skip_ws(text, pos)
+    if pos >= len(text):
+        raise ValueError("unexpected end of Gemma call argument")
+    if text.startswith('<|"|>', pos):
+        end = text.find('<|"|>', pos + 5)
+        if end < 0:
+            raise ValueError("unterminated Gemma string")
+        return text[pos + 5:end], end + 5
+    ch = text[pos]
+    if ch == '"':
+        return json.JSONDecoder().raw_decode(text, pos)
+    if ch == "{":
+        return _parse_gemma_object(text, pos, depth + 1)
+    if ch == "[":
+        items: List[Any] = []
+        pos = _skip_ws(text, pos + 1)
+        if pos < len(text) and text[pos] == "]":
+            return items, pos + 1
+        while pos < len(text):
+            val, pos = _parse_gemma_value(text, pos, depth + 1)
+            items.append(val)
+            pos = _skip_ws(text, pos)
+            if pos < len(text) and text[pos] == ",":
+                pos += 1
+                continue
+            if pos < len(text) and text[pos] == "]":
+                return items, pos + 1
+            raise ValueError("expected ',' or ']' in Gemma array")
+        raise ValueError("unterminated Gemma array")
+    for literal, value in (("true", True), ("false", False), ("null", None)):
+        if text.startswith(literal, pos):
+            end = pos + len(literal)
+            if end >= len(text) or not (text[end].isalnum() or text[end] == "_"):
+                return value, end
+    match = _GEMMA_NUM_RE.match(text, pos)
+    if match:
+        token = match.group(0)
+        return (float(token) if ("." in token or "e" in token or "E" in token) else int(token)), match.end()
+    raise ValueError("unsupported Gemma literal")
+
+
+def _parse_gemma_object(text: str, pos: int, depth: int = 0) -> Tuple[Dict[str, Any], int]:
+    if depth > _MAX_GEMMA_PARSE_DEPTH:
+        raise ValueError("Gemma call nesting too deep")
+    pos = _skip_ws(text, pos)
+    if pos >= len(text) or text[pos] != "{":
+        raise ValueError("expected '{'")
+    pos = _skip_ws(text, pos + 1)
+    result: Dict[str, Any] = {}
+    if pos < len(text) and text[pos] == "}":
+        return result, pos + 1
+    while pos < len(text):
+        pos = _skip_ws(text, pos)
+        if pos >= len(text):
+            raise ValueError("unterminated Gemma object")
+        if text.startswith('<|"|>', pos):
+            end = text.find('<|"|>', pos + 5)
+            if end < 0:
+                raise ValueError("unterminated Gemma key")
+            key = text[pos + 5:end]
+            pos = end + 5
+        elif text[pos] == '"':
+            key, pos = json.JSONDecoder().raw_decode(text, pos)
+        else:
+            match = _GEMMA_BARE_KEY_RE.match(text, pos)
+            if not match:
+                raise ValueError("expected Gemma key")
+            key = match.group(0)
+            pos = match.end()
+        pos = _skip_ws(text, pos)
+        if pos >= len(text) or text[pos] != ":":
+            raise ValueError("expected ':' after Gemma key")
+        val, pos = _parse_gemma_value(text, pos + 1, depth + 1)
+        result[key] = val
+        pos = _skip_ws(text, pos)
+        if pos < len(text) and text[pos] == ",":
+            pos += 1
+            continue
+        if pos < len(text) and text[pos] == "}":
+            return result, pos + 1
+        raise ValueError("expected ',' or '}' in Gemma object")
+    raise ValueError("unterminated Gemma object")
+
+
+def _gemma_tool_payloads(text: str, names: set) -> Tuple[List[Dict[str, Any]], List[Tuple[int, int]]]:
+    """Parse Gemma 4 ``<|tool_call>call:...<tool_call|>`` and ``<|call:...|>`` blocks."""
+    calls: List[Dict[str, Any]] = []
+    spans: List[Tuple[int, int]] = []
+    cursor = 0
+    while cursor < len(text):
+        match = _GEMMA_CALL_HEAD_RE.search(text, cursor)
+        if match is None:
+            break
+        raw_name = match.group(1)
+        tool_name = raw_name if raw_name in names else raw_name.rsplit(":", 1)[-1]
+        try:
+            args, end_pos = _parse_gemma_object(text, match.end())
+        except ValueError:
+            cursor = match.end()
+            continue
+        close_pos = _skip_ws(text, end_pos)
+        if text.startswith("<tool_call|>", close_pos):
+            close_pos += len("<tool_call|>")
+        elif text.startswith("|>", close_pos):
+            close_pos += 2
+        else:
+            close_pos = end_pos
+        if tool_name in names:
+            calls.append({"name": tool_name, "arguments": args})
+            spans.append((match.start(), close_pos))
+        cursor = close_pos
+    return calls, spans
+
+
+def _classify_json_tool_prefix(buf: str) -> str:
+    """Return ``'tool'``, ``'pending'``, or ``'none'`` for a ``{``/``[`` prefix."""
+    n = len(buf)
+    pos = 0
+    if buf[0] == "[":
+        pos = 1
+        ws_start = pos
+        while pos < n and buf[pos].isspace():
+            pos += 1
+            if pos - ws_start > 32:
+                return "none"
+        if pos == n:
+            return "pending"
+        if buf[pos] != "{":
+            return "none"
+    pos += 1
+    ws_start = pos
+    while pos < n and buf[pos].isspace():
+        pos += 1
+        if pos - ws_start > 32:
+            return "none"
+    if pos == n:
+        return "pending"
+    rem = buf[pos:]
+    for key in ('"name"', '"function"'):
+        if rem.startswith(key):
+            after = pos + len(key)
+            ws_after = after
+            while after < n and buf[after].isspace():
+                after += 1
+                if after - ws_after > 32:
+                    return "none"
+            if after == n:
+                return "pending"
+            return "tool" if buf[after] == ":" else "none"
+        if key.startswith(rem):
+            return "pending"
+    return "none"
+
+
+def _match_stream_marker(
+    buf: str, *, tools_enabled: bool, allow_orphan_channel_end: bool
+) -> Tuple[str, int]:
+    """Classify a buffer starting at a potential thought or tool marker."""
+    lower = buf.lower()
+    first = buf[0]
+    if first == "<":
+        match = _CHANNEL_THOUGHT_OPEN_START_RE.match(buf)
+        if match is not None:
+            return "channel_thought", match.end()
+        if "<|channel>thought".startswith(lower):
+            return "pending", 0
+        if lower.startswith("<|channel>"):
+            rem = lower[10:]
+            ws_len = len(rem) - len(rem.lstrip())
+            if ws_len <= 16 and "thought".startswith(rem.lstrip()):
+                return "pending", 0
+        match = _THINK_OPEN_START_RE.match(buf)
+        if match is not None:
+            return "think", match.end()
+        if _THINK_OPEN_PENDING_RE.match(buf) is not None or "<think".startswith(lower):
+            return "pending", 0
+        if allow_orphan_channel_end:
+            if lower.startswith("<channel|>"):
+                return "orphan_channel_end", len("<channel|>")
+            if "<channel|>".startswith(lower):
+                return "pending", 0
+        if tools_enabled:
+            for tag in _STREAM_TOOL_TAG_PREFIXES:
+                if lower.startswith(tag):
+                    return "tool", 0
+                if tag.startswith(lower):
+                    return "pending", 0
+        return "none", 0
+    if tools_enabled and first == "`":
+        if lower.startswith("```tool_call"):
+            return "tool", 0
+        if "```tool_call".startswith(lower):
+            return "pending", 0
+        return "none", 0
+    if tools_enabled and first in ("{", "["):
+        return _classify_json_tool_prefix(buf), 0
+    return "none", 0
+
+
+class _IncrementalStreamFilter:
+    """Bounded lookahead stream filter for thought stripping and tool detection.
+
+    Holds back tokens ONLY while inside ``<|channel>thought...<channel|>`` or
+    ``<think>...</think>`` blocks, or while a potential Gemma/Qwen/Llama/JSON
+    tool-call prefix is forming. Unambiguous prose flushes immediately so
+    first-token latency stays at TTFB even when ``tools`` are passed.
+    """
+
+    def __init__(self, *, tools_enabled: bool = False):
+        self.tools_enabled = bool(tools_enabled)
+        self._state = "prose"
+        self._buf = ""
+        self._tool_buf = ""
+        self._emitted_any = False
+        self._skip_leading_ws = False
+        self._last_emitted_char = ""
+        self._trigger_chars = "<{[`" if self.tools_enabled else "<"
+
+    def _emit_piece(self, out: List[str], text: str) -> None:
+        if not text:
+            return
+        out.append(text)
+        self._emitted_any = True
+        self._skip_leading_ws = False
+        self._last_emitted_char = text[-1]
+
+    def _earliest_trigger(self, text: str) -> int:
+        best = -1
+        for ch in self._trigger_chars:
+            pos = text.find(ch)
+            if pos >= 0 and (best < 0 or pos < best):
+                best = pos
+        return best
+
+    def feed(self, delta: str) -> str:
+        if not delta:
+            return ""
+        if self._state == "in_tool_call":
+            self._tool_buf += delta
+            return ""
+        self._buf += delta
+        out: List[str] = []
+        while self._buf:
+            if self._state == "in_channel_thought":
+                end_idx = self._buf.lower().find("<channel|>")
+                if end_idx >= 0:
+                    self._buf = self._buf[end_idx + len("<channel|>"):]
+                    self._state = "prose"
+                    if not self._emitted_any or self._last_emitted_char.isspace():
+                        self._skip_leading_ws = True
+                    continue
+                if len(self._buf) > 9:
+                    self._buf = self._buf[-9:]
+                break
+            if self._state == "in_think":
+                match = _CLOSE_THINK_TAG_RE.search(self._buf)
+                if match is not None:
+                    self._buf = self._buf[match.end():]
+                    self._state = "prose"
+                    if not self._emitted_any or self._last_emitted_char.isspace():
+                        self._skip_leading_ws = True
+                    continue
+                last_lt = self._buf.rfind("<")
+                if last_lt >= 0:
+                    self._buf = self._buf[last_lt:][-16:]
+                else:
+                    self._buf = ""
+                break
+            # self._state == "prose"
+            if self._skip_leading_ws:
+                stripped = self._buf.lstrip()
+                if not stripped:
+                    self._buf = ""
+                    break
+                self._buf = stripped
+            if not self._emitted_any:
+                stripped = self._buf.lstrip()
+                if not stripped:
+                    # Hold leading whitespace until we know whether prose,
+                    # a thought block, or a tool call follows.
+                    break
+                ws_len = len(self._buf) - len(stripped)
+                if ws_len > 0 and stripped[0] in self._trigger_chars:
+                    kind, consume = _match_stream_marker(
+                        stripped,
+                        tools_enabled=self.tools_enabled,
+                        allow_orphan_channel_end=True,
+                    )
+                    if kind == "pending":
+                        break
+                    if kind == "channel_thought":
+                        self._buf = stripped[consume:]
+                        self._state = "in_channel_thought"
+                        self._skip_leading_ws = True
+                        continue
+                    if kind == "think":
+                        self._buf = stripped[consume:]
+                        self._state = "in_think"
+                        self._skip_leading_ws = True
+                        continue
+                    if kind == "orphan_channel_end":
+                        self._buf = stripped[consume:]
+                        self._skip_leading_ws = True
+                        continue
+                    if kind == "tool":
+                        self._tool_buf = stripped
+                        self._buf = ""
+                        self._state = "in_tool_call"
+                        break
+            idx = self._earliest_trigger(self._buf)
+            if idx < 0:
+                self._emit_piece(out, self._buf)
+                self._buf = ""
+                break
+            if idx > 0:
+                self._emit_piece(out, self._buf[:idx])
+                self._buf = self._buf[idx:]
+                continue
+            kind, consume = _match_stream_marker(
+                self._buf,
+                tools_enabled=self.tools_enabled,
+                allow_orphan_channel_end=not self._emitted_any,
+            )
+            if kind == "pending":
+                break
+            if kind == "channel_thought":
+                self._buf = self._buf[consume:]
+                self._state = "in_channel_thought"
+                if not self._emitted_any:
+                    self._skip_leading_ws = True
+                continue
+            if kind == "think":
+                self._buf = self._buf[consume:]
+                self._state = "in_think"
+                if not self._emitted_any:
+                    self._skip_leading_ws = True
+                continue
+            if kind == "orphan_channel_end":
+                self._buf = self._buf[consume:]
+                self._skip_leading_ws = True
+                continue
+            if kind == "tool":
+                self._tool_buf = self._buf
+                self._buf = ""
+                self._state = "in_tool_call"
+                break
+            # Definite non-marker trigger character: emit it and keep scanning.
+            self._emit_piece(out, self._buf[0])
+            self._buf = self._buf[1:]
+        return "".join(out)
+
+    def finish(self) -> Tuple[str, str]:
+        """Return ``(tail_prose, tool_buffer)`` when the upstream stream ends."""
+        if self._state in ("in_channel_thought", "in_think"):
+            self._buf = ""
+            return "", ""
+        if self._state == "in_tool_call":
+            buf, self._tool_buf = self._tool_buf, ""
+            return "", buf
+        rem, self._buf = self._buf, ""
+        if not rem:
+            return "", ""
+        if not self._emitted_any and not rem.strip():
+            return "", ""
+        if _UNCLOSED_LEADING_THOUGHT_RE.match(rem):
+            return "", ""
+        if self._skip_leading_ws:
+            rem = rem.lstrip()
+        return rem, ""
+
+
 def _tool_payloads(text: str) -> List[Dict[str, Any]]:
     """Find JSON tool call objects in common open-model output formats."""
     candidates: List[Dict[str, Any]] = []
@@ -421,8 +866,9 @@ def parse_tool_calls(
     parser: Optional[Any] = None,
 ) -> Tuple[str, List[Dict[str, Any]]]:
     """Return (assistant content, OpenAI tool_calls) for the worker response."""
+    cleaned_text = strip_model_thought_tags(text)
     if not tools:
-        return text, []
+        return cleaned_text, []
     names = {
         str(tool["function"]["name"])
         for tool in tools
@@ -430,9 +876,10 @@ def parse_tool_calls(
         and isinstance(tool["function"].get("name"), str)
     }
     parsed_calls: List[Dict[str, Any]] = []
+    gemma_spans: List[Tuple[int, int]] = []
     if callable(parser):
         try:
-            parsed = parser(text, list(tools))
+            parsed = parser(cleaned_text, list(tools))
             if isinstance(parsed, Mapping):
                 parsed = [parsed]
             if isinstance(parsed, list):
@@ -445,22 +892,45 @@ def parse_tool_calls(
         except Exception:
             parsed_calls = []
     if not parsed_calls:
-        for item in _tool_payloads(text):
+        gemma_items, gemma_spans = _gemma_tool_payloads(cleaned_text, names)
+        for item in gemma_items:
             converted = _convert_tool_call(item, names)
             if converted is not None:
                 parsed_calls.append(converted)
     if not parsed_calls:
-        return text, []
-    # A tool call response normally carries no visible prose. Keep any text
-    # before a python_tag marker or outside a pure JSON tool call.
-    content = text.strip()
+        for item in _tool_payloads(cleaned_text):
+            converted = _convert_tool_call(item, names)
+            if converted is not None:
+                parsed_calls.append(converted)
+    if not parsed_calls:
+        return cleaned_text, []
+    # A tool call response normally carries no visible prose. Strip Gemma/Qwen/
+    # Llama/JSON tool markup cleanly while preserving any preceding prose.
+    if gemma_spans:
+        pieces: List[str] = []
+        pos = 0
+        for start, end in gemma_spans:
+            if start > pos:
+                pieces.append(cleaned_text[pos:start])
+            pos = max(pos, end)
+        if pos < len(cleaned_text):
+            pieces.append(cleaned_text[pos:])
+        content = "".join(pieces).strip()
+        return content, parsed_calls
+    stripped = _TOOL_WRAPPER_RE.sub("", cleaned_text).strip()
+    if stripped != cleaned_text.strip():
+        return stripped, parsed_calls
+    content = cleaned_text.strip()
     if content.startswith("<|python_tag|>"):
         content = ""
-    elif len(_tool_payloads(text)) >= 1:
+    elif len(_tool_payloads(cleaned_text)) >= 1:
         # If the entire output was JSON tool calls, do not echo it as content;
         # mixed prose/tool output keeps the prose outside the JSON span.
-        first = text.find("{")
-        content = text[:first].strip() if first > 0 else ""
+        first_brace = cleaned_text.find("{")
+        first_bracket = cleaned_text.find("[")
+        candidates = [idx for idx in (first_brace, first_bracket) if idx >= 0]
+        first = min(candidates) if candidates else -1
+        content = cleaned_text[:first].strip() if first > 0 else ""
     return content, parsed_calls
 
 
@@ -702,24 +1172,22 @@ class Handler(BaseHTTPRequestHandler):
             stop = normalize_stop(body.get("stop"))
             chat_template_kwargs = normalize_template_kwargs(body)
             logit_bias = normalize_logit_bias(body.get("logit_bias"))
-            if normalized_tools and stream:
-                # Keep tool markup out of visible SSE content: generate first,
-                # then emit a valid OpenAI SSE stream with the parsed result.
-                result_for_log = self.server.engine.generate(
-                    messages, max_tokens=max_tokens, temperature=temperature,
-                    top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
-                    chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
-                )
-                self._stream_buffered(result_for_log, normalized_tools,
-                                      include_usage=include_usage)
-                return
             if stream:
-                self._stream_live(
-                    messages, max_tokens=max_tokens, temperature=temperature,
-                    top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
-                    chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
-                    include_usage=include_usage,
-                )
+                if callable(getattr(self.server.engine, "stream", None)):
+                    self._stream_live(
+                        messages, max_tokens=max_tokens, temperature=temperature,
+                        top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
+                        chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
+                        include_usage=include_usage,
+                    )
+                else:
+                    result_for_log = self.server.engine.generate(
+                        messages, max_tokens=max_tokens, temperature=temperature,
+                        top_p=top_p, top_k=top_k, stop=stop, tools=normalized_tools,
+                        chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
+                    )
+                    self._stream_buffered(result_for_log, normalized_tools,
+                                          include_usage=include_usage)
                 return
             completion = self.server.engine.generate(
                 messages, max_tokens=max_tokens, temperature=temperature,
@@ -727,7 +1195,9 @@ class Handler(BaseHTTPRequestHandler):
                 chat_template_kwargs=chat_template_kwargs, logit_bias=logit_bias,
             )
             result_for_log = completion
-            content, tool_calls = self._parse_tool_calls(completion.text, normalized_tools)
+            cleaned_text = strip_model_thought_tags(completion.text)
+            content, tool_calls = self._parse_tool_calls(cleaned_text, normalized_tools)
+            content = strip_model_thought_tags(content)
             if not content.strip() and not tool_calls:
                 raise RequestError("model returned an empty answer", status=502,
                                    code="empty_answer", error_type="upstream_error")
@@ -736,9 +1206,6 @@ class Handler(BaseHTTPRequestHandler):
             if tool_calls:
                 message["tool_calls"] = tool_calls
                 finish_reason = "tool_calls"
-            elif not content:
-                content = completion.text
-                message["content"] = content
             response = {
                 "id": "chatcmpl-" + uuid.uuid4().hex[:24],
                 "object": "chat.completion",
@@ -835,26 +1302,74 @@ class Handler(BaseHTTPRequestHandler):
         self._created = int(time.time())
         self._sse_start()
         sent_role = False
+        stream_filter = _IncrementalStreamFilter(tools_enabled=bool(tools))
+        raw_parts: List[str] = []
+
+        def emit_content(text: str) -> None:
+            nonlocal sent_role
+            if not text:
+                return
+            if not sent_role:
+                self._sse_write(self._chunk(delta={"role": "assistant"}))
+                sent_role = True
+            self._sse_write(self._chunk(delta={"content": text}))
+
         try:
             pending = updates if first is None else _chain(first, updates)
             for update in pending:
                 if update.delta:
-                    if not sent_role:
-                        self._sse_write(self._chunk(delta={"role": "assistant"}))
-                        sent_role = True
-                    self._sse_write(self._chunk(delta={"content": update.delta}))
+                    raw_parts.append(update.delta)
+                    safe_delta = stream_filter.feed(update.delta)
+                    if safe_delta:
+                        emit_content(safe_delta)
                 if update.result is not None:
                     final = update.result
-            if not sent_role:
-                self._sse_write(self._chunk(delta={"role": "assistant"}))
+            tail_prose, tool_buffer = stream_filter.finish()
+            if tail_prose:
+                emit_content(tail_prose)
             if final is None:
                 final = Completion("", "stop", 0, 0)
-            self._sse_write(self._chunk(delta={}, finish_reason=final.finish_reason))
+            tool_calls: List[Dict[str, Any]] = []
+            if tools:
+                if tool_buffer:
+                    cleaned_buf = strip_model_thought_tags(tool_buffer)
+                    tool_content, parsed_calls = self._parse_tool_calls(cleaned_buf, tools)
+                    if parsed_calls:
+                        tool_content = strip_model_thought_tags(tool_content)
+                        if tool_content:
+                            emit_content(tool_content)
+                        tool_calls = parsed_calls
+                    elif cleaned_buf:
+                        # False-positive prefix (e.g. prose JSON without a
+                        # configured tool name): flush cleanly without loss.
+                        emit_content(cleaned_buf)
+                else:
+                    raw_streamed = "".join(raw_parts)
+                    candidate_text = (
+                        final.text if final.text and final.text != raw_streamed else raw_streamed
+                    )
+                    cleaned_candidate = strip_model_thought_tags(candidate_text)
+                    if cleaned_candidate:
+                        _, parsed_calls = self._parse_tool_calls(cleaned_candidate, tools)
+                        if parsed_calls:
+                            tool_calls = parsed_calls
+            if not sent_role:
+                self._sse_write(self._chunk(delta={"role": "assistant"}))
+                sent_role = True
+            if tool_calls:
+                deltas = []
+                for index, call in enumerate(tool_calls):
+                    item = dict(call)
+                    item["index"] = index
+                    deltas.append(item)
+                self._sse_write(self._chunk(delta={"tool_calls": deltas}))
+            finish_reason = "tool_calls" if tool_calls else final.finish_reason
+            self._sse_write(self._chunk(delta={}, finish_reason=finish_reason))
             if include_usage:
                 self._sse_write(self._usage_chunk(final))
             self.wfile.write(b"data: [DONE]\n\n")
             self.wfile.flush()
-            self._log_completion("stream", started, final)
+            self._log_completion("stream_tools" if tools else "stream", started, final)
         except (BrokenPipeError, ConnectionResetError):
             self._log_error("client_disconnected", started)
         except Exception as error:  # noqa: BLE001 - stream already started
@@ -868,7 +1383,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _stream_buffered(self, completion: Completion, tools, *,
                          include_usage: bool = False):
-        content, tool_calls = self._parse_tool_calls(completion.text, tools)
+        cleaned_text = strip_model_thought_tags(completion.text)
+        content, tool_calls = self._parse_tool_calls(cleaned_text, tools)
+        content = strip_model_thought_tags(content)
         if not content.strip() and not tool_calls:
             raise RequestError("model returned an empty answer", status=502,
                                code="empty_answer", error_type="upstream_error")
