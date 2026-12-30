@@ -239,6 +239,13 @@ Reopen finished jobs under **Tasks** to preview the render, export the `GLB` mod
 
 `fluxibri-sessiond` stores durable memory in `~/.fluxibri/state/memory.db` and serves one verified **Shared Context Capsule** across `Fluxibri.app`, Terminal TUI/CLI, Voice, and ACP. Ask *"Was steht in meinem Gedächtnis zur Papiertonne?"* to query saved household facts, or add *"ohne Gedächtnis"* to skip memory for one turn.
 
+<figure class="fx-screen-card fx-screen-card--single" markdown>
+![Fluxibri Memory and Context Capsule Inspector](assets/screens/memory-inspector-light.png#only-light){ loading=lazy }
+![Fluxibri Memory and Context Capsule Inspector](assets/screens/memory-inspector-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Memory &amp; Context Capsule Inspector:</strong> Filter household and private facts, pin or forget entries with Undo, and inspect SHA-256 provenance and capsule revisions.</figcaption>
+</figure>
+
 - **Memory Inspector (`⌘K`):** Press `⌘K` in `Fluxibri.app` and open **Memory Inspector** to browse scoped facts (`household`, `private`, or `project:<id>`). You can inspect source quotes and SHA-256 provenance, pin rules to the Carrier prefix, soft-forget entries, or undo the last change.
 - **Explicit capture with guardrails:** Tell Fluxibri *"Merke dir: Unser Stromtarif kostet 29 Cent"*, *"Korrektur: Die Papiertonne kommt donnerstags"*, or *"I prefer concise metric answers"* on a normal turn. Fluxibri rejects questions, hypotheticals, and credentials (`ghp_...`, `sk-...`) fail-closed, and keeps `private` notes out of `household` and project scopes unless you opt in.
 - **Memories only:** Choose **More → Settings → Saved memories only** (or `fluxibri ask --memory-only "..."`) to answer strictly from saved facts with web search and new writes off.
