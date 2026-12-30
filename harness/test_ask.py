@@ -16,8 +16,10 @@ from unittest import mock
 import ask
 from ask import friendly
 
-# Operator calibration and live burst swarm stay hermetic in unit tests.
+# Operator calibration, user config, and live burst swarm stay hermetic in unit tests.
+_REAL_DEFAULT_CONFIGURED_MODEL = ask._default_configured_model
 _REAL_MAYBE_RUN_BURST_SWARM = ask._maybe_run_burst_swarm
+ask._default_configured_model = lambda: ask.AUTO_TEXT_MODEL
 ask.load_calibration = lambda: {}
 ask._maybe_run_burst_swarm = lambda *_a, **_kw: False
 ask.append_ask_event = lambda *_a, **_kw: None
@@ -537,13 +539,19 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(ask.DEFAULT_CHAT_TIMEOUT, 600.0)
 
     def test_configured_runtime_model_fleet_is_respected_unless_overridden(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(ask, "_default_configured_model", _REAL_DEFAULT_CONFIGURED_MODEL):
             missing_cfg = Path(tmp) / "missing.json"
             corrupt_cfg = Path(tmp) / "corrupt.json"
             corrupt_cfg.write_text("{not valid json", encoding="utf-8")
             fleet_cfg = Path(tmp) / "config.json"
             fleet_cfg.write_text(
                 json.dumps({"runtime": {"model": "fleet"}}),
+                encoding="utf-8",
+            )
+            concrete_cfg = Path(tmp) / "concrete.json"
+            concrete_cfg.write_text(
+                json.dumps({"runtime": {"model": "gpu-text:qwen3.5-9b"}}),
                 encoding="utf-8",
             )
 
@@ -554,9 +562,12 @@ class RoutingTest(unittest.TestCase):
                 self.assertEqual(ask._default_configured_model(), ask.AUTO_TEXT_MODEL)
             with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(fleet_cfg)}):
                 self.assertEqual(ask._default_configured_model(), "fleet")
+            with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(concrete_cfg)}):
+                self.assertEqual(ask._default_configured_model(), "gpu-text:qwen3.5-9b")
 
-            # Direct chat runner respects runtime.model = "fleet" automatically,
-            # while --model and FLUXIBRI_ASK_MODEL override it cleanly.
+            # Direct chat runner treats runtime.model = "fleet" as an auto pool
+            # (preserving small/large tier planning), while concrete models keep
+            # operator pinning and --model / FLUXIBRI_ASK_MODEL override cleanly.
             seen_chat = []
 
             def capture(_base, _question, model=None, required_tier="", **_options):
@@ -570,26 +581,56 @@ class RoutingTest(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(ask.main(["--runner", "chat", "--no-memory", "Hallo?"]), 0)
                 self.assertEqual(
+                    ask.main(["--runner", "chat", "--no-memory", "Ich brauche ein Dossier über Fusion"]),
+                    0,
+                )
+                self.assertEqual(
                     ask.main(["--runner", "chat", "--no-memory", "--model", "worker:pin", "Hallo?"]),
+                    0,
+                )
+                self.assertEqual(
+                    ask.main([
+                        "--runner", "chat", "--no-memory", "--model", "agent",
+                        "Ich brauche ein Dossier über Fusion",
+                    ]),
                     0,
                 )
                 self.assertEqual(
                     ask.main(["--runner", "chat", "--no-memory", "--model", "agent", "Hallo?"]),
                     0,
                 )
-            self.assertEqual(seen_chat[0], ("fleet", ""))
-            self.assertEqual(seen_chat[1], ("worker:pin", ""))
-            # Explicit --model agent restores auto tier semantics (small floor).
-            self.assertEqual(seen_chat[2], ("fluxibri-small", "small"))
+            self.assertEqual(seen_chat[0], ("fluxibri-small", "small"))
+            self.assertEqual(seen_chat[1], ("fleet", "large"))
+            self.assertEqual(seen_chat[2], ("worker:pin", ""))
+            self.assertEqual(seen_chat[3], ("agent", "large"))
+            self.assertEqual(seen_chat[4], ("fluxibri-small", "small"))
 
-            # Pi runner also respects runtime.model = "fleet" automatically.
+            # A concrete runtime.model in config.json keeps exact operator pinning.
+            with mock.patch.dict(os.environ, {**env, "FLUXIBRI_CONFIG": str(concrete_cfg)}, clear=True), \
+                    mock.patch.object(ask, "post_chat", side_effect=capture), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ask.main(["--runner", "chat", "--no-memory", "Hallo?"]), 0)
+            self.assertEqual(seen_chat[-1], ("gpu-text:qwen3.5-9b", ""))
+
+            # Pi runner respects runtime.model = "fleet" on large turns and
+            # preserves small-tier routing on short turns.
             with mock.patch.dict(os.environ, env, clear=True), \
                     mock.patch("pi_adapter.PiRpcSession") as session_type, \
                     contextlib.redirect_stdout(io.StringIO()):
                 session = session_type.return_value.__enter__.return_value
                 session.prompt.return_value = {"text": "Fleet antwortet."}
+                self.assertEqual(
+                    ask.main(["--runner", "pi", "--no-memory", "kannst du mir ein 3d spiel schreiben und starten?"]),
+                    0,
+                )
+                self.assertEqual(session_type.call_args.kwargs["model"], "fleet")
+                self.assertEqual(session.prompt.call_args.kwargs["required_tier"], "large")
+                self.assertNotIn("prefer_small", session.prompt.call_args.kwargs)
+
                 self.assertEqual(ask.main(["--runner", "pi", "--no-memory", "Hallo?"]), 0)
-            self.assertEqual(session_type.call_args.kwargs["model"], "fleet")
+                self.assertEqual(session_type.call_args.kwargs["model"], "fluxibri-small")
+                self.assertEqual(session.prompt.call_args.kwargs["required_tier"], "small")
+                self.assertTrue(session.prompt.call_args.kwargs.get("prefer_small"))
 
             # FLUXIBRI_ASK_MODEL takes precedence over config.json.
             with mock.patch.dict(os.environ, {**env, "FLUXIBRI_ASK_MODEL": "env-pack"}, clear=True), \
@@ -1598,6 +1639,138 @@ class ContinuedWorkTest(unittest.TestCase):
         self.assertEqual(seen_options.get("required_tier"), "large")
         self.assertNotIn("prefer_small", seen_options)
         self.assertEqual(seen_models, ["agent"])
+
+    def test_runtime_model_fleet_preserves_tier_continuation_prepare_and_retry(self):
+        from fluxibri.answer_sources import SourceCollector
+        from fluxibri.task_profile import plan_turn
+
+        fleet_cfg = self.root / "fleet-config.json"
+        fleet_cfg.write_text(json.dumps({"runtime": {"model": "fleet"}}), encoding="utf-8")
+        concrete_cfg = self.root / "concrete-config.json"
+        concrete_cfg.write_text(
+            json.dumps({"runtime": {"model": "gpu-text:qwen3.5-9b"}}),
+            encoding="utf-8",
+        )
+        base_env = {k: v for k, v in os.environ.items() if k != "FLUXIBRI_ASK_MODEL"}
+        fleet_env = {**base_env, "FLUXIBRI_CONFIG": str(fleet_cfg)}
+
+        with mock.patch.object(ask, "_default_configured_model", _REAL_DEFAULT_CONFIGURED_MODEL), \
+                mock.patch.dict(os.environ, fleet_env, clear=True):
+            # 1. Work/dossier planning keeps required_tier="large" and prepare_tool="web_search"
+            #    while routing to "fleet".
+            seen_work_options = {}
+            seen_work_models = []
+
+            def capture_work(_prompt, **options):
+                seen_work_options.update(options)
+                seen_work_models.append(self.pi_type.call_args.kwargs["model"])
+                return {"text": "Dossier."}
+
+            self.pi.prompt.side_effect = capture_work
+            code, _, _ = self.ask(
+                "--no-memory", "Schreibe ein Dossier zum aktuellen Stand des ITER.",
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(seen_work_models, ["fleet"])
+            self.assertEqual(seen_work_options.get("required_tier"), "large")
+            self.assertEqual(seen_work_options.get("required_tool"), "web_search")
+            self.assertEqual(seen_work_options.get("followup_tool"), "note_write")
+            self.assertEqual(seen_work_options.get("prepare_tool"), "web_search")
+            self.assertNotIn("prefer_small", seen_work_options)
+
+            # 2. Multi-turn context_continuation still upgrades to required_tier="large"
+            #    and routes via "fleet".
+            r1 = self.root / "fleet-ctx1.json"
+            r2 = self.root / "fleet-ctx2.json"
+            self.pi.prompt.side_effect = None
+            self.pi.prompt.return_value = {
+                "text": "Kurzfassung laut https://example.org/bericht.",
+                "stop_reason": "stop",
+            }
+            code, _, _ = self.ask(
+                "--record-conversation", "--result-receipt", str(r1),
+                "Prüfe https://example.org/bericht kurz.",
+            )
+            self.assertEqual(code, 0)
+            s1 = json.loads(r1.read_text(encoding="utf-8"))["session_id"]
+
+            seen_ctx_options = {}
+            seen_ctx_models = []
+
+            def followup(_prompt, **options):
+                seen_ctx_options.update(options)
+                seen_ctx_models.append(self.pi_type.call_args.kwargs["model"])
+                return {"text": "Nachprüfung erfolgt.", "stop_reason": "stop"}
+
+            self.pi.prompt.side_effect = followup
+            code, _, _ = self.ask(
+                "--context-session", s1, "--result-receipt", str(r2),
+                "Ordne das bitte nochmal genauer ein.",
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(seen_ctx_options.get("required_tier"), "large")
+            self.assertNotIn("prefer_small", seen_ctx_options)
+            self.assertEqual(seen_ctx_models, ["fleet"])
+
+            # 3. Incomplete small read-only turn retries at required_tier="large" on "fleet".
+            self.pi_type.reset_mock()
+            self.pi.prompt.reset_mock()
+            self.pi.prompt.side_effect = [
+                {"text": "Anfang", "stop_reason": "length"},
+                {"text": "Fertige Fleet-Antwort.", "stop_reason": "stop"},
+            ]
+            code, out, _ = self.ask("--no-memory", "Erkläre mir das.")
+            self.assertEqual(code, 0)
+            self.assertEqual(out.strip(), "Fertige Fleet-Antwort.")
+            self.assertEqual(
+                [call.kwargs["required_tier"] for call in self.pi.prompt.call_args_list],
+                ["small", "large"],
+            )
+            self.assertEqual(
+                [call.kwargs["model"] for call in self.pi_type.call_args_list],
+                ["fluxibri-small", "fleet"],
+            )
+            self.assertIs(self.pi.prompt.call_args_list[1].kwargs.get("prefer_small"), False)
+
+            # 4. Burst swarm treats "fleet" as an auto pool, whereas a concrete pin disables it.
+            burst_plan = plan_turn(
+                "Vergleiche die Veranstaltungen morgen am 27.12.2026 in Hamburg.",
+                tools=("web_search", "web_fetch"),
+                required_tool="web_search",
+            )
+            for model_arg, expected_calls in (("fleet", 1), ("worker:pin", 0)):
+                args = mock.Mock(
+                    model=model_arg, memory_only=False, progress=False,
+                    url="http://127.0.0.1:8091", timeout=60.0,
+                )
+                with mock.patch("burst_swarm.run_burst_swarm", return_value=None) as run_burst:
+                    _REAL_MAYBE_RUN_BURST_SWARM(
+                        args, "Vergleiche Veranstaltungen morgen", "prompt", burst_plan,
+                        SourceCollector(), "sys", work=None, resuming=False,
+                        previous_document="", allowed_browser_url="", context_private=False,
+                        context_turns=(), emit_live=lambda **_kw: None, report=lambda **_kw: None,
+                        sink={}, turn_instructions="",
+                    )
+                self.assertEqual(run_burst.call_count, expected_calls)
+
+        # Concrete runtime.model in config.json still disables automatic preparation.
+        concrete_env = {**base_env, "FLUXIBRI_CONFIG": str(concrete_cfg)}
+        with mock.patch.object(ask, "_default_configured_model", _REAL_DEFAULT_CONFIGURED_MODEL), \
+                mock.patch.dict(os.environ, concrete_env, clear=True):
+            seen_concrete_options = {}
+
+            def capture_concrete(_prompt, **options):
+                seen_concrete_options.update(options)
+                return {"text": "Dossier."}
+
+            self.pi_type.reset_mock()
+            self.pi.prompt.side_effect = capture_concrete
+            code, _, _ = self.ask(
+                "--no-memory", "Schreibe ein Dossier zum aktuellen Stand des ITER.",
+            )
+            self.assertEqual(code, 1)
+            self.assertEqual(self.pi_type.call_args.kwargs["model"], "gpu-text:qwen3.5-9b")
+            self.assertNotIn("prepare_tool", seen_concrete_options)
 
     def test_grounded_repair_loop_replaces_fabricated_measurements_and_logs_count(self):
         from fluxibri.tools import FluxibriToolbox

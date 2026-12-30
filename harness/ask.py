@@ -103,7 +103,13 @@ from harness.turn_budget import (
 DEFAULT_URL = default_gate_url()
 DEFAULT_CHAT_TIMEOUT = 600.0  # match the Powergate text-channel deadline
 SYSTEM_PROMPT = ask_system_prompt()
+AUTO_POOL_MODELS = frozenset({AUTO_TEXT_MODEL, "fleet"})
 logger = logging.getLogger("fluxibri.ask")
+
+
+def _is_auto_pool_model(name: str) -> bool:
+    """Return True for Powergate pool aliases that keep automatic tier/tool planning."""
+    return str(name or "").strip() in AUTO_POOL_MODELS
 
 
 def _default_configured_model() -> str:
@@ -703,10 +709,15 @@ def _run(arguments, parser, report):
             return 1
         tool_names = ()
     lowered = question.lower()
-    explicit_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
+    explicit_model = (
+        (arguments.model or "").strip()
+        or (os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
+    )
     configured_model = "" if explicit_model else _default_configured_model()
     selected_model = explicit_model or configured_model
-    operator_model = "" if selected_model == AUTO_TEXT_MODEL else selected_model
+    operator_model = (
+        "" if not selected_model or _is_auto_pool_model(selected_model) else selected_model
+    )
     has_context = bool(context_turns)
     required_tool = ""
     capability_only = False
@@ -979,8 +990,8 @@ def _maybe_run_burst_swarm(arguments, question, prompt, plan, sources, system_pr
                            context_private, context_turns, emit_live, report, sink,
                            turn_instructions=""):
     from burst_swarm import decompose_search_queries, run_burst_swarm, should_use_burst_swarm
-    op_model = (plan.model or arguments.model or "").strip()
-    if op_model == AUTO_TEXT_MODEL:
+    op_model = (plan.model or (arguments.model or "").strip() or "").strip()
+    if _is_auto_pool_model(op_model):
         op_model = ""
     if not should_use_burst_swarm(
         plan_floor=plan.floor,
@@ -1047,7 +1058,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         with emit_lock:
             print(format_live_event(**data), file=sys.stderr, flush=True)
 
-    chosen_model = plan.model or default_model or AUTO_TEXT_MODEL
+    default_route = (default_model or "").strip() or AUTO_TEXT_MODEL
+    chosen_model = plan.model or default_route
     allowed_browser_url = "" if arguments.memory_only else browser_target(question)
     memory = (None if allowed_browser_url or visual_document
               or prohibits_memory(intent_text(question)) else _load_memory(arguments))
@@ -1610,7 +1622,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                     emit_live(kind="stage", stage="gate", label=t("ask.retry_larger"))
                 retry_options = {**pi_options, "required_tier": "large", "prefer_small": False}
                 try:
-                    result = ask_model(AUTO_TEXT_MODEL, retry_options)
+                    result = ask_model(default_route, retry_options)
                 except PiError:
                     if not result.get("text", "").strip():
                         raise
@@ -1641,13 +1653,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         if instructions:
                             repair_options["turn_instructions"] = instructions
                         repair_model = (
-                            arguments.model
-                            or os.environ.get("FLUXIBRI_ASK_MODEL")
-                            or default_model
-                            or ""
-                        ).strip()
-                        if not repair_model or repair_model == AUTO_TEXT_MODEL:
-                            repair_model = AUTO_TEXT_MODEL
+                            (arguments.model or "").strip()
+                            or (os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
+                            or default_route
+                        )
                         try:
                             repair_result = ask_model(
                                 repair_model,
