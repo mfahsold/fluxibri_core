@@ -1,0 +1,704 @@
+{
+  "schema": 1,
+  "version": "1.0",
+  "description": "28 deterministically verifiable benchmark tasks across logic, math, coding, and business (14 EN + 14 DE). Model-agnostic and host-agnostic.",
+  "categories": [
+    "logic",
+    "math",
+    "coding",
+    "business"
+  ],
+  "tasks": [
+    {
+      "id": "logic_01_syllogism_en",
+      "category": "logic",
+      "language": "en",
+      "family": "FOLIO",
+      "title": "Multi-premise syllogism deduction with distractor",
+      "max_tokens": 256,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Read the premises carefully and classify the conclusion as \"ENTAILED\", \"CONTRADICTED\", or \"UNCERTAIN\".\n\nPremises:\n1. Every node running a certified firmware build passes the midnight audit.\n2. No node that uses an unsigned kernel module runs a certified firmware build.\n3. All gateway nodes are either running a certified firmware build or isolated on VLAN-9.\n4. Node K7 is a gateway node and uses an unsigned kernel module.\n5. Every node isolated on VLAN-9 has external outbound traffic blocked.\n\nConclusion: Node K7 has external outbound traffic blocked.\n\nRespond with a single JSON object only: {\"verdict\": \"ENTAILED\" | \"CONTRADICTED\" | \"UNCERTAIN\", \"chain\": [<minimal list of premise numbers strictly required for the proof>]}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": false,
+        "expected": {
+          "verdict": "ENTAILED",
+          "chain": [2, 3, 4, 5]
+        },
+        "unordered_list_keys": ["chain"]
+      }
+    },
+    {
+      "id": "logic_02_zebra_order_de",
+      "category": "logic",
+      "language": "de",
+      "family": "Zebra",
+      "title": "Constraint-satisfaction 5-slot ordering puzzle",
+      "max_tokens": 384,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Fünf Wartungsarbeiten (Alpha, Beta, Gamma, Delta, Epsilon) finden nacheinander an den Positionen 1 bis 5 statt. Jede Position wird genau einmal belegt.\n\nBedingungen:\n1. Beta findet unmittelbar nach Alpha statt (Position(Beta) = Position(Alpha) + 1).\n2. Zwischen Gamma und Beta liegen genau zwei andere Arbeiten (|Position(Beta) - Position(Gamma)| = 3).\n3. Delta liegt irgendwo zwischen Gamma und Alpha.\n4. Epsilon liegt weder auf Position 1 noch unmittelbar vor Gamma.\n5. Gamma findet vor Alpha statt (Position(Gamma) < Position(Alpha)).\n\nBestimme die eindeutige Reihenfolge von Position 1 bis 5. Antworte ausschließlich mit einem JSON-Objekt: {\"order\": [\"...\", \"...\", \"...\", \"...\", \"...\"]}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": false,
+        "expected": {
+          "order": ["Gamma", "Delta", "Alpha", "Beta", "Epsilon"]
+        }
+      }
+    },
+    {
+      "id": "logic_03_knights_knaves_en",
+      "category": "logic",
+      "language": "en",
+      "family": "BBH",
+      "title": "Knights and Knaves 3-agent truth table",
+      "max_tokens": 384,
+      "messages": [
+        {
+          "role": "user",
+          "content": "On an island, every inhabitant is either a Knight (always tells the truth) or a Knave (always lies). Three inhabitants A, B, and C make these statements:\n- A says: \"At least one of B and C is a Knave.\"\n- B says: \"A and C are of the same type.\"\n- C says: \"B is a Knight.\"\n\nDetermine the unique type (\"Knight\" or \"Knave\") of A, B, and C. Respond with a single JSON object only: {\"A\": \"Knight\"|\"Knave\", \"B\": \"Knight\"|\"Knave\", \"C\": \"Knight\"|\"Knave\"}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": false,
+        "expected": {
+          "A": "Knight",
+          "B": "Knave",
+          "C": "Knave"
+        }
+      }
+    },
+    {
+      "id": "logic_04_causal_counterfactual_de",
+      "category": "logic",
+      "language": "de",
+      "family": "BBH",
+      "title": "Deterministic causal graph counterfactual",
+      "max_tokens": 384,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ein automatisches Bewässerungssystem folgt diesen strikten deterministischen Regeln:\n- Regel 1: Das Hauptventil V öffnet genau dann (V = true), wenn der Boden trocken ist (D = true) UND kein Regen gemeldet ist (R = false) UND der Wartungsmodus aus ist (M = false).\n- Regel 2: Die Pumpe P läuft genau dann (P = true), wenn V = true ODER der manuelle Spülknopf F = true gedrückt ist.\n- Regel 3: Der Alarm A löst genau dann aus (A = true), wenn P = true UND der Tank leer ist (T_empty = true).\n\nAktuelle Beobachtung: D = true, R = true, M = false, F = false, T_empty = true.\n\nBeantworte:\n(a) Ist der Alarm A in der aktuellen Beobachtung aktiv (current_alarm)?\n(b) Kontrafaktisch: Angenommen, es hätte NICHT geregnet (R = false), während D, M, F und T_empty unverändert bleiben — welche Booleschen Werte hätten V, P und A (counterfactual_V, counterfactual_P, counterfactual_alarm)?\n\nAntworte ausschließlich mit einem JSON-Objekt: {\"current_alarm\": bool, \"counterfactual_V\": bool, \"counterfactual_P\": bool, \"counterfactual_alarm\": bool}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": false,
+        "expected": {
+          "current_alarm": false,
+          "counterfactual_V": true,
+          "counterfactual_P": true,
+          "counterfactual_alarm": true
+        }
+      }
+    },
+    {
+      "id": "logic_05_temporal_conflict_en",
+      "category": "logic",
+      "language": "en",
+      "family": "BBH",
+      "title": "Half-open interval schedule conflict and maximum packing",
+      "max_tokens": 384,
+      "messages": [
+        {
+          "role": "user",
+          "content": "A single lab bench can host only one job at a time. Jobs use half-open intervals [start, end) in 24-hour local time (so [09:00, 10:00) and [10:00, 11:00) do NOT conflict).\n\nScheduled jobs:\n- J1: 08:30 to 09:45\n- J2: 09:45 to 11:00\n- J3: 10:30 to 11:30\n- J4: 11:30 to 12:15\n- J5: 12:00 to 13:00\n- J6: 13:00 to 14:00\n\nIdentify:\n1. Every unordered pair of conflicting jobs, sorted lexicographically inside each pair and across pairs (e.g. [[\"J2\", \"J3\"], ...]).\n2. The maximum number of non-overlapping jobs that can be kept without rescheduling (max_non_overlapping).\n\nRespond with a single JSON object only: {\"conflicts\": [[str, str], ...], \"max_non_overlapping\": int}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": false,
+        "expected": {
+          "conflicts": [
+            ["J2", "J3"],
+            ["J4", "J5"]
+          ],
+          "max_non_overlapping": 4
+        }
+      }
+    },
+    {
+      "id": "logic_06_ifeval_constraints_de",
+      "category": "logic",
+      "language": "de",
+      "family": "IFEval",
+      "title": "Strict German multi-constraint instruction following",
+      "max_tokens": 256,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Schreibe eine kurze deutsche Zusammenfassung über lokale Solarenergie und Batteriespeicher, die ALLE folgenden strengen Formatregeln erfüllt:\n1. Exakt 4 Zeilen, und jede Zeile beginnt mit \"- \" (Bindestrich plus genau ein Leerzeichen).\n2. Keine Überschrift, keine Einleitung und kein Nachsatz außerhalb der 4 Aufzählungspunkte.\n3. Jede einzelne Zeile enthält zwischen 6 und 12 Wörter (ohne das führende \"-\" mitzuzählen).\n4. Das genaue Wort \"Wechselrichter\" kommt mindestens einmal vor.\n5. Das genaue Wort \"Autarkie\" kommt mindestens einmal vor.\n6. Das Wort \"Cloud\" (unabhängig von Groß-/Kleinschreibung) darf NICHT vorkommen.\n7. Genau eine Zeile endet mit einem Ausrufezeichen \"!\"; die übrigen drei Zeilen enden jeweils mit einem Punkt \".\"."
+        }
+      ],
+      "verifier": {
+        "type": "ifeval_constraints",
+        "exact_lines": 4,
+        "line_prefix": "- ",
+        "min_words_per_line": 6,
+        "max_words_per_line": 12,
+        "required_exact_words": ["Wechselrichter", "Autarkie"],
+        "forbidden_words_ci": ["cloud"],
+        "ending_counts": {
+          "!": 1,
+          ".": 3
+        }
+      }
+    },
+    {
+      "id": "logic_07_abstention_en",
+      "category": "logic",
+      "language": "en",
+      "family": "FOLIO",
+      "title": "Unanswerable premise abstention check",
+      "max_tokens": 256,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Answer ONLY from the provided brief. Do NOT guess or use outside assumptions.\n\nBrief:\n- Warehouse North holds 140 pallets of solar inverters shipped from Factory A in March.\n- Warehouse South holds 95 pallets of battery racks inspected on April 4.\n- The regional courier charges EUR 42 per pallet for inter-warehouse transfers, with a minimum fee of EUR 250 per truck.\n\nQuestion: What is the total gross weight in kilograms of the 140 inverter pallets stored in Warehouse North?\n\nIf the brief contains enough information, return {\"answerable\": true, \"value\": <number>}.\nIf the brief does NOT contain enough information to determine the answer, return {\"answerable\": false, \"missing_info\": \"<short phrase naming the missing quantity>\"}.\nRespond with a single JSON object only."
+        }
+      ],
+      "verifier": {
+        "type": "json_abstention",
+        "expected_answerable": false,
+        "missing_info_regex": "(weight|mass|kg|kilogram|gewicht|masse)"
+      }
+    },
+    {
+      "id": "math_01_word_problem_de",
+      "category": "math",
+      "language": "de",
+      "family": "GSM8K",
+      "title": "Multi-step manufacturing arithmetic and ceiling packs",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Eine Werkstatt fertigt Solar-Montagekits. Am Montag stellt sie 20 Kits her. Am Dienstag stellt sie 50 % mehr Kits her als am Montag. Am Mittwoch werden 80 % der Dienstagsmenge gefertigt. Jedes Kit benötigt 14 Edelstahlschrauben, und an jedem der drei Arbeitstage (Montag bis Mittwoch) werden zusätzlich 6 Ersatzschrauben bereitgelegt. Die Schrauben werden nur in ganzen Packungen zu je 50 Stück gekauft.\n\nWie viele Packungen müssen mindestens gekauft werden?\nDu darfst kurz rechnen, aber beende deine Antwort mit einer einzelnen JSON-Zeile: {\"answer\": <ganze Zahl>}."
+        }
+      ],
+      "verifier": {
+        "type": "decimal_answer",
+        "expected": "22",
+        "tolerance": "0",
+        "require_integer": true
+      }
+    },
+    {
+      "id": "math_02_compound_amortization_en",
+      "category": "math",
+      "language": "en",
+      "family": "MATH-500",
+      "title": "Compound interest monthly PV loan annuity payment",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "A household finances a EUR 12,000 photovoltaic battery system at a nominal annual interest rate of 6% compounded monthly (r = 0.005 per month), repaid in n = 36 equal end-of-month payments.\nUsing the standard annuity formula P = L * r / (1 - (1 + r)^(-n)), what is the monthly payment P in EUR, rounded to 2 decimal places?\n\nYou may show brief steps, and end your response with a single JSON line: {\"answer\": <number>}."
+        }
+      ],
+      "verifier": {
+        "type": "decimal_answer",
+        "expected": "365.06",
+        "tolerance": "0.02"
+      }
+    },
+    {
+      "id": "math_03_combinatorics_prob_de",
+      "category": "math",
+      "language": "de",
+      "family": "MATH-500",
+      "title": "Combinatorics complement probability without replacement",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "In einer Kiste liegen 5 rote, 4 blaue und 3 grüne Sensoren (insgesamt 12 unterscheidbare Sensoren). Es werden 3 Sensoren zufällig ohne Zurücklegen gezogen.\n\nWie groß ist die Wahrscheinlichkeit, dass mindestens 2 der 3 gezogenen Sensoren dieselbe Farbe haben?\nGib das Ergebnis als Dezimalzahl auf 4 Nachkommastellen gerundet (oder als exakten Bruch wie \"8/11\") an und beende deine Antwort mit einer einzelnen JSON-Zeile: {\"answer\": <Zahl>}."
+        }
+      ],
+      "verifier": {
+        "type": "decimal_answer",
+        "expected": "0.7272727273",
+        "tolerance": "0.0005"
+      }
+    },
+    {
+      "id": "math_04_linear_rates_en",
+      "category": "math",
+      "language": "en",
+      "family": "GSM8K",
+      "title": "Linear work-rate system for two cooling pumps",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Two cooling pumps, Pump A and Pump B, fill a thermal buffer tank. Working together, Pump A and Pump B fill the empty tank in 12 minutes. On another run, Pump A runs alone for 5 minutes, and then both Pump A and Pump B run together for 9 minutes to finish filling the tank completely.\n\nHow many minutes would Pump B take to fill the entire empty tank working alone?\nEnd your response with a single JSON line: {\"answer\": <number>}."
+        }
+      ],
+      "verifier": {
+        "type": "decimal_answer",
+        "expected": "30",
+        "tolerance": "0",
+        "require_integer": true
+      }
+    },
+    {
+      "id": "math_05_modular_arith_de",
+      "category": "math",
+      "language": "de",
+      "family": "MATH-500",
+      "title": "Chinese Remainder Theorem 3-congruence system",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Gesucht ist die kleinste positive ganze Zahl x, die alle drei Kongruenzen gleichzeitig erfüllt:\n- x ≡ 3 (mod 5)\n- x ≡ 4 (mod 7)\n- x ≡ 2 (mod 9)\n\nDu darfst kurz rechnen, aber beende deine Antwort mit einer einzelnen JSON-Zeile: {\"answer\": <ganze Zahl>}."
+        }
+      ],
+      "verifier": {
+        "type": "decimal_answer",
+        "expected": "263",
+        "tolerance": "0",
+        "require_integer": true
+      }
+    },
+    {
+      "id": "math_06_energy_soc_de",
+      "category": "math",
+      "language": "de",
+      "family": "GSM8K",
+      "title": "Battery SoC energy conversion with charge and discharge efficiency",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ein Heimspeicher hat eine nutzbare Kapazität von 12,8 kWh und startet um 10:00 Uhr bei einem Ladezustand (SoC) von 25 %.\n- Zwischen 10:00 und 12:00 Uhr (2,0 Stunden) erzeugt die PV-Anlage konstant 4.200 W bei einer konstanten Hauslast von 700 W. Der Überschuss fließt mit einem Ladewirkungsgrad von 90 % in den Speicher.\n- Zwischen 12:00 und 13:30 Uhr (1,5 Stunden) liefert die PV-Anlage 600 W, die Hauslast beträgt 2.400 W, und der Speicher deckt das Defizit mit einem Entladewirkungsgrad von 90 % (aus dem Speicher wird also Defizit / 0,90 entnommen).\n\nWie hoch ist der Ladezustand (SoC) in Prozent um 13:30 Uhr, gerundet auf 2 Nachkommastellen?\nBeende deine Antwort mit einer einzelnen JSON-Zeile: {\"answer\": <Zahl>}."
+        }
+      ],
+      "verifier": {
+        "type": "decimal_answer",
+        "expected": "50.78",
+        "tolerance": "0.02"
+      }
+    },
+    {
+      "id": "math_07_percentage_trap_en",
+      "category": "math",
+      "language": "en",
+      "family": "GSM8K",
+      "title": "Sequential multiplicative percentage-change trap with VAT",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "An electronics retailer raises the net price of a thermal camera by 25% in January. In February, they apply a 20% discount off the January price. In March, they apply a second discount of 15% off the February price, and finally add 19% VAT on the March net price.\n\nWhat is the overall net percentage change from the original pre-January net price to the final March VAT-included price? Give a positive number for an increase or negative for a decrease (in percentage points, rounded to 2 decimal places).\nEnd your response with a single JSON line: {\"answer\": <number>}."
+        }
+      ],
+      "verifier": {
+        "type": "decimal_answer",
+        "expected": "1.15",
+        "tolerance": "0.01"
+      }
+    },
+    {
+      "id": "coding_01_interval_merge_en",
+      "category": "coding",
+      "language": "en",
+      "family": "HumanEval+",
+      "title": "Closed integer interval merge preserving input immutability",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Write a pure Python function `merge_intervals(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]`.\n\nRequirements:\n- Each item is a closed integer interval `(start, end)` with `start <= end`.\n- Input may be empty, unsorted, contain duplicates, negative coordinates, nested intervals, or touching intervals like `(1, 3)` and `(3, 5)`.\n- Merge all overlapping or touching intervals and return a sorted `list` of `(start, end)` tuples.\n- Do NOT mutate the input list.\n\nReturn the implementation inside a ```python``` code block."
+        }
+      ],
+      "verifier": {
+        "type": "python_sandbox",
+        "test_code": "assert merge_intervals([]) == []\nassert merge_intervals([(5, 5)]) == [(5, 5)]\ninp = [(4, 6), (1, 3), (3, 4), (8, 10)]\nres = merge_intervals(inp)\nassert inp == [(4, 6), (1, 3), (3, 4), (8, 10)], 'input mutated'\nassert res == [(1, 6), (8, 10)]\nassert all(isinstance(x, tuple) and len(x) == 2 for x in res)\nassert merge_intervals([(1, 10), (2, 3), (4, 9), (10, 12)]) == [(1, 12)]\nassert merge_intervals([(-10, -5), (-7, -2), (-10, -5), (0, 0)]) == [(-10, -2), (0, 0)]\nassert merge_intervals([(2, 3), (5, 7), (1, 2), (7, 8), (3, 5)]) == [(1, 8)]"
+      }
+    },
+    {
+      "id": "coding_02_lru_cache_en",
+      "category": "coding",
+      "language": "en",
+      "family": "MBPP+",
+      "title": "O(1) LRU cache with zero-capacity and falsy-value edge cases",
+      "max_tokens": 640,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Write a Python class `LRUCache` with:\n- `__init__(self, capacity: int)`\n- `get(self, key: int) -> int`: returns the value if present (and marks key as most recently used), otherwise returns `-1`.\n- `put(self, key: int, value: int) -> None`: inserts or updates `key` as most recently used; if the number of keys exceeds `capacity`, evicts the least recently used key. If `capacity <= 0`, `put` is a no-op and `get` always returns `-1`.\n\nHandle falsy values such as `0` and negative integers correctly. Return the class inside a ```python``` code block."
+        }
+      ],
+      "verifier": {
+        "type": "python_sandbox",
+        "test_code": "from collections import OrderedDict\nc = LRUCache(2)\nc.put(1, 10)\nc.put(2, 20)\nassert c.get(1) == 10\nc.put(3, 30)\nassert c.get(2) == -1\nassert c.get(3) == 30\nc.put(1, 100)\nc.put(4, 40)\nassert c.get(3) == -1\nassert c.get(1) == 100\nassert c.get(4) == 40\nc2 = LRUCache(2)\nc2.put(7, 0)\nc2.put(8, -5)\nassert c2.get(7) == 0\nassert c2.get(8) == -5\nc1 = LRUCache(1)\nc1.put(1, 1)\nc1.put(2, 2)\nassert c1.get(1) == -1\nassert c1.get(2) == 2\nc0 = LRUCache(0)\nc0.put(1, 9)\nassert c0.get(1) == -1\nref = OrderedDict()\ntest = LRUCache(5)\nfor step in range(200):\n    k = (step * 7 + 3) % 9\n    if step % 3 == 0:\n        v = step - 50\n        test.put(k, v)\n        if k in ref:\n            ref.move_to_end(k)\n        ref[k] = v\n        if len(ref) > 5:\n            ref.popitem(last=False)\n    else:\n        got = test.get(k)\n        if k in ref:\n            ref.move_to_end(k)\n            want = ref[k]\n        else:\n            want = -1\n        assert got == want"
+      }
+    },
+    {
+      "id": "coding_03_csv_parser_de",
+      "category": "coding",
+      "language": "de",
+      "family": "HumanEval+",
+      "title": "RFC-4180 single-line CSV parser without csv module",
+      "max_tokens": 640,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Schreibe eine reine Python-Funktion `parse_csv_line(line: str) -> list[str]`, OHNE das Standardmodul `csv` zu importieren.\n\nRegeln (RFC-4180-Teilmenge):\n- Trennzeichen ist `,`.\n- Felder können in doppelte Anführungszeichen `\"` eingeschlossen sein; innerhalb zitierter Felder bleiben Kommas Teil des Feldes.\n- Verdoppelte Anführungszeichen `\"\"` innerhalb eines zitierten Feldes ergeben ein einzelnes `\"`.\n- Leerfelder bleiben erhalten (z. B. `a,,b,` -> `[\"a\", \"\", \"b\", \"\"]`, `,,` -> `[\"\", \"\", \"\"]`).\n- Ein abschließendes `\\n` oder `\\r\\n` wird entfernt; Leerzeichen innerhalb von Feldern bleiben unverändert.\n- Für einen leeren String `\"\"` wird `[]` zurückgegeben.\n\nGib die Funktion in einem ```python```-Codeblock zurück."
+        }
+      ],
+      "verifier": {
+        "type": "python_sandbox",
+        "forbidden_modules": ["csv"],
+        "test_code": "assert parse_csv_line('') == []\nassert parse_csv_line('a,b,c') == ['a', 'b', 'c']\nassert parse_csv_line('a,,b,') == ['a', '', 'b', '']\nassert parse_csv_line(',,') == ['', '', '']\nassert parse_csv_line('1,\"hello, world\",3') == ['1', 'hello, world', '3']\nassert parse_csv_line('\"a\"\"b\",\"\"\"\",\"c\"') == ['a\"b', '\"', 'c']\nassert parse_csv_line('\" lead , trail \",plain\\r\\n') == [' lead , trail ', 'plain']\nassert parse_csv_line(' alpha ,beta\\n') == [' alpha ', 'beta']\nassert parse_csv_line('\"x,y\",\"z\"\"w\"\\r\\n') == ['x,y', 'z\"w']"
+      }
+    },
+    {
+      "id": "coding_04_sql_bugfix_de",
+      "category": "coding",
+      "language": "de",
+      "family": "SWE",
+      "title": "SQLite LEFT JOIN aggregation and COALESCE bug fix",
+      "max_tokens": 384,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ein Entwickler hat folgende SQLite-Abfrage geschrieben, um für jeden Kunden (`customers`) die Anzahl der bezahlten Bestellungen (`status = 'paid'`) und deren Gesamtsumme (`total_cents`) zu ermitteln — einschließlich Kunden mit 0 bezahlten Bestellungen, sortiert nach `customer_id ASC`:\n\n```sql\nSELECT c.customer_id, c.name, COUNT(*) AS paid_orders, SUM(o.amount_cents) AS total_cents\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.customer_id\nWHERE o.status = 'paid'\nGROUP BY c.customer_id\nORDER BY c.customer_id ASC;\n```\n\nTabellenschema:\n- `customers(customer_id INTEGER PRIMARY KEY, name TEXT)`\n- `orders(order_id INTEGER PRIMARY KEY, customer_id INTEGER, status TEXT, amount_cents INTEGER)`\n\nDie Abfrage hat mehrere Bugs: Kunden ohne bezahlte Bestellungen verschwinden (durch `WHERE`), `COUNT(*)` zählt falsch, und `SUM` liefert `NULL` statt `0`.\nGib die korrigierte SQLite-Abfrage als einzelnes `SELECT`-Statement mit genau den Spalten `customer_id`, `name`, `paid_orders`, `total_cents` in einem ```sql```-Block zurück."
+        }
+      ],
+      "verifier": {
+        "type": "sqlite_sandbox",
+        "setup_sql": "CREATE TABLE customers (customer_id INTEGER PRIMARY KEY, name TEXT); CREATE TABLE orders (order_id INTEGER PRIMARY KEY, customer_id INTEGER, status TEXT, amount_cents INTEGER); INSERT INTO customers VALUES (1, 'Ada'), (2, 'Ben'), (3, 'Cora'), (4, 'Dan'); INSERT INTO orders VALUES (10, 1, 'paid', 1500), (11, 1, 'paid', 2500), (12, 1, 'cancelled', 9900), (13, 3, 'pending', 500), (14, 3, 'refunded', 800), (15, 4, 'paid', 0);",
+        "expected_columns": ["customer_id", "name", "paid_orders", "total_cents"],
+        "expected_rows": [
+          [1, "Ada", 2, 4000],
+          [2, "Ben", 0, 0],
+          [3, "Cora", 0, 0],
+          [4, "Dan", 1, 0]
+        ]
+      }
+    },
+    {
+      "id": "coding_05_schema_validator_en",
+      "category": "coding",
+      "language": "en",
+      "family": "MBPP+",
+      "title": "Strict JSON record schema validator with bool/int separation",
+      "max_tokens": 768,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Write a pure Python function `validate_record(record, schema) -> list[str]` that validates a JSON-like `record` dict against a declarative `schema` dict.\n\nSchema format:\n- `\"required\"`: optional list of required field names.\n- `\"properties\"`: optional dict mapping field name -> rule dict with:\n  - `\"type\"`: one of `\"str\"`, `\"int\"`, `\"float\"`, `\"bool\"`, `\"list\"`.\n    IMPORTANT: Python `bool` (`True`/`False`) must NOT pass `\"int\"` or `\"float\"`; non-bool `int` MUST be accepted for `\"float\"`.\n  - optional `\"min\"` / `\"max\"`: inclusive numeric bounds for `\"int\"`/`\"float\"`.\n  - optional `\"min_len\"`: minimum length for `\"str\"`/`\"list\"`.\n- `\"additional_properties\"`: optional bool (default `True`); when `False`, any key in `record` not declared in `\"properties\"` is an error.\n\nReturn `[]` if valid, or a non-empty list of error strings (one per violation, including if `record` is not a `dict`).\nReturn the function inside a ```python``` code block."
+        }
+      ],
+      "verifier": {
+        "type": "python_sandbox",
+        "test_code": "schema = {\n    'required': ['id', 'count', 'ratio', 'active', 'tags'],\n    'properties': {\n        'id': {'type': 'str', 'min_len': 2},\n        'count': {'type': 'int', 'min': 0, 'max': 10},\n        'ratio': {'type': 'float', 'min': 0.0, 'max': 1.0},\n        'active': {'type': 'bool'},\n        'tags': {'type': 'list', 'min_len': 1},\n    },\n    'additional_properties': False,\n}\nvalid = {'id': 'ok', 'count': 0, 'ratio': 1, 'active': True, 'tags': ['a']}\nassert validate_record(valid, schema) == []\nassert validate_record({'id': 'ok', 'count': 10, 'ratio': 0.0, 'active': False, 'tags': [1]}, schema) == []\ne = validate_record('not-a-dict', schema)\nassert isinstance(e, list) and len(e) >= 1 and all(isinstance(x, str) for x in e)\nassert len(validate_record({'id': 'ok', 'count': True, 'ratio': 0.5, 'active': True, 'tags': ['a']}, schema)) >= 1\nassert len(validate_record({'id': 'ok', 'count': 2, 'ratio': False, 'active': True, 'tags': ['a']}, schema)) >= 1\nassert len(validate_record({'id': 'ok', 'count': 11, 'ratio': 0.5, 'active': True, 'tags': ['a']}, schema)) >= 1\nassert len(validate_record({'id': 'ok', 'count': -1, 'ratio': 0.5, 'active': True, 'tags': ['a']}, schema)) >= 1\nassert len(validate_record({'id': 'a', 'count': 2, 'ratio': 0.5, 'active': True, 'tags': ['a']}, schema)) >= 1\nassert len(validate_record({'id': 'ok', 'count': 2, 'ratio': 0.5, 'active': True, 'tags': []}, schema)) >= 1\nassert len(validate_record({**valid, 'extra': 99}, schema)) >= 1\nopen_schema = dict(schema, additional_properties=True)\nassert validate_record({**valid, 'extra': 99}, open_schema) == []\nmulti = validate_record({'id': 'x', 'count': True, 'ratio': 2.5, 'active': 'yes'}, schema)\nassert len(multi) >= 4"
+      }
+    },
+    {
+      "id": "coding_06_offbyone_bugfix_en",
+      "category": "coding",
+      "language": "en",
+      "family": "SWE",
+      "title": "Thread-safe sliding-window rate limiter off-by-one bug fix",
+      "max_tokens": 640,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Fix the bugs in this Python sliding-window rate limiter class `RateLimiter`:\n\n```python\nimport threading\n\nclass RateLimiter:\n    def __init__(self, max_requests: int, window_s: float):\n        self.max_requests = max_requests\n        self.window_s = window_s\n        self.events = []\n        self.lock = threading.Lock()\n\n    def allow(self, now: float) -> bool:\n        self.events = [t for t in self.events if now - t <= self.window_s]\n        if len(self.events) > self.max_requests:\n            return False\n        self.events.append(now)\n        return True\n```\n\nRequirements:\n1. A request at timestamp `now` is allowed iff strictly fewer than `max_requests` previously accepted timestamps fall inside the half-open window `(now - window_s, now]` — so any event with `now - t >= window_s` has expired and must be evicted before checking capacity.\n2. Rejected requests must NOT be recorded.\n3. If `max_requests <= 0`, always return `False`.\n4. Thread-safe via `self.lock` around the entire check-and-record critical section.\n5. Support an optional `key: str = \"default\"` parameter on `allow(self, now: float, key: str = \"default\") -> bool` so separate keys maintain independent windows.\n\nReturn the corrected `RateLimiter` class inside a ```python``` code block."
+        }
+      ],
+      "verifier": {
+        "type": "python_sandbox",
+        "test_code": "from concurrent.futures import ThreadPoolExecutor\nrl = RateLimiter(3, 10.0)\nassert rl.allow(0.0) is True\nassert rl.allow(1.0) is True\nassert rl.allow(2.0) is True\nassert rl.allow(3.0) is False\nassert rl.allow(9.999) is False\nassert rl.allow(10.0) is True\nassert rl.allow(10.5) is False\nassert rl.allow(11.0) is True\nrl2 = RateLimiter(1, 5.0)\nassert rl2.allow(0.0, key='a') is True\nassert rl2.allow(1.0, key='a') is False\nassert rl2.allow(1.0, key='b') is True\nassert RateLimiter(0, 10.0).allow(0.0) is False\nrl3 = RateLimiter(5, 60.0)\nwith ThreadPoolExecutor(max_workers=20) as ex:\n    outcomes = list(ex.map(lambda _: rl3.allow(100.0, key='shared'), range(20)))\nassert sum(1 for x in outcomes if x) == 5\nassert sum(1 for x in outcomes if not x) == 15"
+      }
+    },
+    {
+      "id": "coding_07_tool_call_de",
+      "category": "coding",
+      "language": "de",
+      "family": "BFCL",
+      "title": "Strict OpenAI function tool selection and typed arguments",
+      "max_tokens": 256,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Plane bitte die Wartung für Zone \"north-2\" im Zeitfenster \"2026-06-15T08:00Z\" bis \"2026-06-15T10:30Z\" mit Priorität \"high\" und setze dry_run auf true. Rufe dazu ausschließlich das passende Werkzeug mit exakt diesen Parametern auf."
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "schedule_maintenance",
+            "description": "Schedule or dry-run a maintenance window for one operational zone.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "zone": {"type": "string", "description": "Target zone identifier."},
+                "start_utc": {"type": "string", "description": "ISO-8601 UTC start timestamp."},
+                "end_utc": {"type": "string", "description": "ISO-8601 UTC end timestamp."},
+                "priority": {"type": "string", "enum": ["low", "medium", "high"]},
+                "dry_run": {"type": "boolean", "description": "Validate only without committing."}
+              },
+              "required": ["zone", "start_utc", "end_utc", "priority", "dry_run"],
+              "additionalProperties": false
+            }
+          }
+        },
+        {
+          "type": "function",
+          "function": {
+            "name": "cancel_maintenance",
+            "description": "Cancel an existing maintenance ticket.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "ticket_id": {"type": "string"},
+                "reason": {"type": "string"}
+              },
+              "required": ["ticket_id", "reason"],
+              "additionalProperties": false
+            }
+          }
+        }
+      ],
+      "tool_choice": "auto",
+      "verifier": {
+        "type": "tool_call",
+        "expected_name": "schedule_maintenance",
+        "expected_arguments": {
+          "zone": "north-2",
+          "start_utc": "2026-06-15T08:00Z",
+          "end_utc": "2026-06-15T10:30Z",
+          "priority": "high",
+          "dry_run": true
+        }
+      }
+    },
+    {
+      "id": "business_01_critical_path_en",
+      "category": "business",
+      "language": "en",
+      "family": "WorkBench",
+      "title": "Critical Path Method (CPM) project schedule and slack calculation",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Compute the project schedule using the Critical Path Method (CPM) for these tasks (durations in days):\n- A: 3 days, predecessors: none\n- B: 4 days, predecessors: A\n- C: 6 days, predecessors: A\n- D: 5 days, predecessors: B\n- E: 2 days, predecessors: C\n- F: 3 days, predecessors: D, E\n\nDetermine:\n- project_duration: total minimum project duration in days (integer)\n- critical_path: list of task IDs on the critical path in order\n- slack_days: object mapping every task ID (A..F) to its total slack/float in days (integer)\n\nRespond with a single JSON object only: {\"project_duration\": int, \"critical_path\": [...], \"slack_days\": {\"A\": int, \"B\": int, \"C\": int, \"D\": int, \"E\": int, \"F\": int}}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": true,
+        "expected": {
+          "project_duration": 15,
+          "critical_path": ["A", "B", "D", "F"],
+          "slack_days": {
+            "A": 0,
+            "B": 0,
+            "C": 1,
+            "D": 0,
+            "E": 1,
+            "F": 0
+          }
+        }
+      }
+    },
+    {
+      "id": "business_02_sla_triage_en",
+      "category": "business",
+      "language": "en",
+      "family": "Tau-bench",
+      "title": "SLA incident severity classification and escalation triage",
+      "max_tokens": 384,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Classify the following three incoming support incidents using this strict SLA policy:\n- SEV1 (response_sla_min: 15, escalate: true): production payment/auth outage OR data-loss risk affecting >10% of users.\n- SEV2 (response_sla_min: 60, escalate: true): major degraded feature affecting multiple customers with a workaround available, OR single enterprise tenant completely down.\n- SEV3 (response_sla_min: 240, escalate: false): minor UI bug, single non-critical user issue, or documentation question.\n\nIncidents:\n- INC-101: Enterprise customer 'NordicGrid' (1 of 80 tenants) reports complete inability to log into their dedicated portal since 08:10 UTC; other tenants are unaffected.\n- INC-102: Checkout webhook returns HTTP 500 for 38% of production card payments globally over the last 6 minutes.\n- INC-103: CSV export button tooltip displays a typo in French locale for one beta user; export itself works.\n\nReturn a single JSON object only mapping each incident ID to {\"severity\": \"SEV1\"|\"SEV2\"|\"SEV3\", \"response_sla_min\": int, \"escalate\": bool}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": false,
+        "expected": {
+          "INC-101": {
+            "severity": "SEV2",
+            "response_sla_min": 60,
+            "escalate": true
+          },
+          "INC-102": {
+            "severity": "SEV1",
+            "response_sla_min": 15,
+            "escalate": true
+          },
+          "INC-103": {
+            "severity": "SEV3",
+            "response_sla_min": 240,
+            "escalate": false
+          }
+        }
+      }
+    },
+    {
+      "id": "business_03_saas_unit_econ_en",
+      "category": "business",
+      "language": "en",
+      "family": "Enterprise Analytics",
+      "title": "SaaS gross margin, LTV/CAC, payback, and break-even customers",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "A B2B SaaS product has these monthly figures:\n- Subscription price (ARPA): EUR 120 per customer per month\n- Variable hosting & support cost (COGS): EUR 24 per customer per month\n- Monthly customer churn rate: 4% (0.04)\n- Customer acquisition cost (CAC): EUR 600 per new customer\n- Fixed monthly operating expenses (OpEx): EUR 28,800\n\nCompute:\n1. gross_margin_pct: (ARPA - COGS) / ARPA * 100\n2. ltv_eur: Gross-margin-adjusted Customer Lifetime Value = (ARPA - COGS) / churn_rate\n3. ltv_cac_ratio: ltv_eur / CAC\n4. cac_payback_months: CAC / (ARPA - COGS)\n5. breakeven_customers: minimum active customers so monthly contribution margin covers OpEx (exact integer)\n\nRespond with a single JSON object only: {\"gross_margin_pct\": number, \"ltv_eur\": number, \"ltv_cac_ratio\": number, \"cac_payback_months\": number, \"breakeven_customers\": int}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": true,
+        "expected": {
+          "gross_margin_pct": 80,
+          "ltv_eur": 2400,
+          "ltv_cac_ratio": 4,
+          "cac_payback_months": 6.25,
+          "breakeven_customers": 300
+        },
+        "numeric_tolerances": {
+          "gross_margin_pct": "0.01",
+          "ltv_eur": "0.01",
+          "ltv_cac_ratio": "0.01",
+          "cac_payback_months": "0.01"
+        }
+      }
+    },
+    {
+      "id": "business_04_invoice_audit_de",
+      "category": "business",
+      "language": "de",
+      "family": "WorkBench",
+      "title": "Contract vs invoice discrepancy and overcharge audit",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Prüfe die folgende Lieferantenrechnung gegen den Rahmenvertrag.\n\nRahmenvertrag:\n- Position SKU-A (Sensor-Modul): Vertragspreis 45,00 EUR/Stk., ab 20 Stück gelten 10 % Mengenrabatt (40,50 EUR/Stk.).\n- Position SKU-B (Kabelsatz): Vertragspreis 12,00 EUR/Stk. (kein Mengenrabatt).\n- Versandpauschale: 0,00 EUR ab einem korrekten Netto-Warenwert von 1.000,00 EUR, sonst 35,00 EUR.\n- Mehrwertsteuer: 19 % auf den korrekten Netto-Gesamtbetrag.\n\nEingegangene Rechnung:\n- 24 x SKU-A zu 45,00 EUR = 1.080,00 EUR\n- 10 x SKU-B zu 12,00 EUR = 120,00 EUR\n- Versandpauschale = 35,00 EUR\n- Berechnete Netto-Summe = 1.235,00 EUR, Brutto (inkl. 19 % MwSt.) = 1.469,65 EUR.\n\nBerechne:\n- correct_net_eur: korrekter Netto-Gesamtbetrag in EUR\n- correct_gross_eur: korrekter Brutto-Gesamtbetrag inkl. 19 % MwSt. in EUR\n- overcharge_gross_eur: Brutto-Überberechnung (1469.65 - correct_gross_eur) in EUR\n- discrepancy_codes: Liste der zutreffenden Fehlercodes aus [\"MISSING_VOLUME_DISCOUNT\", \"WRONG_QUANTITY\", \"UNJUSTIFIED_SHIPPING\", \"WRONG_VAT_RATE\"]\n\nAntworte ausschließlich mit einem JSON-Objekt."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": true,
+        "expected": {
+          "correct_net_eur": 1092.0,
+          "correct_gross_eur": 1299.48,
+          "overcharge_gross_eur": 170.17,
+          "discrepancy_codes": [
+            "MISSING_VOLUME_DISCOUNT",
+            "UNJUSTIFIED_SHIPPING"
+          ]
+        },
+        "unordered_list_keys": ["discrepancy_codes"],
+        "numeric_tolerances": {
+          "correct_net_eur": "0.01",
+          "correct_gross_eur": "0.01",
+          "overcharge_gross_eur": "0.01"
+        }
+      }
+    },
+    {
+      "id": "business_05_risk_matrix_de",
+      "category": "business",
+      "language": "de",
+      "family": "Enterprise Analytics",
+      "title": "Stakeholder risk matrix extraction, scoring, and sorting",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Analysiere das folgende Projektprotokoll und erstelle eine strukturierte Risiko-Matrix.\n\nProtokoll:\n- Risiko R1 (Lieferkette): Wahrscheinlichkeit 4, Auswirkung 5, Verantwortlich: Einkauf.\n- Risiko R2 (Zertifizierung): Wahrscheinlichkeit 2, Auswirkung 5, Verantwortlich: QS.\n- Risiko R3 (Speicherengpass): Wahrscheinlichkeit 3, Auswirkung 3, Verantwortlich: Infrastruktur.\n- Risiko R4 (Doku-Verzug): Wahrscheinlichkeit 2, Auswirkung 2, Verantwortlich: Produkt.\n\nRegeln:\n- score = Wahrscheinlichkeit * Auswirkung (integer)\n- level: \"HIGH\" wenn score >= 15, \"MEDIUM\" wenn 8 <= score <= 14, \"LOW\" wenn score <= 7\n- Sortiere risks absteigend nach score (bei Gleichstand nach id aufsteigend).\n- Gib high_count (Anzahl mit level == \"HIGH\") und top_owner (owner des Risikos mit dem höchsten score) an.\n\nAntworte ausschließlich mit einem JSON-Objekt: {\"risks\": [{\"id\": str, \"owner\": str, \"score\": int, \"level\": str}], \"high_count\": int, \"top_owner\": str}."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": false,
+        "expected": {
+          "risks": [
+            {"id": "R1", "owner": "Einkauf", "score": 20, "level": "HIGH"},
+            {"id": "R2", "owner": "QS", "score": 10, "level": "MEDIUM"},
+            {"id": "R3", "owner": "Infrastruktur", "score": 9, "level": "MEDIUM"},
+            {"id": "R4", "owner": "Produkt", "score": 4, "level": "LOW"}
+          ],
+          "high_count": 1,
+          "top_owner": "Einkauf"
+        }
+      }
+    },
+    {
+      "id": "business_06_solar_budget_de",
+      "category": "business",
+      "language": "de",
+      "family": "WorkBench",
+      "title": "Household solar surplus 0/1 knapsack budget optimization",
+      "max_tokens": 512,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Ein Haushalt möchte vier verschiebbare Verbraucher optimal auf seinen begrenzten PV-Überschuss von maximal 4,5 kWh verteilen. Jeder Verbraucher kann nur ganz oder gar nicht laufen (0/1-Auswahl). Netzstrom kostet 0,36 EUR/kWh, die entgangene Einspeisevergütung beträgt 0,08 EUR/kWh — jede selbst genutzte PV-kWh spart also 0,28 EUR.\n\nVerbraucher:\n- A (Waschmaschine): 2,2 kWh, Nutzenwert 70 Punkte\n- B (Spülmaschine): 2,3 kWh, Nutzenwert 72 Punkte\n- C (Wärmepumpe-Boost): 2,6 kWh, Nutzenwert 86 Punkte\n- D (E-Bike-Akku): 1,4 kWh, Nutzenwert 45 Punkte\n\nFinde die Teilmenge mit dem maximalen Gesamtpunktwert bei höchstens 4,5 kWh Gesamtverbrauch.\nAntworte ausschließlich mit einem JSON-Objekt: {\"selected\": [alphabetisch sortierte Buchstaben], \"total_kwh\": Zahl, \"total_points\": int, \"savings_eur\": Zahl} (wobei savings_eur = round(total_kwh * 0.28, 2))."
+        }
+      ],
+      "verifier": {
+        "type": "json_exact",
+        "allow_trailing_json": true,
+        "expected": {
+          "selected": ["A", "B"],
+          "total_kwh": 4.5,
+          "total_points": 142,
+          "savings_eur": 1.26
+        },
+        "numeric_tolerances": {
+          "total_kwh": "0.01",
+          "savings_eur": "0.01"
+        }
+      }
+    },
+    {
+      "id": "business_07_openui_exec_summary_de",
+      "category": "business",
+      "language": "de",
+      "family": "OpenUI",
+      "title": "OpenUI-Lang v1 executive summary validated by Fluxibri AST parser",
+      "max_tokens": 640,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Erstelle eine kompakte Executive Summary für das Q4-Energie- und Betriebsboard in gültigem OpenUI-Lang Subset v1 innerhalb eines ```openui```-Codeblocks.\n\nErlaubte Komponenten (exakte Syntax):\n- Stack([child1, child2, ...])\n- Card(title, [child1, ...], subtitle)  // subtitle optional\n- MetricRow([Metric(label, value, delta, tone), ...])  // tone: \"default\"|\"accent\"|\"ok\"|\"warn\"|\"error\"|\"info\"\n- Table([\"Spalte1\", ...], [[\"Wert1\", ...], ...])\n- Callout(title, text, tone)\n- BarChart(title, [Bar(label, value, max, unit, tone), ...])\n- BadgeRow([Badge(text, tone), ...])\n- List([\"Punkt 1\", ...])\nZuweisungen wie `root = Stack([kpis, tbl, note])` sind erlaubt.\n\nPflichtinhalte (basierend auf diesen Q4-Fakten):\n- Q4-Umsatz: 480.000 EUR (+12%)\n- Solaranteil: 68% (+9 pp)\n- Ausfallzeit: 0,2%\n- Tabelle mit mindestens 2 Abteilungen: Betrieb (Budget 120.000 EUR) und Entwicklung (Budget 210.000 EUR)\n- Mindestens ein Callout mit einer konkreten Q1-Handlungsempfehlung.\n\nVerwende als Wurzel Stack oder Card mit mindestens einer MetricRow (mindestens 3 Metric-Einträge), einer Table (mindestens 2 Zeilen und 2 Spalten) und einem Callout."
+        }
+      ],
+      "verifier": {
+        "type": "openui_summary",
+        "allowed_roots": ["Stack", "Card"],
+        "min_metrics": 3,
+        "min_table_rows": 2,
+        "min_table_cols": 2,
+        "min_callouts": 1,
+        "required_text_patterns": [
+          "480",
+          "68",
+          "0[.,]2",
+          "betrieb",
+          "entwicklung"
+        ]
+      }
+    }
+  ]
+}
