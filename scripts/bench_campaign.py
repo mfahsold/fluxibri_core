@@ -80,6 +80,15 @@ _UNIT_SUFFIX_RE = re.compile(
     r"kwh|wh|w|kw|packs|packungen|stk\.?|stueck|stück|days|tage|months|monate|pp)\s*$",
     re.IGNORECASE,
 )
+_FINAL_LINE_RE = re.compile(
+    r"^(?:[-*•]\s*)?(?:\*{1,2}\s*)?final(?:\s+answer)?(?:\s*\*{1,2})?\s*[:=]\s*(.+)$",
+    re.IGNORECASE,
+)
+_LABELED_LINE_RE = re.compile(
+    r"^(?:[-*•]\s*)?(?:\*{1,2}\s*)?(?:final(?:\s+answer)?|answer|ergebnis|antwort)(?:\s*\*{1,2})?\s*[:=]\s*(.+)$",
+    re.IGNORECASE,
+)
+TRUNCATED_DETAIL_SUFFIX = "(truncated at max_tokens)"
 
 
 # ---------------------------------------------------------------------------
@@ -588,6 +597,25 @@ def _verify_ifeval_constraints(text: str, spec: Mapping[str, Any]) -> Tuple[bool
     return True, "passed"
 
 
+def _clean_labeled_token(raw: str) -> str:
+    """Strip common Markdown wrappers around a labeled numeric answer."""
+    token = raw.strip()
+    prev = None
+    while prev != token:
+        prev = token
+        if token.startswith("**") and token.endswith("**") and len(token) > 4:
+            token = token[2:-2].strip()
+        elif token.startswith("__") and token.endswith("__") and len(token) > 4:
+            token = token[2:-2].strip()
+        elif len(token) > 2 and token[0] == token[-1] and token[0] in ("`", "*", "_", "$"):
+            token = token[1:-1].strip()
+        elif token.endswith(".") and not re.search(r"\d\.$", token):
+            token = token[:-1].strip()
+    if token.endswith(".") and re.fullmatch(r"[+-]?\d+(?:[.,]\d+)?\.", token):
+        token = token[:-1].strip()
+    return token.strip("*`").strip()
+
+
 def _verify_decimal_answer(text: str, spec: Mapping[str, Any]) -> Tuple[bool, str]:
     cleaned = strip_think_tags(text).strip()
     if not cleaned:
@@ -598,21 +626,23 @@ def _verify_decimal_answer(text: str, spec: Mapping[str, Any]) -> Tuple[bool, st
     answer_objs = [obj for obj in objects if "answer" in obj]
     if answer_objs:
         raw_answer = answer_objs[-1]["answer"]
-    elif objects:
-        return False, "json_missing_answer_key"
     else:
-        # Clean non-JSON fallback: explicit "answer:" line or standalone numeric reply.
+        # Clean non-JSON fallback: explicit "FINAL:" line, labeled last line, or standalone numeric reply.
         lines = [line.strip() for line in cleaned.splitlines() if line.strip()]
-        last_line = lines[-1] if lines else ""
-        labeled = re.match(
-            r"^(?:final\s+answer|answer|ergebnis|antwort)\s*[:=]\s*(.+)$",
-            last_line,
-            re.IGNORECASE,
-        )
-        if labeled:
-            raw_answer = labeled.group(1).strip().rstrip(".")
-        elif len(lines) == 1:
-            raw_answer = last_line
+        for line in reversed(lines):
+            final_match = _FINAL_LINE_RE.match(line)
+            if final_match:
+                raw_answer = _clean_labeled_token(final_match.group(1))
+                break
+        if raw_answer is None:
+            last_line = lines[-1] if lines else ""
+            labeled = _LABELED_LINE_RE.match(last_line)
+            if labeled:
+                raw_answer = _clean_labeled_token(labeled.group(1))
+            elif objects:
+                return False, "json_missing_answer_key"
+            elif len(lines) == 1:
+                raw_answer = _clean_labeled_token(last_line)
 
     actual = parse_decimal_value(raw_answer)
     if actual is None:
@@ -926,12 +956,49 @@ def verify_openui_summary(text: str, spec: Mapping[str, Any]) -> Tuple[bool, str
     return True, "passed"
 
 
+def response_finish_reason(response_payload: Mapping[str, Any]) -> str:
+    """Extract normalized ``choices[0].finish_reason`` from an OpenAI payload."""
+    choices = response_payload.get("choices") if isinstance(response_payload, Mapping) else None
+    if isinstance(choices, list) and choices and isinstance(choices[0], Mapping):
+        return str(choices[0].get("finish_reason") or "").strip().lower()
+    return ""
+
+
+def is_response_truncated(
+    response_payload: Mapping[str, Any],
+    *,
+    max_tokens: int = 0,
+    completion_tokens: Optional[int] = None,
+    finish_reason: Optional[str] = None,
+) -> bool:
+    """Return True when a completion hit ``max_tokens`` or ``finish_reason == 'length'``."""
+    fr = (
+        str(finish_reason).strip().lower()
+        if finish_reason is not None
+        else response_finish_reason(response_payload)
+    )
+    if fr == "length":
+        return True
+    comp = completion_tokens
+    if comp is None and isinstance(response_payload, Mapping):
+        usage = response_payload.get("usage")
+        if isinstance(usage, Mapping):
+            try:
+                comp = int(usage.get("completion_tokens") or 0)
+            except (TypeError, ValueError):
+                comp = 0
+    return bool(max_tokens > 0 and isinstance(comp, int) and comp >= max_tokens)
+
+
 def verify_task(
     task: Mapping[str, Any],
     response_payload: Mapping[str, Any],
     *,
     streamed_text: str = "",
     sandbox_timeout_s: float = DEFAULT_SANDBOX_TIMEOUT_S,
+    max_tokens: Optional[int] = None,
+    completion_tokens: Optional[int] = None,
+    finish_reason: Optional[str] = None,
 ) -> Tuple[bool, str]:
     """Deterministically verify one model response against the task's verifier."""
     spec = task.get("verifier")
@@ -945,35 +1012,49 @@ def verify_task(
     )
 
     if vtype == "json_exact":
-        return _verify_json_exact(text, spec)
-    if vtype == "json_abstention":
-        return _verify_json_abstention(text, spec)
-    if vtype == "ifeval_constraints":
-        return _verify_ifeval_constraints(text, spec)
-    if vtype == "decimal_answer":
-        return _verify_decimal_answer(text, spec)
-    if vtype == "python_sandbox":
+        ok, reason = _verify_json_exact(text, spec)
+    elif vtype == "json_abstention":
+        ok, reason = _verify_json_abstention(text, spec)
+    elif vtype == "ifeval_constraints":
+        ok, reason = _verify_ifeval_constraints(text, spec)
+    elif vtype == "decimal_answer":
+        ok, reason = _verify_decimal_answer(text, spec)
+    elif vtype == "python_sandbox":
         code = extract_code_block(text, ("python", "py"))
-        return run_python_sandbox(
+        ok, reason = run_python_sandbox(
             code,
             str(spec.get("test_code") or ""),
             forbidden_modules=spec.get("forbidden_modules") or (),
             timeout_s=sandbox_timeout_s,
         )
-    if vtype == "sqlite_sandbox":
+    elif vtype == "sqlite_sandbox":
         sql = extract_code_block(text, ("sql", "sqlite"))
-        return run_sqlite_sandbox(
+        ok, reason = run_sqlite_sandbox(
             sql,
             str(spec.get("setup_sql") or ""),
             spec.get("expected_columns") or (),
             spec.get("expected_rows") or (),
             timeout_s=sandbox_timeout_s,
         )
-    if vtype == "tool_call":
-        return _verify_tool_call(response_payload, spec)
-    if vtype == "openui_summary":
-        return verify_openui_summary(text, spec)
-    return False, f"unknown_verifier_type:{vtype}"
+    elif vtype == "tool_call":
+        ok, reason = _verify_tool_call(response_payload, spec)
+    elif vtype == "openui_summary":
+        ok, reason = verify_openui_summary(text, spec)
+    else:
+        return False, f"unknown_verifier_type:{vtype}"
+
+    effective_max_tokens = (
+        int(max_tokens) if max_tokens is not None else int(task.get("max_tokens") or 0)
+    )
+    truncated = is_response_truncated(
+        response_payload,
+        max_tokens=effective_max_tokens,
+        completion_tokens=completion_tokens,
+        finish_reason=finish_reason,
+    )
+    if not ok and truncated and TRUNCATED_DETAIL_SUFFIX not in reason:
+        reason = f"{reason} {TRUNCATED_DETAIL_SUFFIX}"
+    return ok, reason
 
 
 # ---------------------------------------------------------------------------
@@ -1085,16 +1166,18 @@ def post_chat_streaming(
                 )
                 comp_tokens = int(usage.get("completion_tokens") or 0)
                 prompt_tokens = int(usage.get("prompt_tokens") or 0)
+                parsed_dict = parsed if isinstance(parsed, dict) else {}
                 return {
                     "ok": True,
                     "status": int(getattr(response, "status", 200)),
                     "headers": headers,
-                    "payload": parsed if isinstance(parsed, dict) else {},
+                    "payload": parsed_dict,
                     "streamed_text": "",
                     "elapsed_ms": max(0.1, (finished - started) * 1000.0),
                     "ttft_ms": None,
                     "completion_tokens": comp_tokens,
                     "prompt_tokens": prompt_tokens,
+                    "finish_reason": response_finish_reason(parsed_dict),
                 }
 
             content_chunks: List[str] = []
@@ -1174,6 +1257,7 @@ def post_chat_streaming(
                 "ttft_ms": ttft_ms,
                 "completion_tokens": comp_tokens,
                 "prompt_tokens": prompt_tokens,
+                "finish_reason": finish_reason,
             }
     except urllib.error.HTTPError as error:
         finished = monotonic()
@@ -1195,9 +1279,10 @@ def post_chat_streaming(
         err_msg = str(err_obj.get("message") or f"HTTP {error.code}")
         retry_after = headers.get("retry-after") or err_obj.get("retry_after_s") or 0
         try:
-            retry_s = int(float(retry_after))
+            parsed_retry = float(retry_after)
+            retry_s = parsed_retry if math.isfinite(parsed_retry) and parsed_retry > 0.0 else 0.0
         except (TypeError, ValueError):
-            retry_s = 0
+            retry_s = 0.0
         return {
             "ok": False,
             "status": int(error.code),
@@ -1211,6 +1296,7 @@ def post_chat_streaming(
                 or err_obj.get("loading") is True
             ),
             "retry_after_s": retry_s,
+            "finish_reason": "",
             "elapsed_ms": max(0.1, (finished - started) * 1000.0),
         }
     except (OSError, ValueError, urllib.error.URLError, http.client.HTTPException) as error:
@@ -1223,9 +1309,66 @@ def post_chat_streaming(
             "error_code": "unreachable",
             "error_message": str(error),
             "loading": False,
-            "retry_after_s": 0,
+            "retry_after_s": 0.0,
+            "finish_reason": "",
             "elapsed_ms": max(0.1, (finished - started) * 1000.0),
         }
+
+
+def _post_chat_with_loading_retry(
+    chat_url: str,
+    payload: Dict[str, Any],
+    *,
+    timeout: float,
+    cold_start_budget_s: float,
+    opener: Optional[Any] = None,
+    monotonic: Callable[[], float] = time.monotonic,
+    sleeper: Callable[[float], None] = time.sleep,
+    on_retry: Optional[Callable[[float, int], None]] = None,
+) -> Tuple[Dict[str, Any], int, float]:
+    """POST chat request, honoring ``503 model_loading`` ``Retry-After`` up to budget.
+
+    Returns ``(last_reply, loading_retries, total_wall_ms)``.
+    """
+    started = monotonic()
+    budget_s = max(0.0, float(cold_start_budget_s))
+    deadline = started + budget_s
+    loading_retries = 0
+    slept_s = 0.0
+    reply: Dict[str, Any] = {}
+
+    while True:
+        reply = post_chat_streaming(
+            chat_url,
+            payload,
+            timeout=timeout,
+            opener=opener,
+            monotonic=monotonic,
+        )
+        if reply["ok"]:
+            break
+        is_loading = (
+            int(reply.get("status") or 0) == 503 and bool(reply.get("loading"))
+        )
+        if not is_loading:
+            break
+        now = monotonic()
+        remaining = min(deadline - now, budget_s - slept_s)
+        if remaining <= 0.0:
+            break
+        raw_retry = float(reply.get("retry_after_s") or 0.0)
+        requested_wait = raw_retry if raw_retry > 0.0 else 5.0
+        wait_s = min(requested_wait, remaining)
+        if wait_s <= 0.0:
+            break
+        loading_retries += 1
+        if on_retry is not None:
+            on_retry(wait_s, loading_retries)
+        sleeper(wait_s)
+        slept_s += wait_s
+
+    total_wall_ms = round(max(0.0, (monotonic() - started) * 1000.0), 1)
+    return reply, loading_retries, total_wall_ms
 
 
 # ---------------------------------------------------------------------------
@@ -1253,7 +1396,7 @@ def _empty_category_summary(categories: Sequence[str]) -> Tuple[Dict[str, Dict[s
     rates: Dict[str, Optional[float]] = {}
     for cat in CATEGORIES:
         if cat in categories:
-            scores[cat] = {"passed": 0, "total": 0, "pass_rate": 0.0}
+            scores[cat] = {"passed": 0, "total": 0, "pass_rate": 0.0, "truncated": 0}
             rates[cat] = 0.0
         else:
             rates[cat] = None
@@ -1306,30 +1449,24 @@ def benchmark_route(
         },
         thinking,
     )
-    warm_started = monotonic()
-    warm_deadline = warm_started + float(cold_start_budget_s)
-    loading_seen = False
-    warm_reply: Dict[str, Any] = {}
-    while True:
-        warm_reply = post_chat_streaming(
-            chat_url,
-            warmup_payload,
-            timeout=timeout,
-            opener=opener,
-            monotonic=monotonic,
-        )
-        if warm_reply["ok"]:
-            break
-        if warm_reply.get("loading") and monotonic() < warm_deadline:
-            loading_seen = True
-            wait_s = max(1, min(10, int(warm_reply.get("retry_after_s") or 5)))
-            if log:
-                log(f"[{route}] worker loading on demand; retrying in {wait_s}s...")
-            sleeper(float(wait_s))
-            continue
-        break
+    def _log_warm_retry(wait_s: float, attempt: int) -> None:
+        if log:
+            log(
+                f"[{route}] worker loading on demand; retrying in {wait_s:g}s "
+                f"(attempt {attempt})..."
+            )
 
-    warmup_elapsed_ms = round(max(0.0, (monotonic() - warm_started) * 1000.0), 1)
+    warm_reply, warm_loading_retries, warmup_elapsed_ms = _post_chat_with_loading_retry(
+        chat_url,
+        warmup_payload,
+        timeout=timeout,
+        cold_start_budget_s=cold_start_budget_s,
+        opener=opener,
+        monotonic=monotonic,
+        sleeper=sleeper,
+        on_retry=_log_warm_retry,
+    )
+    loading_seen = warm_loading_retries > 0
     warm_hdr = parse_warm_header((warm_reply.get("headers") or {}).get("x-fluxibri-warm"))
     if warm_before is None and warm_hdr is not None:
         warm_before = warm_hdr
@@ -1374,6 +1511,8 @@ def benchmark_route(
             "total": len(tasks),
             "pass_rate": 0.0,
             "lcb95": 0.0,
+            "truncated": 0,
+            "re_wakes": 0,
             "http_errors": 1,
             "status": "error",
             "error": err_msg,
@@ -1390,23 +1529,43 @@ def benchmark_route(
     # 2. Execute warm benchmark tasks (sequentially or with bounded intra-route concurrency).
     def _run_one(task: Mapping[str, Any]) -> Dict[str, Any]:
         payload = _build_task_payload(task, route, thinking)
-        reply = post_chat_streaming(
+        task_id = str(task["id"])
+        max_tokens = int(payload["max_tokens"])
+
+        def _log_task_retry(wait_s: float, attempt: int) -> None:
+            if log:
+                log(
+                    f"[{route}] {task_id}: worker re-waking (503 model_loading); "
+                    f"retrying in {wait_s:g}s (attempt {attempt})..."
+                )
+
+        reply, loading_retries, _ = _post_chat_with_loading_retry(
             chat_url,
             payload,
             timeout=timeout,
+            cold_start_budget_s=cold_start_budget_s,
             opener=opener,
             monotonic=monotonic,
+            sleeper=sleeper,
+            on_retry=_log_task_retry,
         )
         if not reply["ok"]:
+            err_detail = str(reply.get("error_code") or reply.get("error_type") or "http_error")
             return {
-                "id": str(task["id"]),
+                "id": task_id,
                 "category": str(task["category"]),
                 "language": str(task.get("language") or ""),
                 "family": str(task.get("family") or ""),
                 "ok": False,
                 "http_error": True,
                 "http_status": int(reply.get("status") or 0),
-                "reason": str(reply.get("error_code") or reply.get("error_type") or "http_error"),
+                "reason": err_detail,
+                "detail": err_detail,
+                "truncated": False,
+                "finish_reason": "",
+                "max_tokens": max_tokens,
+                "re_woke": False,
+                "loading_retries": loading_retries,
                 "elapsed_ms": round(float(reply.get("elapsed_ms") or 0.0), 1),
                 "ttft_ms": None,
                 "completion_tokens": 0,
@@ -1415,24 +1574,41 @@ def benchmark_route(
                 "surplus_w": parse_surplus_header((reply.get("headers") or {}).get("x-power-surplus-w")),
             }
 
-        passed, reason = verify_task(
+        finish_reason = str(reply.get("finish_reason") or response_finish_reason(reply["payload"]))
+        comp_tokens = int(reply.get("completion_tokens") or 0)
+        truncated = is_response_truncated(
+            reply["payload"],
+            max_tokens=max_tokens,
+            completion_tokens=comp_tokens,
+            finish_reason=finish_reason,
+        )
+        passed, detail = verify_task(
             task,
             reply["payload"],
             streamed_text=str(reply.get("streamed_text") or ""),
             sandbox_timeout_s=sandbox_timeout_s,
+            max_tokens=max_tokens,
+            completion_tokens=comp_tokens,
+            finish_reason=finish_reason,
         )
         return {
-            "id": str(task["id"]),
+            "id": task_id,
             "category": str(task["category"]),
             "language": str(task.get("language") or ""),
             "family": str(task.get("family") or ""),
             "ok": bool(passed),
             "http_error": False,
             "http_status": int(reply.get("status") or 200),
-            "reason": reason,
+            "reason": detail,
+            "detail": detail,
+            "truncated": bool(truncated),
+            "finish_reason": finish_reason,
+            "max_tokens": max_tokens,
+            "re_woke": loading_retries > 0,
+            "loading_retries": loading_retries,
             "elapsed_ms": round(float(reply["elapsed_ms"]), 1),
             "ttft_ms": round(float(reply["ttft_ms"]), 1) if reply.get("ttft_ms") is not None else None,
-            "completion_tokens": int(reply.get("completion_tokens") or 0),
+            "completion_tokens": comp_tokens,
             "served_channel": str((reply.get("headers") or {}).get("x-fluxibri-channel") or ""),
             "served_model": str(
                 (reply.get("headers") or {}).get("x-power-model")
@@ -1451,7 +1627,7 @@ def benchmark_route(
             row = _run_one(task)
             task_rows.append(row)
             if log:
-                verdict = "PASS" if row["ok"] else f"FAIL ({row['reason']})"
+                verdict = "PASS" if row["ok"] else f"FAIL ({row['detail']})"
                 log(f"[{route}] {idx}/{len(tasks)} {row['id']}: {verdict} ({row['elapsed_ms']} ms)")
 
     # 3. Aggregate metrics strictly over warm task executions.
@@ -1459,14 +1635,22 @@ def benchmark_route(
     ttfts_ms: List[float] = []
     tok_rates: List[float] = []
     http_errors = 0
+    truncated_count = 0
+    re_wakes = 0
     cat_passed: Dict[str, int] = {cat: 0 for cat in active_categories}
     cat_total: Dict[str, int] = {cat: 0 for cat in active_categories}
+    cat_truncated: Dict[str, int] = {cat: 0 for cat in active_categories}
 
     for row in task_rows:
         cat = row["category"]
         cat_total[cat] = cat_total.get(cat, 0) + 1
         if row["ok"]:
             cat_passed[cat] = cat_passed.get(cat, 0) + 1
+        if row.get("truncated"):
+            truncated_count += 1
+            cat_truncated[cat] = cat_truncated.get(cat, 0) + 1
+        if row.get("re_woke"):
+            re_wakes += 1
         if row["http_error"]:
             http_errors += 1
             continue
@@ -1511,7 +1695,12 @@ def benchmark_route(
             c_tot = cat_total[cat]
             c_ok = cat_passed[cat]
             c_rate = round(c_ok / c_tot, 4) if c_tot > 0 else 0.0
-            category_scores[cat] = {"passed": c_ok, "total": c_tot, "pass_rate": c_rate}
+            category_scores[cat] = {
+                "passed": c_ok,
+                "total": c_tot,
+                "pass_rate": c_rate,
+                "truncated": cat_truncated.get(cat, 0),
+            }
             category_pass_rates[cat] = c_rate
         else:
             category_pass_rates[cat] = None
@@ -1524,6 +1713,11 @@ def benchmark_route(
             "family": r["family"],
             "ok": r["ok"],
             "reason": r["reason"],
+            "detail": r["detail"],
+            "truncated": bool(r["truncated"]),
+            "finish_reason": r["finish_reason"],
+            "max_tokens": r["max_tokens"],
+            "loading_retries": r["loading_retries"],
             "elapsed_ms": r["elapsed_ms"],
             "ttft_ms": r["ttft_ms"],
             "completion_tokens": r["completion_tokens"],
@@ -1562,6 +1756,8 @@ def benchmark_route(
         "total": total_tasks,
         "pass_rate": pass_rate,
         "lcb95": lcb95,
+        "truncated": truncated_count,
+        "re_wakes": re_wakes,
         "http_errors": http_errors,
         "status": "ok" if http_errors == 0 else "partial",
         "error": "",
@@ -1669,6 +1865,8 @@ def run_campaign(
                     "total": len(tasks),
                     "pass_rate": 0.0,
                     "lcb95": 0.0,
+                    "truncated": 0,
+                    "re_wakes": 0,
                     "http_errors": 1,
                     "status": "refused",
                     "error": peer_busy_error,
@@ -1736,6 +1934,8 @@ def run_campaign(
         "categories": list(categories),
         "task_count": len(tasks),
         "unload_local_between": bool(unload_local_between),
+        "truncated": sum(int(r.get("truncated") or 0) for r in ranked),
+        "re_wakes": sum(int(r.get("re_wakes") or 0) for r in ranked),
         "power": power_snapshot,
         "unload_events": unload_events,
         "routes": ranked,
@@ -1795,8 +1995,8 @@ def render_markdown_report(report: Mapping[str, Any]) -> str:
         "",
         "## Leaderboard",
         "",
-        "| # | Route | Channel | Served Model | HW (`family / accel / size / ctx`) | Warm Before | Cold Start | Score | LCB95 | TTFT p50 | Lat p50 / p95 | Decode | Draw / Est Wh/req | Power | Errors |",
-        "|---:|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|",
+        "| # | Route | Channel | Served Model | HW (`family / accel / size / ctx`) | Warm Before | Cold Start | Score | LCB95 | TTFT p50 | Lat p50 / p95 | Decode | Draw / Est Wh/req | Power | Truncated | Re-wakes | Errors |",
+        "|---:|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|",
     ]
 
     for rank, row in enumerate(routes, 1):
@@ -1819,12 +2019,14 @@ def render_markdown_report(report: Mapping[str, Any]) -> str:
         served = str(row.get("served_model") or "—")
         channel = str(row.get("channel") or "—")
         p_tag = str(row.get("power_tag") or short_power_tag(p_mode, p_src))
+        trunc_count = int(row.get("truncated") or 0)
+        rewake_count = int(row.get("re_wakes") or 0)
         err_count = int(row.get("http_errors") or 0)
         lines.append(
             f"| {rank} | `{row.get('route', '')}` | `{channel}` | `{served}` | {_fmt_hw(row)} | "
             f"{warm_label} | {cold_label} | **{score_label}** | {_fmt_pct(row.get('lcb95'))} | "
             f"{_fmt_ms(float(row.get('ttft_ms_p50') or 0.0))} | {lat_p50} / {lat_p95} | "
-            f"{decode_label} | {energy_label} | {p_tag} | {err_count} |"
+            f"{decode_label} | {energy_label} | {p_tag} | {trunc_count} | {rewake_count} | {err_count} |"
         )
 
     lines.extend(
@@ -1864,6 +2066,8 @@ def render_markdown_report(report: Mapping[str, Any]) -> str:
             "and Fluxibri `openui` AST validation.",
             "- Compact 28-task directional suite (14 EN + 14 DE); interpret narrow score gaps alongside `LCB95` "
             "(Wilson 95% lower confidence bound) and confirm promotions with larger community suites (`--community-cmd`).",
+            "- `Truncated` counts trials hitting `max_tokens` (`finish_reason == \"length\"` or `completion_tokens >= max_tokens`); "
+            "`Re-wakes` counts mid-run `503 model_loading` recoveries within `--cold-start-budget`.",
         ]
     )
     return "\n".join(lines) + "\n"
@@ -1966,7 +2170,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--cold-start-budget",
         type=float,
         default=DEFAULT_COLD_START_BUDGET_S,
-        help="Maximum seconds to wait for 503 model_loading during warmup",
+        help="Maximum seconds to wait for 503 model_loading during warmup or mid-run re-wake",
     )
     parser.add_argument(
         "--unload-local-between",

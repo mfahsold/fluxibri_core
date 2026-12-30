@@ -26,14 +26,20 @@ from scripts import bench_campaign as bc  # noqa: E402
 # ---------------------------------------------------------------------------
 
 
-def _chat_payload(text: str = "", *, tool_calls=None, finish_reason: str = "stop") -> dict:
+def _chat_payload(
+    text: str = "",
+    *,
+    tool_calls=None,
+    finish_reason: str = "stop",
+    completion_tokens: int = 24,
+) -> dict:
     msg: dict = {"role": "assistant", "content": text}
     if tool_calls is not None:
         msg["tool_calls"] = tool_calls
     return {
         "model": "synthetic-model-1",
         "choices": [{"finish_reason": finish_reason, "message": msg}],
-        "usage": {"prompt_tokens": 32, "completion_tokens": 24},
+        "usage": {"prompt_tokens": 32, "completion_tokens": completion_tokens},
     }
 
 
@@ -637,6 +643,8 @@ class _MockFleetOpener:
         cold_loading_routes: set[str] | None = None,
         busy_unload_ports: set[int] | None = None,
         http_error_tasks: dict[tuple[str, str], int] | None = None,
+        midrun_loading_tasks: dict[tuple[str, str], list[int]] | None = None,
+        sticky_loading_tasks: dict[tuple[str, str], int] | None = None,
     ):
         self.channels_payload = channels_payload
         self.power_payload = power_payload
@@ -645,6 +653,10 @@ class _MockFleetOpener:
         self.cold_loading_routes = set(cold_loading_routes or ())
         self.busy_unload_ports = set(busy_unload_ports or ())
         self.http_error_tasks = dict(http_error_tasks or {})
+        self.midrun_loading_tasks = {
+            k: list(v) for k, v in (midrun_loading_tasks or {}).items()
+        }
+        self.sticky_loading_tasks = dict(sticky_loading_tasks or {})
         self.unload_calls: list[int] = []
         self.chat_requests: list[dict] = []
         self._loading_done: set[str] = set()
@@ -722,7 +734,41 @@ class _MockFleetOpener:
 
             all_tasks = bc.load_tasks()
             task_id = self._match_task_id(body.get("messages") or [], all_tasks)
-            err_status = self.http_error_tasks.get((route, task_id))
+            key = (route, task_id)
+            queued_waits = self.midrun_loading_tasks.get(key)
+            if queued_waits:
+                retry_s = queued_waits.pop(0)
+                self.clock.advance(0.1)
+                raise urllib.error.HTTPError(
+                    url,
+                    503,
+                    "Service Unavailable",
+                    {
+                        "Content-Type": "application/json",
+                        "Retry-After": str(retry_s),
+                        "X-Fluxibri-Error-Code": "model_loading",
+                    },
+                    io.BytesIO(
+                        b'{"error":{"type":"model_loading","code":"model_loading","message":"worker loading"}}'
+                    ),
+                )
+            if key in self.sticky_loading_tasks:
+                retry_s = self.sticky_loading_tasks[key]
+                self.clock.advance(0.1)
+                raise urllib.error.HTTPError(
+                    url,
+                    503,
+                    "Service Unavailable",
+                    {
+                        "Content-Type": "application/json",
+                        "Retry-After": str(retry_s),
+                        "X-Fluxibri-Error-Code": "model_loading",
+                    },
+                    io.BytesIO(
+                        b'{"error":{"type":"model_loading","code":"model_loading","message":"still loading"}}'
+                    ),
+                )
+            err_status = self.http_error_tasks.get(key)
             if err_status is not None:
                 self.clock.advance(0.1)
                 raise urllib.error.HTTPError(
@@ -738,6 +784,10 @@ class _MockFleetOpener:
             msg = choice["message"]
             tool_calls = msg.get("tool_calls")
             content = str(msg.get("content") or "")
+            final_finish = str(choice.get("finish_reason") or ("tool_calls" if tool_calls else "stop"))
+            ans_usage = ans_payload.get("usage") if isinstance(ans_payload.get("usage"), dict) else {}
+            prompt_tok = int(ans_usage.get("prompt_tokens") or 50)
+            comp_tok = int(ans_usage.get("completion_tokens") or (20 if tool_calls else 40))
 
             # Emit real SSE stream chunks so TTFT and decode_tok_s are exercised end-to-end.
             events: list[dict] = []
@@ -799,12 +849,12 @@ class _MockFleetOpener:
                             {
                                 "index": 0,
                                 "delta": {"content": part},
-                                "finish_reason": "stop" if idx == len(parts) - 1 else None,
+                                "finish_reason": final_finish if idx == len(parts) - 1 else None,
                             }
                         ],
                     }
                     if idx == len(parts) - 1:
-                        ev["usage"] = {"prompt_tokens": 50, "completion_tokens": 40}
+                        ev["usage"] = {"prompt_tokens": prompt_tok, "completion_tokens": comp_tok}
                     events.append(ev)
 
             sse_lines = [f"data: {json.dumps(ev)}\n\n" for ev in events] + ["data: [DONE]\n\n"]
@@ -904,6 +954,91 @@ class FixtureAndVerifiersTest(unittest.TestCase):
         ok2, reason2 = bc.verify_task(task, unclosed)
         self.assertFalse(ok2)
         self.assertEqual(reason2, "missing_closed_openui_fence")
+
+    def test_token_budgets_and_math_final_line_support(self) -> None:
+        math_final_gold = {
+            "math_01_word_problem_de": "Mo 20, Di 30, Mi 24 -> 1054 Schrauben.\nFINAL: 22",
+            "math_02_compound_amortization_en": "P = 12000 * 0.005 / (1 - 1.005^-36)\n**FINAL: 365.06 EUR**",
+            "math_03_combinatorics_prob_de": "1 - 60/220 = 160/220.\nFINAL: 8/11",
+            "math_04_linear_rates_en": "1/A = 1/20, 1/B = 1/30.\nFINAL: 30.",
+            "math_05_modular_arith_de": "x = 263 mod 315.\nFINAL: 263",
+            "math_06_energy_soc_de": "3.2 + 6.3 - 3.0 = 6.5 kWh.\nFINAL: 50,78%",
+            "math_07_percentage_trap_en": "1.25 * 0.8 * 0.85 * 1.19 = 1.0115.\nFINAL: +1.15%",
+        }
+        for tid, reply in math_final_gold.items():
+            task = self.by_id[tid]
+            self.assertEqual(task["max_tokens"], 1024, tid)
+            self.assertIn("FINAL:", task["messages"][0]["content"], tid)
+            ok, reason = bc.verify_task(task, _chat_payload(reply))
+            self.assertTrue(ok, f"FINAL answer failed for {tid}: {reason}")
+            ok_wrong, _ = bc.verify_task(task, _chat_payload("Step 1...\nFINAL: 9999"))
+            self.assertFalse(ok_wrong, f"Wrong FINAL answer passed for {tid}")
+
+        for tid in (
+            "logic_02_zebra_order_de",
+            "logic_03_knights_knaves_en",
+            "logic_04_causal_counterfactual_de",
+            "logic_05_temporal_conflict_en",
+            "business_01_critical_path_en",
+            "business_02_sla_triage_en",
+            "business_03_saas_unit_econ_en",
+            "business_04_invoice_audit_de",
+            "business_05_risk_matrix_de",
+            "business_06_solar_budget_de",
+        ):
+            self.assertEqual(self.by_id[tid]["max_tokens"], 768, tid)
+
+        self.assertGreaterEqual(self.by_id["business_07_openui_exec_summary_de"]["max_tokens"], 768)
+        for tid in (
+            "logic_01_syllogism_en",
+            "logic_06_ifeval_constraints_de",
+            "logic_07_abstention_en",
+            "coding_04_sql_bugfix_de",
+            "coding_07_tool_call_de",
+        ):
+            self.assertEqual(self.by_id[tid]["max_tokens"], 384, tid)
+
+    def test_truncation_detection_and_detail_annotation(self) -> None:
+        math_task = self.by_id["math_01_word_problem_de"]
+        cutoff_length = _chat_payload(
+            "Montag: 20 Kits.\nDienstag: 30 Kits.\nMittwoch: 24 Kits, also insgesamt",
+            finish_reason="length",
+            completion_tokens=512,
+        )
+        self.assertTrue(bc.is_response_truncated(cutoff_length, max_tokens=math_task["max_tokens"]))
+        ok, detail = bc.verify_task(math_task, cutoff_length)
+        self.assertFalse(ok)
+        self.assertIn("unparseable_numeric_answer", detail)
+        self.assertIn("(truncated at max_tokens)", detail)
+
+        # Even if upstream reports finish_reason='stop', completion_tokens >= max_tokens flags truncation.
+        cutoff_cap = _chat_payload(
+            "Montag: 20 Kits.\nDienstag: 30 Kits...",
+            finish_reason="stop",
+            completion_tokens=math_task["max_tokens"],
+        )
+        self.assertTrue(bc.is_response_truncated(cutoff_cap, max_tokens=math_task["max_tokens"]))
+        ok_cap, detail_cap = bc.verify_task(math_task, cutoff_cap)
+        self.assertFalse(ok_cap)
+        self.assertIn("(truncated at max_tokens)", detail_cap)
+
+        # Non-truncated parse failure must NOT carry the truncation suffix.
+        normal_bad = _chat_payload(
+            "Montag: 20 Kits.\nDienstag: 30 Kits.",
+            finish_reason="stop",
+            completion_tokens=40,
+        )
+        self.assertFalse(bc.is_response_truncated(normal_bad, max_tokens=math_task["max_tokens"]))
+        ok_norm, detail_norm = bc.verify_task(math_task, normal_bad)
+        self.assertFalse(ok_norm)
+        self.assertNotIn("(truncated at max_tokens)", detail_norm)
+
+        # Truncated JSON task also gets annotated cleanly.
+        logic_task = self.by_id["logic_02_zebra_order_de"]
+        cutoff_json = _chat_payload('{"order": ["Gamma", "Delta"', finish_reason="length", completion_tokens=768)
+        ok_json, detail_json = bc.verify_task(logic_task, cutoff_json)
+        self.assertFalse(ok_json)
+        self.assertEqual(detail_json, "invalid_or_missing_json (truncated at max_tokens)")
 
 
 class SandboxSecurityAndTimeoutTest(unittest.TestCase):
@@ -1158,6 +1293,8 @@ class MockCampaignRunnerAndReportTest(unittest.TestCase):
         self.assertEqual(ra["pass_rate"], 1.0)
         self.assertGreater(ra["lcb95"], 0.85)
         self.assertEqual(ra["http_errors"], 0)
+        self.assertEqual(ra["truncated"], 0)
+        self.assertEqual(ra["re_wakes"], 0)
         self.assertTrue(ra["warm_before"])
         self.assertFalse(ra["was_cold"])
         self.assertEqual(ra["cold_start_ms"], 0.0)
@@ -1196,6 +1333,165 @@ class MockCampaignRunnerAndReportTest(unittest.TestCase):
         self.assertIn("`local-a:synth-12b`", md)
         self.assertIn("`remote-gpu:synth-gpu`", md)
         self.assertIn("fam-a / apple / large / 8k", md)
+        self.assertIn("| Truncated | Re-wakes | Errors |", md)
+
+    def test_campaign_tracks_truncated_trials_and_summary_counts(self) -> None:
+        clock = _FakeClock(2000.0)
+        route = "remote-gpu:synth-gpu"
+        answers = dict(GOLD_RESPONSES)
+        # Task 1 hits finish_reason == "length" mid-derivation.
+        answers["math_01_word_problem_de"] = _chat_payload(
+            "Montag: 20 Kits.\nDienstag: 30 Kits.\nSchrauben =",
+            finish_reason="length",
+            completion_tokens=1024,
+        )
+        # Task 2 reports finish_reason == "stop" but completion_tokens == max_tokens (1024).
+        answers["math_02_compound_amortization_en"] = _chat_payload(
+            "Step 1: r = 0.005, (1+r)^-36 =",
+            finish_reason="stop",
+            completion_tokens=1024,
+        )
+        opener = _MockFleetOpener(
+            channels_payload=self._build_inventory(),
+            power_payload={"mode": "on", "source": "simulated", "decision": {"surplus_w": 1500}},
+            clock=clock,
+            route_answers={route: answers},
+        )
+        report = bc.run_campaign(
+            gate_url="http://127.0.0.1:8091",
+            routes_arg=route,
+            categories=("math",),
+            opener=opener,
+            monotonic=clock,
+            sleeper=clock.advance,
+        )
+        self.assertEqual(report["truncated"], 2)
+        self.assertEqual(report["re_wakes"], 0)
+        row = report["routes"][0]
+        self.assertEqual(row["passed"], 5)
+        self.assertEqual(row["total"], 7)
+        self.assertEqual(row["truncated"], 2)
+        self.assertEqual(row["category_scores"]["math"]["truncated"], 2)
+        tasks_by_id = {t["id"]: t for t in row["tasks"]}
+
+        t1 = tasks_by_id["math_01_word_problem_de"]
+        self.assertFalse(t1["ok"])
+        self.assertTrue(t1["truncated"])
+        self.assertEqual(t1["finish_reason"], "length")
+        self.assertIn("(truncated at max_tokens)", t1["detail"])
+        self.assertIn("(truncated at max_tokens)", t1["reason"])
+
+        t2 = tasks_by_id["math_02_compound_amortization_en"]
+        self.assertFalse(t2["ok"])
+        self.assertTrue(t2["truncated"])
+        self.assertEqual(t2["completion_tokens"], 1024)
+        self.assertIn("(truncated at max_tokens)", t2["detail"])
+
+        t3 = tasks_by_id["math_03_combinatorics_prob_de"]
+        self.assertTrue(t3["ok"])
+        self.assertFalse(t3["truncated"])
+        self.assertEqual(t3["detail"], "passed")
+
+        md = bc.render_markdown_report(report)
+        self.assertIn("| Truncated | Re-wakes | Errors |", md)
+        self.assertIn("| 2 | 0 | 0 |", md)
+
+    def test_midrun_503_model_loading_recovery_honors_retry_after_and_tracks_rewakes(self) -> None:
+        clock = _FakeClock(3000.0)
+        sleeps: list[float] = []
+
+        def _record_sleep(seconds: float) -> None:
+            sleeps.append(seconds)
+            clock.advance(seconds)
+
+        route = "remote-gpu:synth-gpu"
+        opener = _MockFleetOpener(
+            channels_payload=self._build_inventory(),
+            power_payload={"mode": "on", "source": "simulated", "decision": {"surplus_w": 1600}},
+            clock=clock,
+            route_answers={route: GOLD_RESPONSES},
+            midrun_loading_tasks={
+                # Retry-After > 10s verifies Retry-After is honored instead of capped at 10s.
+                (route, "math_02_compound_amortization_en"): [12, 7],
+                (route, "math_06_energy_soc_de"): [4],
+            },
+        )
+        report = bc.run_campaign(
+            gate_url="http://127.0.0.1:8091",
+            routes_arg=route,
+            categories=("math",),
+            cold_start_budget_s=60.0,
+            opener=opener,
+            monotonic=clock,
+            sleeper=_record_sleep,
+        )
+        self.assertEqual(sleeps, [12.0, 7.0, 4.0])
+        self.assertEqual(report["re_wakes"], 2)
+        row = report["routes"][0]
+        self.assertEqual(row["status"], "ok")
+        self.assertEqual(row["passed"], 7)
+        self.assertEqual(row["http_errors"], 0)
+        self.assertEqual(row["re_wakes"], 2)
+        # Warm latency reflects inference only, never the 19s Retry-After sleep wait.
+        self.assertLess(row["lat_p50_ms"], 2000.0)
+        tasks_by_id = {t["id"]: t for t in row["tasks"]}
+        self.assertEqual(tasks_by_id["math_02_compound_amortization_en"]["loading_retries"], 2)
+        self.assertEqual(tasks_by_id["math_06_energy_soc_de"]["loading_retries"], 1)
+        self.assertEqual(tasks_by_id["math_01_word_problem_de"]["loading_retries"], 0)
+
+    def test_midrun_503_model_loading_budget_exhausted_and_non_loading_503_fail_closed(self) -> None:
+        clock = _FakeClock(4000.0)
+        sleeps: list[float] = []
+
+        def _record_sleep(seconds: float) -> None:
+            sleeps.append(seconds)
+            clock.advance(seconds)
+
+        route = "remote-gpu:synth-gpu"
+        opener = _MockFleetOpener(
+            channels_payload=self._build_inventory(),
+            power_payload={"mode": "on", "source": "simulated", "decision": {"surplus_w": 1600}},
+            clock=clock,
+            route_answers={route: GOLD_RESPONSES},
+            sticky_loading_tasks={(route, "math_03_combinatorics_prob_de"): 4},
+            # Non-loading 503 (error_code=upstream_error) must NOT retry or sleep.
+            http_error_tasks={(route, "math_04_linear_rates_en"): 503},
+        )
+        report = bc.run_campaign(
+            gate_url="http://127.0.0.1:8091",
+            routes_arg=route,
+            categories=("math",),
+            cold_start_budget_s=10.0,
+            opener=opener,
+            monotonic=clock,
+            sleeper=_record_sleep,
+        )
+        # Total retry sleep stays strictly within cold_start_budget_s=10.0.
+        self.assertGreaterEqual(len(sleeps), 2)
+        self.assertEqual(sleeps[0], 4.0)
+        self.assertEqual(sleeps[1], 4.0)
+        self.assertLessEqual(sum(sleeps), 10.0)
+
+        row = report["routes"][0]
+        self.assertEqual(row["status"], "partial")
+        self.assertEqual(row["passed"], 5)
+        self.assertEqual(row["http_errors"], 2)
+        self.assertEqual(row["re_wakes"], 0)
+        tasks_by_id = {t["id"]: t for t in row["tasks"]}
+
+        t3 = tasks_by_id["math_03_combinatorics_prob_de"]
+        self.assertFalse(t3["ok"])
+        self.assertEqual(t3["http_status"], 503)
+        self.assertEqual(t3["reason"], "model_loading")
+        self.assertEqual(t3["detail"], "model_loading")
+        self.assertFalse(t3["truncated"])
+        self.assertGreaterEqual(t3["loading_retries"], 2)
+
+        t4 = tasks_by_id["math_04_linear_rates_en"]
+        self.assertFalse(t4["ok"])
+        self.assertEqual(t4["http_status"], 503)
+        self.assertEqual(t4["reason"], "upstream_error")
+        self.assertEqual(t4["loading_retries"], 0)
 
     def test_unload_busy_peer_fails_closed_for_conflicting_local_route(self) -> None:
         clock = _FakeClock(500.0)
