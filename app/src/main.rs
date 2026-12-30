@@ -10,6 +10,7 @@ mod markdown;
 mod model3d;
 mod models_settings;
 mod network_settings;
+mod openui;
 mod system_overview;
 mod workspace_panel;
 mod photo;

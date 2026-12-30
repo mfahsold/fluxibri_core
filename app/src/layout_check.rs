@@ -2051,8 +2051,102 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         }
     }
 
+    // Native AppKit Studio Glossy OpenUI-Lang widgets: streaming progression, mixed Markdown +
+    // OpenUI rendering across all 8 primitives, fail-closed fallback, and Light/Dark/Narrow views.
+    let mut openui_app = App::new(&delegate, mtm, 1160.0);
+    openui_app.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {
+            "reachable": true,
+            "mode": "on",
+            "source": "exporter",
+            "signals": {"pv_w": 2240.0, "battery_soc": 86.0},
+            "decision": {"allowed": true, "surplus_w": 1610.0},
+            "burst": {"allowed": true, "min_surplus_w": 500.0},
+            "voice": {"allowed": true}
+        },
+        "system": {
+            "cluster": {
+                "ok": true,
+                "totals": {
+                    "devices": 5,
+                    "online": 4,
+                    "busy": 0,
+                    "standby": 1,
+                    "offline": 0,
+                    "inflight": 0,
+                    "total_slots": 8
+                }
+            }
+        }
+    }))));
+    openui_app.live.append(
+        "You",
+        "Show live solar surplus and active worker throughput.",
+        true,
+        None,
+        mtm,
+    );
+
+    // 1. Progressive streaming draft renders partial OpenUI block cleanly.
+    let streaming_draft = "Live telemetry:\n\n```openui\nroot = Stack([stats, chart])\nstats = MetricRow([\n  Metric(\"Solar Surplus\", \"+1.610 W\", \"+18%\", \"ok\"),\n  Metric(\"Active Fleet\", \"4 / 5\", \"150 tok/s\", \"accent\")\n])\nchart = BarChart(\"Throughput\", [\n  Bar(\"gpu-box\", 150";
+    openui_app.live.set_draft("Fluxibri", streaming_draft, mtm);
+    if openui_app.live.last_openui_widget_count() != 1 {
+        return Err("Streaming OpenUI draft did not render completed MetricRow progressively.".into());
+    }
+    openui_app.live.check_last_openui_layout()?;
+
+    // 2. Completed mixed Markdown + OpenUI answer covering all 8 primitives.
+    let openui_reply = "Solar generation covers full local burst capacity right now:\n\n```openui\nroot = Stack([stats, card, badges, tips])\nstats = MetricRow([\n  Metric(\"Solar Surplus\", \"+1.610 W\", \"+18%\", \"ok\"),\n  Metric(\"Active Fleet\", \"4 / 5\", \"150 tok/s\", \"accent\"),\n  Metric(\"Daily Budget\", \"24.5 Wh\", \"12% used\", \"info\")\n])\ncard = Card(\"Worker Telemetry\", [chart, tbl, note], \"Measured on active local fleet\")\nchart = BarChart(\"Decode Throughput\", [\n  Bar(\"gpu-box\", 150, 180, \"tok/s\", \"ok\"),\n  Bar(\"local-mlx\", 58.4, 180, \"tok/s\", \"accent\"),\n  Bar(\"edge-a\", 16, 180, \"tok/s\", \"info\")\n])\ntbl = Table([\"Worker\", \"Role\", \"Draw\", \"Latency\"], [[\"gpu-box\", \"Burst GPU\", \"180 W\", \"165 ms\"], [\"local-mlx\", \"Vision MLX\", \"18 W\", \"310 ms\"], [\"edge-a\", \"Edge NPU\", \"15 W\", \"210 ms\"]])\nnote = Callout(\"Admission Ready\", \"High solar surplus permits full burst routing with zero cloud fallback.\", \"ok\")\nbadges = BadgeRow([Badge(\"Solar Live\", \"ok\"), Badge(\"Burst Ready\", \"accent\"), Badge(\"Local Only\", \"info\"), Badge(\"16 GB Ceiling\", \"warn\")])\ntips = List([\"Route long synthesis prompts while midday surplus holds.\", \"Queue overnight batch jobs so Powergate waits for sunrise.\"])\n```\n\nAll readings come directly from the local Powergate exporter.";
+    openui_app.handle_reply(
+        Request::Ask,
+        json!({
+            "exit_code": 0,
+            "receipt": {
+                "answer": openui_reply,
+                "served_model": "large-12b",
+                "served_channel": "gpu-box",
+                "elapsed_ms": 940
+            }
+        }),
+    );
+    openui_app.layout();
+    if openui_app.live.last_openui_widget_count() != 1 {
+        return Err("Completed OpenUI assistant bubble did not render native widgets.".into());
+    }
+    openui_app.live.check_last_openui_layout()?;
+    openui_app.live.check_last_actions(openui_reply)?;
+    let openui_md = openui_app
+        .live
+        .last_rendered_text()
+        .ok_or("OpenUI mixed bubble missing surrounding Markdown text.")?;
+    if !openui_md.contains("Solar generation covers full local burst capacity")
+        || !openui_md.contains("local Powergate exporter")
+    {
+        return Err("OpenUI mixed bubble lost surrounding Markdown prose.".into());
+    }
+    snapshot(&openui_app.root, output, "openui.png", false, mtm)?;
+    snapshot(&openui_app.root, output, "openui-dark.png", true, mtm)?;
+
+    // 3. Narrow 456 pt viewport: MetricRow wraps cleanly to 2-up with zero overflow/clipping.
+    openui_app.set_size(crate::MIN_WIDTH, 1340.0);
+    openui_app.live.check_last_openui_layout()?;
+    openui_app.live.check_last_actions(openui_reply)?;
+    snapshot(&openui_app.root, output, "openui-narrow.png", false, mtm)?;
+    openui_app.set_size(crate::WIDTH, 1160.0);
+
+    // 4. Malformed OpenUI block fails closed back to Markdown with zero widgets and zero crash.
+    let malformed = "Fallback check:\n\n```openui\nroot = BrokenWidget(\"nope\"\n```";
+    openui_app
+        .live
+        .append("Fluxibri", malformed, false, None, mtm);
+    if openui_app.live.last_openui_widget_count() != 0 {
+        return Err("Malformed OpenUI block must fail closed to Markdown.".into());
+    }
+    openui_app.live.check_last_actions(malformed)?;
+
     println!(
-        "AppKit layout checks passed for Ask, bulleted Markdown, Command Palette (⌘K), Dropzone, Theme Switcher, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, 3D design, Network Settings, and Models & Benchmarks."
+        "AppKit layout checks passed for Ask, bulleted Markdown, OpenUI native widgets, Command Palette (⌘K), Dropzone, Theme Switcher, saved memories, Voice, answer sources, clarification, inline Photo Booth, receipts, 3D maps, 3D design, Network Settings, and Models & Benchmarks."
     );
     Ok(())
 }

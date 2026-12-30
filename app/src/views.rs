@@ -2067,7 +2067,7 @@ pub fn tabular_digits(field: &NSTextField, size: f64) {
     )));
 }
 
-fn wrapping_text(text: &str, size: f64, mtm: MainThreadMarker) -> Retained<NSTextField> {
+pub(crate) fn wrapping_text(text: &str, size: f64, mtm: MainThreadMarker) -> Retained<NSTextField> {
     let field = NSTextField::wrappingLabelWithString(&string(text), mtm);
     field.setFont(Some(&NSFont::systemFontOfSize(size)));
     field.setSelectable(true);
@@ -2447,7 +2447,7 @@ fn rich_attributed(text: &str, size: f64) -> Retained<NSAttributedString> {
 
 /// Non-editable, selectable, transparent `NSTextView` using TextKit 1 (`NSLayoutManager` +
 /// `NSTextContainer`) so multi-paragraph Markdown hanging indents and bounding heights are exact.
-fn bubble_text_view(mtm: MainThreadMarker) -> Retained<NSTextView> {
+pub(crate) fn bubble_text_view(mtm: MainThreadMarker) -> Retained<NSTextView> {
     let view = NSTextView::new(mtm);
     view.setEditable(false);
     view.setSelectable(true);
@@ -2468,7 +2468,7 @@ fn bubble_text_view(mtm: MainThreadMarker) -> Retained<NSTextView> {
     view
 }
 
-fn set_bubble_text(view: &NSTextView, text: &str, rich: bool, size: f64) {
+pub(crate) fn set_bubble_text(view: &NSTextView, text: &str, rich: bool, size: f64) {
     let attributed = if rich {
         rich_attributed(text, size)
     } else {
@@ -2490,7 +2490,7 @@ fn measure_text_view_natural_width(view: &NSTextView) -> f64 {
     layout.usedRectForTextContainer(&container).size.width.ceil()
 }
 
-fn measure_text_view_height(view: &NSTextView, width: f64) -> f64 {
+pub(crate) fn measure_text_view_height(view: &NSTextView, width: f64) -> f64 {
     let width = width.max(20.0);
     let (Some(layout), Some(container)) =
         (unsafe { view.layoutManager() }, unsafe { view.textContainer() })
@@ -5041,6 +5041,7 @@ pub struct Timeline {
     has_draft: bool,
     bottom: f64,
     revision: u64,
+    mtm: MainThreadMarker,
 }
 
 struct Bubble {
@@ -5049,6 +5050,7 @@ struct Bubble {
     heading: Retained<NSTextField>,
     attachment_label: Option<Retained<NSTextField>>,
     body: Retained<NSTextView>,
+    rich_body: Option<crate::openui::RichBody>,
     user: bool,
     has_attachment: bool,
     is_draft: bool,
@@ -5097,6 +5099,7 @@ impl Timeline {
             has_draft: false,
             bottom: TIMELINE_TOP_PAD,
             revision: 0,
+            mtm,
         }
     }
 
@@ -5205,14 +5208,16 @@ impl Timeline {
             let speaker_ns = string(speaker);
             bubble.heading.setStringValue(&speaker_ns);
             bubble.heading.setToolTip(Some(&speaker_ns));
-            set_bubble_text(&bubble.body, trimmed, true, 14.0);
+            let changed = bubble.set_content(trimmed, true, mtm);
             bubble.raw_text.clear();
             bubble.raw_text.push_str(trimmed);
             bubble.copy_text.clear();
             bubble.copy_text.push_str(trimmed);
-            let y = bubble.y;
-            self.bottom = bubble.relayout(y, inline_w);
-            self.fit_inline(follow);
+            if changed {
+                let y = bubble.y;
+                self.bottom = bubble.relayout(y, inline_w);
+                self.fit_inline(follow);
+            }
         }
     }
 
@@ -5255,7 +5260,20 @@ impl Timeline {
         let heading = label(speaker, 11.0, true, mtm);
         let rich = !user;
         let body = bubble_text_view(mtm);
-        set_bubble_text(&body, text, rich, 14.0);
+        let mut rich_body = None;
+        if rich {
+            let segments = crate::openui::parse_message_segments(text, is_draft);
+            if segments
+                .iter()
+                .any(|seg| matches!(seg, crate::openui::MessageSegment::OpenUI(_)))
+            {
+                rich_body = Some(crate::openui::RichBody::new(segments, mtm));
+            } else {
+                set_bubble_text(&body, text, true, 14.0);
+            }
+        } else {
+            set_bubble_text(&body, text, false, 14.0);
+        }
 
         let inline_w = inline_width_for(self.content_width);
         let width = Bubble::measure_width(user, attachment.is_some(), &body, &heading, inline_w);
@@ -5316,12 +5334,17 @@ impl Timeline {
             offset += 22.0;
         }
         canvas.addSubview(&body);
+        if let Some(ref rb) = rich_body {
+            body.setHidden(true);
+            canvas.addSubview(&rb.view);
+        }
         let mut bubble = Bubble {
             card,
             canvas,
             heading,
             attachment_label,
             body,
+            rich_body,
             user,
             has_attachment: attachment.is_some(),
             is_draft,
@@ -5355,16 +5378,19 @@ impl Timeline {
         };
         let inline_w = inline_width_for(self.content_width);
         let y = self.bubbles[idx].y;
+        let mtm = self.mtm;
         let bubble = &mut self.bubbles[idx];
-        set_bubble_text(&bubble.body, text, bubble.rich, 14.0);
+        let changed = bubble.set_content(text, true, mtm);
         bubble.raw_text.clear();
         bubble.raw_text.push_str(text);
         bubble.copy_text.clear();
         bubble.copy_text.push_str(text);
         bubble.copy.set_copy_text(text);
         bubble.share.set_copy_text(text);
-        self.bottom = bubble.relayout(y, inline_w);
-        self.fit_inline(follow);
+        if changed {
+            self.bottom = bubble.relayout(y, inline_w);
+            self.fit_inline(follow);
+        }
     }
 
     pub fn update_last_speaker(&mut self, speaker: &str) {
@@ -5411,14 +5437,39 @@ impl Timeline {
 
     #[cfg(debug_assertions)]
     pub fn last_rendered_text(&self) -> Option<String> {
-        self.bubbles
-            .last()
-            .map(|bubble| bubble.body.string().to_string())
+        self.bubbles.last().map(|bubble| {
+            if let Some(rich) = &bubble.rich_body {
+                rich.combined_markdown_text()
+            } else {
+                bubble.body.string().to_string()
+            }
+        })
     }
 
     #[cfg(debug_assertions)]
     pub fn last_body_frame(&self) -> Option<NSRect> {
-        self.bubbles.last().map(|bubble| bubble.body.frame())
+        self.bubbles.last().map(Bubble::body_frame)
+    }
+
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    pub fn last_openui_widget_count(&self) -> usize {
+        self.bubbles
+            .last()
+            .and_then(|bubble| bubble.rich_body.as_ref())
+            .map_or(0, crate::openui::RichBody::widget_count)
+    }
+
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    pub fn check_last_openui_layout(&self) -> crate::session::Result<()> {
+        let bubble = self
+            .bubbles
+            .last()
+            .ok_or("No bubble present for OpenUI layout check.")?;
+        let rich = bubble
+            .rich_body
+            .as_ref()
+            .ok_or("Expected native OpenUI widgets in last bubble.")?;
+        rich.check_bounds()
     }
 
     #[cfg(debug_assertions)]
@@ -5447,7 +5498,7 @@ impl Timeline {
                 "Message actions should copy the bubble's own text, expected {expected_copy:?}."
             ));
         }
-        let body = bubble.body.frame();
+        let body = bubble.body_frame();
         let copy = bubble.copy.frame();
         let share = bubble.share.frame();
         if copy.min().x < BUBBLE_PAD_X - 1.0
@@ -5658,9 +5709,65 @@ impl Bubble {
         self.layout()
     }
 
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    fn body_frame(&self) -> NSRect {
+        if let Some(rich) = &self.rich_body {
+            rich.view.frame()
+        } else {
+            self.body.frame()
+        }
+    }
+
+    fn set_content(&mut self, text: &str, allow_streaming: bool, mtm: MainThreadMarker) -> bool {
+        if !self.rich {
+            if self.raw_text == text {
+                return false;
+            }
+            set_bubble_text(&self.body, text, false, 14.0);
+            return true;
+        }
+        let segments = crate::openui::parse_message_segments(text, allow_streaming);
+        let has_openui = segments
+            .iter()
+            .any(|seg| matches!(seg, crate::openui::MessageSegment::OpenUI(_)));
+        if has_openui {
+            self.body.setHidden(true);
+            if let Some(existing) = &mut self.rich_body {
+                existing.update(segments, mtm)
+            } else {
+                let rb = crate::openui::RichBody::new(segments, mtm);
+                self.canvas.addSubview(&rb.view);
+                self.rich_body = Some(rb);
+                true
+            }
+        } else {
+            let had_rich = self.rich_body.take().is_some_and(|old| {
+                old.view.removeFromSuperview();
+                true
+            });
+            self.body.setHidden(false);
+            if !had_rich && self.raw_text == text {
+                return false;
+            }
+            set_bubble_text(&self.body, text, true, 14.0);
+            true
+        }
+    }
+
     fn layout(&mut self) -> f64 {
         let width = (self.width - 2.0 * BUBBLE_PAD_X).max(40.0);
-        let text_height = measure_text_view_height(&self.body, width);
+        let text_height = if let Some(rich) = &mut self.rich_body {
+            self.body.setHidden(true);
+            let h = rich.relayout(width);
+            rich.view.setFrame(rect(BUBBLE_PAD_X, self.offset, width, h));
+            h
+        } else {
+            self.body.setHidden(false);
+            let h = measure_text_view_height(&self.body, width);
+            self.body
+                .setFrame(rect(BUBBLE_PAD_X, self.offset, width, h));
+            h
+        };
         let mut content_bottom = if self.is_draft {
             self.offset + text_height + 2.0
         } else {
@@ -5702,8 +5809,6 @@ impl Bubble {
         let height = content_bottom + BUBBLE_PAD_BOTTOM;
         self.card.setFrame(rect(self.x, self.y, self.width, height));
         self.canvas.setFrameSize(NSSize::new(self.width, height));
-        self.body
-            .setFrame(rect(BUBBLE_PAD_X, self.offset, width, text_height));
         self.y + height + BUBBLE_GAP
     }
 }
