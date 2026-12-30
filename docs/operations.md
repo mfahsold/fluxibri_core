@@ -258,66 +258,59 @@ stop the gate with the exact field named. Threshold semantics are in
 
 ### Production Rust Powergate and rollback
 
-The workstation `:8091` Powergate is the Rust gate. `python3 scripts/setup.py
---install-gate` builds the release binary with `cargo build --locked --release
---manifest-path rust-gate/Cargo.toml`, renders the per-user LaunchAgent to run
-`build/cargo.noindex/release/fluxibri-gate --production --env
-~/.fluxibri/powergate.env`, and restarts it. The Rust gate keeps the same
-loopback, fail-closed contract as Python: real exporter freshness, policy,
-channels/pools, voice grants, gated inference proxy, model-slot reservations,
-`chat`/`responses` context counting with peer fitting, SSE streaming, circuits,
-ledgers and bounded `gate.request`/`gate.forward`/`gate.session` logs suitable
-for `scripts/stats.py` (grants are hashed and prompts/credentials are never
+The workstation `:8091` Powergate is the single Rust gate (`rust-gate/`).
+`python3 scripts/setup.py --install-gate` builds the release binary with
+`cargo build --locked --release --manifest-path rust-gate/Cargo.toml`, renders
+the per-user LaunchAgent to run `build/cargo.noindex/release/fluxibri-gate
+--production --env ~/.fluxibri/powergate.env`, and restarts it. The gate is
+loopback-only and fail-closed: real exporter freshness, policy (including
+`/energy` v2 green-grid CO₂ veto and `burst`), channels/pools, voice grants,
+gated inference proxy, model-slot reservations, `chat`/`responses` context
+counting with peer fitting, SSE streaming, circuits, ledgers, and bounded
+prompt-free `gate.request`/`gate.forward`/`gate.session` logs suitable for
+`scripts/stats.py` (grants are hashed and prompts/credentials are never
 logged). It serves `/healthz`, `/power`, `/channels`, `/network`, `/v1/models`,
-`/v1/session*` and inference paths; `/power` reports `production_ready: true`
+`/v1/session*`, and inference paths; `/power` reports `production_ready: true`
 in production mode.
 
-`--experimental` remains available for isolated parity drills only: it requires
+`--experimental` remains available for isolated pre-cutover drills: it requires
 a loopback bind and a non-8091 port (default `18091`). Do not run both modes
-against the same operator env or port. Python `powergate/` remains the
-reference and tested rollback implementation:
+against the same operator env or port. Legacy Python `powergate/` is retired
+(2026-12-30 ADR in [decisions.md](decisions.md)); rollback deploys the last
+known-good Git revision or pinned release binary:
 
 ```bash
-# Isolated comparison only (never binds :8091)
+# Isolated drill only (never binds :8091)
 cargo build --locked --release --manifest-path rust-gate/Cargo.toml
 build/cargo.noindex/release/fluxibri-gate --experimental --bind 127.0.0.1 \
   --port 18091 --env "$HOME/.fluxibri/powergate.env"
 python3 scripts/doctor.py --url http://127.0.0.1:18091
 ```
 
-#### Cutover and rollback procedure (2026-12-24)
+#### Upgrade and rollback procedure
 
-Production cutover is an explicit operator action:
+Production upgrades and rollbacks are explicit operator actions:
 
-1. Run `make verify-local`, `make doctor-dev` and `launchctl print
-   gui/$(id -u)/com.fluxibri.powergate` to record the current Python gate args.
-   Keep a private backup of the installed LaunchAgent and env file outside Git.
+1. Run `make verify-local`, `make doctor-dev`, and `launchctl print
+   gui/$(id -u)/com.fluxibri.powergate` to record the active revision. Keep a
+   private backup of the installed LaunchAgent and env file outside Git.
 2. Run `python3 scripts/setup.py --install-gate --core`. The installer builds
    the Rust binary, renders `~/Library/LaunchAgents/com.fluxibri.powergate.plist`
    with `--production`, and restarts the job.
 3. Confirm `launchctl print` shows the `fluxibri-gate --production` arguments,
-   then run `make doctor`, check `/healthz`, `/power`, `/channels`, `/network`
+   then run `make doctor`, check `/healthz`, `/power`, `/channels`, `/network`,
    and one bounded refusal with `X-Fluxibri-Request`; inspect
    `~/Library/Logs/powergate.log` for structured `gate.request`/`gate.forward`
    lines and no secrets. `make stats` must parse the new log lines.
-4. If readiness or checks fail, roll back: stop the Rust LaunchAgent and restore
-   the previous verified revision/LaunchAgent (the prior rollout revision runs
-   the Python `powergate/server.py` gate with the same env file), then confirm
-   `make doctor`, `/power` mode `on`, development energy off and a clean
-   `launchctl print`. Deploying the previous known-good revision and re-running
-   `scripts/setup.py --install-gate --core` is the supported rollback path.
+4. If readiness or checks fail, roll back: check out the last known-good Git
+   revision (or restore the pinned `fluxibri-gate` release binary) and re-run
+   `python3 scripts/setup.py --install-gate --core`, then confirm `make doctor`,
+   `/power` mode `on`, development energy off, and a clean `launchctl print`.
 
-The 2026-12-24 isolated parity drill recorded before cutover compared both
-gates on loopback with the installed configuration: `/healthz` and `/network`
-bodies were equal, `/power` decisions/signals/energy matched, gated refusals
-had identical error codes/messages and `Retry-After` headers, and `/channels`
-names, field sets, models, aliases and swarm shape matched (13 channels,
-3 aliases). `doctor --url http://127.0.0.1:18091` passed. The cutover itself
-then moved the workstation LaunchAgent to `fluxibri-gate --production`;
-`launchctl print`, `make doctor`, `/healthz`, `/power` (`production_ready:
-true`), `/network`, `/channels`, structured log output and `scripts/stats.py`
-were checked afterwards, and the prior Python LaunchAgent was kept privately
-for rollback.
+*Historical cutover note (2026-12-24):* The initial cutover drill compared the
+Rust gate against the now-retired Python reference on loopback (`/healthz`,
+`/network`, `/power`, refusals, `Retry-After`, and 13 channels / 3 aliases
+matched identically) before retiring Python `powergate/` on 2026-12-30.
 
 <a id="versions-checked-2026-12-10"></a>
 
@@ -489,15 +482,16 @@ BASELINE=… [RECORD=1]` is the exactness check described in
 
 `make plant-day` serves `scripts/plant_sim.py` on `:9123`: a deterministic
 household-day (clouds, kettle, a battery that stops at its target) in 48
-real seconds, on the same exporter contract a real one must meet. The gate
-scenario tests in `powergate/test_scenarios.py` run against it — a morning
-crossing, a voice grant that survives lunch until a front rolls in at 13:00,
-the revoke at the next renew, and the re-grant after. To drive the live
-gate yourself:
+real seconds, on the same exporter contract a real one must meet. The Rust gate
+scenario tests (`rust-gate/tests/`) exercise a morning crossing, a voice grant
+that survives lunch until a front rolls in at 13:00, revocation at the next
+renew, and re-grant after. To drive the live gate yourself:
 
 ```bash
 make plant-day
-ENERGY_ENDPOINT=http://127.0.0.1:9123/energy POWERGATE_PORT=8091 python3 powergate/server.py
+make rust-gate
+ENERGY_ENDPOINT=http://127.0.0.1:9123/energy POWERGATE_PORT=8091 \
+  build/cargo.noindex/release/fluxibri-gate --production
 watch -n1 curl -s localhost:8091/power
 ```
 

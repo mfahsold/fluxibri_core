@@ -1,7 +1,7 @@
 ---
 title: "Invariants"
 description: "The energy, routing, session, and tool guarantees that Fluxibri enforces and how the project tests them."
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero" markdown>
@@ -27,10 +27,10 @@ over from; a paragraph cannot.
 
 | Part | State | Invariant | Evidence today | Gap |
 |---|---|---|---|---|
-| `policy.decide` | `(Signals, Policy)` input | At fixed battery and tariff eligibility, increasing surplus never lowers the selected text tier. Background text requires batch surplus. | `test_policy.py`, [Lean suites](#lean-formal-verification-suites) | float boundaries, parsing and sample freshness are outside the model |
-| `policy.decide_voice` | same | Grant implies `surplus ≥ max(voice_min_surplus_w, voice_draw_w)`; battery buffer and cheap tariff never fund it | `test_policy.py`, Lean model | separate runtime reservation check below |
-| `policy.decide_vision` | same | Grant implies `surplus ≥ vision_min_surplus_w` | `test_policy.py`, Lean model | channel eligibility and availability |
-| `forecast.estimate` | ordered measurements, threshold, evaluation time | The reported trend and projected window use one slope. Calculation uses at most 128 points, including the oldest and newest when downsampling. | `WindowFeasibilityTest` | forecast accuracy under changing weather |
+| `policy.decide` | `(Signals, Policy)` input | At fixed battery and tariff eligibility, increasing surplus never lowers the selected text tier. Background text requires batch surplus. | `rust-gate` policy tests, [Lean suites](#lean-formal-verification-suites) | float boundaries, parsing and sample freshness are outside the model |
+| `policy.decide_voice` | same | Grant implies `surplus ≥ max(voice_min_surplus_w, voice_draw_w)`; battery buffer and cheap tariff never fund it | `rust-gate` policy tests, Lean model | separate runtime reservation check below |
+| `policy.decide_vision` | same | Grant implies `surplus ≥ vision_min_surplus_w` | `rust-gate` policy tests, Lean model | channel eligibility and availability |
+| `forecast.estimate` | ordered measurements, threshold, evaluation time | The reported trend and projected window use one slope. Calculation uses at most 128 points, including the oldest and newest when downsampling. | `rust-gate` telemetry tests | forecast accuracy under changing weather |
 
 <a id="lean-admission-check"></a>
 
@@ -38,38 +38,40 @@ over from; a paragraph cannot.
 
 Run `make verify-lean` with [Lean installed](https://lean-lang.org/install/manual/).
 The `verification/` directory pins Lean 4.28.0 and checks **7 formal proof
-suites** against executable Python parity tests (which are also parity-checked
-against the production Rust Powergate in `make verify-rust`):
+suites** — verifying Powergate policy and fleet dispatch **directly against
+the production Rust binary (`rust-gate`)** via `fluxibri-gate --eval-policy`
+and `fluxibri-gate --eval-fleet`, and checking harness/session invariants
+against Python modules:
 
-| Suite | Parity checker | Checked cases | Scope |
-|---|---|---:|---|
-| `verification/Powergate.lean` | `verification/check_powergate.py` | 1,130 | Interactive/background text, vision, voice admission, thresholds, battery buffer, tariff opt-in, and context fitting |
-| `verification/FleetDispatch.lean` | `verification/check_fleet_dispatch.py` | 528 | Dynamic multi-node slot arbitration, image exclusivity, voice I/O yield, and spillover |
-| `verification/Memory.lean` | `verification/check_memory.py` | 6,943 | Duplicate merging, journal compaction, archive-first crash safety, and recall byte budgets |
-| `verification/Swarm.lean` | `verification/check_swarm.py` | 3,456 | Multi-agent swarm state transitions and termination bounds |
-| `verification/ReceiptWork.lean` | `verification/check_receipt_work.py` | 256 | Receipt extraction checkpoints, immutable generations, and join semantics |
-| `verification/ToolAccess.lean` | `verification/check_tool_access.py` | 640 | Tool-grant intersection, private-result isolation, and forced-tool release |
-| `verification/ArtifactPromotion.lean` | `verification/check_artifact_promotion.py` | 144 | Manifest hash verification, canonical runtime selection, and sidecar rollback safety |
+| Suite | Checker | Target | Checked cases | Scope |
+|---|---|---|---:|---|
+| `verification/Powergate.lean` | `verification/check_powergate.py` | `fluxibri-gate --eval-policy` | 1,130 | Interactive/background text, vision, voice admission, thresholds, battery buffer, green-grid CO₂ veto, tariff opt-in, and context fitting |
+| `verification/FleetDispatch.lean` | `verification/check_fleet_dispatch.py` | `fluxibri-gate --eval-fleet` | 528 | Dynamic multi-node slot arbitration, image exclusivity, voice I/O yield, and spillover |
+| `verification/Memory.lean` | `verification/check_memory.py` | `harness/memory*.py` | 6,943 | Duplicate merging, journal compaction, archive-first crash safety, and recall byte budgets |
+| `verification/Swarm.lean` | `verification/check_swarm.py` | `harness/swarm.py` | 3,456 | Multi-agent swarm state transitions and termination bounds |
+| `verification/ReceiptWork.lean` | `verification/check_receipt_work.py` | `fluxibri/receipts.py` | 256 | Receipt extraction checkpoints, immutable generations, and join semantics |
+| `verification/ToolAccess.lean` | `verification/check_tool_access.py` | `fluxibri/tool_access.py` | 640 | Tool-grant intersection, private-result isolation, and forced-tool release |
+| `verification/ArtifactPromotion.lean` | `verification/check_artifact_promotion.py` | `fluxibri/artifact_promotion.py` | 144 | Manifest hash verification, canonical runtime selection, and sidecar rollback safety |
 
 The Powergate theorems quantify over exact integer quarter-watt surplus and
 thresholds with fresh measurements, known battery and tariff eligibility, and
 metered requests. Timestamp handling, floating-point normalization, concurrent
-HTTP locks, and network adapters are covered separately by the Python and Rust
-parity suites (`make verify-local`, `make verify-rust`). Lean runs offline at
-verification time, never inside the deployed runtime.
+HTTP locks, and network adapters are covered separately by the Rust test suites
+(`make verify-rust`, `make verify-local`). Lean runs offline at verification
+time, never inside the deployed runtime.
 
-## Request routing (`powergate/routing.py`)
+## Request routing (`rust-gate/src/routing.rs`)
 
 | Property | Evidence today | Gap |
 |---|---|---|
-| For a validated job class and channel table, request selection returns a `Route`. Metered selection receives a normalized signal snapshot. | `test_routing.py` | no conformance check over arbitrary payloads |
-| Capability is decided by content only: an image part makes it vision | `test_routing.py` | - |
-| A named model is kept only if `draw(named) ≤ draw(granted)` and both are measured | `test_routing.py`, `test_server.py` | - |
-| The channel always comes from the table (`route_for`), never invented | `test_routing.py` | - |
-| Refusal carries a reason and `retry_after_s > 0` | `test_routing.py` | - |
-| A declared required tier is served or refused, never silently downgraded | `test_routing.py`, `test_server.py` | the classifier that declares it is a heuristic |
+| For a validated job class and channel table, request selection returns a `Route`. Metered selection receives a normalized signal snapshot. | `rust-gate` routing tests | no conformance check over arbitrary payloads |
+| Capability is decided by content only: an image part makes it vision | `rust-gate` routing tests | - |
+| A named model is kept only if `draw(named) ≤ draw(granted)` and both are measured | `rust-gate` routing &amp; HTTP tests | - |
+| The channel always comes from the table (`route_for`), never invented | `rust-gate` routing tests | - |
+| Refusal carries a reason and `retry_after_s > 0` | `rust-gate` routing tests | - |
+| A declared required tier is served or refused, never silently downgraded | `rust-gate` routing &amp; HTTP tests | the classifier that declares it is a heuristic |
 | Model-facing power results identify development mode without exposing simulated watts or state of charge | `test_tools.py`, `test_voice.py` | output quality still depends on the model |
-| A model choice never exceeds the granted channel draw | `test_routing.py` | draw values are estimates off the rail |
+| A model choice never exceeds the granted channel draw | `rust-gate` routing tests | draw values are estimates off the rail |
 
 ## Retrieval core (`fluxibri/search_core.py`)
 
@@ -96,10 +98,10 @@ makes these rows quantifiable over all inputs.
 
 | Part | Invariant | Evidence today | Gap |
 |---|---|---|---|
-| `Reservations` | At most one live voice grant. Admission and renewal compare combined estimated draw with available surplus under one lock. Expiry is evaluated on read. A restart clears all reservations. | loopback HTTP and board-slot tests in `test_server.py` | longer interleaving traces and plant-load calibration |
-| `Circuits` | State ∈ {closed, open, half-open}; `open ⇒ blocked > 0`; at most one probe; a failure can only open, never allow | `CircuitTest` | no model of the full transition system |
-| `ChannelLedger` | `wh = Σ draw_w × seconds / 3600`; a zero-length charge changes nothing | `ChannelLedgerTest`, HTTP test | - |
-| Proxy | An admitted request uses a selected `Route` and reserves a worker slot before forwarding. A battery or tariff exception can run one small request on its own. | `test_server.py` | reservation release across transport failures depends on the adapter |
+| `Reservations` | At most one live voice grant. Admission and renewal compare combined estimated draw with available surplus under one lock. Expiry is evaluated on read. A restart clears all reservations. | loopback HTTP and board-slot tests in `rust-gate` | longer interleaving traces and plant-load calibration |
+| `Circuits` | State ∈ {closed, open, half-open}; `open ⇒ blocked > 0`; at most one probe; a failure can only open, never allow | `rust-gate` circuit tests | no model of the full transition system |
+| `ChannelLedger` | `wh = Σ draw_w × seconds / 3600`; a zero-length charge changes nothing | `rust-gate` ledger &amp; HTTP tests | - |
+| Proxy | An admitted request uses a selected `Route` and reserves a worker slot before forwarding. A battery or tariff exception can run one small request on its own. | `rust-gate` proxy &amp; HTTP tests | reservation release across transport failures depends on the adapter |
 
 ## Sessions and records (`fluxibri/`)
 

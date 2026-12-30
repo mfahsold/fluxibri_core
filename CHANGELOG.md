@@ -12,6 +12,29 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Single-authority Rust Powergate (`rust-gate/`) and bare-metal Rust `/energy` v2 exporter (`bridges/energy-exporter-rust/`) consolidation.**
+  Retired the legacy Python `powergate/` server (~10.9k LOC) and duplicate
+  `scripts/grid_energy_exporter.py` after proving Rust Powergate and
+  `fluxibri-energy-exporter` in production. Separated host URL rewriting into
+  `fluxibri/network_profile.py`, delegated env validation through thin
+  `fluxibri/gate_config.py` (`fluxibri-gate --check --json --env-only`),
+  pointed Lean 4 verification directly at `fluxibri-gate --eval-policy` /
+  `--eval-fleet`, and moved `make doctor-dev` / session tests onto the real
+  Rust gate binary via `tests/gate_fixture.py` (rollback via last known-good
+  Git revision / pinned release binary; ADR recorded in `docs/decisions.md`).
+- **Generic web source-grounding hardening.**
+  Hardened web retrieval and citation grounding so fetched pages validate URLs
+  and source passages generically without site-specific hardcoding or phantom
+  inline links.
+- **Visual README and GitHub Pages overhaul (`README.md`, `docs/`, `docs/assets/stylesheets/fluxibri.css`).**
+  Replaced dense text walls with 12 Light/Dark `Fluxibri.app` screenshots
+  (`docs/assets/screens/*.png`), 4 Studio Glossy SVG architecture and energy
+  diagrams (`docs/assets/diagrams/*.svg`), responsive `.fx-screen-grid` /
+  `.fx-diagram` / `details.info` CSS compliant with `DESIGN.md` (zero
+  `backdrop-filter`, zero blur, `--fx-*` tokens only), and collapsible reference
+  tables (39-port convention with updated `:8088` `qwen4-35b-a3b` entry and
+  20-method `sessiond` RPC catalog), cutting `docs/architecture.md` prose bloat
+  by ~40–50% while preserving every contract, anchor, and port.
 - **Fleet model upgrade: `Qwen4-35B-A3B` Unsloth Dynamic v3.5 (`UD-IQ3_S` + built-in MTP) on `fluxibri-server` and `t14s`.**
   Promoted `unsloth/Qwen4-35B-A3B-GGUF` `UD-IQ3_S` with lazy CPU/NVMe engram
   offload (`--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`) and

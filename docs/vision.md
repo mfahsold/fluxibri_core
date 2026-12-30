@@ -34,11 +34,17 @@ Fluxibri does not treat a home like a cloud rack or build another monolithic age
 
 ## Three-tier focus boundary
 
-Fluxibri stays lean by separating its core infrastructure from its reference clients and frozen optional extras:
+Fluxibri stays lean by separating its core infrastructure from its reference clients and frozen optional extras.
+
+<figure class="fx-visual-figure fx-diagram" markdown>
+![Three-Tier Scope Boundary](assets/diagrams/three-tier-boundary.svg){ loading=lazy }
+
+<figcaption>Tier 1 holds the core energy gateway, exporter, proxies, and proofs. Tier 2 stays lean and stable. Tier 3 welcomes external harnesses and freezes vertical extras.</figcaption>
+</figure>
 
 | Tier | Scope | Direction |
 |---|---|---|
-| **Tier 1 (Core layer)** *(primary investment)* | Powergate (`rust-gate/` + `powergate/`), `/energy` renewable signals and bare-metal grid exporters, `fluxibri-on-demand` standby proxies, native worker bindings and host deploy profiles, core Lean 4 proofs (`Powergate`, `FleetDispatch`), placement and `Wh/req` accounting | Primary investment: strict Rust↔Python parity, fail-closed guarantees, and hardware-measured efficiency. |
+| **Tier 1 (Core layer)** *(primary investment)* | Single Rust Powergate (`rust-gate/`), `/energy` v2 renewable signals and bare-metal Rust grid exporter (`bridges/energy-exporter-rust/`), `fluxibri-on-demand` standby proxies, native worker bindings and host deploy profiles, core Lean 4 proofs (`Powergate`, `FleetDispatch`), placement and `Wh/req` accounting | Primary investment: single-authority Rust reliability, fail-closed guarantees, and hardware-measured efficiency. |
 | **Tier 2 (Lean reference layer)** *(keep minimal and stable)* | OpenAI, energy, session, MCP, and ACP contracts, `fluxibri-sessiond`, minimal CLI, Voice, and macOS desktop clients, stdlib document readers and exports, pure idempotent `harness/turn_budget.py` | Maintain cleanly as a calm reference deployment without expanding into a general-purpose agent framework. |
 | **Tier 3 (Frozen optional extras &amp; BYO client)** | External agent or coding tools connect directly over `:8091/v1` (`model="fleet"`). Optional studio and household extras (Photo Booth / PixelArt, 3D, EdgeEver, Local 3D Maps, local multi-agent swarm) | Frozen optional integrations outside the core mission and candidates for external extraction. Powergate's `fleet`/`swarm` routing alias remains Tier 1. |
 
@@ -130,8 +136,8 @@ You can test the full energy policy on any laptop before connecting a physical i
 
 Fluxibri advances in four milestones focused on energy inputs, bare-metal seams, and measured evidence:
 
-1. **M1: Hardened energy-aware core &amp; hygiene *(completed 2026-12-29)*.** Shipped Rust↔Python Powergate parity (passive `/v1/models`, pre-proxy chat validation, declarative channel tags, `/power["burst"]`), P0/P1 security and resource-leak fixes, and lean `.gitattributes` edge exports. Also landed pure `harness/turn_budget.py`, `DESIGN.md`, and the refreshed native macOS UI.
-2. **M2: Ubiquitous renewable grid signals (`/energy` v2, *software complete, live hardware measurements open*).** Extended `/energy` and Powergate with fail-closed `grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh`, a CO₂ veto, and Lean 4 policy theorems. Shipped both the bare-metal Rust exporter (`bridges/energy-exporter-rust/`, `fluxibri-energy-exporter`, ~1.2 MiB stripped) and the stdlib Python reference (`scripts/grid_energy_exporter.py`) for Fraunhofer Energy-Charts, SMARD, aWATTar, and local `evcc`. Live real-meter `POWERGATE_MODE=on` and hardware-rail `Wh/req` measurements remain open to close M2.
+1. **M1: Hardened energy-aware core &amp; hygiene *(completed 2026-12-30)*.** Consolidated onto the single-authority Rust Powergate with passive `/v1/models`, pre-proxy chat validation, declarative channel tags, `/power["burst"]`, and `X-Fluxibri-Trace` token telemetry. Fixed P0/P1 security and leak bugs, trimmed `.gitattributes` edge exports, and shipped `harness/turn_budget.py`, `DESIGN.md`, and the refreshed native macOS UI.
+2. **M2: Ubiquitous renewable grid signals (`/energy` v2, *software complete, live hardware measurements open*).** Extended `/energy` and Rust Powergate with fail-closed `grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh`, a CO₂ veto, and Lean 4 policy theorems. Shipped the single bare-metal Rust exporter (`bridges/energy-exporter-rust/`, `fluxibri-energy-exporter`, ~1.2 MiB stripped) for Fraunhofer Energy-Charts, SMARD, aWATTar, and local `evcc`. Live real-meter `POWERGATE_MODE=on`, hardware-rail `Wh/req`, and automated `lake` / `make verify-lean` CI checks remain open to close M2.
 3. **M3: Bare-metal hardware qualification &amp; fleet efficiency *(planned)*.** Measure sustained 5-node `Wh/req`, thermal bounds, cold-start latency, and memory ceilings across GPU, NPU, Apple Silicon, and edge CPU nodes. Qualify unified model hot-swap, offline regression gates (including the German turn-detection gate `scripts/bench_turn_detection.py`), and selective bare-metal hardening backed by measured ROI.
 4. **M4: Deferred horizon *(post-M2/M3)*.** After Tier-1 energy signals and hardware qualification pass, revisit hybrid verifiable + `sqlite-vec` associative memory, calibrated `logprobs` escalation (`routing-calibration.json`), and Surplus-Nap LoRA cartridges (`llama-server /lora-adapters` + atomic epoch snapshots). Safety and tool guards stay deterministic in code.
 

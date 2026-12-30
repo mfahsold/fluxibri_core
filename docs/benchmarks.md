@@ -54,7 +54,7 @@ Both runs executed the **exact same 24 tasks** at concurrency `c=6` against `htt
 
 **What caused the jump:**
 1. **Immediate failover on `model_loading`** in `rust-gate/src/main.rs` (both context-count timeouts and upstream `HTTP 503 model_loading` now skip to the next eligible channel).
-2. **Sibling-host contention guard** (`host_rank = sibling_busy + cold_flag`) kept in 1:1 parity across `rust-gate/src/fleet.rs`, `powergate/fleet_scheduler.py`, and `verification/FleetDispatch.lean` — preventing mutual `--release-url` eviction between `text` and `smolswarm` on the Mac.
+2. **Sibling-host contention guard** (`host_rank = sibling_busy + cold_flag`) in `rust-gate/src/fleet.rs` and verified in `verification/FleetDispatch.lean` — preventing mutual `--release-url` eviction between `text` and `smolswarm` on the Mac.
 3. **Explicit quality-ordered `swarm` pool** with corrected `rocm` power draw (`250 W` measured vs. `180 W` prior estimate) and verified `Uni-Merge` production models.
 
 ---

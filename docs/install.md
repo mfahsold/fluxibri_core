@@ -217,29 +217,21 @@ testing the whole chain:
 | Model server (MLX, llama.cpp, NPU) | OpenAI-compatible `/v1/models` & `/v1/chat/completions` | `CHANNELS_JSON` / `UPSTREAM_BASE` | `curl -fsS "$UPSTREAM_BASE/models"` or `fluxibri fleet` |
 | Editor / ACP client | Spawns bridge over stdio (no HTTP port) | `commandPath` + `customModels` | `bridge.py --check`, then `bridge.py --self-test` |
 
-#### Built-in `/energy` v2 renewable grid exporters (M2)
+#### Built-in `/energy` v2 renewable grid exporter (M2)
 
-Without a local inverter, run one of Fluxibri's two contract-identical loopback
-exporters (default `127.0.0.1:9102`) for Fraunhofer Energy-Charts, SMARD,
-aWATTar, and optional local `evcc`:
+Without a local inverter, run Fluxibri's single bare-metal Rust `/energy` v2
+loopback exporter (`bridges/energy-exporter-rust/`, binary
+`fluxibri-energy-exporter`, default `127.0.0.1:9102`) for Fraunhofer
+Energy-Charts, SMARD, aWATTar, and optional local `evcc`. Build offline with
+`make energy-exporter` (`build/cargo.noindex/release/fluxibri-energy-exporter`,
+~1.2 MiB stripped on Apple Silicon, built-in `rustls`, zero OpenSSL).
 
-- Bare-metal Rust exporter (`bridges/energy-exporter-rust/`): Build offline
-  with `make energy-exporter` to produce
-  `build/cargo.noindex/release/fluxibri-energy-exporter` (~1.2 MiB stripped
-  binary on Apple Silicon, built-in `rustls`, zero OpenSSL).
-- Stdlib Python reference (`scripts/grid_energy_exporter.py`): Zero-dependency
-  reference with identical CLI flags and cross-language parity tests.
-
-Pair either exporter with `ENERGY_STALE_MAX=900` and `allow_green_grid: true`
-in Powergate policy ([Renewable grid exporter](power-signals.md#renewable-grid-exporter)):
+Pair the exporter with `ENERGY_STALE_MAX=900` and `allow_green_grid: true` in
+Powergate policy ([Renewable grid exporter](power-signals.md#renewable-grid-exporter)):
 
 ```bash
 make energy-exporter
 build/cargo.noindex/release/fluxibri-energy-exporter \
-  --energy-charts-country de --awattar-region de
-
-# Or run the stdlib Python reference:
-python3 scripts/grid_energy_exporter.py \
   --energy-charts-country de --awattar-region de
 ```
 

@@ -1551,7 +1551,7 @@ Sources: [Magnitude compatibility matrix](https://github.com/magnitudedev/magnit
 | `workers/sand3d` (Blender in Docker) | CPU + temp RAM | Hard container caps: 2 CPUs, 1.5 GiB RAM, 96 PIDs, 130 s timeout, `--max-inflight 1` |
 | `fluxibri-on-demand` (standby proxy) | Resident RAM across 14+ standby ports | Bare-metal static-musl / Mach-O binary (`0.44–1.7 MiB` per port); `workers/on_demand.py` remains alongside for stdlib rollback |
 | `harness/swarm.py` | Subprocesses + Git worktrees | Budget-gated runs (default 1800 s) routed exclusively through Powergate |
-| `powergate/` / `rust-gate/` context checks | Short HTTP probe | Bounded by per-channel `context_window`, native worker token count, and margin check |
+| `rust-gate/` context checks | Short HTTP probe | Bounded by per-channel `context_window`, native worker token count, and margin check |
 | `fluxibri/store.py` (SQLite) | Disk I/O | WAL mode with bounded local storage |
 
 ### Stability and security controls
@@ -1559,7 +1559,7 @@ Sources: [Magnitude compatibility matrix](https://github.com/magnitudedev/magnit
 - **Fail-closed gate:** uncertain, stale, or missing power telemetry always produces an explicit refusal (`503` / `429` with `Retry-After`).
 - **Atomic host-group reservations:** concurrent requests sharing a physical device respect combined draw (`draw_w`) and `max_inflight` slots; voice sessions hold time-bounded leases.
 - **Bounded request surfaces:** image and `model3d` endpoints require loopback clients; Sand3D renders run offline (`--network none`, `--read-only`, `--cap-drop ALL`, UID/GID `65532`) with GLB/PNG validation.
-- **Constant-time bypass checks:** optional `BYPASS_TOKEN` comparison uses `hmac.compare_digest` (and constant-time byte comparison in `rust-gate`); channel tables are validated before binding a port.
+- **Constant-time bypass checks:** optional `BYPASS_TOKEN` comparison uses constant-time byte comparison in `rust-gate`; channel tables are validated before binding a port.
 
 ### Tuning levers
 

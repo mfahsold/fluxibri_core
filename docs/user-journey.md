@@ -52,6 +52,22 @@ reason and a suggested retry delay. Queued tasks receive their own decision
 when the background scheduler retries them.
 [Energy and retry guidance](power-signals.md#retry-guidance)
 
+<div class="fx-screen-grid" markdown>
+<figure class="fx-screen-card" markdown>
+![Fluxibri live Ask turn](assets/screens/ask-live-light.png#only-light){ loading=lazy }
+![Fluxibri live Ask turn](assets/screens/ask-live-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Live turn telemetry:</strong> Active solar surplus, streaming stage, route provenance, KV turn budget, and instant Stop control.</figcaption>
+</figure>
+
+<figure class="fx-screen-card" markdown>
+![Fluxibri System Overview](assets/screens/system-overview-light.png#only-light){ loading=lazy }
+![Fluxibri System Overview](assets/screens/system-overview-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Passive household status:</strong> Check solar share, battery reserve, daily Wh usage, and sleeping nodes without waking cold models.</figcaption>
+</figure>
+</div>
+
 ## The scenarios, played through
 
 ### A. Morning with sun

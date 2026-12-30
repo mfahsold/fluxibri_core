@@ -1,7 +1,7 @@
 ---
 title: Connect a solar meter and battery to Powergate
 description: Send solar production, household load and battery readings to Fluxibri. See how Powergate calculates surplus for local AI inference.
-updated: 2026-12-29
+updated: 2026-12-30
 search:
   boost: 1.3
 ---
@@ -76,6 +76,12 @@ surplus = pv_w - load_w - battery_charge_w - policy.reserve_w
 `reserve_w` (default 100 W) belongs to the house. Charging the battery is not
 free power, so Powergate subtracts it before anything else happens.
 
+<figure class="fx-visual-figure fx-diagram" markdown>
+![24-Hour Solar and Green-Grid Operating Rhythm](assets/diagrams/solar-day-rhythm.svg){ loading=lazy }
+
+<figcaption>How surplus, cloud dips, battery reserve, and opt-in green-grid windows shape admission across a full day.</figcaption>
+</figure>
+
 ## Tiers
 
 The table gives the default interactive text thresholds. The opt-in
@@ -84,6 +90,12 @@ and battery buffer and before the cheap-tariff path (`allow_cheap_grid`, also
 default `false`). Background jobs wait for the batch threshold. Vision, voice,
 and burst have their own surplus thresholds, independent of the text battery,
 green-grid, and tariff paths.
+
+<figure class="fx-visual-figure fx-diagram" markdown>
+![Powergate Request Pipeline](assets/diagrams/routing-pipeline.svg){ loading=lazy }
+
+<figcaption>Powergate validates input first, samples /energy v2, selects the tier, scores eligible workers, and meters each stream.</figcaption>
+</figure>
 
 | Surplus | Tier | Model | `max_tokens` |
 |---|---|---|---|
@@ -110,11 +122,11 @@ is strictly fail-closed:
 - Stale or missing signals always fail closed (`stale_signal`), even when
   `allow_green_grid` is `true`.
 
-Tune with `POLICY_JSON`, from the repository root:
+Tune with `POLICY_JSON`, from the repository root (after `make rust-gate`):
 
 ```bash
 POLICY_JSON='{"reserve_w": 150, "large_threshold_w": 600, "burst_min_surplus_w": 500}' \
-  python3 powergate/server.py
+  build/cargo.noindex/release/fluxibri-gate --production
 ```
 
 `burst_min_surplus_w` (default `500.0 W`, finite `>= 0.0`) governs the
@@ -131,38 +143,31 @@ resolved policy without starting anything.
 
 `interactive_retry_after_s` (120 s) covers an unpaid interactive request or
 tier floor. `scarcity_retry_after_s` (300 s) applies when Powergate refuses
-text with the battery below its floor and PV production below
-`low_production_w` (50 W), or refuses voice with zero or negative surplus.
-These fields change the suggested wait. The admission thresholds above still
-decide whether work can run. Background jobs use `background_retry_after_s`
-(900 s).
+text under low battery and PV below `low_production_w` (50 W). It also applies
+when Powergate refuses voice at zero or negative surplus. These fields change
+the suggested wait, while the admission thresholds above decide whether work
+can run. Background jobs use `background_retry_after_s` (900 s).
 
 ## Renewable grid exporter
 
-Fluxibri ships two contract-identical `/energy` v2 loopback exporters (default
-`127.0.0.1:9102`, optional standalone process strictly outside `rust-gate/` so
-Powergate stays loopback-only and free of public-web fetching):
+Fluxibri ships a single bare-metal Rust `/energy` v2 loopback exporter
+(`bridges/energy-exporter-rust/`, binary `fluxibri-energy-exporter`, default
+`127.0.0.1:9102`). It runs as an optional standalone process outside
+`rust-gate/` so Powergate stays loopback-only and never fetches the public web.
+Build it offline with `make energy-exporter` (`cargo --locked`, built-in
+`rustls` + `ring` + `webpki-roots` TLS, zero async runtime, zero OpenSSL,
+~1.2 MiB stripped).
 
-- **Bare-metal Rust binary (`bridges/energy-exporter-rust/`, binary
-  `fluxibri-energy-exporter`):** Build offline with `make energy-exporter`
-  (`build/cargo.noindex/release/fluxibri-energy-exporter`, built with
-  `cargo --locked`, built-in `rustls` + `ring` + `webpki-roots` TLS, zero async
-  runtime and zero OpenSSL linkage).
-- **Stdlib Python reference (`scripts/grid_energy_exporter.py`):** Zero-dependency
-  reference implementation kept in cross-language contract parity by
-  `bridges/energy-exporter-rust/tests/python_parity.rs`.
-
-Both accept the same CLI flags and merge Fraunhofer Energy-Charts
-(`--energy-charts-country de`), Bundesnetzagentur SMARD (`--smard-renewable-url`
-/ `--smard-url` + `--smard-total-url`, plus optional `--smard-price-url`),
-aWATTar spot prices (`--awattar-region de|at`), and an optional local `evcc`
-meter (`--evcc-url`). In grid-only renter mode they emit explicit `pv_w: 0.0`
-(`load_w: 120.0`, `battery_soc: 0.0`, `battery_charge_w: 0.0`). In hybrid mode
-they combine local PV, load, battery, and CO₂ readings with public grid signals.
-Both bind loopback-only by default (requiring `--allow-non-loopback` for
-external interfaces). They cap upstream reads at `<= 2 MiB` with `<= 10 s`
-socket deadlines, forbid HTTP redirects, and redact URL credentials and query
-strings from diagnostics.
+The exporter merges Fraunhofer Energy-Charts (`--energy-charts-country de`),
+Bundesnetzagentur SMARD (`--smard-renewable-url` / `--smard-url` +
+`--smard-total-url`, plus optional `--smard-price-url`), aWATTar spot prices
+(`--awattar-region de|at`), and an optional local `evcc` meter (`--evcc-url`).
+In grid-only renter mode it emits explicit `pv_w: 0.0` (`load_w: 120.0`,
+`battery_soc: 0.0`, `battery_charge_w: 0.0`). In hybrid mode it combines local
+PV, load, battery, and CO₂ readings with public grid signals. It binds loopback
+by default (requiring `--allow-non-loopback` for external interfaces). It caps
+upstream reads at `<= 2 MiB` with `<= 10 s` socket deadlines, forbids HTTP
+redirects, and redacts URL credentials and query strings from logs.
 
 For SMARD `chart_data` JSON endpoints (`{"series": [[ts_ms, value], ...]}`):
 
@@ -174,7 +179,7 @@ For SMARD `chart_data` JSON endpoints (`{"series": [[ts_ms, value], ...]}`):
 - `--smard-price-url` parses a SMARD day-ahead wholesale price series in
   EUR/MWh (`value / 1000.0` -> `surplus_price_eur_kwh`, preserving negative
   prices).
-- Both exporters skip trailing `null` buckets (standard in weekly SMARD chunks)
+- The exporter skips trailing `null` buckets (standard in weekly SMARD chunks)
   and future slots. Non-finite values (`NaN`, `Infinity`), booleans, corrupt
   pairs, and stale or backwards timestamps fail closed immediately.
 
@@ -189,16 +194,12 @@ Energy-Charts and quarter-hour SMARD series publish 15-minute slots (up to
 `--cache-s 300`. Powergate's default `ENERGY_STALE_MAX=30` will reject them as
 stale. Set **`ENERGY_STALE_MAX=900`** (matching `--max-age-s 900`, or `3600`
 for hourly SMARD price feeds) and enable `allow_green_grid` when pairing
-Powergate with either exporter:
+Powergate with `fluxibri-energy-exporter`:
 
 ```bash
-# Bare-metal Rust exporter (build once, then run Energy-Charts + aWATTar)
+# Build once and run the bare-metal Rust exporter (Energy-Charts + aWATTar)
 make energy-exporter
 build/cargo.noindex/release/fluxibri-energy-exporter \
-  --energy-charts-country de --awattar-region de
-
-# Stdlib Python reference (identical CLI flags and /energy v2 contract)
-python3 scripts/grid_energy_exporter.py \
   --energy-charts-country de --awattar-region de
 
 # Bundesnetzagentur SMARD (renewable generation / total load + day-ahead price)
@@ -207,10 +208,11 @@ build/cargo.noindex/release/fluxibri-energy-exporter \
   --smard-total-url https://www.smard.de/app/chart_data/<total_filter>/DE/<total_series>.json \
   --smard-price-url https://www.smard.de/app/chart_data/4169/DE/<price_series>.json
 
+make rust-gate
 ENERGY_ENDPOINT=http://127.0.0.1:9102/energy \
   ENERGY_STALE_MAX=900 \
   POLICY_JSON='{"allow_green_grid": true}' \
-  python3 powergate/server.py
+  build/cargo.noindex/release/fluxibri-gate --production
 
 ENERGY_STALE_MAX=900 python3 scripts/exporter_check.py \
   --url http://127.0.0.1:9102/energy
@@ -252,7 +254,7 @@ age from its own fetch.
 ```bash
 python3 scripts/fake_plant.py --pv 700 --load 120 --soc 55      # steady
 python3 scripts/fake_plant.py --curve 120 --pv 800             # half-day curve
-ENERGY_ENDPOINT=http://127.0.0.1:9100/energy python3 powergate/server.py
+ENERGY_ENDPOINT=http://127.0.0.1:9100/energy build/cargo.noindex/release/fluxibri-gate --production
 curl -s localhost:8091/power | python3 -m json.tool
 ```
 
@@ -304,14 +306,14 @@ in place of hardware measurements.
 
 ## When the signal is missing
 
-When the exporter cannot be reached, Powergate reuses a last valid snapshot only
+If Powergate cannot reach the exporter, it reuses the last valid snapshot only
 within `ENERGY_STALE_MAX`. The default is 30 s for fast local solar meters.
 Set `ENERGY_STALE_MAX=900` to match `--max-age-s 900` when reading 15-minute
-grid signals from `fluxibri-energy-exporter` or `scripts/grid_energy_exporter.py`.
+grid signals from `fluxibri-energy-exporter`.
 
 The same cache interval limits retries after an error. A malformed, expired or
 out-of-order export closes admission immediately until a valid reading arrives.
 The chat and voice preview, voice renewal and actual request all use the same
 freshness decision. Development mode supplies a simulated reading. Operator
-views identify it, and the model's power-status tool only reports that the
-values are simulated.
+views flag development mode, and the model's power-status tool states that the
+reading is synthetic.

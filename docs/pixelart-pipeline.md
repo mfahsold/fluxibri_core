@@ -163,5 +163,5 @@ python3 -m unittest \
   tests.session.test_on_demand \
   tests.session.test_sand3d_worker \
   tests.session.test_model3d
-python3 -m unittest powergate.test_routing
+cargo test --locked --manifest-path rust-gate/Cargo.toml
 ```

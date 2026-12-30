@@ -56,6 +56,22 @@ Open **More → Getting started** (or press `5` in Terminal) for first steps. Ru
 
 Open **Fluxibri** in the menu bar, type your question, and press Enter (or press `2` in Terminal). Your questions, answers, and voice transcripts stay together in one scrollable conversation. Ask in German for three meal ideas from home ingredients, or check spare solar power right now.
 
+<div class="fx-screen-grid" markdown>
+<figure class="fx-screen-card" markdown>
+![Fluxibri Ask Markdown answer bubble](assets/screens/ask-answer-light.png#only-light){ loading=lazy }
+![Fluxibri Ask Markdown answer bubble](assets/screens/ask-answer-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Ask replies:</strong> Hanging-indent Markdown lists, inline Copy and Share actions, and the live solar bar across the top.</figcaption>
+</figure>
+
+<figure class="fx-screen-card" markdown>
+![Fluxibri Command Palette](assets/screens/command-palette-light.png#only-light){ loading=lazy }
+![Fluxibri Command Palette](assets/screens/command-palette-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>⌘K Command Palette:</strong> Jump to Voice, file attachments, 3D mode, Memory-only, EdgeEver, or Light/Dark themes from the keyboard.</figcaption>
+</figure>
+</div>
+
 - Stop an active request: Press `⌘.` or click **Stop** in the Mac app to cancel an in-flight Ask turn cleanly.
 - Multi-line input: Paste several lines in Terminal and press Enter once (`Shift+Enter` or `Ctrl+J` adds a line break).
 - Clear, copy, and share: Use `/clear`, `/new`, or `/reset` (or `⌘N` in the Mac app) to start fresh. Mac reply bubbles render Markdown headings, code blocks, tables, math, and hanging-indent lists, with inline **Copy** (preserving formatting and verified links) and **Share** buttons. In Terminal, press `k` to copy the latest reply.
@@ -65,6 +81,13 @@ Open **Fluxibri** in the menu bar, type your question, and press Enter (or press
 ### Ask about a file
 
 Click the paperclip (`⌘O`), paste a copied image, or drag a file from Finder onto the Ask window. A dropzone overlay lights up to accept dropped files. Attach one file per message.
+
+<figure class="fx-screen-card fx-screen-card--single" markdown>
+![Fluxibri file dropzone overlay](assets/screens/dropzone-light.png#only-light){ loading=lazy }
+![Fluxibri file dropzone overlay](assets/screens/dropzone-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Drag-and-drop overlay:</strong> Drop images, PDFs, or Office documents from approved local folders straight onto Ask.</figcaption>
+</figure>
 
 - Images (`JPEG`, `PNG`, `WebP`, `TIFF`): Previewed inline. Ask *"Beschreibe dieses Bild"* for a description or *"Lies den Text im Bild"* to extract printed text.
 - Out-of-the-box documents (`PDF`, `DOCX`, `XLSX`, `ODT`, `CSV`, `Markdown`, plain text): `.docx`, `.xlsx`, and `.odt` files read locally with Python stdlib (zero extra installs, zip-bomb and XXE limits). Selectable-text PDFs read via `pdftotext`, and scanned PDFs fall back to local text recognition (up to 8 pages). Sending a file with an empty message reads image text or summarizes a document automatically.
@@ -204,6 +227,24 @@ Choose `DE-F` or `DE-M`, `half_duplex` or `full_duplex`, and `local` or `pi` spe
 3. Reload the gate (`python3 scripts/setup.py --install-gate`) and compare `fluxibri status` against your inverter display ([acceptance check](operations.md#acceptance-evidence)).
 
 ## When something does not work
+
+Open **More → Settings → System Overview** to inspect solar share, battery state, and sleeping devices without waking idle workers. Open **More → Settings → Models &amp; Benchmarks…** to compare candidate routes side by side.
+
+<div class="fx-screen-grid" markdown>
+<figure class="fx-screen-card" markdown>
+![Fluxibri System Overview](assets/screens/system-overview-light.png#only-light){ loading=lazy }
+![Fluxibri System Overview](assets/screens/system-overview-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>System Overview:</strong> Passive read of live solar surplus, battery charge, daily Wh budget, and active vs. sleeping devices.</figcaption>
+</figure>
+
+<figure class="fx-screen-card" markdown>
+![Fluxibri Models and Benchmarks](assets/screens/models-benchmarks-light.png#only-light){ loading=lazy }
+![Fluxibri Models and Benchmarks](assets/screens/models-benchmarks-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Models &amp; Benchmarks:</strong> Compare quality, latency, and Wh/req across fleet routes before updating routing pools.</figcaption>
+</figure>
+</div>
 
 Away from home, open **More → Settings → Network…**, choose **w · Network** in Terminal, or run `fluxibri network check` to separate Tailscale issues from sleeping workers. [Set up Tailscale addresses](install.md#connect-over-tailscale)
 

@@ -319,18 +319,21 @@ someone asks about private material. [Everyday guide](guide.md#what-is-it)
    caught around the failing operation with concrete error types and bounds;
    unexpected boundary failures are contained with local diagnostics. Do not
    claim a save, release or tool effect before the owning service confirms it.
-3. **Rust authority with Python reference and rollback.** The Rust Powergate
-   is the production authority after proving contract, telemetry, policy,
-   config, routing, reservations, context, HTTP/stream, failure parity and an
-   isolated cutover/rollback drill. `powergate/` stays the dependency-free
-   reference and rollback gate with shared parity tests; `--experimental`
-   remains an isolated non-8091 loopback mode. Every gate contract change
-   updates both implementations, rollback instructions and measurements.
-4. **Verification is layered.** Pure policy/parsing/parity tests run locally
-   (`make verify-local`, including `verify-rust`); voice/runtime checks run
-   with `make verify`; isolated journeys run with `make doctor-dev`; live
-   installs are checked with `make doctor`, `release-audit` and a bounded
-   request. Failure paths get an injected failure in the nearest suite.
+3. **Single Rust Powergate authority.** `rust-gate/` (`fluxibri-gate`) is the
+   sole Powergate implementation and production authority on loopback `:8091`
+   (legacy Python `powergate/` and duplicate `scripts/grid_energy_exporter.py`
+   retired on 2026-12-30). `fluxibri/network_profile.py` owns host URL
+   substitution, thin `fluxibri/gate_config.py` delegates env checks to
+   `fluxibri-gate --check --json --env-only`, Lean 4 checks run directly
+   against `fluxibri-gate --eval-policy` / `--eval-fleet`, and `--experimental`
+   stays isolated off `:8091`. Roll back by deploying the last known-good Git
+   revision or pinned release binary.
+4. **Verification is layered.** Pure policy, routing, fleet, and exporter tests
+   run locally (`make verify-local`, including `verify-rust` and real-binary
+   `tests/gate_fixture.py`); voice/runtime checks run with `make verify`;
+   isolated journeys run with `make doctor-dev`; live installs are checked with
+   `make doctor`, `release-audit`, and a bounded request. Failure paths get an
+   injected failure in the nearest suite.
 5. **Documentation is part of the change.** Architecture changes update
    architecture and decisions; operational behavior updates this runbook;
    measurements update models; acceptance changes update this PRD; product
@@ -395,23 +398,25 @@ installed services and worker commits separately.
 [Pages deploy history](https://github.com/mfahsold/fluxibri_core/actions/workflows/pages.yml) ·
 [Deployment audit](operations.md#upgrades)
 
-The workstation production Powergate is the Rust gate (`rust-gate/`), with
-Python parity tests for telemetry, configuration, network profile, policy,
-fleet scheduling, voice grants, proxy helpers and context budgeting. It proxies
-gated POST inference with SSE streaming, model-slot reservations and
-`chat`/`responses` context counting/peer fitting, writes bounded
-`gate.request`/`gate.forward`/`gate.session` logs, and exposes `/channels`,
-`/v1/models`, `/network` and `/healthz`. The stdlib Python `powergate/` remains the reference and documented rollback
-gate, while `--experimental` stays available for isolated non-8091 parity
-drills. Optional experiments outside release acceptance are the default-off
-Webxtract article extractor, the isolated Pokka TTS worker, the optional small
-Unsloth Core MLX text pilot, and the opt-in neural turn-detection sidecar
-(`smart_turn_v3`, `atd_nano`). The unified Mac Gemma worker uses Unsloth Core
-MLX in production.
+The workstation production Powergate is the single Rust gate (`rust-gate/`),
+covered by Rust unit, HTTP, streaming, and direct Lean 4 checks
+(`--eval-policy`, `--eval-fleet`) for telemetry, configuration, network
+profiles, policy, fleet scheduling, voice grants, proxy helpers, and context
+budgeting. It proxies gated POST inference with SSE streaming, model-slot
+reservations, and `chat`/`responses` context counting/peer fitting, writes
+bounded `gate.request`/`gate.forward`/`gate.session` logs, and exposes
+`/channels`, `/v1/models`, `/network`, and `/healthz`. Legacy Python
+`powergate/` and `scripts/grid_energy_exporter.py` are retired (2026-12-30 ADR
+in [decisions.md](decisions.md)); `--experimental` remains available for
+isolated non-8091 drills. Optional experiments outside release acceptance are
+the default-off Webxtract article extractor, the isolated Pokka TTS worker, the
+optional small Unsloth Core MLX text pilot, and the opt-in neural
+turn-detection sidecar (`smart_turn_v3`, `atd_nano`). The unified Mac Gemma
+worker uses Unsloth Core MLX in production.
 
 | Area | Evidence | Status |
 |---|---|---|
-| Gate | `make verify-local`: policy (incl. `burst_min_surplus_w` / `/power["burst"]`, `/energy` v2 green-grid CO₂ veto), configuration (incl. `Channel.default`, `Channel.io_host_group`, declarative `family`/`accelerator`/`size_class` tags), passive `GET /v1/models` (zero cold wakes), pre-proxy `POST /v1/chat/completions` and `404 unsupported_endpoint` guards, `X-Fluxibri-Trace` correlation and prompt-free `prompt_tokens`/`completion_tokens` `gate.forward` logging (`scripts/stats.py` aggregation), MLX SSE `stream_options.include_usage` (`workers/apple-text`, `workers/unsloth-text`), and daily scenarios green in Python↔Rust parity | Automated gate/tool/bridge, worker usage, and Rust parity coverage green; **OPEN:** live real-meter `POWERGATE_MODE=on` & hardware-rail `Wh/req` measurements and local/CI `lake` / `make verify-lean` proof execution |
+| Gate | `make verify-local` &amp; `make verify-rust`: single Rust Powergate (`rust-gate/`) policy (incl. `burst_min_surplus_w` / `/power["burst"]`, `/energy` v2 green-grid CO₂ veto), configuration (`--check --json --env-only`, `Channel.default`, `Channel.io_host_group`, declarative `family`/`accelerator`/`size_class` tags), passive `GET /v1/models` (zero cold wakes), pre-proxy `POST /v1/chat/completions` and `404 unsupported_endpoint` guards, `X-Fluxibri-Trace` correlation and prompt-free `prompt_tokens`/`completion_tokens` `gate.forward` logging (`scripts/stats.py`), MLX SSE `stream_options.include_usage` (`workers/apple-text`, `workers/unsloth-text`), and daily scenarios green | Automated Rust gate/exporter, tool/bridge, worker usage, and real-binary `tests/gate_fixture.py` coverage green; **OPEN:** live real-meter `POWERGATE_MODE=on` &amp; hardware-rail `Wh/req` measurements and local/CI `lake` / `make verify-lean` proof execution |
 | Turn hygiene &amp; core harness | Pure stdlib `harness/turn_budget.py` metering and idempotent pruning mirrored verbatim in `harness/pi/fluxibri-tools.ts` (`pi.on("context")`, protecting durable write receipts), −32% prompt/schema token diet, natural German prompts (`prompts/*.txt`), strict `boolean`/`array` validation in `fluxibri/tool_access.py`, bounded memory supersession in `harness/memory_facts.py`, true SSE streaming and HTTP `429`/`503` `Retry-After` handling in `bridges/acp/bridge.py`, and stale-run cursor/tempdir fixes in `harness/swarm.py` | Automated unit, Pi extension, ACP, and regression coverage green (`harness/test_turn_budget.py`, `test_pi_adapter.py`, `test_memory.py`, `bridges/acp/test_bridge.py`, `harness/test_swarm.py`). `harness/swarm.py` remains an optional Tier-3 prototype (not a `claude-flow` replacement). **OPEN:** live fleet `Wh/req` and pass-rate deltas measured on hardware |
 | Documents &amp; exports | Pure-stdlib `.docx`/`.xlsx`/`.odt` reading (`fluxibri/documents.py`) with zip-bomb and XXE limits, spreadsheet formula-injection neutralization across `.xlsx`/`.ods`/`.csv`, and pure-stdlib PDF 1.4 export fallback (`fluxibri/exports.py`) | Automated extraction, security-limit, formula-neutralization, and PDF 1.4 tests green (`harness/test_documents.py`, `tests/session/test_exports.py`); `.pptx` still requires an optional external converter |
 | Formal proofs (Lean 4) | Lean 4 policy, fleet-dispatch, artifact-promotion, memory, swarm, receipt, and tool-access models under `verification/` (`make verify-lean`) | Lean sources tracked alongside Python models; **OPEN:** `lake` / `lean` toolchain is not installed by default locally and `make verify-lean` is not wired into GitHub Actions CI |
@@ -455,11 +460,11 @@ plant tests separately. [Release evidence](operations.md#staged-macos-installati
 A release candidate must satisfy all applicable gates before tagging or
 cutover:
 
-- [ ] `make verify` (or `make verify-local` on non-Mac), including Rust gate
-  parity, strings, links, anchors and ports; `make verify-native` when the
+- [ ] `make verify` (or `make verify-local` on non-Mac), including `make verify-rust`,
+  theme, strings, links, anchors, and ports; `make verify-native` when the
   native control client changed.
-- [ ] `make doctor-dev` passes and failure-path tests assert client outcome,
-  persisted state and retry semantics.
+- [ ] `make doctor-dev` passes against the real Rust gate (`tests/gate_fixture.py`)
+  and failure-path tests assert client outcome, persisted state, and retry semantics.
 - [ ] Live `make doctor`, `make release-audit` and a bounded request through
   Powergate pass on the target; any unreachable node is reported.
 - [ ] `make dev-status` shows production mode restored; docs, changelog,
@@ -467,9 +472,9 @@ cutover:
   data/model weights are staged.
 - [ ] Measurements name host, pack, workload, concurrency, warm/cold state and
   power source; unmeasured or simulated claims are labeled as such.
-- [ ] The production Rust gate runs from the verified revision with parity
-  tests, bounded logs, an exercised Python rollback path and matching
-  deployment stamps; `--experimental` remains isolated off `:8091`.
+- [ ] The single production Rust gate runs from the verified revision with
+  contract tests, bounded logs, a verified Git-revision/release-binary rollback
+  path, and matching deployment stamps; `--experimental` remains isolated off `:8091`.
 
 ### Household acceptance on a configured installation
 
@@ -520,8 +525,8 @@ and the 2026-12-29 alignment record in [Decisions](decisions.md)):
 
 | Milestone | Status | Core scope & exit criteria |
 |---|---|---|
-| **M1: Hardened Energy-Aware Core & Project Hygiene** | Completed (2026-12-30) | 5/5 fleet synced. Landed Rust↔Python Powergate hardening (passive `GET /v1/models` with zero cold wakes, pre-proxy `POST /v1/chat/completions` validation, locked unknown-model parity, declarative channel metadata, `/power["burst"]`, `X-Fluxibri-Trace` correlation and prompt-free token telemetry parity + `scripts/stats.py` aggregation, MLX SSE `stream_options.include_usage`). Landed security and reliability hardening across `tool_access.py`, `harness/pi/fluxibri-tools.ts` (`pi.on("context")` pruning matching `turn_budget.py`), `memory_facts.py`, `bridges/acp/bridge.py` (true SSE streaming + `429`), stdlib Office reading + formula-safe exports + PDF 1.4 fallback, `sessiond` ergonomics RPCs (`session.ask.cancel`, `conversations.delete`, `tasks.delete`, `workspace.edgeever.{status,resolve}`), and refreshed native macOS UI (Studio Glass, Markdown bubbles, `⌘K` palette, theme switcher, dropzone, hardened EdgeEver bind). **Exit:** Automated checks green. Rerun live `make verify`, `make verify-native`, and `make doctor-dev` at release. |
-| **M2: Ubiquitous Renewable Grid Signals (`/energy` v2)** | In Progress: Software Complete (**OPEN:** Hardware &amp; Lean CI) | Landed `/energy` v2 optional fail-closed fields (`grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh`), green-grid CO₂ veto with 100% Python↔Rust parity, Lean 4 policy sources in `verification/Powergate.lean`, pre-proxy `404 unsupported_endpoint`, stdlib Python `scripts/grid_energy_exporter.py`, and bare-metal Rust `bridges/energy-exporter-rust/` (`fluxibri-energy-exporter`, `cargo --locked`, 100% contract parity). **OPEN to close M2:** (1) live real-meter `POWERGATE_MODE=on` & hardware-rail `Wh/req` measurements alongside simulated baselines; (2) automated `lake` / `make verify-lean` proof checking locally and in CI. |
+| **M1: Hardened Energy-Aware Core & Project Hygiene** | Completed (2026-12-30) | 5/5 fleet synced. Consolidated onto the single-authority Rust Powergate (`rust-gate/`, retiring legacy Python `powergate/`), with passive `GET /v1/models` (zero cold wakes), pre-proxy `POST /v1/chat/completions` validation, locked unknown-model handling, declarative channel metadata, `/power["burst"]`, `X-Fluxibri-Trace` correlation and prompt-free token telemetry (`scripts/stats.py`), and MLX SSE `stream_options.include_usage`. Landed security and reliability hardening across `tool_access.py`, `harness/pi/fluxibri-tools.ts` (`pi.on("context")` pruning matching `turn_budget.py`), `memory_facts.py`, `bridges/acp/bridge.py`, stdlib Office reading + formula-safe exports + PDF 1.4 fallback, `sessiond` ergonomics RPCs, and refreshed native macOS UI (Studio Glass, Markdown bubbles, `⌘K` palette, theme switcher, dropzone, hardened EdgeEver bind). **Exit:** Automated checks green. Rerun live `make verify`, `make verify-native`, and `make doctor-dev` at release. |
+| **M2: Ubiquitous Renewable Grid Signals (`/energy` v2)** | In Progress: Software Complete (**OPEN:** Hardware &amp; Lean CI) | Landed `/energy` v2 optional fail-closed fields (`grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh`), green-grid CO₂ veto in `rust-gate/`, Lean 4 policy sources in `verification/Powergate.lean` (verified directly against `fluxibri-gate --eval-policy`), pre-proxy `404 unsupported_endpoint`, and the single bare-metal Rust exporter (`bridges/energy-exporter-rust/`, `fluxibri-energy-exporter`, `cargo --locked`, retiring duplicate `scripts/grid_energy_exporter.py`). **OPEN to close M2:** (1) live real-meter `POWERGATE_MODE=on` &amp; hardware-rail `Wh/req` measurements alongside simulated baselines; (2) automated `lake` / `make verify-lean` proof checking locally and in CI. |
 | **M3: Bare-Metal Hardware Qualification & Fleet Efficiency** | Planned | Sustained 5-node `Wh/req`, thermal, cold-start, and memory-ceiling qualification across Mac, ROCm GPU, Jetson CUDA, T14s Hexagon NPU / Oryon CPU, and Raspberry Pi workers. Includes unified model hot-swap (`fluxibri models` / **Models & Benchmarks…**), offline quality gates (including `scripts/bench_turn_detection.py` before any change to `"dsp"`), and selective bare-metal hardening where latency, memory, or watt-hour ROI is measured. **Exit:** Host- and pack-attributed `Wh/req` and thermal envelopes documented in `docs/models.md` and `docs/benchmarks.md`. |
 | **M4: Deferred Horizon** | Deferred (Post-M2/M3) | Clean-room follow-on slices deferred until M2 and M3 are proven: (1) hybrid verifiable immutable spans + `sqlite-vec` associative memory; (2) calibrated `logprobs` confidence escalation & feedback-driven `routing-calibration.json` (keeping `ToolAccess` and Powergate strictly deterministic); (3) Surplus-Nap LoRA cartridges (`llama-server /lora-adapters`, `mlx-lm --adapter-path`) gated by `quality_gate.py` and Lean-4-checked `artifact_promotion.py` into atomic SHA-256 `~/.fluxibri/epochs/<id>.json` rollback snapshots. **Exit:** Independent qualification gate, rollback drill, and zero regression on Tier-1 energy invariants before promotion. |
 
@@ -583,12 +588,11 @@ External agent and coding harnesses connect directly to
 - Assess signing/notarization and a global shortcut for the menu-bar app.
 - Reassess stable SenseNova Loop operation once the required llama.cpp support
   is available.
-- Operate the Rust Powergate as production authority and keep `powergate/` as
-  the parity-tested rollback gate. Benchmark the Rust gate against the Python
-  reference on the release host (control-plane latency, throughput, memory, and
-  streaming/first-token overhead). Review remaining central Python components
-  for high-value Rust ports, and record each migration slice with contract,
-  failure, and rollback evidence.
+- Operate the single Rust Powergate (`rust-gate/`) as the sole authority and
+  keep Lean 4 (`--eval-policy`, `--eval-fleet`) and real-binary integration
+  checks (`tests/gate_fixture.py`) green. Review remaining central Python
+  components for high-value Rust ports only where measured ROI warrants it, and
+  record each migration slice with contract, failure, and rollback evidence.
 - Measure the 16 GiB workstation co-residency boundary for large local
   packs. On-demand cold-start context counting is now surfaced as a bounded
   `model_loading` state (see [Operations](operations.md#benchmark-and-capacity-test-protocol)).

@@ -64,7 +64,7 @@ the scheduling answer, already timed by `Retry-After`.
 | `503` `context_unavailable` | failed token count | Worker could not verify its input token count or an on-demand start failed. Keep it a bounded worker retry; do not confuse it with `model_loading` or a permanent outage. |
 | `X-Power-Tier`, `X-Power-Surplus-W`, `X-Power-Model`, `X-Power-Job-Class`, `X-Power-Tokens` | response headers | Treat as observation, not control. Powergate already picked and rewrote the request; `X-Power-Tokens` is the applied completion ceiling. |
 | `X-Fluxibri-Channel` | response header | Identifies the chosen backend channel even when multiple channels advertise the same model name. |
-| `X-Fluxibri-Trace` | optional request/response header | Optional caller correlation ID matching ASCII `[A-Za-z0-9._-]` (max 64 chars after HTTP OWS trimming). Both Python and Rust gates echo valid values on responses, forward them upstream, strip invalid or spoofed values, and log prompt-free `trace_id` (falling back to `X-Fluxibri-Request`), `prompt_tokens`, and `completion_tokens` in `gate.forward` (extracting usage from 2xx JSON or bounded `<= 64 KiB` line-by-line SSE inspection; aggregated additively by `scripts/stats.py`). |
+| `X-Fluxibri-Trace` | optional request/response header | Optional caller correlation ID matching ASCII `[A-Za-z0-9._-]` (max 64 chars after HTTP OWS trimming). Powergate echoes valid values on responses, forwards them upstream, strips invalid or spoofed values, and logs prompt-free `trace_id` (falling back to `X-Fluxibri-Request`), `prompt_tokens`, and `completion_tokens` in `gate.forward` (extracting usage from 2xx JSON or bounded `<= 64 KiB` line-by-line SSE inspection; aggregated additively by `scripts/stats.py`). |
 | model rewrite & `max_tokens` cap | request body | Expect the served model to differ from the requested alias; Powergate lowers `max_tokens` under the tier ceiling and never allows a caller to raise it. Unconfigured/unknown text model names (e.g. `gpt-4` or arbitrary client defaults) intentionally fall back to the granted tier's configured model (`MODEL_SMALL`/`MODEL_LARGE`) identically in `mode=on` (under surplus) and `mode=off` (development supply), while dark/stale `mode=on` still refuses `503`. Only explicit `X-Power-Bypass` passes an unconfigured model through verbatim to the default `text` channel. Specialist capabilities (`image`, `model3d`, and `voice` on chat) fail closed (`400`/`503`). |
 | `POST /v1/chat/completions` body | pre-proxy validation | Send a valid JSON object containing a non-empty `messages` array of JSON objects. Malformed JSON, non-object roots, and missing, non-array, empty, or non-object-entry `messages` return `400` (`error.type=bad_request`) before signal sampling, route selection, leasing, or waking any `on_demand` worker. |
 | Unsupported `POST` paths (`404` `unsupported_endpoint`) | pre-proxy route guard | Powergate serves `POST /v1/chat/completions`, `POST /v1/images/*`, `POST /v1/session*`, and `GET /v1/models` (plus `GET /v1/session/<id>`). Unmatched `POST` paths such as `/v1/messages`, `/v1/messages/count_tokens`, `/v1/responses`, or `/v1/completions` are rejected pre-proxy with HTTP `404`, JSON `error.type=unsupported_endpoint` / `error.code=unsupported_endpoint`, and headers `X-Fluxibri-Error-Type` / `X-Fluxibri-Error-Code` before admission or waking any cold `on_demand` worker. |
@@ -470,9 +470,10 @@ local macOS LaunchAgent pack swaps on the same Unix socket (backing
 - **`models.benchmarks.history`:** Returns recent `benchmarks.jsonl` runs with
   `fluxibri/model_selector.py` rankings and `proposed_aliases`.
 - **`models.routing.save_apply`:** Validates candidate `powergate.env` edits
-  through `powergate.config.load()`, backs up `powergate.env.bak` (`0600`),
-  refuses while `voice_busy` or any channel has `inflight > 0`, restarts
-  Powergate, verifies `/channels`, and rolls back automatically on failure.
+  through `fluxibri/gate_config.py` (`fluxibri-gate --check --json --env-only`),
+  backs up `powergate.env.bak` (`0600`), refuses while `voice_busy` or any
+  channel has `inflight > 0`, restarts Powergate, verifies `/channels`, and
+  rolls back automatically on failure.
 - **`models.local.unload`, `models.local.swap`, `models.rollback`:** Loopback
   macOS controls on allowlisted ports (`8090`, `8094`, `8095`, `8096`, `8099`).
   Swaps require `confirm: true`, verify offline weights on disk, drain

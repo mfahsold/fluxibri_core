@@ -37,7 +37,7 @@ the owning code.
 
 | Layer | Owns | Must not |
 |---|---|---|
-| `rust-gate/`, `powergate/` | Production Rust energy admission & stdlib Python reference/rollback, fail-closed routing, channel health, voice grants | Grow a queue, add cloud/model SDKs, or let a client override a verdict |
+| `rust-gate/` | Single Rust energy admission authority (`fluxibri-gate`), fail-closed routing, channel health, voice grants, `--check` / `--eval-policy` / `--eval-fleet` | Grow a queue, add cloud/model SDKs, or let a client override a verdict |
 | `harness/` | Ask loop, memory, scheduler, durable tasks, multi-agent swarm, tool execution | Bypass Powergate or start workers directly |
 | `fluxibri/` | Session service, turn planning, shared presentation, CLI/TUI backend, media pipeline client | Hold a second routing table or duplicate gate policy |
 | `workers/` | Replaceable model, speech, image, pixel-art, and 3D processes | Expose themselves as the public routing door |
@@ -118,9 +118,9 @@ Accepted responses carry `X-Fluxibri-Channel`, `X-Fluxibri-Request`,
 `X-Power-Job-Class`, and `X-Power-Tokens`. Callers may also send an optional
 `X-Fluxibri-Trace` correlation header (`[A-Za-z0-9._-]`, max 64 chars).
 Powergate echoes valid trace IDs on responses, forwards them upstream, and drops
-invalid values. Both Python and Rust gates record prompt-free `trace_id`,
-`prompt_tokens`, and `completion_tokens` in `gate.forward`, and
-`scripts/stats.py` aggregates those counts additively. On MLX streaming workers
+invalid values. It records prompt-free `trace_id`, `prompt_tokens`, and
+`completion_tokens` in `gate.forward`, and `scripts/stats.py` aggregates those
+counts additively. On MLX streaming workers
 (`workers/apple-text/server.py` and `workers/unsloth-text/worker_contract.py`),
 pass `stream_options: {"include_usage": true}` to emit a final `choices: []`
 usage chunk before `[DONE]`. Log `X-Fluxibri-Request` or `X-Fluxibri-Trace` to
@@ -279,8 +279,8 @@ no cloud keys and preserving DeskDive's local Confirm gate.
 
 | Change | Code and tests |
 |---|---|
-| Energy threshold or policy field | `rust-gate/src/`, `powergate/policy.py`, `powergate/test_policy.py`, `verification/Powergate.lean` |
-| HTTP refusal or routing shape | `rust-gate/src/`, `powergate/server.py`, `powergate/routing.py`, parity & routing tests, `docs/decisions.md` |
+| Energy threshold or policy field | `rust-gate/src/policy.rs`, `rust-gate/src/config.rs`, `verification/Powergate.lean` (`fluxibri-gate --eval-policy`) |
+| HTTP refusal or routing shape | `rust-gate/src/{main,proxy,routing}.rs`, Rust HTTP &amp; routing tests, `docs/decisions.md` |
 | Shared client status fields | `fluxibri/power.py`, `fluxibri/presentation.py`, `tests/session/test_shared_core.py` |
 | Session service or turn plan | `fluxibri/service.py`, `fluxibri/api.py`, `fluxibri/task_profile.py`, `tests/session/test_session.py` |
 | Ask, memory, scheduler, swarm | `harness/`, matching `harness/test_*.py` |
@@ -313,9 +313,9 @@ All three surfaces share `fluxibri-sessiond` and the same Powergate contract:
 ## Verification and rollout
 
 ```bash
-make verify-local                 # gate, Rust parity, harness, session, ACP, strings, links, ports
+make verify-local                 # Rust gate & exporter, harness, session, ACP, theme, strings, links, ports
 make verify                       # verify-local + voice tests + native audio client
-make doctor-dev                   # isolated runtime, simulated plant, fixture worker
+make doctor-dev                   # isolated runtime, simulated plant, real Rust gate, fixture worker
 make doctor                       # live installation and configured worker health
 python3 scripts/release_audit.py  # compare deployed node stamps with HEAD
 ```

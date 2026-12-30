@@ -1,6 +1,6 @@
 ---
 title: Fluxibri — Energy-Aware Local AI Infrastructure
-description: Energy-governed admission and bare-metal local inference across everyday hardware — one fail-closed gateway, open contracts, and renewable solar or green-grid surplus.
+description: Energy-governed admission and bare-metal local inference across everyday hardware — one fail-closed Rust gateway, open contracts, and renewable solar or green-grid surplus.
 updated: 2026-12-30
 ---
 
@@ -13,7 +13,7 @@ updated: 2026-12-30
     </div>
   </div>
   <p class="fx-hero-lead">
-    Fluxibri is <strong>local AI infrastructure</strong>, not another generic agent framework. One fail-closed loopback gateway (<strong>Powergate</strong> on <code>:8091</code>) checks live rooftop or balcony solar, home battery state, and green grid surplus before admitting a request. Admitted calls run on native workers across everyday hardware (Mac, ROCm GPU, Jetson, Snapdragon Hexagon NPU, Raspberry Pi). Point any external coding tool at <code>model="fleet"</code>, or use the built-in CLI, Voice, and macOS apps with zero cloud fallback.
+    Fluxibri is <strong>local AI infrastructure</strong>, not another generic agent framework. One fail-closed Rust gateway (<strong>Powergate</strong> on <code>:8091</code>) checks live rooftop or balcony solar, home battery state, and green grid surplus before admitting a request. Admitted calls run on native workers across everyday hardware (Mac, ROCm GPU, Jetson, Snapdragon Hexagon NPU, Raspberry Pi). Point any external coding tool at <code>model="fleet"</code>, or use the built-in CLI, Voice, and macOS apps with zero cloud fallback.
   </p>
   <div class="fx-actions">
     <a class="fx-btn fx-btn-primary" href="vision/">Read the Vision</a>
@@ -25,76 +25,78 @@ updated: 2026-12-30
 
 ## One rhythm across the day
 
-Cloud AI rents intelligence behind remote meters and takes your files. Always-on monolithic servers demand costly hardware pinned awake at midnight. Fluxibri runs everyday local devices around live renewable power instead.
+Cloud AI rents intelligence behind remote meters. Always-on servers burn power at midnight. Fluxibri schedules your own devices around live renewable energy instead.
 
-<div class="fx-solar-grid">
-  <div class="fx-solar-card fx-sunny">
-    <div class="fx-solar-title">Renewable surplus: full capacity</div>
-    <p>Rooftop solar, balcony PV, or green negative-tariff grid windows wake heavier native workers behind <code>fluxibri-on-demand</code>. Use them for deep answers, multimodal tasks, voice sessions, and queued background work.</p>
-  </div>
-  <div class="fx-solar-card fx-clouds">
-    <div class="fx-solar-title">Clouds &amp; standard tariffs: quiet edge</div>
-    <p>Everyday turns shift to low-wattage edge silicon. Heavy background jobs checkpoint progress and wait cleanly for surplus.</p>
-  </div>
-  <div class="fx-solar-card fx-night">
-    <div class="fx-solar-title">Low reserve: fail closed</div>
-    <p>Stale meters, depleted batteries, or tight grid windows return an explicit refusal and a <code>Retry-After</code> window, never a silent cloud fallback.</p>
-  </div>
+<figure class="fx-visual-figure fx-diagram" markdown>
+![24-Hour Solar and Green-Grid Operating Rhythm](assets/diagrams/solar-day-rhythm.svg){ loading=lazy }
+
+<figcaption>Powergate adapts every call to real-time solar surplus, battery reserve, and opt-in clean grid windows with a hard CO₂ veto.</figcaption>
+</figure>
+
+## Desktop app preview
+
+The native macOS `Fluxibri.app` follows [Minimalist Studio Glossy](https://github.com/mfahsold/fluxibri_core/blob/main/DESIGN.md) in Light and Dark modes, speaking strictly to `fluxibri-sessiond` and Powergate without waking sleeping workers.
+
+<div class="fx-screen-grid" markdown>
+<figure class="fx-screen-card" markdown>
+![Fluxibri Ask live telemetry](assets/screens/ask-live-light.png#only-light){ loading=lazy }
+![Fluxibri Ask live telemetry](assets/screens/ask-live-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Live Ask &amp; turn budget:</strong> Real-time solar surplus bar, active route badge, KV usage meter, and instant Stop control.</figcaption>
+</figure>
+
+<figure class="fx-screen-card" markdown>
+![Fluxibri System Overview](assets/screens/system-overview-light.png#only-light){ loading=lazy }
+![Fluxibri System Overview](assets/screens/system-overview-dark.png#only-dark){ loading=lazy }
+
+<figcaption><strong>Passive System Overview:</strong> Solar share, battery state, daily watt-hour budget, and sleeping devices without triggering cold starts.</figcaption>
+</figure>
 </div>
+
+Explore the `⌘K` Command Palette, drag-and-drop files, and **Models &amp; Benchmarks…** views in the [Household guide](guide.md).
 
 ## Core capabilities and open seams
 
 <div class="grid cards" markdown>
 
--   :material-solar-power-variant-outline:{ .lg .middle } **Energy-governed admission (`Powergate`)**
+-   :material-solar-power-variant-outline:{ .lg .middle } **Single Rust admission authority (`Powergate`)**
 
-    Production Rust authority and stdlib Python rollback gate on `:8091`. Enforces fail-closed solar, battery, burst, and `/energy` v2 green-grid CO₂ veto rules. Includes passive `/v1/models` (zero cold wakes), pre-proxy validation, channel metadata, and Lean 4 proofs ([Energy signals](power-signals.md) · [Proofs](invariants.md)).
+    One loopback Rust gateway (`rust-gate/`) on `:8091`. Enforces fail-closed solar, battery, burst, and `/energy` v2 green-grid CO₂ veto rules. Includes passive `/v1/models` (zero cold wakes), pre-proxy validation, channel tags, and Lean 4 proofs ([Energy signals](power-signals.md) · [Proofs](invariants.md)).
 
--   :material-connection:{ .lg .middle } **Bare-metal workers and grid exporters**
+-   :material-connection:{ .lg .middle } **Bare-metal workers and Rust grid exporter**
 
-    Native workers and `fluxibri-on-demand` standby proxies keep Apple Silicon, ROCm GPU, Jetson CUDA, Snapdragon Hexagon NPU, and Raspberry Pi asleep near zero watts until admitted. Pair them with the bare-metal Rust exporter (`fluxibri-energy-exporter`, ~1.2 MiB stripped) or stdlib Python `scripts/grid_energy_exporter.py` behind `:8091/v1`, `/power`, and `/channels`. Read [Architecture](architecture.md) and [Models](models.md) for details.
+    Native workers and `fluxibri-on-demand` standby proxies keep Apple Silicon, ROCm GPU, Jetson CUDA, Snapdragon Hexagon NPU, and Raspberry Pi asleep near zero watts until admitted. Pair them with the single bare-metal Rust `/energy` v2 exporter (`fluxibri-energy-exporter`, ~1.2 MiB stripped) behind `:8091/v1`, `/power`, and `/channels` ([Architecture](architecture.md) · [Models](models.md)).
 
--   :material-shield-lock-outline:{ .lg .middle } **Bring your own client, or use the lean reference stack**
+-   :material-shield-lock-outline:{ .lg .middle } **Bring your own client, or use the lean stack**
 
-    Point any external agent or coding tool at `:8091/v1` (`model="fleet"`). Or run the lean stack: `fluxibri-sessiond`, pure `turn_budget` metering, live Voice status, and built-in stdlib `.docx`/`.xlsx`/`.odt` reading with PDF 1.4 export fallback. The native macOS `Fluxibri.app` adds `⌘K` Command Palette, `System / Light / Dark` appearance switching, and **Models &amp; Benchmarks…** ([Integration](integration-guide.md) · [Benchmarks](benchmarks.md)).
+    Point any external agent or coding tool at `:8091/v1` (`model="fleet"`). Or run the lean stack: `fluxibri-sessiond`, pure `turn_budget` metering, live Voice status, stdlib `.docx`/`.xlsx`/`.odt` reading with PDF 1.4 export fallback, and `Fluxibri.app` ([Integration](integration-guide.md) · [Benchmarks](benchmarks.md)).
 
 </div>
 
-## Three-tier focus boundary
+## How the system fits together
 
-| Tier | Scope | Posture |
-|---|---|---|
-| **Tier 1: Core layer** *(primary investment)* | Powergate (`rust-gate/` + `powergate/`), `/energy` v2 renewable signals and bare-metal exporters, `fluxibri-on-demand` standby proxies, native worker bindings and host deploy profiles, core Lean 4 proofs (`Powergate`, `FleetDispatch`), placement and `Wh/req` accounting | Active core investment: strict Rust↔Python parity, fail-closed safety, and hardware-measured claims. |
-| **Tier 2: Lean reference layer** *(minimal and stable)* | OpenAI, energy, session, MCP, and ACP contracts, `fluxibri-sessiond`, CLI, Voice, and macOS desktop clients, stdlib document readers and exports, pure idempotent `harness/turn_budget.py` | Kept lean and stable as a working reference over the public contracts. |
-| **Tier 3: Frozen optional extras &amp; BYO client** | External agent or coding tools connect over `:8091/v1` (`model="fleet"`). Optional extras: Photo Booth / PixelArt, 3D, EdgeEver, Local 3D Maps, local `harness/swarm.py` | Frozen optional integrations outside the core mission. Powergate's `fleet`/`swarm` routing alias stays Tier 1. |
+<figure class="fx-visual-figure fx-diagram" markdown>
+![Fluxibri System Topology](assets/diagrams/architecture-topology.svg){ loading=lazy }
+
+<figcaption>Rust Powergate (:8091) mediates between the Rust /energy v2 exporter, local clients or external coding harnesses, and on-demand workers.</figcaption>
+</figure>
 
 ## What is ready today (and what is open)
 
-- Production-ready core: Rust Powergate and Python rollback gate, `/energy` v2 green-grid policy and CO₂ veto, and `fluxibri-on-demand` standby proxies. Both bare-metal Rust and stdlib Python grid exporters (`make energy-exporter`), the CLI, `fluxibri-sessiond`, and host deploy profiles are ready today.
-- Usable with sharp edges: The native macOS `Fluxibri.app` and Voice run day-to-day on the reference Mac. The app includes the Studio Glossy layout, `⌘K` Command Palette, live `System / Light / Dark` theme synced to EdgeEver, dropzone, Ask **Stop**, and conversation or task controls. Clean-VM checks and physical audio sign-off remain open.
-- Open or experimental: Live real-meter `POWERGATE_MODE=on` runs and hardware-rail `Wh/req` measurements remain open (green suites use fixtures and simulated solar curves). `make verify-lean` requires a local Lean 4 (`lean`/`lake`) install. Opt-in neural turn detection (`smart_turn_v3`, `atd_nano`) stays behind `"dsp"` until German benchmark qualification, and Tier-3 media and workspace extras remain frozen.
-
-## How the system fits together
-
-```mermaid
-flowchart LR
-    Signal["Energy Signal\nSolar · Battery · Green Grid"] --> Gate["Powergate (:8091)\nSingle Decision Authority"]
-    Clients["External Harnesses (model=fleet)\n& Lean Reference Clients"] --> Gate
-    Gate -->|"Admit & Route\nOpenAI HTTP · Leases"| Workers["Bare-Metal Local Workers\nfluxibri-on-demand · GPU · NPU · CPU"]
-    Gate -.->|"Fail Closed\n503 / 429 + Retry-After"| Wait["Explicit Refusal\nor Surplus Queue"]
-    Clients <-->|"Optional Session Socket"| Session["Lean Reference Layer\nsessiond · Voice · Tools · turn_budget"]
-```
+- Tier 1 core (production-ready): Single Rust Powergate (`rust-gate/`), `/energy` v2 green-grid policy with CO₂ veto, and bare-metal Rust `fluxibri-energy-exporter` (`make energy-exporter`). Also ready: `fluxibri-on-demand` standby proxies, `fluxibri-sessiond`, CLI, and host deploy profiles.
+- Tier 2 reference clients (usable today): Native macOS `Fluxibri.app` (`⌘K` palette, live `System / Light / Dark` theme, dropzone, Ask **Stop**, conversation and task controls) and split Voice run day-to-day on the reference Mac. Clean-VM checks and physical audio sign-off remain open.
+- Open or frozen: Live real-meter `POWERGATE_MODE=on` runs and hardware-rail `Wh/req` measurements remain **OPEN** (green suites run on fixtures and simulated curves). Local and CI `lake` / `make verify-lean` proof checks remain **OPEN**. Opt-in neural turn detection (`smart_turn_v3`, `atd_nano`) stays behind `"dsp"` until German qualification, and Tier-3 extras remain frozen.
 
 ## Milestone plan (M1-M4)
 
 | Milestone | Status | Scope |
 |---|---|---|
-| **M1: Hardened energy-aware core &amp; hygiene** | Completed (2026-12-29) | Rust↔Python Powergate hardening (passive `/v1/models`, pre-proxy validation, channel metadata), P0/P1 security and leak cleanup, drain-safe NPU rollouts, lean `.gitattributes` edge exports, pure `turn_budget` + prompt/schema diet, `DESIGN.md`, and refreshed native macOS UI. |
-| **M2: Ubiquitous renewable grid signals (`/energy` v2)** | Software complete (live measurements open) | Shipped: `/energy` v2 (`grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh`), fail-closed green-grid CO₂ veto with Python↔Rust parity and Lean 4 theorems, bare-metal Rust exporter (`bridges/energy-exporter-rust/`, `fluxibri-energy-exporter`) and stdlib Python reference (`scripts/grid_energy_exporter.py`) for Fraunhofer Energy-Charts, SMARD, aWATTar, and local `evcc`. Open: live real-meter `POWERGATE_MODE=on` and hardware `Wh/req` measurements. |
-| **M3: Bare-metal hardware qualification &amp; fleet efficiency** | Planned | Sustained 5-node `Wh/req`, thermal, cold-start, and memory-ceiling qualification, unified model hot-swap and quality gates, and selective bare-metal hardening backed by measured ROI. |
-| **M4: Deferred horizon** | Deferred (post-M2/M3) | Verifiable + `sqlite-vec` associative memory, calibrated `logprobs` escalation (`routing-calibration.json`), and Surplus-Nap LoRA cartridges (`llama-server /lora-adapters` + atomic epochs). Tier-3 extras remain frozen. |
+| **M1: Hardened energy-aware core &amp; hygiene** | Completed (2026-12-30) | Single-authority Rust Powergate hardening (passive `/v1/models`, pre-proxy validation, channel metadata, `X-Fluxibri-Trace` + prompt-free token logs), security/leak cleanup, lean `.gitattributes` exports, pure `turn_budget`, `DESIGN.md`, and refreshed macOS UI. |
+| **M2: Ubiquitous renewable grid signals (`/energy` v2)** | Software complete (**OPEN:** hardware &amp; Lean CI) | Shipped `/energy` v2 (`grid_renewable_pct`, `grid_co2_g_kwh`, `surplus_price_eur_kwh`), fail-closed green-grid CO₂ veto with Lean 4 theorems, and the single bare-metal Rust exporter (`fluxibri-energy-exporter`, Energy-Charts, SMARD, aWATTar, local `evcc`). **OPEN:** live real-meter `POWERGATE_MODE=on`, hardware-rail `Wh/req`, and `lake` / `make verify-lean` CI. |
+| **M3: Bare-metal hardware qualification &amp; fleet efficiency** | Planned | Sustained 5-node `Wh/req`, thermal, cold-start, and memory-ceiling qualification, unified model hot-swap and quality gates, and ROI-backed bare-metal hardening. |
+| **M4: Deferred horizon** | Deferred (post-M2/M3) | Verifiable + `sqlite-vec` associative memory, calibrated `logprobs` escalation (`routing-calibration.json`), and Surplus-Nap LoRA cartridges (`llama-server /lora-adapters`). Tier-3 extras stay frozen. |
 
-See acceptance criteria and release gates in [Status &amp; Milestone Plan](prd.md#milestone-plan-m1-m4).
+See acceptance gates in [Status &amp; Milestone Plan](prd.md#milestone-plan-m1-m4).
 
 ## Try the energy policy without models
 

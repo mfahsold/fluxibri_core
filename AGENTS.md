@@ -10,12 +10,16 @@ before changing the system.
 
 ## Shape
 
-- `rust-gate/` is the production Powergate decision authority on loopback
-  `:8091`. `powergate/` is the dependency-free stdlib Python reference and
-  rollback implementation, kept in contract parity by shared tests.
-- Both gates stay loopback-only and fail closed. `--experimental` runs the
-  Rust gate as an isolated parity/drill instance on a non-8091 port; the
-  workstation LaunchAgent runs `fluxibri-gate --production`.
+- `rust-gate/` (`fluxibri-gate`) is the single Powergate decision authority on
+  loopback `:8091`. It owns serving (`--production`), isolated drills
+  (`--experimental` on a non-8091 loopback port), config validation
+  (`--check --json --env-only`), and direct Lean 4 parity evaluation
+  (`--eval-policy`, `--eval-fleet`). The workstation LaunchAgent runs
+  `fluxibri-gate --production`.
+- `fluxibri/network_profile.py` owns host URL substitution and thin
+  `fluxibri/gate_config.py` delegates env validation to `fluxibri-gate`.
+  `bridges/energy-exporter-rust/` (`fluxibri-energy-exporter`) is the single
+  bare-metal `/energy` v2 renewable-grid exporter outside `rust-gate/`.
 - `harness/` holds ask, memory and the solar scheduler; it calls, never overrides.
 - `workers/` holds replaceable model services; `bridges/` holds external seams.
 - `deploy/hosts/` describes machines, not application logic; `deploy/harness/` describes harness wiring.
@@ -64,12 +68,13 @@ before changing the system.
   credentials, operator data and live inventories out of Git and out of
   diagnostics. Do not print or pass secrets in command arguments, logs or chat;
   use the app or OS privacy prompt and rotate any credential that was exposed.
-- **Rust authority with Python reference and rollback.** The Rust gate is the
-  production authority after the documented parity tests and cutover drill.
-  Keep `powergate/` runnable and parity-tested as the immediate rollback gate;
-  every contract change updates both implementations, failure tests, benchmark
-  evidence and rollback instructions. `--experimental` stays isolated on a
-  non-8091 loopback port.
+- **Single Rust Powergate authority.** `rust-gate/` is the sole Powergate
+  implementation and production authority on loopback `:8091` (legacy Python
+  `powergate/` is retired). Keep `--experimental` isolated on a non-8091
+  loopback port for drills, verify policy and fleet dispatch directly against
+  `fluxibri-gate` (`--eval-policy`, `--eval-fleet`, `tests/gate_fixture.py`),
+  and roll back via git revert to the last known-good revision or pinned
+  release binary.
 
 ## Development strategy
 
@@ -83,11 +88,12 @@ before changing the system.
    HTTP/CLI → failure path → documentation) over broad scaffolding. Keep pure
    policy/parsing code free of I/O and clocks, and inject time/transport at
    boundaries so parity and failure tests are deterministic.
-3. **Prove parity and failure behavior.** Compare Python and Rust golden cases
-   for policy, telemetry, config, routing, fleet scheduling and leases. Inject
-   expected failures at the nearest suite: stale signal, backend timeout,
-   malformed input, missing model, disconnected lease, failed save. Assert the
-   client outcome, persisted state and retry path, not only a status code.
+3. **Prove contract and failure behavior.** Verify `rust-gate/` golden cases
+   and Lean 4 direct checks (`--eval-policy`, `--eval-fleet`) for policy,
+   telemetry, config, routing, fleet scheduling, and leases. Inject expected
+   failures at the nearest suite: stale signal, backend timeout, malformed
+   input, missing model, disconnected lease, failed save. Assert the client
+   outcome, persisted state, and retry path, not only a status code.
 4. **Measure claims on the named host and pack.** Separate warm from cold-start
    timings and simulated from real-plant power. Record host, model/quantization,
    supply mode, request workload and concurrency. On a 16 GB workstation do not
@@ -138,12 +144,12 @@ model.
 
 ## Rules
 
-1. The Python reference `powergate/` stays dependency-free and stdlib-only:
-   it is the readable audit and rollback gate and must run before anything
-   is installed. The production Rust gate (`rust-gate/`) keeps its crates
-   locked in `Cargo.lock`, builds with `cargo --locked`, stays loopback-only
-   and contains no cloud or model-runtime SDKs. A feature that needs another
-   library belongs elsewhere, behind the gate contract.
+1. The single Rust Powergate (`rust-gate/`) keeps its crates locked in
+   `Cargo.lock`, builds with `cargo --locked`, stays loopback-only, and
+   contains no cloud or model-runtime SDKs. Never duplicate Powergate policy or
+   routing in Python; a feature that needs public-web fetching or another
+   library belongs outside `rust-gate/` behind the gate contract (for example
+   `bridges/energy-exporter-rust/`).
 2. The gate fails closed. Every uncertain signal leads to "no", never to a silent allow.
 3. Keep plant thresholds in `policy`, not scattered as literals.
 4. Models are artifacts outside Git. Never commit weights or tokens.
@@ -189,12 +195,12 @@ model.
 ## Verification
 
 ```bash
-make verify-local     # gate, harness/tool, session/config, ACP, Rust gate
-                      # parity tests, strings, links and anchors
-make verify-rust      # Rust Powergate unit, HTTP and Python parity tests
+make verify-local     # Rust gate & exporter, harness/tool, session/config,
+                      # ACP, theme, strings, links, and ports
+make verify-rust      # Rust Powergate, on-demand proxy, and energy exporter tests
 make verify-voice     # voice runtime tests and imports
-make verify           # both, on the Mac
-make doctor-dev       # isolated runtime, simulated plant and fixture worker
+make verify           # verify-local + voice checks, on the Mac
+make doctor-dev       # isolated runtime, simulated plant and real Rust gate
 make doctor           # live installation and configured worker health
 ```
 

@@ -13,6 +13,23 @@ Fluxibri architecture decisions for solar-aware model routing, local voice and t
 
 </div>
 
+## 2026-12-30 — Single-authority Rust Powergate and bare-metal Rust `/energy` exporter
+
+- **Shape.**
+  1. **Retire legacy Python Powergate (`powergate/`, ~10.9k LOC) and duplicate Python grid exporter (`scripts/grid_energy_exporter.py`):**
+     - `rust-gate/` (`fluxibri-gate`) is now the single Powergate authority and implementation on loopback `:8091`. Every feature, contract test, and CLI validation runs directly against `fluxibri-gate`.
+     - `bridges/energy-exporter-rust/` (`fluxibri-energy-exporter`, `make energy-exporter`) is now the single bare-metal `/energy` v2 renewable-grid exporter (strictly outside `rust-gate/` so Powergate stays loopback-only and free of public-web fetching).
+  2. **Clean Separation of Concerns between Rust and Python:**
+     - `fluxibri/network_profile.py` owns host URL substitution (`~/.fluxibri/network.json`) cleanly inside `fluxibri/`.
+     - Thin `fluxibri/gate_config.py` delegates configuration parsing and validation directly to `fluxibri-gate --check --json --env-only`, eliminating duplicated config/policy schemas in Python.
+     - Lean 4 formal verification (`verification/check_powergate.py` and `verification/check_fleet_dispatch.py`) verifies directly against the production Rust binary via `fluxibri-gate --eval-policy` and `fluxibri-gate --eval-fleet`.
+     - `tests/gate_fixture.py` starts the real Rust `fluxibri-gate` binary for `make doctor-dev` and session/journey suites instead of an alternate Python gate server.
+  3. **Explicit rollback posture:**
+     - Roll back a Powergate release by checking out the last known-good Git revision or pinned release binary and running `python3 scripts/setup.py --install-gate --core` (plus `--experimental` on a non-8091 loopback port for pre-cutover drills). Fluxibri no longer maintains a duplicate runtime Python gate.
+- **Why.** Keeping two full ~10.9k-LOC Powergate implementations and two `/energy` v2 exporters in lockstep doubled every policy, routing, telemetry, and security change without adding runtime reliability after the 2026-12-24 production cutover proved Rust Powergate in daily operation (6.1 MB RSS, 3,768 rps `/power`). Direct `--check`, `--eval-policy`, `--eval-fleet`, and real-binary fixtures verify the exact binary that ships.
+- **Boundary.** `rust-gate/` remains strictly loopback-only, fail-closed, built offline with `cargo --locked`, and free of cloud or model-runtime SDKs. `bridges/energy-exporter-rust/` remains standalone and loopback-only by default (`127.0.0.1:9102`). Zero new network ports.
+- **Verification.** `make verify-rust`, `make verify-local`, `make doctor-dev` (against real `fluxibri-gate` via `tests/gate_fixture.py`), Lean 4 direct Rust verification (`--eval-policy` / `--eval-fleet`), and `scripts/check_{strings,links,ports}.py`.
+
 ## 2026-12-30 — Session ergonomics RPCs (`session.ask.cancel`, delete, EdgeEver) and Powergate `X-Fluxibri-Trace` / token telemetry
 
 - **Shape.**
