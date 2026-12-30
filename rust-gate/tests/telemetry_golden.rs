@@ -131,7 +131,18 @@ fn example_environment_config_golden_contract() {
     assert_eq!(cfg.energy_ttl, 10.0);
     assert_eq!(cfg.energy_stale_max, 30.0);
     assert_eq!(cfg.models.small, "qwen3.5-2b-unimerge");
-    assert_eq!(cfg.models.large, "mlx-community/gemma-4-12B-it-4bit");
+    assert_eq!(cfg.models.large, "qwen4-35b-a3b");
+    assert_eq!(
+        cfg.model_pools
+            .large
+            .iter()
+            .map(|m| (m.model.as_str(), m.quality_rank))
+            .collect::<Vec<_>>(),
+        vec![
+            ("mac-text:mlx-community/gemma-4-12B-it-4bit", Some(1)),
+            ("t14s-cpu:qwen4-35b-a3b", Some(2)),
+        ]
+    );
     assert_eq!(cfg.voice_model, "chain");
     assert_eq!(cfg.vision_model, "ax-vision");
     assert_eq!(cfg.policy.burst_min_surplus_w, 500.0);
@@ -164,7 +175,6 @@ fn example_environment_config_golden_contract() {
         cfg.model_pools.small.iter().map(|m| m.model.as_str()).collect::<Vec<_>>(),
         vec!["t14s-npu:qwen3.5-4b"]
     );
-    assert!(cfg.model_pools.large.is_empty());
     assert_eq!(
         cfg.model_pools.aliases.keys().cloned().collect::<Vec<_>>(),
         vec!["code"]
