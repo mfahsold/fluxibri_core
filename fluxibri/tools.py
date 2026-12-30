@@ -49,6 +49,7 @@ from .power import capability_verdicts, power_source
 from .prompts import source_answer_prompt
 from .search_core import (
     NO_READ_SOURCE,
+    annotate_evergreen_excerpt, assess_source_evidence,
     no_read_source, SEARCH_NOISE_WORDS, SEARCH_PREVIEWS_SEPARATOR,
     SOURCE_INSTRUCTIONS_SEPARATOR, SearchHit, bind_search_dates, calendar_mentions, calendar_passages,
     dated_opening_request, dedupe_hits, fold_text, normalize_query, read_source_block,
@@ -1102,10 +1103,23 @@ def search_with_source(
                 continue
             if (rich or interactive_search) and _result_anchor_coverage(raw_source, anchors) < ANCHOR_MIN_COVERAGE:
                 continue
-            source = (calendar_passages(raw_source, required_dates) if required_dates
-                      else select_passages(raw_source, query, 1750 if rich or interactive_search else 3500))
+            evidence = assess_source_evidence(raw_source, query)
+            if not evidence.substantive and (
+                evidence.reason == "empty_dynamic_shell"
+                or evidence.content_chars == 0
+                or ((rich or interactive_search) and not background)
+            ):
+                _emit(logger_obj, logging.INFO, "tool.source_rejected",
+                      "fetched page lacked substantive evidence",
+                      url=url, reason=evidence.reason, chars=evidence.content_chars)
+                continue
+            cleaned_body = evidence.cleaned_text or raw_source
+            source = (calendar_passages(cleaned_body, required_dates) if required_dates
+                      else select_passages(cleaned_body, query, 1750 if rich or interactive_search else 3500))
             if not source:
                 continue
+            if evidence.evergreen_overview:
+                source = annotate_evergreen_excerpt(source)
             _emit(logger_obj, logging.INFO, "tool.source_fetched",
                   "top search result read", url=url, chars=len(source),
                   raw_chars=len(raw_source))

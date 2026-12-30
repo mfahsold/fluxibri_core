@@ -1147,6 +1147,41 @@ class ToolboxTest(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertIn("Kryostat-Montage", uncached)
 
+    def test_search_with_source_rejects_chrome_and_empty_shells_and_marks_evergreen(self):
+        search_result = (
+            "1. Nordseeinsel Lage Trend - https://example.test/widget\n"
+            "2. Nordseeinsel Lage Portal - https://example.test/voucher\n"
+            "3. Nordseeinsel Lage Übersicht - https://example.test/guide\n"
+        )
+        pages = {
+            "https://example.test/widget": (
+                "Aktuelles\nMenü\nKontakt\nImpressum\nDatenschutz\n"
+                "| 30.12.2026 | 31.12.2026 | 01.01.2027 |\n"
+                "Nordseeinsel 31.12.2026\n© 2026 Portal"
+            ),
+            "https://example.test/voucher": (
+                "Hinweise zur Barrierefreiheit\nZum Inhalt springen\nZur Fußzeile springen\n"
+                "Nordseeinsel\nMeldungen\nDer Online-Verkauf von Gutscheinen ist derzeit nicht möglich.\n"
+                "Aktuell keine neuen Meldungen vorhanden."
+            ),
+            "https://example.test/guide": (
+                "Übersicht und allgemeine Informationen zu Nordseeinsel für Besucher.\n\n"
+                "In unserer Tabelle finden Sie langjährige Durchschnittswerte für Januar, "
+                "Februar, März, April, Mai, Juni, Juli und August auf der Nordseeinsel."
+            ),
+        }
+
+        out = tools.search_with_source(
+            "Nordseeinsel Lage am 31.12.2026",
+            search_fn=lambda q, max_results=5: search_result,
+            fetch_fn=lambda url, max_chars=20000: pages.get(url, ""),
+            sources=tools.SourceCollector(),
+        )
+        self.assertNotIn("Quelle: https://example.test/widget", out)
+        self.assertNotIn("Quelle: https://example.test/voucher", out)
+        self.assertIn("Quelle: https://example.test/guide", out)
+        self.assertIn("Allgemeine Übersichtsseite", out)
+
 
 class NoteNameTest(unittest.TestCase):
     def test_names_are_flat_and_end_in_md(self):
