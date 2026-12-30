@@ -12,6 +12,17 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Fleet model upgrade: `Qwen4-35B-A3B` Unsloth Dynamic v3.5 (`UD-IQ3_S` + built-in MTP) on `fluxibri-server` and `t14s`.**
+  Promoted `unsloth/Qwen4-35B-A3B-GGUF` `UD-IQ3_S` with lazy CPU/NVMe engram
+  offload (`--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`) and
+  built-in `--spec-type draft-mtp` in
+  `deploy/hosts/fluxibri-server/rocm-llama.service` (two 16K slots, `n_max=2`:
+  5/5 realistic dev suite at 118–180 tok/s, 2.6 s load, 18.03 GiB VRAM) and
+  `deploy/hosts/t14s/workers/cpu.json` (`n_max=1`: 4/5 / 4.60 weighted at up to
+  15.8 tok/s, 91.2 % MTP acceptance, valid T4 PM DAG in 817 tokens); updated
+  `deploy/hosts/fluxibri-server/install.json`,
+  `deploy/hosts/workstation/powergate.env.example`, and `docs/models.md`
+  (hardware-rail `Wh/req` remains open).
 - **Native macOS Studio Glass UX, `⌘K` Command Palette, Ask stop/cancel, conversation/task deletion, and EdgeEver RPCs (`app/`, `fluxibri/`).**
   Elevated the native macOS workspace (`app/src/views.rs`, `app/src/main.rs`,
   `app/src/markdown.rs`) with Studio Glass card surfaces, fixed Markdown
