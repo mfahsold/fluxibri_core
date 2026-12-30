@@ -1110,9 +1110,7 @@ async fn channel_inventory(data: &AppState) -> Value {
                 .filter(|(_, (chan, _))| chan == &c.name)
                 .map(|(model, _)| model.clone())
                 .collect();
-            if c.capability == "image" || c.capability == "model3d" {
-                names.extend(c.models.iter().cloned());
-            }
+            names.extend(c.models.iter().cloned());
             names.sort();
             names.dedup();
             let latency = data.latencies.latency_ms(&c.name, Some(now));
@@ -6993,5 +6991,177 @@ mod tests {
         assert_eq!(fast["max_inflight"], json!(1));
         assert_eq!(slow["max_inflight"], json!(2));
         assert_eq!(body["swarm"]["total_slots"], json!(3));
+    }
+
+    #[actix_web::test]
+    async fn duplicate_model_across_text_channels_visible_and_routable_by_channel() {
+        use actix_web::test;
+
+        let stub_a = StubServer::start(|req| {
+            if req.path == "/v1/models" {
+                json_reply(200, json!({"object": "list", "data": []}))
+            } else {
+                json_reply(
+                    200,
+                    json!({"choices": [{"message": {"content": "from-chan-a"}}]}),
+                )
+            }
+        });
+        let stub_b = StubServer::start(|_| {
+            json_reply(
+                200,
+                json!({"choices": [{"message": {"content": "from-chan-b"}}]}),
+            )
+        });
+        let channels = json!({
+            "chan-a": {
+                "base": stub_a.url() + "/v1",
+                "capability": "text",
+                "default": true,
+                "draw_w": 35.0,
+                "max_inflight": 1,
+                "models": ["shared-model"]
+            },
+            "chan-b": {
+                "base": stub_b.url() + "/v1",
+                "capability": "text",
+                "draw_w": 30.0,
+                "max_inflight": 1,
+                "models": ["shared-model"]
+            }
+        });
+        let plant_payload = Arc::new(Mutex::new(Ok(serde_json::to_vec(&json!({
+            "pv_w": 1500.0,
+            "load_w": 100.0,
+            "battery_soc": 80.0,
+        }))
+        .unwrap())));
+
+        for mode in ["off", "on"] {
+            let mut pairs = vec![
+                ("POWERGATE_MODE".into(), mode.into()),
+                ("CHANNELS_JSON".into(), channels.to_string()),
+                ("POLICY_JSON".into(), chat_policy_json()),
+                ("MODEL_SMALL".into(), "chan-a:shared-model".into()),
+                ("MODEL_LARGE".into(), "chan-a:shared-model".into()),
+            ];
+            if mode == "on" {
+                pairs.push(("ENERGY_ENDPOINT".into(), "http://127.0.0.1:9100/energy".into()));
+                pairs.push(("ENERGY_TTL".into(), "0".into()));
+            }
+            let cfg = config::config_from_pairs(&pairs).unwrap();
+            let app_state = if mode == "on" {
+                state_with_static_fetcher(cfg, plant_payload.clone()).0
+            } else {
+                state(cfg)
+            };
+            let app = test::init_service(
+                App::new()
+                    .app_data(web::Data::new(app_state))
+                    .configure(configure),
+            )
+            .await;
+
+            // Both channels must advertise ["shared-model"] in GET /channels.
+            let inv_resp = test::call_service(
+                &app,
+                test::TestRequest::get().uri("/channels").to_request(),
+            )
+            .await;
+            assert_eq!(inv_resp.status().as_u16(), 200, "mode={mode}");
+            let inv: Value = test::read_body_json(inv_resp).await;
+            let list = inv["channels"].as_array().unwrap();
+            let chan_a = list.iter().find(|c| c["name"] == "chan-a").unwrap();
+            let chan_b = list.iter().find(|c| c["name"] == "chan-b").unwrap();
+            assert_eq!(chan_a["models"], json!(["shared-model"]), "mode={mode}");
+            assert_eq!(chan_b["models"], json!(["shared-model"]), "mode={mode}");
+
+            // GET /v1/models advertises both qualified channel:model IDs.
+            let models_resp = test::call_service(
+                &app,
+                test::TestRequest::get().uri("/v1/models").to_request(),
+            )
+            .await;
+            assert_eq!(models_resp.status().as_u16(), 200, "mode={mode}");
+            let models_body: Value = test::read_body_json(models_resp).await;
+            let ids: Vec<&str> = models_body["data"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|item| item["id"].as_str())
+                .collect();
+            assert!(ids.contains(&"chan-a:shared-model"), "mode={mode} ids={ids:?}");
+            assert!(ids.contains(&"chan-b:shared-model"), "mode={mode} ids={ids:?}");
+
+            // Qualified routing reaches each channel cleanly, while unqualified preserves precedence.
+            for (requested, expected_channel, expected_content) in [
+                ("chan-a:shared-model", "chan-a", "from-chan-a"),
+                ("chan-b:shared-model", "chan-b", "from-chan-b"),
+                ("shared-model", "chan-a", "from-chan-a"),
+            ] {
+                let resp = test::call_service(
+                    &app,
+                    test::TestRequest::post()
+                        .uri("/v1/chat/completions")
+                        .insert_header(("Content-Type", "application/json"))
+                        .set_payload(
+                            json!({
+                                "model": requested,
+                                "messages": [{"role": "user", "content": "ping"}],
+                            })
+                            .to_string(),
+                        )
+                        .to_request(),
+                )
+                .await;
+                assert_eq!(
+                    resp.status().as_u16(),
+                    200,
+                    "mode={mode} requested={requested}"
+                );
+                assert_eq!(
+                    resp.headers().get("X-Fluxibri-Channel").unwrap(),
+                    expected_channel,
+                    "mode={mode} requested={requested}"
+                );
+                assert_eq!(
+                    resp.headers().get("X-Power-Model").unwrap(),
+                    requested,
+                    "mode={mode} requested={requested}"
+                );
+                let body: Value = test::read_body_json(resp).await;
+                assert_eq!(
+                    body["choices"][0]["message"]["content"],
+                    expected_content,
+                    "mode={mode} requested={requested}"
+                );
+            }
+        }
+
+        // Confirm upstream payloads received the bare served model name on both channels.
+        let a_chat_models: Vec<String> = stub_a
+            .requests()
+            .into_iter()
+            .filter(|r| r.path == "/v1/chat/completions")
+            .map(|r| {
+                serde_json::from_slice::<Value>(&r.body).unwrap()["model"]
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect();
+        let b_chat_models: Vec<String> = stub_b
+            .requests()
+            .into_iter()
+            .filter(|r| r.path == "/v1/chat/completions")
+            .map(|r| {
+                serde_json::from_slice::<Value>(&r.body).unwrap()["model"]
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            })
+            .collect();
+        assert_eq!(a_chat_models, vec!["shared-model"; 4]);
+        assert_eq!(b_chat_models, vec!["shared-model"; 2]);
     }
 }
