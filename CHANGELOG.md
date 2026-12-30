@@ -12,6 +12,25 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Native OpenUI-Lang v1 Generative UI across macOS GUI, Terminal TUI/CLI, and Voice.**
+  Added a shared, token-efficient OpenUI-Lang Subset v1 contract (`Stack`,
+  `Card`, `MetricRow`/`Metric`, `Table`, `BarChart`/`Bar`, `Callout`,
+  `Badge`/`BadgeRow`, `List`) with fail-closed limits (16 KiB, 64 nodes,
+  depth 6, cycle-safe) and seamless Markdown fallback: native Rust + AppKit
+  Studio Glossy widgets with progressive streaming in `app/src/openui.rs`
+  (zero JS/WebView, tabular digits, Light/Dark/Narrow layout checks),
+  Unicode box/chart terminal rendering in `fluxibri/openui.py`, `fluxibri/tui.py`,
+  `harness/ask.py`, and `bin/fluxibri.py`, and automatic speech stripping in
+  `voice/fluxibri_voice.py`.
+- **Incremental MLX tool streaming, Gemma 4 thought-tag stripping, compact Voice search budget, and `large` pool ranking.**
+  Replaced full-response `_stream_buffered()` on tool-enabled SSE calls in
+  `workers/unsloth-text/worker_contract.py` with bounded lookahead live
+  streaming (`_IncrementalStreamFilter`), stripped Gemma 4
+  `<|channel>thought...<channel|>` markers generically in `worker_contract.py`
+  and `fluxibri/presentation.py`, bounded Voice web-search excerpts
+  (`excerpt_chars=900, max_sources=2`) in `fluxibri/tools.py` and
+  `voice/fluxibri_voice.py`, and added explicit `quality_rank` ordering to
+  `deploy/hosts/workstation/powergate.env.example`.
 - **Single-authority Rust Powergate (`rust-gate/`) and bare-metal Rust `/energy` v2 exporter (`bridges/energy-exporter-rust/`) consolidation.**
   Retired the legacy Python `powergate/` server (~10.9k LOC) and duplicate
   `scripts/grid_energy_exporter.py` after proving Rust Powergate and

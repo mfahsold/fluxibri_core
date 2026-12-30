@@ -2354,3 +2354,29 @@ class ToolRoutingRegressionTests(unittest.TestCase):
         self.assertEqual(answer, "Guten Abend.")
         self.assertEqual(pi_spoken, ["Guten Abend."])
         self.assertNotIn("<|channel>", answer)
+
+    def test_voice_strips_openui_blocks_before_speaking(self):
+        pi_server = chain.ChainServer("/unused")
+        pi_server.gate_url = ""
+        pi_server.harness = "pi"
+        pi_spoken = []
+        pi_server.say = lambda conn, sentence, rounds, counter, t_start, **kw: (
+            pi_spoken.append(sentence),
+            rounds.__setitem__("text", (rounds["text"] + " " + sentence).strip()),
+        )
+        pi_server.pi_session = mock.Mock()
+        pi_server.pi_session.prompt.return_value = {
+            "text": (
+                "Aktuell stehen 1.420 Watt Überschuss bereit.\n\n"
+                "```openui\n"
+                "root = MetricRow([Metric(\"Solar\", \"+1.420 W\", \"+18%\", \"ok\")])\n"
+                "```"
+            ),
+            "stop_reason": "stop",
+        }
+        answer, _ = pi_server._think_speak_pi(mock.Mock(), "Fasse den Vergleich kurz zusammen", 0.0)
+        self.assertIn("1.420 Watt", answer)
+        self.assertNotIn("MetricRow", answer)
+        self.assertNotIn("openui", answer.lower())
+        self.assertTrue(pi_spoken)
+        self.assertTrue(all("Metric(" not in s for s in pi_spoken))

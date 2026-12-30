@@ -101,6 +101,7 @@ from fluxibri.gate_http import (
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.network_profile import open_endpoint
 from fluxibri.search_core import dated_opening_request, single_page_url
+from fluxibri.openui import strip_openui_for_speech
 from fluxibri.presentation import (
     clean_answer,
     format_answer_sources,
@@ -2645,7 +2646,7 @@ class ChainServer(ToolIntent):
                 )
             _validate_voice_answer(answer)
             self.send_status(conn, "speaking")
-            rounds["buf"] += clarify_power(answer)
+            rounds["buf"] += clarify_power(strip_openui_for_speech(answer))
             self.pump_sentences(conn, rounds, counter, t_start, final=True)
         spoken = rounds["text"].strip()
         unbacked_claims = find_unbacked_work_claims(spoken, self._successful_tools)
@@ -3061,8 +3062,9 @@ class ChainServer(ToolIntent):
 
     @staticmethod
     def spoken_text(text: str) -> str:
-        """What a mouth can say: no markdown, no emoji. (A reply of
+        """What a mouth can say: no markdown, no OpenUI DSL, no emoji. (A reply of
         "🍅📝" once wedged the whole turn behind a TTS timeout.)"""
+        text = strip_openui_for_speech(text)
         text = re.sub(r"[*_#`>|]", " ", text)
         text = "".join(ch for ch in text if ord(ch) < 0x2500 or ch == "€")
         return re.sub(r"\s+", " ", text).strip()
