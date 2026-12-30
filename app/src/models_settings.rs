@@ -35,9 +35,12 @@ const MAX_WORKERS: usize = 16;
 const WORKER_UNLOAD_BASE: isize = 500;
 const WORKER_SWAP_BASE: isize = 520;
 const WORKER_ROLLBACK_BASE: isize = 540;
+const MAX_FLEET_MEMBERS: usize = 32;
+const FLEET_UP_BASE: isize = 560;
+const FLEET_DOWN_BASE: isize = 600;
 
 const WIDTH: f64 = 720.0;
-const HEIGHT: f64 = 708.0;
+const HEIGHT: f64 = 760.0;
 const MARGIN: f64 = 20.0;
 const CONTENT_W: f64 = WIDTH - 2.0 * MARGIN;
 const TAB_Y: f64 = TITLEBAR_INSET + 6.0;
@@ -51,6 +54,8 @@ const KV_PRESETS: &[&str] = &["Auto", "4096", "8192", "16384", "32768", "65536"]
 pub fn handles_action(tag: isize) -> bool {
     (TAB_SWITCH..=BENCH_PROFILE).contains(&tag)
         || (WORKER_UNLOAD_BASE..WORKER_ROLLBACK_BASE + MAX_WORKERS as isize).contains(&tag)
+        || (FLEET_UP_BASE..FLEET_UP_BASE + MAX_FLEET_MEMBERS as isize).contains(&tag)
+        || (FLEET_DOWN_BASE..FLEET_DOWN_BASE + MAX_FLEET_MEMBERS as isize).contains(&tag)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,6 +88,17 @@ struct ChannelRow {
     metrics_label: Retained<NSTextField>,
     #[cfg(debug_assertions)]
     origin_label: Retained<NSTextField>,
+}
+
+struct FleetRowControls {
+    up_btn: Retained<NSButton>,
+    down_btn: Retained<NSButton>,
+    #[cfg(debug_assertions)]
+    rank_label: Retained<NSTextField>,
+    #[cfg(debug_assertions)]
+    model_label: Retained<NSTextField>,
+    #[cfg(debug_assertions)]
+    meta_label: Retained<NSTextField>,
 }
 
 struct CandidateCheckbox {
@@ -130,6 +146,11 @@ pub struct Window {
     pref_ask: Retained<NSPopUpButton>,
     pref_swarm: Retained<NSPopUpButton>,
     tier_voice_value: Retained<NSTextField>,
+    fleet_scroll: Retained<NSScrollView>,
+    fleet_doc: Retained<Canvas>,
+    fleet_rows: Vec<FleetRowControls>,
+    fleet_members: Vec<Value>,
+    fleet_dirty: bool,
     channels_scroll: Retained<NSScrollView>,
     channels_doc: Retained<Canvas>,
     channel_rows: Vec<ChannelRow>,
@@ -253,7 +274,7 @@ impl Window {
         routing_view.addSubview(&routing_status_badge);
 
         let tiers_y = 68.0;
-        let tiers_h = 150.0;
+        let tiers_h = 144.0;
         let tiers_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
         tiers_card.setFrame(rect(0.0, tiers_y, CONTENT_W, tiers_h));
         tiers_card.enable_hover();
@@ -273,7 +294,7 @@ impl Window {
         let tier_small = add_popup_row(
             &routing_view,
             16.0,
-            tiers_y + 36.0,
+            tiers_y + 34.0,
             92.0,
             220.0,
             "Small tier",
@@ -282,7 +303,7 @@ impl Window {
         let tier_large = add_popup_row(
             &routing_view,
             352.0,
-            tiers_y + 36.0,
+            tiers_y + 34.0,
             92.0,
             220.0,
             "Large tier",
@@ -291,7 +312,7 @@ impl Window {
         let tier_vision = add_popup_row(
             &routing_view,
             16.0,
-            tiers_y + 72.0,
+            tiers_y + 68.0,
             92.0,
             220.0,
             "Vision tier",
@@ -300,7 +321,7 @@ impl Window {
         let pref_ask = add_popup_row(
             &routing_view,
             352.0,
-            tiers_y + 72.0,
+            tiers_y + 68.0,
             92.0,
             220.0,
             "Default Ask",
@@ -309,7 +330,7 @@ impl Window {
         let pref_swarm = add_popup_row(
             &routing_view,
             16.0,
-            tiers_y + 108.0,
+            tiers_y + 102.0,
             92.0,
             220.0,
             "Swarm route",
@@ -317,15 +338,41 @@ impl Window {
         );
 
         let voice_label = label("Voice tier", 12.0, true, mtm);
-        voice_label.setFrame(rect(352.0, tiers_y + 113.0, 92.0, 17.0));
+        voice_label.setFrame(rect(352.0, tiers_y + 107.0, 92.0, 17.0));
         routing_view.addSubview(&voice_label);
         let tier_voice_value = label("Managed by voice pipeline", 11.5, false, mtm);
         tier_voice_value.setTextColor(Some(&NSColor::secondaryLabelColor()));
         tier_voice_value.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
-        tier_voice_value.setFrame(rect(448.0, tiers_y + 113.0, 216.0, 17.0));
+        tier_voice_value.setFrame(rect(448.0, tiers_y + 107.0, 216.0, 17.0));
         routing_view.addSubview(&tier_voice_value);
 
-        let channels_heading_y = tiers_y + tiers_h + 12.0;
+        let fleet_heading_y = tiers_y + tiers_h + 12.0;
+        let fleet_heading = label("Fleet Alias Priority (fleet)", 12.0, true, mtm);
+        fleet_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        fleet_heading.setFrame(rect(0.0, fleet_heading_y, 320.0, 17.0));
+        routing_view.addSubview(&fleet_heading);
+
+        let fleet_legend = label("rank 0 = highest priority · ▲ / ▼ to reorder", 11.0, false, mtm);
+        fleet_legend.setAlignment(NSTextAlignment::Right);
+        fleet_legend.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        fleet_legend.setFrame(rect(328.0, fleet_heading_y, CONTENT_W - 328.0, 17.0));
+        routing_view.addSubview(&fleet_legend);
+
+        let fleet_card_y = fleet_heading_y + 20.0;
+        let fleet_card_h = 136.0;
+        let fleet_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
+        fleet_card.setFrame(rect(0.0, fleet_card_y, CONTENT_W, fleet_card_h));
+        fleet_card.enable_hover();
+        routing_view.addSubview(&fleet_card);
+
+        let (fleet_scroll, fleet_doc) = flipped_scroll_canvas(
+            rect(10.0, fleet_card_y + 6.0, CONTENT_W - 20.0, fleet_card_h - 12.0),
+            "Fleet alias priority order",
+            mtm,
+        );
+        routing_view.addSubview(&fleet_scroll);
+
+        let channels_heading_y = fleet_card_y + fleet_card_h + 12.0;
         let channels_heading = label("Fleet Channels & Thinking Mode", 12.0, true, mtm);
         channels_heading.setTextColor(Some(&NSColor::secondaryLabelColor()));
         channels_heading.setFrame(rect(0.0, channels_heading_y, 340.0, 17.0));
@@ -337,8 +384,8 @@ impl Window {
         channels_legend.setFrame(rect(348.0, channels_heading_y, CONTENT_W - 348.0, 17.0));
         routing_view.addSubview(&channels_legend);
 
-        let channels_card_y = channels_heading_y + 22.0;
-        let channels_card_h = FOOTER_Y - channels_card_y - 14.0;
+        let channels_card_y = channels_heading_y + 20.0;
+        let channels_card_h = FOOTER_Y - channels_card_y - 12.0;
         let channels_card = NeonSurface::new(NeonStyle::AssistantBubble, 16.0, mtm);
         channels_card.setFrame(rect(0.0, channels_card_y, CONTENT_W, channels_card_h));
         channels_card.enable_hover();
@@ -632,6 +679,11 @@ impl Window {
             pref_ask,
             pref_swarm,
             tier_voice_value,
+            fleet_scroll,
+            fleet_doc,
+            fleet_rows: Vec::new(),
+            fleet_members: Vec::new(),
+            fleet_dirty: false,
             channels_scroll,
             channels_doc,
             channel_rows: Vec::new(),
@@ -843,6 +895,7 @@ impl Window {
                 let message = extract_action_message(&value);
                 if value.get("inventory").is_some_and(Value::is_object) {
                     self.pending_aliases = None;
+                    self.fleet_dirty = false;
                     self.apply_inventory(value["inventory"].clone());
                 }
                 if rolled_back || !ok {
@@ -909,6 +962,14 @@ impl Window {
             SAVE_APPLY => self.submit_save_apply(socket),
             ROLLBACK_GATE => self.submit_rollback("gate", "Powergate routing", socket),
             RUN_BENCHMARK => self.submit_benchmark(socket),
+            t if (FLEET_UP_BASE..FLEET_UP_BASE + MAX_FLEET_MEMBERS as isize).contains(&t) => {
+                let idx = (t - FLEET_UP_BASE) as usize;
+                self.move_fleet_row(idx, -1);
+            }
+            t if (FLEET_DOWN_BASE..FLEET_DOWN_BASE + MAX_FLEET_MEMBERS as isize).contains(&t) => {
+                let idx = (t - FLEET_DOWN_BASE) as usize;
+                self.move_fleet_row(idx, 1);
+            }
             t if (WORKER_UNLOAD_BASE..WORKER_UNLOAD_BASE + MAX_WORKERS as isize).contains(&t) => {
                 let idx = (t - WORKER_UNLOAD_BASE) as usize;
                 self.submit_worker_unload(idx, socket);
@@ -1041,11 +1102,139 @@ impl Window {
         self.tier_voice_value
             .setToolTip(Some(&string(&voice_text)));
 
+        self.fleet_members = extract_fleet_members(&inventory);
+        self.fleet_dirty = false;
         self.update_pool_note();
+        self.rebuild_fleet_priority();
         self.rebuild_channels(&inventory);
         self.rebuild_candidates(&inventory);
         self.rebuild_workers(&inventory);
         self.inventory = Some(inventory);
+    }
+
+    pub(crate) fn move_fleet_row(&mut self, idx: usize, delta: isize) {
+        if reorder_fleet_members(&mut self.fleet_members, idx, delta) {
+            self.fleet_dirty = true;
+            self.update_pool_note();
+            self.rebuild_fleet_priority();
+            self.update_controls();
+            self.routing_feedback.setStringValue(&string(
+                "Fleet order updated — click Save & Apply to commit to Powergate.",
+            ));
+        }
+    }
+
+    fn rebuild_fleet_priority(&mut self) {
+        for child in self.fleet_doc.subviews().iter() {
+            child.removeFromSuperview();
+        }
+        self.fleet_rows.clear();
+
+        let doc_w = (self.fleet_scroll.contentSize().width - 4.0).max(620.0);
+        if self.fleet_members.is_empty() {
+            let empty = label(
+                "No fleet alias priority members configured in Powergate.",
+                11.5,
+                false,
+                self.mtm,
+            );
+            empty.setTextColor(Some(&NSColor::secondaryLabelColor()));
+            empty.setFrame(rect(12.0, 14.0, doc_w - 24.0, 18.0));
+            self.fleet_doc.addSubview(&empty);
+            self.fleet_doc.setFrame(rect(0.0, 0.0, doc_w, 44.0));
+            return;
+        }
+
+        let row_h = 36.0;
+        let gap = 4.0;
+        let mut y = 2.0;
+        let total = self.fleet_members.len().min(MAX_FLEET_MEMBERS);
+        for (idx, member) in self.fleet_members.iter().take(total).enumerate() {
+            let (rank_text, model_text, meta_text) = fleet_member_summary(member, idx);
+            let card = NeonSurface::new(NeonStyle::Chrome, 10.0, self.mtm);
+            card.setFrame(rect(2.0, y, doc_w - 4.0, row_h));
+            card.enable_hover();
+            self.fleet_doc.addSubview(&card);
+
+            let rank_label = label(&rank_text, 11.0, true, self.mtm);
+            tabular_digits(&rank_label, 11.0);
+            let rank_color = if idx == 0 {
+                link_color()
+            } else {
+                NSColor::secondaryLabelColor()
+            };
+            rank_label.setTextColor(Some(&rank_color));
+            rank_label.setFrame(rect(12.0, y + 10.0, 52.0, 16.0));
+            self.fleet_doc.addSubview(&rank_label);
+
+            let up_btn = button(
+                "▲",
+                None,
+                FLEET_UP_BASE + idx as isize,
+                &self.target,
+                self.mtm,
+            );
+            let down_btn = button(
+                "▼",
+                None,
+                FLEET_DOWN_BASE + idx as isize,
+                &self.target,
+                self.mtm,
+            );
+            up_btn.setFont(Some(&NSFont::systemFontOfSize_weight(10.5, unsafe {
+                NSFontWeightSemibold
+            })));
+            down_btn.setFont(Some(&NSFont::systemFontOfSize_weight(10.5, unsafe {
+                NSFontWeightSemibold
+            })));
+            description(&up_btn, &format!("Move {model_text} up in fleet priority"));
+            description(
+                &down_btn,
+                &format!("Move {model_text} down in fleet priority"),
+            );
+            up_btn.setToolTip(Some(&string("Move higher priority (lower rank)")));
+            down_btn.setToolTip(Some(&string("Move lower priority (higher rank)")));
+
+            let down_x = trailing_button(&down_btn, doc_w - 8.0, y + 4.0);
+            let up_x = trailing_button(&up_btn, down_x - 4.0, y + 4.0);
+
+            let meta_w = 152.0;
+            let meta_x = (up_x - 8.0 - meta_w).max(200.0);
+            let meta_label = label(&meta_text, 11.0, false, self.mtm);
+            meta_label.setAlignment(NSTextAlignment::Right);
+            meta_label.setTextColor(Some(&NSColor::secondaryLabelColor()));
+            meta_label.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
+            meta_label.setFrame(rect(meta_x, y + 10.0, meta_w, 16.0));
+            if !meta_text.is_empty() {
+                meta_label.setToolTip(Some(&string(&meta_text)));
+            }
+            self.fleet_doc.addSubview(&meta_label);
+
+            let model_x = 68.0;
+            let model_w = (meta_x - 8.0 - model_x).max(80.0);
+            let model_label = label(&model_text, 12.0, true, self.mtm);
+            model_label.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
+            model_label.setFrame(rect(model_x, y + 9.0, model_w, 18.0));
+            model_label.setToolTip(Some(&string(&model_text)));
+            self.fleet_doc.addSubview(&model_label);
+
+            self.fleet_doc.addSubview(&up_btn);
+            self.fleet_doc.addSubview(&down_btn);
+
+            self.fleet_rows.push(FleetRowControls {
+                up_btn,
+                down_btn,
+                #[cfg(debug_assertions)]
+                rank_label,
+                #[cfg(debug_assertions)]
+                model_label,
+                #[cfg(debug_assertions)]
+                meta_label,
+            });
+            y += row_h + gap;
+        }
+        let doc_h = y.max(self.fleet_scroll.contentSize().height);
+        self.fleet_doc.setFrame(rect(0.0, 0.0, doc_w, doc_h));
     }
 
     fn apply_history(&mut self, history: &Value) {
@@ -1589,7 +1778,11 @@ impl Window {
     }
 
     fn update_pool_note(&self) {
-        if self.pending_aliases.is_some() {
+        if self.fleet_dirty {
+            self.routing_pool_note
+                .setStringValue(&string("Fleet order staged — click Save & Apply"));
+            self.routing_pool_note.setTextColor(Some(&link_color()));
+        } else if self.pending_aliases.is_some() {
             self.routing_pool_note
                 .setStringValue(&string("Benchmark pools staged — click Save & Apply"));
             self.routing_pool_note.setTextColor(Some(&link_color()));
@@ -1628,11 +1821,15 @@ impl Window {
                 }
             }
         }
-        let aliases = self
-            .pending_aliases
-            .as_ref()
-            .map(|proposed| merge_aliases(&inventory["aliases"], Some(proposed)))
-            .unwrap_or(Value::Null);
+        let aliases = if self.pending_aliases.is_some() || self.fleet_dirty {
+            merge_aliases_with_fleet(
+                &inventory["aliases"],
+                self.pending_aliases.as_ref(),
+                self.fleet_dirty.then_some(self.fleet_members.as_slice()),
+            )
+        } else {
+            Value::Null
+        };
         let payload = build_save_apply_payload(
             tiers,
             aliases,
@@ -1895,6 +2092,12 @@ impl Window {
                 box_ctrl.setEnabled(can_mutate);
             }
         }
+        let fleet_len = self.fleet_rows.len();
+        for (idx, row) in self.fleet_rows.iter().enumerate() {
+            row.up_btn.setEnabled(can_mutate && idx > 0);
+            row.down_btn
+                .setEnabled(can_mutate && idx + 1 < fleet_len);
+        }
         let can_save = can_mutate && gate_ok;
         self.routing_save.setEnabled(can_save);
         apply_primary_neon_button(&self.routing_save, "Save & Apply", crate::theme::VIOLET, can_save);
@@ -1958,6 +2161,25 @@ impl Window {
     #[cfg(debug_assertions)]
     pub fn check_layout(&self) -> session::Result<()> {
         self.tabs.check_tabs_fit()?;
+
+        for (idx, row) in self.fleet_rows.iter().enumerate() {
+            crate::layout_check::fit_button(&row.up_btn)?;
+            crate::layout_check::fit_button(&row.down_btn)?;
+            let rank = row.rank_label.frame();
+            let model = row.model_label.frame();
+            let meta = row.meta_label.frame();
+            let up = row.up_btn.frame();
+            let down = row.down_btn.frame();
+            if rank.max().x > model.min().x + 0.5
+                || model.max().x > meta.min().x + 0.5
+                || meta.max().x > up.min().x + 0.5
+                || up.max().x > down.min().x + 0.5
+            {
+                return Err(format!(
+                    "Fleet priority row {idx} controls overlap horizontally."
+                ));
+            }
+        }
 
         for row in &self.channel_rows {
             let title_frame = row.title_label.frame();
@@ -2488,6 +2710,83 @@ fn derive_swap_alias(pack_id: &str, active_pack: &str, active_alias: &str) -> St
     }
 }
 
+fn extract_fleet_members(inventory: &Value) -> Vec<Value> {
+    let Some(list) = inventory["aliases"]["fleet"].as_array() else {
+        return Vec::new();
+    };
+    let mut indexed: Vec<(i64, usize, Value)> = list
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| {
+            item.is_object()
+                && item["model"]
+                    .as_str()
+                    .is_some_and(|m| !m.trim().is_empty())
+        })
+        .map(|(idx, item)| {
+            let rank = item["quality_rank"].as_i64().unwrap_or(idx as i64);
+            (rank, idx, item.clone())
+        })
+        .collect();
+    indexed.sort_by_key(|(rank, idx, _)| (*rank, *idx));
+    indexed
+        .into_iter()
+        .enumerate()
+        .map(|(rank, (_, _, mut item))| {
+            if let Some(obj) = item.as_object_mut() {
+                obj.insert("quality_rank".into(), json!(rank as i64));
+            }
+            item
+        })
+        .collect()
+}
+
+fn reorder_fleet_members(members: &mut [Value], idx: usize, delta: isize) -> bool {
+    if idx >= members.len() || delta == 0 {
+        return false;
+    }
+    let target = idx as isize + delta;
+    if target < 0 || (target as usize) >= members.len() {
+        return false;
+    }
+    members.swap(idx, target as usize);
+    for (rank, entry) in members.iter_mut().enumerate() {
+        if let Some(obj) = entry.as_object_mut() {
+            obj.insert("quality_rank".into(), json!(rank as i64));
+        }
+    }
+    true
+}
+
+fn fleet_member_summary(member: &Value, rank: usize) -> (String, String, String) {
+    let rank_label = format!("rank {rank}");
+    let model = member["model"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("—")
+        .to_owned();
+    let mut meta = Vec::new();
+    if let Some(floor) = member["floor"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        meta.push(floor.to_owned());
+    }
+    if let Some(role) = member["role"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        meta.push(role.to_owned());
+    }
+    if member["text_only"] == true {
+        meta.push("text-only".to_owned());
+    }
+    (rank_label, model, meta.join(" · "))
+}
+
 fn merge_aliases(current: &Value, proposed: Option<&Value>) -> Value {
     let mut merged = current.as_object().cloned().unwrap_or_default();
     if let Some(prop_obj) = proposed.and_then(Value::as_object) {
@@ -2496,6 +2795,20 @@ fn merge_aliases(current: &Value, proposed: Option<&Value>) -> Value {
         }
     }
     Value::Object(merged)
+}
+
+fn merge_aliases_with_fleet(
+    current: &Value,
+    proposed: Option<&Value>,
+    fleet_override: Option<&[Value]>,
+) -> Value {
+    let mut merged = merge_aliases(current, proposed);
+    if let Some(fleet) = fleet_override
+        && let Some(obj) = merged.as_object_mut()
+    {
+        obj.insert("fleet".into(), Value::Array(fleet.to_vec()));
+    }
+    merged
 }
 
 fn build_save_apply_payload(
@@ -3143,5 +3456,51 @@ mod tests {
         assert_eq!(run_id, "b_nested");
         assert_eq!(meta, "b_nested · vision");
         assert_eq!(rows.as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn extracts_reorders_and_merges_fleet_priority_ranks() {
+        let inv = json!({
+            "aliases": {
+                "agent": [{"model": "gpu-box:large-12b", "quality_rank": 0}],
+                "fleet": [
+                    {"model": "edge-a:small-4b", "floor": "small", "role": "balanced", "quality_rank": 2},
+                    {"model": "gpu-box:large-12b", "floor": "large", "role": "primary", "quality_rank": 0},
+                    {"model": "local-gguf:compact-9b", "floor": "small", "role": "local", "quality_rank": 1, "text_only": true}
+                ]
+            }
+        });
+        let mut members = extract_fleet_members(&inv);
+        assert_eq!(members.len(), 3);
+        assert_eq!(members[0]["model"], "gpu-box:large-12b");
+        assert_eq!(members[0]["quality_rank"], 0);
+        assert_eq!(members[1]["model"], "local-gguf:compact-9b");
+        assert_eq!(members[1]["quality_rank"], 1);
+        assert_eq!(members[2]["model"], "edge-a:small-4b");
+        assert_eq!(members[2]["quality_rank"], 2);
+
+        // Boundary moves are no-ops.
+        assert!(!reorder_fleet_members(&mut members, 0, -1));
+        assert!(!reorder_fleet_members(&mut members, 2, 1));
+
+        // Promote rank 2 -> rank 1 -> rank 0 and confirm normalized ranks.
+        assert!(reorder_fleet_members(&mut members, 2, -1));
+        assert!(reorder_fleet_members(&mut members, 1, -1));
+        assert_eq!(members[0]["model"], "edge-a:small-4b");
+        assert_eq!(members[0]["quality_rank"], 0);
+        assert_eq!(members[1]["model"], "gpu-box:large-12b");
+        assert_eq!(members[1]["quality_rank"], 1);
+        assert_eq!(members[2]["model"], "local-gguf:compact-9b");
+        assert_eq!(members[2]["quality_rank"], 2);
+
+        let (rank_lbl, model_lbl, meta_lbl) = fleet_member_summary(&members[2], 2);
+        assert_eq!(rank_lbl, "rank 2");
+        assert_eq!(model_lbl, "local-gguf:compact-9b");
+        assert_eq!(meta_lbl, "small · local · text-only");
+
+        let merged = merge_aliases_with_fleet(&inv["aliases"], None, Some(&members));
+        assert_eq!(merged["agent"][0]["model"], "gpu-box:large-12b");
+        assert_eq!(merged["fleet"][0]["model"], "edge-a:small-4b");
+        assert_eq!(merged["fleet"][0]["quality_rank"], 0);
     }
 }

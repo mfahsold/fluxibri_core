@@ -288,18 +288,18 @@ define_class!(
 
     unsafe impl NSControlTextEditingDelegate for Delegate {
         #[unsafe(method(controlTextDidBeginEditing:))]
-        fn composer_began(&self, _: &NSNotification) {
-            with_app(|app| app.set_composer_focused(true));
+        fn composer_began(&self, note: &NSNotification) {
+            with_app(|app| app.on_text_focus(note, true));
         }
 
         #[unsafe(method(controlTextDidEndEditing:))]
-        fn composer_ended(&self, _: &NSNotification) {
-            with_app(|app| app.set_composer_focused(false));
+        fn composer_ended(&self, note: &NSNotification) {
+            with_app(|app| app.on_text_focus(note, false));
         }
 
         #[unsafe(method(controlTextDidChange:))]
-        fn composer_changed(&self, _: &NSNotification) {
-            with_app(|app| app.update_send_state());
+        fn composer_changed(&self, note: &NSNotification) {
+            with_app(|app| app.on_text_changed(note));
         }
     }
 
@@ -332,9 +332,7 @@ const REMOVE: isize = 3;
 const COPY: isize = 4;
 const VOICE: isize = 5;
 const NAVIGATE: isize = 6;
-const RECORD: isize = 7;
 const REFRESH: isize = 8;
-const NOTE: isize = 9;
 const RECOVER: isize = 10;
 const DIAGNOSTICS: isize = 11;
 const QUIT: isize = 12;
@@ -353,12 +351,26 @@ const MODELS_SETTINGS: isize = 50;
 const STOP_ASK: isize = 70;
 const CONTINUE_IN_ASK: isize = 71;
 const DELETE_RECORD: isize = 72;
+const STARTER_SOLAR: isize = 75;
+const STARTER_OPENUI: isize = 76;
+const STARTER_TASKS: isize = 77;
+const STARTER_FILE: isize = 78;
+const NOTES_MENU: isize = 79;
+const TASK_FILTER: isize = 80;
+const CONV_SEARCH_CLEAR: isize = 81;
+const MAX_NOTE_ITEMS: usize = 64;
+const NOTE_ITEM_BASE: isize = 800;
+const MAX_LIST_ROWS: usize = 200;
+const CONV_ROW_BASE: isize = 1000;
+const TASK_ROW_BASE: isize = 2000;
 const MIC_PREFERENCE: &str = "VoiceInput";
 const APPEARANCE_PREFERENCE: &str = "fluxibri.appearance";
-const VOICE_IDLE_HEIGHT: f64 = 34.0;
 const RECEIPT_COMPOSER_HEIGHT: f64 = 44.0;
 const ATTACHMENT_TRAY_HEIGHT: f64 = 44.0;
 const COMPOSER_PAD_X: f64 = 8.0;
+const WIDE_SPLIT_BREAKPOINT: f64 = 880.0;
+const WIDE_SPLIT_LIST_WIDTH: f64 = 260.0;
+const WIDE_SPLIT_GAP: f64 = 12.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AppearanceMode {
@@ -404,8 +416,6 @@ struct LayoutMetrics {
     nav_h: f64,
     voice_top: f64,
     v_gap: f64,
-    voice_idle_h: f64,
-    voice_detail_h: f64,
     voice_active_h: f64,
     composer_pad: f64,
     bottom_inset: f64,
@@ -635,10 +645,142 @@ struct LoadedConversation {
     notes: Vec<Note>,
 }
 
-#[derive(Clone)]
-struct TaskMeta {
-    state: String,
-    is_model3d: bool,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ConversationEntry {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) updated_at: String,
+    pub(crate) kind: String,
+    pub(crate) turn_count: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TaskFilter {
+    All,
+    Waiting,
+    Done,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TaskEntry {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) state: String,
+    pub(crate) is_model3d: bool,
+}
+
+fn is_done_task_state(state: &str) -> bool {
+    matches!(
+        state.trim().to_ascii_lowercase().as_str(),
+        "finished" | "done" | "completed" | "failed" | "cancelled" | "canceled" | "needs_review"
+    )
+}
+
+pub(crate) fn filter_conversations(items: &[ConversationEntry], query: &str) -> Vec<usize> {
+    let tokens: Vec<String> = query
+        .split_whitespace()
+        .map(str::to_ascii_lowercase)
+        .filter(|t| !t.is_empty())
+        .collect();
+    if tokens.is_empty() {
+        return (0..items.len()).collect();
+    }
+    items
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, item)| {
+            let haystack = format!(
+                "{} {} {}",
+                item.title.to_ascii_lowercase(),
+                item.id.to_ascii_lowercase(),
+                item.kind.to_ascii_lowercase()
+            );
+            tokens
+                .iter()
+                .all(|tok| haystack.contains(tok.as_str()))
+                .then_some(idx)
+        })
+        .collect()
+}
+
+pub(crate) fn filter_tasks(items: &[TaskEntry], filter: TaskFilter) -> Vec<usize> {
+    items
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, item)| {
+            let keep = match filter {
+                TaskFilter::All => true,
+                TaskFilter::Waiting => !is_done_task_state(&item.state),
+                TaskFilter::Done => is_done_task_state(&item.state),
+            };
+            keep.then_some(idx)
+        })
+        .collect()
+}
+
+fn format_compact_timestamp(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    // Format ISO-8601 strings like "2026-12-30T07:45:12Z" as "12-30 07:45" concisely.
+    if let Some((date, rest)) = trimmed.split_once('T') {
+        let short_date = date.get(5..10).unwrap_or(date);
+        let short_time = rest.get(0..5).unwrap_or("");
+        if !short_time.is_empty() {
+            return format!("{short_date} {short_time}");
+        }
+        return short_date.to_owned();
+    }
+    trimmed.chars().take(16).collect()
+}
+
+fn conversation_meta_line(entry: &ConversationEntry) -> String {
+    let mut parts = Vec::new();
+    if let Some(turns) = entry.turn_count {
+        parts.push(if turns == 1 {
+            "1 turn".to_owned()
+        } else {
+            format!("{turns} turns")
+        });
+    }
+    if entry.kind.eq_ignore_ascii_case("voice") {
+        parts.push("Voice".to_owned());
+    }
+    let ts = format_compact_timestamp(&entry.updated_at);
+    if !ts.is_empty() {
+        parts.push(ts);
+    }
+    if parts.is_empty() {
+        entry.id.clone()
+    } else {
+        parts.join(" · ")
+    }
+}
+
+fn task_status_badge(entry: &TaskEntry) -> (String, &'static str, views::CardAccent) {
+    if entry.is_model3d {
+        let label = match entry.state.as_str() {
+            "finished" => "Finished",
+            "failed" => "Failed",
+            "cancelled" => "Cancelled",
+            _ => "Waiting",
+        };
+        let accent = match entry.state.as_str() {
+            "finished" => views::CardAccent::Solar,
+            "failed" | "cancelled" => views::CardAccent::Refusal,
+            _ => views::CardAccent::Accent,
+        };
+        ("3D".to_owned(), label, accent)
+    } else {
+        let (label, accent) = match entry.state.as_str() {
+            "finished" => ("Finished", views::CardAccent::Solar),
+            "needs_review" => ("Needs review", views::CardAccent::Refusal),
+            "failed" => ("Failed", views::CardAccent::Refusal),
+            _ => ("Waiting", views::CardAccent::Waiting),
+        };
+        (format!("#{}", entry.id), label, accent)
+    }
 }
 
 struct PendingAsk {
@@ -828,6 +970,8 @@ struct App {
     energy_dot: Retained<NSBox>,
     energy: Retained<NSTextField>,
     energy_values: Retained<NSTextField>,
+    energy_chevron: Retained<NSImageView>,
+    energy_hit: Retained<views::SurfaceHitButton>,
     energy_title: String,
     energy_readings: String,
     energy_reason: Option<String>,
@@ -842,20 +986,21 @@ struct App {
     menu_voice_active: std::cell::Cell<bool>,
     navigation: Retained<views::NeonTabBar>,
     new_chat: Retained<NSButton>,
+    models_button: Retained<NSButton>,
     palette_button: Retained<NSButton>,
     more_surface: Retained<views::NeonSurface>,
-    records_surface: Retained<views::NeonSurface>,
-    notes_surface: Retained<views::NeonSurface>,
     voice_card: Retained<views::NeonSurface>,
     voice_title: Retained<NSTextField>,
     voice_status: Retained<NSTextField>,
     voice_synthesis: Retained<NSTextField>,
-    mic_level: Retained<NSLevelIndicator>,
+    voice_meter: Retained<views::SpectrumMeter>,
     microphone: Retained<NSButton>,
+    composer_voice: Retained<NSButton>,
     mute_mic: Retained<NSButton>,
     mic_picker: Retained<NSPopUpButton>,
     capture: Retained<NSButton>,
     chosen_mic: Option<String>,
+    welcome: views::AskWelcomeView,
     empty: Retained<NSTextField>,
     composer_surface: Retained<views::NeonSurface>,
     input: Retained<NSTextField>,
@@ -863,6 +1008,7 @@ struct App {
     send_label: String,
     send_is_stop: bool,
     attach: Retained<NSButton>,
+    notes_button: Retained<NSButton>,
     remove: Retained<NSButton>,
     cancel: Retained<NSButton>,
     preview: Retained<NSImageView>,
@@ -882,9 +1028,17 @@ struct App {
     appearance_items: [Retained<NSMenuItem>; 3],
     dropzone: Retained<views::DropzoneOverlay>,
     palette: command_palette::CommandPalette,
-    records: Retained<NSPopUpButton>,
+    conv_search_surface: Retained<views::NeonSurface>,
+    conv_search_icon: Retained<NSImageView>,
+    conv_search: Retained<NSTextField>,
+    conv_search_clear: Retained<NSButton>,
+    task_filter: Retained<views::NeonTabBar>,
+    records_list_surface: Retained<views::NeonSurface>,
+    records_scroll: Retained<NSScrollView>,
+    records_doc: Retained<Canvas>,
+    records_empty_label: Retained<NSTextField>,
+    record_row_buttons: Vec<Retained<views::ListRowButton>>,
     refresh: Retained<NSButton>,
-    notes: Retained<NSPopUpButton>,
     recover: Retained<NSButton>,
     continue_ask: Retained<NSButton>,
     delete_record: Retained<NSButton>,
@@ -911,8 +1065,13 @@ struct App {
     copy_text: String,
     ask_notes: Vec<Note>,
     note_links: Vec<Note>,
-    record_ids: Vec<String>,
-    record_tasks: Vec<TaskMeta>,
+    conversations_items: Vec<ConversationEntry>,
+    conv_filter_query: String,
+    filtered_conv_indices: Vec<usize>,
+    task_items: Vec<TaskEntry>,
+    task_filter_mode: TaskFilter,
+    filtered_task_indices: Vec<usize>,
+    selected_record_id: Option<String>,
     selected_conversation: Option<LoadedConversation>,
     pending_notice: Option<&'static str>,
     recovery: Option<Recovery>,
@@ -1072,6 +1231,32 @@ impl App {
         energy_values.setTextColor(Some(&NSColor::secondaryLabelColor()));
         views::tabular_digits(&energy_values, 11.0);
         root.addSubview(&energy_values);
+        let energy_chevron = NSImageView::new(mtm);
+        energy_chevron.setImageScaling(NSImageScaling::ScaleProportionallyDown);
+        if let Some(chev) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+            &string("chevron.right"),
+            None,
+        ) {
+            let cfg = NSImageSymbolConfiguration::configurationWithPointSize_weight_scale(
+                10.5,
+                unsafe { NSFontWeightSemibold },
+                NSImageSymbolScale::Small,
+            );
+            let styled = chev.imageWithSymbolConfiguration(&cfg).unwrap_or(chev);
+            energy_chevron.setImage(Some(&styled));
+        }
+        energy_chevron.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
+        energy_chevron.setAlphaValue(0.65);
+        root.addSubview(&energy_chevron);
+        let energy_hit = views::SurfaceHitButton::new(
+            &energy_bar,
+            SYSTEM_OVERVIEW,
+            target.as_ref(),
+            "Open System Overview",
+            mtm,
+        );
+        energy_hit.setToolTip(Some(&string("Open System Overview")));
+        root.addSubview(&energy_hit);
 
         let navigation = views::NeonTabBar::new(
             &["Ask", "Conversations", "Tasks"],
@@ -1092,6 +1277,17 @@ impl App {
         new_chat.setToolTip(Some(&string("New conversation (⌘N)")));
         root.addSubview(&new_chat);
 
+        let models_button = button(
+            "Models",
+            Some("cpu"),
+            MODELS_SETTINGS,
+            target.as_ref(),
+            mtm,
+        );
+        description(&models_button, "Open Models & Benchmarks");
+        models_button.setToolTip(Some(&string("Open Models & Benchmarks")));
+        root.addSubview(&models_button);
+
         let palette_button = button(
             "⌘K",
             None,
@@ -1107,10 +1303,9 @@ impl App {
         palette_button.setToolTip(Some(&string("Command Palette (⌘K)")));
         root.addSubview(&palette_button);
 
-        let voice_card = views::NeonSurface::new(views::NeonStyle::QuietStrip, 14.0, mtm);
-        voice_card.setFrame(rect(INSET, 120.0, WIDTH - 2.0 * INSET, VOICE_IDLE_HEIGHT));
+        let voice_card = views::NeonSurface::new(views::NeonStyle::Rainbow, 14.0, mtm);
+        voice_card.setFrame(rect(INSET, 120.0, WIDTH - 2.0 * INSET, 88.0));
         voice_card.enable_hover();
-        root.addSubview(&voice_card);
         let voice_title = label("Voice", 13.0, true, mtm);
         root.addSubview(&voice_title);
         let voice_status = label("", 11.0, false, mtm);
@@ -1144,7 +1339,7 @@ impl App {
             menu.setDelegate(Some(ProtocolObject::from_ref(target)));
         }
         root.addSubview(&mic_picker);
-        let microphone = button("Start voice", Some("mic.fill"), VOICE, target.as_ref(), mtm);
+        let microphone = button("Stop voice", Some("stop.fill"), VOICE, target.as_ref(), mtm);
         root.addSubview(&microphone);
         let mute_mic = button(
             "Mute mic",
@@ -1155,19 +1350,21 @@ impl App {
         );
         mute_mic.setToolTip(Some(&string("Mute the microphone")));
         root.addSubview(&mute_mic);
-        let mic_level = NSLevelIndicator::new(mtm);
-        mic_level.setLevelIndicatorStyle(NSLevelIndicatorStyle::ContinuousCapacity);
-        mic_level.setMinValue(0.0);
-        mic_level.setMaxValue(1.0);
-        mic_level.setFillColor(Some(&crate::views::neon_cyan()));
-        mic_level.setHidden(true);
-        description(&mic_level, "Microphone input level");
-        root.addSubview(&mic_level);
+        let voice_meter = views::SpectrumMeter::new(rect(0.0, 0.0, 120.0, 8.0), mtm);
+        voice_meter.setHidden(true);
+        description(&voice_meter, "Microphone input level");
+        root.addSubview(&voice_meter);
 
         let live = Timeline::new(mtm);
-        let archive = Timeline::new(mtm);
+        let archive = Timeline::new_archive(mtm);
         root.addSubview(&live.scroll);
         root.addSubview(&archive.scroll);
+        let welcome = views::AskWelcomeView::new(
+            [STARTER_SOLAR, STARTER_OPENUI, STARTER_TASKS, STARTER_FILE],
+            target.as_ref(),
+            mtm,
+        );
+        root.addSubview(&welcome.scroll);
         let empty = label("Ask a question or attach a file.", 14.0, false, mtm);
         empty.setAlignment(NSTextAlignment::Center);
         empty.setTextColor(Some(&NSColor::secondaryLabelColor()));
@@ -1198,6 +1395,16 @@ impl App {
         let attach = button("", Some("paperclip"), ATTACH, target.as_ref(), mtm);
         views::set_ghost_button(&attach, true);
         description(&attach, "Attach a local file");
+        let composer_voice = button("Voice", Some("mic.fill"), VOICE, target.as_ref(), mtm);
+        views::set_ghost_button(&composer_voice, true);
+        description(&composer_voice, "Start voice session");
+        composer_voice.setToolTip(Some(&string("Start voice session")));
+        root.addSubview(&composer_voice);
+        let notes_button = button("Notes", Some("doc.text"), NOTES_MENU, target.as_ref(), mtm);
+        views::set_ghost_button(&notes_button, true);
+        description(&notes_button, "Open saved note");
+        notes_button.setToolTip(Some(&string("Open a saved note")));
+        root.addSubview(&notes_button);
         attach.setToolTip(Some(&string("Attach a local file (⌘O)")));
         attach.setKeyEquivalent(&string("o"));
         attach.setKeyEquivalentModifierMask(NSEventModifierFlags::Command);
@@ -1362,29 +1569,81 @@ impl App {
         }
         root.addSubview(&notice.scroll);
 
-        let records_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 12.0, mtm);
-        records_surface.enable_hover();
-        root.addSubview(&records_surface);
-        let notes_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 12.0, mtm);
-        notes_surface.enable_hover();
-        root.addSubview(&notes_surface);
+        let conv_search_surface = views::NeonSurface::new(views::NeonStyle::Chrome, 12.0, mtm);
+        conv_search_surface.enable_hover();
+        root.addSubview(&conv_search_surface);
+        let conv_search_icon = NSImageView::new(mtm);
+        conv_search_icon.setImageScaling(NSImageScaling::ScaleProportionallyDown);
+        if let Some(glass) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+            &string("magnifyingglass"),
+            None,
+        ) {
+            let cfg = NSImageSymbolConfiguration::configurationWithPointSize_weight_scale(
+                12.0,
+                unsafe { NSFontWeightMedium },
+                NSImageSymbolScale::Small,
+            );
+            let styled = glass.imageWithSymbolConfiguration(&cfg).unwrap_or(glass);
+            conv_search_icon.setImage(Some(&styled));
+        }
+        conv_search_icon.setContentTintColor(Some(&NSColor::secondaryLabelColor()));
+        root.addSubview(&conv_search_icon);
+        let conv_search = NSTextField::new(mtm);
+        conv_search.setEditable(true);
+        conv_search.setSelectable(true);
+        conv_search.setBezeled(false);
+        conv_search.setBordered(false);
+        conv_search.setDrawsBackground(false);
+        conv_search.setFocusRingType(NSFocusRingType::None);
+        conv_search.setFont(Some(&NSFont::systemFontOfSize(12.5)));
+        conv_search.setUsesSingleLineMode(true);
+        conv_search.setPlaceholderString(Some(&string("Filter conversations…")));
+        description(&conv_search, "Filter conversations");
+        unsafe {
+            conv_search.setDelegate(Some(ProtocolObject::from_ref(target)));
+        }
+        root.addSubview(&conv_search);
+        let conv_search_clear = button(
+            "",
+            Some("xmark.circle.fill"),
+            CONV_SEARCH_CLEAR,
+            target.as_ref(),
+            mtm,
+        );
+        views::set_ghost_button(&conv_search_clear, true);
+        description(&conv_search_clear, "Clear conversation filter");
+        conv_search_clear.setToolTip(Some(&string("Clear filter")));
+        root.addSubview(&conv_search_clear);
 
-        let picker = |tag| {
-            let picker = NSPopUpButton::new(mtm);
-            picker.setBordered(false);
-            picker.setLineBreakMode(NSLineBreakMode::ByTruncatingMiddle);
-            picker.setTag(tag);
-            unsafe {
-                picker.setTarget(Some(target.as_ref()));
-                picker.setAction(Some(sel!(action:)));
-            }
-            root.addSubview(&picker);
-            picker
-        };
-        let records = picker(RECORD);
-        records.addItemWithTitle(&string("Saved conversations"));
-        let notes = picker(NOTE);
-        description(&notes, "Open a saved note");
+        let task_filter = views::NeonTabBar::new(
+            &["All", "Waiting", "Done"],
+            TASK_FILTER,
+            target.as_ref(),
+            mtm,
+        );
+        description(&task_filter, "Filter tasks by status");
+        root.addSubview(&task_filter);
+
+        let records_list_surface =
+            views::NeonSurface::new(views::NeonStyle::AssistantBubble, 14.0, mtm);
+        records_list_surface.enable_hover();
+        root.addSubview(&records_list_surface);
+        let records_scroll = NSScrollView::new(mtm);
+        records_scroll.setDrawsBackground(false);
+        records_scroll.setHasVerticalScroller(true);
+        records_scroll.setAutohidesScrollers(true);
+        records_scroll.setBorderType(NSBorderType::NoBorder);
+        records_scroll.contentView().setDrawsBackground(false);
+        description(&records_scroll, "Saved items list");
+        let records_doc = Canvas::new(rect(0.0, 0.0, views::CONTENT, 64.0), mtm);
+        records_scroll.setDocumentView(Some(&records_doc));
+        root.addSubview(&records_scroll);
+        let records_empty_label = label("", 12.0, false, mtm);
+        records_empty_label.setAlignment(NSTextAlignment::Center);
+        records_empty_label.setTextColor(Some(&NSColor::secondaryLabelColor()));
+        records_empty_label.setHidden(true);
+        root.addSubview(&records_empty_label);
+
         let socket = configured_socket();
         let model3d = model3d::Workspace::new(&root, target.as_ref(), mtm);
         views::set_ghost_button(&model3d.button, true);
@@ -1414,6 +1673,8 @@ impl App {
             energy_dot,
             energy,
             energy_values,
+            energy_chevron,
+            energy_hit,
             energy_title: String::new(),
             energy_readings: String::new(),
             energy_reason: None,
@@ -1428,20 +1689,21 @@ impl App {
             menu_voice_active: std::cell::Cell::new(false),
             navigation,
             new_chat,
+            models_button,
             palette_button,
             more_surface,
-            records_surface,
-            notes_surface,
             voice_card,
             voice_title,
             voice_status,
             voice_synthesis,
-            mic_level,
+            voice_meter,
             microphone,
+            composer_voice,
             mute_mic,
             mic_picker,
             capture,
             chosen_mic,
+            welcome,
             empty,
             composer_surface,
             input,
@@ -1449,6 +1711,7 @@ impl App {
             send_label: "Ask".into(),
             send_is_stop: false,
             attach,
+            notes_button,
             remove,
             cancel,
             preview,
@@ -1468,9 +1731,17 @@ impl App {
             appearance_items,
             dropzone,
             palette,
-            records,
+            conv_search_surface,
+            conv_search_icon,
+            conv_search,
+            conv_search_clear,
+            task_filter,
+            records_list_surface,
+            records_scroll,
+            records_doc,
+            records_empty_label,
+            record_row_buttons: Vec::new(),
             refresh,
-            notes,
             recover,
             continue_ask,
             delete_record,
@@ -1497,8 +1768,13 @@ impl App {
             copy_text: String::new(),
             ask_notes: Vec::new(),
             note_links: Vec::new(),
-            record_ids: Vec::new(),
-            record_tasks: Vec::new(),
+            conversations_items: Vec::new(),
+            conv_filter_query: String::new(),
+            filtered_conv_indices: Vec::new(),
+            task_items: Vec::new(),
+            task_filter_mode: TaskFilter::All,
+            filtered_task_indices: Vec::new(),
+            selected_record_id: None,
             selected_conversation: None,
             pending_notice: None,
             recovery: None,
@@ -1693,6 +1969,47 @@ impl App {
         }
     }
 
+    fn is_conv_search_notification(&self, note: &NSNotification) -> bool {
+        note.object().is_some_and(|obj| {
+            std::ptr::eq(
+                Retained::as_ptr(&obj).cast::<AnyObject>(),
+                Retained::as_ptr(&self.conv_search).cast::<AnyObject>(),
+            )
+        })
+    }
+
+    fn on_text_focus(&self, note: &NSNotification, focused: bool) {
+        if self.is_conv_search_notification(note) {
+            let active = focused && !self.conv_search.isHidden() && self.conv_search.isEnabled();
+            self.conv_search_surface.set_focused(active);
+        } else {
+            self.set_composer_focused(focused);
+        }
+    }
+
+    fn on_text_changed(&mut self, note: &NSNotification) {
+        if self.is_conv_search_notification(note) {
+            self.on_conv_search_changed();
+        } else {
+            self.update_send_state();
+        }
+    }
+
+    pub(crate) fn on_conv_search_changed(&mut self) {
+        let next = self
+            .conv_search
+            .currentEditor()
+            .map_or_else(
+                || self.conv_search.stringValue().to_string(),
+                |editor| editor.string().to_string(),
+            );
+        if self.conv_filter_query != next {
+            self.conv_filter_query = next;
+            self.rebuild_records_list();
+            self.layout();
+        }
+    }
+
     fn set_composer_focused(&self, focused: bool) {
         let active = focused && !self.input.isHidden() && self.input.isEnabled();
         self.composer_surface.set_focused(active);
@@ -1804,8 +2121,8 @@ impl App {
     fn metrics(&self) -> LayoutMetrics {
         let t = ((self.height - 350.0) / 90.0).clamp(0.0, 1.0);
         let lerp = |a: f64, b: f64| (a + (b - a) * t).round();
-        let titlebar_y = lerp(26.0, views::TITLEBAR_INSET);
-        let energy_h = lerp(28.0, 38.0);
+        let titlebar_y = lerp(28.0, 32.0);
+        let energy_h = lerp(28.0, 36.0);
         let v_gap = lerp(6.0, 12.0);
         let workspace_y = titlebar_y + energy_h + v_gap;
         let nav_h = lerp(28.0, 34.0);
@@ -1817,9 +2134,7 @@ impl App {
             nav_h,
             voice_top,
             v_gap,
-            voice_idle_h: lerp(32.0, 34.0),
-            voice_detail_h: lerp(44.0, 48.0),
-            voice_active_h: lerp(66.0, 74.0),
+            voice_active_h: lerp(84.0, 92.0),
             composer_pad: lerp(3.0, 6.0),
             bottom_inset: lerp(16.0, 20.0),
             activity_h: lerp(50.0, 58.0),
@@ -1858,10 +2173,47 @@ impl App {
             && (self.active_ask_request_id.is_some() || self.activity.is_active())
     }
 
-    fn selected_task_meta(&self) -> Option<&TaskMeta> {
-        usize::try_from(self.records.indexOfSelectedItem())
-            .ok()
-            .and_then(|index| self.record_tasks.get(index))
+    fn selected_task_entry(&self) -> Option<&TaskEntry> {
+        let selected = self.selected_record_id.as_deref()?;
+        self.task_items.iter().find(|item| item.id == selected)
+    }
+
+    fn has_active_records(&self) -> bool {
+        match self.tab {
+            Tab::Conversations => !self.conversations_items.is_empty(),
+            Tab::Tasks => !self.task_items.is_empty(),
+            Tab::Ask => false,
+        }
+    }
+
+    fn list_card_height(&self, wide_split: bool, available: f64) -> f64 {
+        if wide_split {
+            return available.max(80.0);
+        }
+        let max_h = if self.tab == Tab::Conversations {
+            150.0
+        } else {
+            124.0
+        };
+        let min_h = if self.tab == Tab::Conversations {
+            54.0
+        } else {
+            46.0
+        };
+        let target = if self.tab == Tab::Conversations {
+            let count = self.filtered_conv_indices.len().clamp(1, 3) as f64;
+            count * 42.0 + (count - 1.0) * 4.0 + 14.0
+        } else {
+            let count = self.filtered_task_indices.len().clamp(1, 3) as f64;
+            count * 34.0 + (count - 1.0) * 4.0 + 12.0
+        };
+        let cap_ratio = if self.tab == Tab::Conversations {
+            0.52
+        } else {
+            0.46
+        };
+        let cap = (available * cap_ratio).max(min_h).min(max_h);
+        target.clamp(min_h, cap)
     }
 
     fn layout(&mut self) {
@@ -1870,8 +2222,8 @@ impl App {
         let conversations = self.tab == Tab::Conversations;
         let tasks = self.tab == Tab::Tasks;
         let photo = ask && self.photo.is_some();
-        let show_voice = ask && !photo;
         let active_voice = self.voice.is_some() && ask;
+        let show_voice = active_voice && !photo;
         let voice_height = self.voice_card_height();
         let editor = tasks || (ask && !active_voice && !photo);
         let free = !self.busy && self.voice.is_none();
@@ -1885,27 +2237,32 @@ impl App {
         let design = ask && self.model3d.mode && !clarifying;
         let model3d_button =
             editor && ask && !clarifying && !memory && (self.model3d.available || design);
+        let show_composer_voice = editor && ask && !clarifying && !memory;
         let (left, content) = self.column();
         let right = left + content;
+        let wide_split = conversations && self.width >= WIDE_SPLIT_BREAKPOINT;
         self.relayout_energy();
         self.window_title.setFrame(rect(
             ((self.width - 140.0) / 2.0).floor().max(84.0),
-            ((m.titlebar_y - 16.0) / 2.0).floor().max(6.0),
+            ((m.titlebar_y - 17.0) / 2.0).floor().max(6.0),
             140.0,
             17.0,
         ));
 
-        let has_record = !self.record_ids.is_empty();
-        let selected_task = self.selected_task_meta().cloned();
-        let show_conv_actions = conversations && has_record;
+        let has_selected_record = self.selected_record().is_some();
+        let selected_task = self.selected_task_entry().cloned();
+        let show_conv_actions = conversations && self.has_active_records() && has_selected_record;
         let show_task_delete = tasks
-            && has_record
+            && has_selected_record
             && self.model3d.task.is_none()
             && selected_task.as_ref().is_none_or(|meta| !meta.is_model3d);
         let show_notes = !self.note_links.is_empty();
+        let show_ask_notes = ask && show_notes && editor && !clarifying && !memory;
+        let show_conv_notes = conversations && show_notes;
         let show_recovery = conversations && self.recovery.is_some();
         let show_copy = !ask && !self.copy_text.is_empty();
-        let show_footer = show_copy || show_conv_actions || (ask && show_notes);
+        // Zero orphan gray footer bar in Ask! Footer only appears for Conversations/Tasks actions.
+        let show_footer = !ask && (show_copy || show_conv_actions || show_conv_notes);
         let footer = self.height - m.bottom_inset - CONTROL_HEIGHT;
         let notice_bottom = if show_footer {
             footer - m.v_gap
@@ -1929,15 +2286,13 @@ impl App {
             0.0
         };
         let picker_y = m.voice_top;
-        let secondary_y = picker_y + CONTROL_HEIGHT + m.v_gap;
-        let card_y = if photo {
+        let list_y = picker_y + CONTROL_HEIGHT + m.v_gap;
+        let card_y = if photo || (ask && !show_voice) {
             m.voice_top
-        } else if ask {
+        } else if show_voice {
             m.voice_top + voice_height + m.v_gap
-        } else if show_notes || show_recovery {
-            secondary_y + CONTROL_HEIGHT + m.v_gap
         } else {
-            secondary_y
+            list_y
         };
 
         // Clamp long notices cleanly at compact/minimum window heights so the timeline stays readable
@@ -1990,6 +2345,157 @@ impl App {
         } else {
             notice_top
         };
+
+        // Top controls & interactive list card for Conversations / Tasks.
+        self.conv_search_surface.setHidden(!conversations);
+        self.conv_search_icon.setHidden(!conversations);
+        self.conv_search.setHidden(!conversations);
+        self.conv_search.setEnabled(free && conversations);
+        let has_query = !self.conv_filter_query.is_empty();
+        self.conv_search_clear
+            .setHidden(!conversations || !has_query);
+        self.conv_search_clear.setEnabled(free && has_query);
+        self.task_filter.setHidden(!tasks);
+        self.task_filter.setEnabled(free && tasks);
+        self.records_list_surface.setHidden(ask);
+        self.records_scroll.setHidden(ask);
+        self.refresh.setHidden(ask);
+        self.refresh.setEnabled(free);
+
+        let mut archive_x = left;
+        let mut archive_w = content;
+        let mut archive_top = card_y;
+
+        if conversations {
+            let search_right = if wide_split {
+                left + WIDE_SPLIT_LIST_WIDTH
+            } else {
+                right
+            };
+            let mut row = ControlRow::new(left, search_right, picker_y);
+            row.trailing(&self.refresh);
+            let slot = row.remaining();
+            let search_frame = rect(
+                slot.origin.x,
+                picker_y,
+                slot.size.width.max(100.0),
+                CONTROL_HEIGHT,
+            );
+            self.conv_search_surface.setFrame(search_frame);
+            self.conv_search_icon.setFrame(rect(
+                search_frame.origin.x + 9.0,
+                search_frame.origin.y + 7.0,
+                14.0,
+                14.0,
+            ));
+            let clear_w = if has_query { 24.0 } else { 0.0 };
+            if has_query {
+                self.conv_search_clear.setFrame(rect(
+                    search_frame.max().x - clear_w - 2.0,
+                    search_frame.origin.y + 2.0,
+                    clear_w,
+                    CONTROL_HEIGHT - 4.0,
+                ));
+            }
+            self.conv_search.setFrame(rect(
+                search_frame.origin.x + 28.0,
+                search_frame.origin.y + 5.0,
+                (search_frame.size.width - 34.0 - clear_w).max(40.0),
+                18.0,
+            ));
+
+            let list_avail = (bottom - list_y).max(60.0);
+            let list_h = self.list_card_height(wide_split, list_avail);
+            let list_w = if wide_split {
+                WIDE_SPLIT_LIST_WIDTH
+            } else {
+                content
+            };
+            let list_frame = rect(left, list_y, list_w, list_h);
+            self.records_list_surface.setFrame(list_frame);
+            let inner_list = rect(
+                list_frame.origin.x + 6.0,
+                list_frame.origin.y + 6.0,
+                (list_frame.size.width - 12.0).max(60.0),
+                (list_frame.size.height - 12.0).max(32.0),
+            );
+            self.records_scroll.setFrame(inner_list);
+            self.layout_record_rows(inner_list.size.width);
+
+            if wide_split {
+                archive_x = left + WIDE_SPLIT_LIST_WIDTH + WIDE_SPLIT_GAP;
+                archive_w = (content - WIDE_SPLIT_LIST_WIDTH - WIDE_SPLIT_GAP).max(200.0);
+                archive_top = if show_recovery {
+                    picker_y + CONTROL_HEIGHT + m.v_gap
+                } else {
+                    picker_y
+                };
+            } else {
+                archive_x = left;
+                archive_w = content;
+                archive_top = list_frame.max().y + m.v_gap;
+                if show_recovery {
+                    archive_top += CONTROL_HEIGHT + m.v_gap;
+                }
+            }
+        } else if tasks {
+            let mut picker_row = ControlRow::new(left, right, picker_y);
+            picker_row.trailing(&self.refresh);
+            if show_task_delete {
+                let pending = selected_task
+                    .as_ref()
+                    .is_some_and(|meta| meta.state == "pending");
+                let (title, sym, hint) = if pending {
+                    ("Cancel", "xmark", "Cancel queued task")
+                } else {
+                    ("Remove", "trash", "Remove task from list")
+                };
+                if self.delete_record_symbol != sym {
+                    views::symbol(&self.delete_record, sym);
+                    self.delete_record_symbol = sym;
+                }
+                views::clear_neon_bezel(&self.delete_record, title);
+                description(&self.delete_record, hint);
+                self.delete_record.setToolTip(Some(&string(hint)));
+                self.delete_record.setHidden(false);
+                self.delete_record.setEnabled(free);
+                picker_row.trailing(&self.delete_record);
+            }
+            let filter_slot = picker_row.remaining();
+            let filter_w = filter_slot.size.width.clamp(168.0, 220.0);
+            self.task_filter
+                .setFrame(rect(filter_slot.origin.x, picker_y, filter_w, CONTROL_HEIGHT));
+
+            let list_avail = (bottom - list_y).max(52.0);
+            let list_h = self.list_card_height(false, list_avail);
+            let list_frame = rect(left, list_y, content, list_h);
+            self.records_list_surface.setFrame(list_frame);
+            let inner_list = rect(
+                list_frame.origin.x + 6.0,
+                list_frame.origin.y + 6.0,
+                (list_frame.size.width - 12.0).max(60.0),
+                (list_frame.size.height - 12.0).max(28.0),
+            );
+            self.records_scroll.setFrame(inner_list);
+            self.layout_record_rows(inner_list.size.width);
+
+            archive_x = left;
+            archive_w = content;
+            archive_top = list_frame.max().y + m.v_gap;
+        }
+
+        let show_empty_list_msg = !ask && self.record_row_buttons.is_empty();
+        self.records_empty_label.setHidden(!show_empty_list_msg);
+        if show_empty_list_msg {
+            let sf = self.records_scroll.frame();
+            self.records_empty_label.setFrame(rect(
+                sf.origin.x + 8.0,
+                sf.origin.y + ((sf.size.height - 18.0) / 2.0).floor().max(4.0),
+                (sf.size.width - 16.0).max(40.0),
+                18.0,
+            ));
+        }
+
         let job = match self.model3d_tab().filter(|_| !photo) {
             Some(Tab::Ask) => self.model3d.ask.as_ref(),
             Some(Tab::Tasks) => self.model3d.task.as_ref(),
@@ -1997,12 +2503,12 @@ impl App {
         };
         let stale = job.is_some_and(|job| self.model3d.poll_unavailable.as_ref() == Some(&job.id));
         let min_chat = if self.height <= 360.0 { 52.0 } else { 72.0 };
-        let detail_room = bottom - card_y - CONTROL_HEIGHT - GAP - min_chat;
+        let detail_room = bottom - archive_top - CONTROL_HEIGHT - GAP - min_chat;
         let model3d_h = self
             .model3d
             .card
-            .place_at(job, left, card_y, free, content, detail_room, stale);
-        let top = card_y + model3d_h;
+            .place_at(job, left, archive_top, free, content, detail_room, stale);
+        let top = archive_top + model3d_h;
         self.activity.surface.setHidden(activity_height == 0.0);
         if activity_height > 0.0 {
             self.activity
@@ -2023,71 +2529,46 @@ impl App {
         if let Some(booth) = &mut self.photo {
             booth.set_width(views::inline_width_for(content));
         }
-        let viewport = rect(left, top, content, (bottom - top).max(0.0));
-        self.live.scroll.setHidden(!ask);
+        let live_viewport = rect(left, top, content, (bottom - top).max(0.0));
+        let archive_viewport = rect(archive_x, top, archive_w, (bottom - top).max(0.0));
+        let show_welcome = ask
+            && !photo
+            && !active_voice
+            && self.live.is_empty()
+            && !design
+            && !memory
+            && !self.pi_missing;
+        let show_empty_label = ask && self.live.is_empty() && !show_welcome;
+        self.live.scroll.setHidden(!ask || show_welcome);
         self.archive.scroll.setHidden(ask);
-        self.live.resize(viewport);
-        self.archive.resize(viewport);
-        self.empty.setHidden(!ask || !self.live.is_empty());
+        self.live.resize(live_viewport);
+        self.archive.resize(archive_viewport);
+        self.welcome.set_hidden(!show_welcome);
+        self.welcome.set_enabled(free);
+        if show_welcome {
+            self.welcome.layout(live_viewport);
+        }
+        self.empty.setHidden(!show_empty_label);
         self.empty
             .setFrame(rect(left, (top + bottom) / 2.0 - 12.0, content, 24.0));
 
-        self.records.setHidden(ask);
-        self.records_surface.setHidden(ask);
-        description(
-            &self.records,
-            if tasks {
-                "Queued and finished tasks"
-            } else {
-                "Saved conversations"
-            },
-        );
-        self.refresh.setHidden(ask);
-        self.refresh.setEnabled(free);
-        let mut picker_row = ControlRow::new(left, right, picker_y);
-        picker_row.trailing(&self.refresh);
-        if show_task_delete {
-            let pending = selected_task
-                .as_ref()
-                .is_some_and(|meta| meta.state == "pending");
-            let (title, sym, hint) = if pending {
-                ("Cancel", "xmark", "Cancel queued task")
-            } else {
-                ("Remove", "trash", "Remove task from list")
-            };
-            if self.delete_record_symbol != sym {
-                views::symbol(&self.delete_record, sym);
-                self.delete_record_symbol = sym;
-            }
-            views::clear_neon_bezel(&self.delete_record, title);
-            description(&self.delete_record, hint);
-            self.delete_record.setToolTip(Some(&string(hint)));
-            self.delete_record.setHidden(false);
-            self.delete_record.setEnabled(free);
-            picker_row.trailing(&self.delete_record);
-        }
-        let records_slot = picker_row.remaining();
-        let records_frame = rect(
-            records_slot.origin.x,
-            picker_y,
-            records_slot.size.width.max(60.0),
-            CONTROL_HEIGHT,
-        );
-        self.records_surface.setFrame(records_frame);
-        self.records.setFrame(rect(
-            records_frame.origin.x + 6.0,
-            records_frame.origin.y + 1.0,
-            (records_frame.size.width - 12.0).max(20.0),
-            CONTROL_HEIGHT - 2.0,
-        ));
-        self.records.setEnabled(free && !self.record_ids.is_empty());
         self.recover.setHidden(!show_recovery);
         self.recover.setEnabled(free);
-        let recover_at = trailing_button(&self.recover, right, secondary_y);
-        self.notes.setHidden(!show_notes);
-        self.notes_surface.setHidden(!show_notes);
-        self.notes.setEnabled(free);
+        if show_recovery {
+            let recover_y = if wide_split {
+                picker_y
+            } else {
+                self.records_list_surface.frame().max().y + m.v_gap
+            };
+            let recover_right = if wide_split {
+                archive_x + archive_w
+            } else {
+                right
+            };
+            trailing_button(&self.recover, recover_right, recover_y);
+        }
 
+        // Top navigation bar: [ Ask | Conversations | Tasks ]  [ 📝 ]  [ ⚙ Models ]  [ ⌘K ]  [ More ▾ ]
         self.navigation.setEnabled(free);
         if let Some(item) = self.more.itemAtIndex(0) {
             let (title, hint) = if memory {
@@ -2098,25 +2579,54 @@ impl App {
             item.setTitle(&string(title));
             description(&self.more, hint);
         }
-        let more_w = (self.more.fittingSize().width.ceil() + 18.0).max(74.0);
+        let compact_nav = content < 500.0;
+        let nav_gap = if content < 470.0 && memory {
+            4.0
+        } else if compact_nav {
+            6.0
+        } else {
+            GAP
+        };
+        let wanted_models_title = if compact_nav || (content < 540.0 && memory) {
+            ""
+        } else {
+            "Models"
+        };
+        if self.models_button.title().to_string() != wanted_models_title {
+            self.models_button.setTitle(&string(wanted_models_title));
+            self.models_button.setImagePosition(if wanted_models_title.is_empty() {
+                NSCellImagePosition::ImageOnly
+            } else {
+                NSCellImagePosition::ImageLeading
+            });
+        }
+        let more_w = (self.more.fittingSize().width.ceil() + if compact_nav { 14.0 } else { 18.0 }).max(72.0);
         let more_x = right - more_w;
         let more_frame = rect(more_x, m.workspace_y, more_w, m.nav_h);
         self.more_surface.setFrame(more_frame);
         self.more.setFrame(more_frame);
-        let mut nav_right = more_x - GAP;
+        let mut nav_right = more_x - nav_gap;
         let palette_w = button_width(&self.palette_button).clamp(36.0, 46.0);
         let palette_x = nav_right - palette_w;
         self.palette_button
             .setFrame(rect(palette_x, m.workspace_y, palette_w, m.nav_h));
         self.palette_button.setEnabled(true);
-        nav_right = palette_x - GAP;
+        nav_right = palette_x - nav_gap;
+
+        let models_w = button_width(&self.models_button).max(32.0);
+        let models_x = nav_right - models_w;
+        self.models_button
+            .setFrame(rect(models_x, m.workspace_y, models_w, m.nav_h));
+        self.models_button.setEnabled(true);
+        nav_right = models_x - nav_gap;
+
         self.new_chat.setHidden(!ask);
         if ask {
             let new_w = button_width(&self.new_chat).max(32.0);
             let new_x = nav_right - new_w;
             self.new_chat
                 .setFrame(rect(new_x, m.workspace_y, new_w, m.nav_h));
-            nav_right = new_x - GAP;
+            nav_right = new_x - nav_gap;
         }
         self.navigation.setFrame(rect(
             left,
@@ -2126,6 +2636,8 @@ impl App {
         ));
         self.new_chat
             .setEnabled(free && ask && !self.live.is_empty());
+
+        // Composer bar
         self.composer_surface.setHidden(!editor || receipts);
         if editor && !receipts {
             self.composer_surface.setFrame(rect(
@@ -2238,6 +2750,29 @@ impl App {
         if !self.attach.isHidden() {
             compose.leading(&self.attach);
         }
+
+        // Compact Voice microphone button integrated right inside the Ask composer bar.
+        self.composer_voice.setHidden(!show_composer_voice);
+        self.composer_voice.setEnabled(free && show_composer_voice);
+        if show_composer_voice {
+            let voice_title = if content >= 480.0 { "Voice" } else { "" };
+            if self.composer_voice.title().to_string() != voice_title {
+                self.composer_voice.setTitle(&string(voice_title));
+                self.composer_voice.setImagePosition(if voice_title.is_empty() {
+                    NSCellImagePosition::ImageOnly
+                } else {
+                    NSCellImagePosition::ImageLeading
+                });
+            }
+            let voice_tip = if let Some(detail) = self.idle_voice_detail {
+                format!("Start voice ({detail})")
+            } else {
+                "Start voice session".to_owned()
+            };
+            self.composer_voice.setToolTip(Some(&string(&voice_tip)));
+            compose.leading(&self.composer_voice);
+        }
+
         let mode = &self.model3d.button;
         mode.setHidden(!model3d_button);
         mode.setEnabled(free);
@@ -2256,6 +2791,26 @@ impl App {
         if model3d_button {
             compose.leading(mode);
         }
+
+        // Compact Studio Glossy Notes pill integrated beside composer actions in Ask (only when notes exist!).
+        if show_ask_notes {
+            views::set_ghost_button(&self.notes_button, true);
+            let title = if content >= 520.0 { "Notes" } else { "" };
+            if self.notes_button.title().to_string() != title {
+                self.notes_button.setTitle(&string(title));
+                self.notes_button.setImagePosition(if title.is_empty() {
+                    NSCellImagePosition::ImageOnly
+                } else {
+                    NSCellImagePosition::ImageLeading
+                });
+            }
+            self.notes_button.setHidden(false);
+            self.notes_button.setEnabled(free);
+            compose.leading(&self.notes_button);
+        } else if !show_conv_notes {
+            self.notes_button.setHidden(true);
+        }
+
         if !receipts {
             compose.field(&self.input);
         }
@@ -2379,33 +2934,22 @@ impl App {
         } else if !show_task_delete {
             self.delete_record.setHidden(true);
         }
+        if show_conv_notes {
+            views::set_ghost_button(&self.notes_button, false);
+            if self.notes_button.title().to_string() != "Notes" {
+                self.notes_button.setTitle(&string("Notes"));
+                self.notes_button
+                    .setImagePosition(NSCellImagePosition::ImageLeading);
+            }
+            self.notes_button.setHidden(false);
+            self.notes_button.setEnabled(free);
+            actions.leading(&self.notes_button);
+        }
         self.copy.setHidden(!show_copy);
         if show_copy {
             actions.trailing(&self.copy);
         }
         self.copy.setEnabled(show_copy);
-        let notes_frame = if ask {
-            rect(
-                left,
-                footer,
-                actions.remaining().size.width.min(156.0),
-                CONTROL_HEIGHT,
-            )
-        } else {
-            let notes_right = if show_recovery {
-                recover_at - GAP
-            } else {
-                right
-            };
-            rect(left, secondary_y, notes_right - left, CONTROL_HEIGHT)
-        };
-        self.notes_surface.setFrame(notes_frame);
-        self.notes.setFrame(rect(
-            notes_frame.origin.x + 6.0,
-            notes_frame.origin.y + 1.0,
-            (notes_frame.size.width - 12.0).max(20.0),
-            CONTROL_HEIGHT - 2.0,
-        ));
         self.show_voice();
         self.dropzone.setFrame(rect(0.0, 0.0, self.width, self.height));
         self.palette.layout(self.width, self.height);
@@ -2451,20 +2995,16 @@ impl App {
     }
 
     fn voice_card_height(&self) -> f64 {
-        let m = self.metrics();
         if self.voice.is_some() {
-            m.voice_active_h
-        } else if self.idle_voice_detail.is_some() {
-            m.voice_detail_h
+            self.metrics().voice_active_h
         } else {
-            m.voice_idle_h
+            0.0
         }
     }
 
     fn show_voice(&self) {
         let active = self.voice.is_some();
-        let visible = self.tab == Tab::Ask && self.photo.is_none();
-        let idle_detail = self.idle_voice_detail;
+        let visible = active && self.tab == Tab::Ask && self.photo.is_none();
         let stopping = self.voice.as_ref().is_some_and(|voice| voice.is_stopping());
         let show_mute = active && !self.phase.input.is_empty();
         let stage_text = if stopping {
@@ -2490,13 +3030,11 @@ impl App {
                 (false, false) => String::new(),
             };
             live_voice_detail.as_str()
-        } else if active {
-            self.phase.input.as_str()
         } else {
-            idle_detail.unwrap_or_default()
+            ""
         };
-        self.voice_title.setHidden(!visible || !active);
-        if active {
+        self.voice_title.setHidden(!visible);
+        if visible {
             self.voice_title.setStringValue(&string(stage));
         }
         let hint = if !self.phase.muted
@@ -2509,27 +3047,35 @@ impl App {
             stage
         };
         self.voice_title.setToolTip(Some(&string(hint)));
-        self.voice_status.setHidden(!visible || detail.is_empty());
         self.voice_synthesis
-            .setHidden(!visible || !active || stopping || self.phase.speech_voice.is_none());
-        self.mic_picker.setHidden(!visible || active);
-        self.mic_picker.setEnabled(!self.busy && !active);
+            .setHidden(!visible || stopping || self.phase.speech_voice.is_none());
+        self.mic_picker.setHidden(!visible);
+        self.mic_picker.setEnabled(visible && !stopping);
+        if visible && !self.phase.input.is_empty() {
+            let current_title = self
+                .mic_picker
+                .selectedItem()
+                .map(|i| i.title().to_string())
+                .unwrap_or_default();
+            if current_title == "Default microphone" && self.chosen_mic.is_none() {
+                self.mic_picker
+                    .setToolTip(Some(&string(&format!("Active input: {}", self.phase.input))));
+            }
+        }
+        self.voice_meter
+            .setHidden(!visible || self.phase.muted);
+        self.voice_meter.set_fraction(if stopping || self.phase.muted {
+            0.0
+        } else {
+            self.phase.mic
+        });
+        let show_status_in_meter_slot = visible && (self.phase.muted || (!detail.is_empty() && self.phase.speech_voice.is_none()));
+        self.voice_status.setHidden(!show_status_in_meter_slot || detail.is_empty());
         self.voice_status.setStringValue(&string(detail));
         self.voice_status.setToolTip(Some(&string(detail)));
-        self.mic_level
-            .setHidden(!visible || !active || self.phase.muted);
-        self.mic_level
-            .setDoubleValue(if stopping || self.phase.muted {
-                0.0
-            } else {
-                self.phase.mic
-            });
-        let button_title = if active { "Stop voice" } else { "Start voice" };
+        let button_title = "Stop voice";
         if self.microphone.title().to_string() != button_title {
-            views::symbol(
-                &self.microphone,
-                if active { "stop.fill" } else { "mic.fill" },
-            );
+            views::symbol(&self.microphone, "stop.fill");
         }
         if active && !stopping {
             self.microphone.setBezelColor(Some(&views::neon_pink()));
@@ -2537,33 +3083,26 @@ impl App {
         } else {
             views::clear_neon_bezel(&self.microphone, button_title);
         }
-        self.voice_card.set_style(if active {
-            views::NeonStyle::Rainbow
-        } else {
-            views::NeonStyle::QuietStrip
-        });
+        self.voice_card.set_style(views::NeonStyle::Rainbow);
         let m = self.metrics();
         let voice_top = m.voice_top;
         let (left, content) = self.column();
         let height = self.voice_card_height();
-        self.voice_card
-            .setFrame(rect(left, voice_top, content, height));
+        if visible {
+            self.voice_card
+                .setFrame(rect(left, voice_top, content, height));
+        }
         let voice_left = left + 12.0;
         let voice_right = left + content - 10.0;
         let action_width = button_width(&self.microphone).max(114.0);
         let button_left = voice_right - action_width;
-        let stage_width = button_left - GAP - voice_left;
-        let active_pad = ((height - 60.0) / 2.0).clamp(5.0, 9.0).floor();
-        let button_y = voice_top
-            + if active {
-                active_pad
-            } else {
-                (height - CONTROL_HEIGHT) / 2.0
-            };
+        let stage_width = (button_left - GAP - voice_left).max(80.0);
+        let pad_top = 8.0;
+        let row1_y = voice_top + pad_top;
         self.microphone
-            .setFrame(rect(button_left, button_y, action_width, CONTROL_HEIGHT));
+            .setFrame(rect(button_left, row1_y, action_width, CONTROL_HEIGHT));
         self.mute_mic.setHidden(!visible || !show_mute);
-        self.mute_mic.setEnabled(show_mute && !stopping);
+        self.mute_mic.setEnabled(visible && show_mute && !stopping);
         let (mute_title, mute_icon, mute_hint) = if self.phase.muted {
             ("Unmute mic", "mic", "Unmute the microphone")
         } else {
@@ -2577,55 +3116,25 @@ impl App {
         let mute_width = button_width(&self.mute_mic).max(100.0);
         let mute_left = button_left - GAP - mute_width;
         self.mute_mic
-            .setFrame(rect(mute_left, button_y, mute_width, CONTROL_HEIGHT));
+            .setFrame(rect(mute_left, row1_y, mute_width, CONTROL_HEIGHT));
         let title_width = if show_mute {
-            mute_left - GAP - voice_left
+            (mute_left - GAP - voice_left).max(60.0)
         } else {
             stage_width
         };
         self.voice_title
-            .setFrame(rect(voice_left, voice_top + active_pad - 1.0, title_width, 20.0));
-        self.mic_picker.setFrame(rect(
-            voice_left - 3.0,
-            voice_top
-                + if idle_detail.is_some() {
-                    4.0
-                } else {
-                    (height - 24.0) / 2.0
-                },
-            stage_width + 3.0,
-            24.0,
-        ));
-        self.voice_status.setFrame(rect(
-            voice_left,
-            voice_top + if active { active_pad + 20.0 } else { 25.0 },
-            title_width,
-            17.0,
-        ));
-        let synthesis_width = if self.phase.speech_voice.is_some() {
-            self.voice_synthesis.fittingSize().width.ceil() + GAP
-        } else {
-            0.0
-        };
-        let meter_width = (stage_width - synthesis_width).clamp(48.0, 145.0);
-        self.mic_level
-            .setFrame(rect(voice_left, voice_top + active_pad + 43.0, meter_width, 10.0));
-        let synthesis_left = voice_left + meter_width + GAP;
-        self.voice_synthesis.setFrame(rect(
-            synthesis_left,
-            voice_top + active_pad + 39.0,
-            button_left - GAP - synthesis_left,
-            18.0,
-        ));
-        self.microphone.setEnabled(!self.busy && !stopping);
+            .setFrame(rect(voice_left, row1_y + 4.0, title_width, 20.0));
+
+        // Row 2: Compact live microphone picker left + Record/Send turn button right (when enabled).
+        let row2_y = row1_y + CONTROL_HEIGHT + 4.0;
+        let show_capture = visible && !self.phase.muted && self.phase.manual_enabled;
+        self.capture.setHidden(!show_capture);
         self.capture
-            .setHidden(!visible || !active || self.phase.muted || !self.phase.manual_enabled);
-        self.capture
-            .setEnabled(active && !stopping && self.phase.can_capture());
+            .setEnabled(visible && !stopping && self.phase.can_capture());
         let sending = self.phase.should_send();
-        let title = if sending { "Send turn" } else { "Record" };
-        if self.capture.title().to_string() != title {
-            self.capture.setTitle(&string(title));
+        let cap_title = if sending { "Send turn" } else { "Record" };
+        if self.capture.title().to_string() != cap_title {
+            self.capture.setTitle(&string(cap_title));
             views::symbol(&self.capture, if sending { "arrow.up" } else { "mic" });
             self.capture.setToolTip(Some(&string(if sending {
                 "Send the current recording for transcription."
@@ -2633,12 +3142,48 @@ impl App {
                 "Start a manual turn when automatic listening misses speech."
             })));
         }
-        self.capture.setFrame(rect(
-            button_left,
-            voice_top + active_pad + 29.0,
-            action_width,
-            CONTROL_HEIGHT,
+        self.capture
+            .setFrame(rect(button_left, row2_y, action_width, CONTROL_HEIGHT));
+        let picker_right = if show_capture {
+            button_left - GAP
+        } else {
+            voice_right
+        };
+        self.mic_picker.setFrame(rect(
+            voice_left - 3.0,
+            row2_y + 2.0,
+            (picker_right - (voice_left - 3.0)).max(80.0),
+            24.0,
         ));
+
+        // Row 3: Studio Glossy spectrum level meter + speech tier badge / muted detail.
+        let row3_y = (voice_top + height - 20.0).max(row2_y + 26.0);
+        let synthesis_width = if self.phase.speech_voice.is_some() && !stopping {
+            self.voice_synthesis.fittingSize().width.ceil() + GAP
+        } else {
+            0.0
+        };
+        let row3_right = if show_capture {
+            button_left - GAP
+        } else {
+            voice_right
+        };
+        let row3_span = (row3_right - voice_left).max(60.0);
+        if self.phase.muted {
+            self.voice_status
+                .setFrame(rect(voice_left, row3_y - 2.0, row3_span, 17.0));
+        } else {
+            let meter_width = (row3_span - synthesis_width).clamp(64.0, 220.0);
+            self.voice_meter
+                .setFrame(rect(voice_left, row3_y + 3.0, meter_width, 8.0));
+            let trailing_left = voice_left + meter_width + GAP;
+            let trailing_w = (row3_right - trailing_left).max(0.0);
+            self.voice_synthesis
+                .setFrame(rect(trailing_left, row3_y - 2.0, trailing_w, 17.0));
+            self.voice_status
+                .setFrame(rect(trailing_left, row3_y - 2.0, trailing_w, 17.0));
+        }
+        self.microphone.setEnabled(visible && !stopping);
         if self.menu_voice_active.get() != active {
             self.menu_voice_active.set(active);
             if let Some(button) = self.status_item.button(self.mtm) {
@@ -2845,9 +3390,67 @@ impl App {
             }
             NAVIGATE => self.change_tab(),
             MIC_INPUT => self.choose_input(),
-            RECORD => self.open_record(),
             REFRESH => self.load_records(self.selected_record()),
-            NOTE => self.open_note(),
+            NOTES_MENU => self.open_notes_menu(),
+            t if (NOTE_ITEM_BASE..NOTE_ITEM_BASE + MAX_NOTE_ITEMS as isize).contains(&t) => {
+                self.open_note_at((t - NOTE_ITEM_BASE) as usize);
+            }
+            STARTER_SOLAR if self.tab == Tab::Ask => {
+                self.input.setStringValue(&string(
+                    "Check current solar generation, surplus, and active local fleet devices.",
+                ));
+                self.send(target);
+            }
+            STARTER_OPENUI if self.tab == Tab::Ask => {
+                self.input.setStringValue(&string(
+                    "Compare our active local fleet capabilities and energy efficiency using a structured OpenUI summary with KPI metrics, a bar chart, and a table.",
+                ));
+                self.send(target);
+            }
+            STARTER_TASKS => {
+                self.navigation.setSelectedSegment(2);
+                self.change_tab();
+            }
+            STARTER_FILE if self.can_attach() => self.choose(),
+            TASK_FILTER if self.tab == Tab::Tasks => {
+                self.task_filter_mode = match self.task_filter.selectedSegment() {
+                    1 => TaskFilter::Waiting,
+                    2 => TaskFilter::Done,
+                    _ => TaskFilter::All,
+                };
+                self.rebuild_records_list();
+                self.layout();
+            }
+            CONV_SEARCH_CLEAR if self.tab == Tab::Conversations => {
+                self.conv_search.setStringValue(&string(""));
+                self.conv_filter_query.clear();
+                self.rebuild_records_list();
+                self.layout();
+            }
+            t if (CONV_ROW_BASE..CONV_ROW_BASE + MAX_LIST_ROWS as isize).contains(&t)
+                && self.tab == Tab::Conversations =>
+            {
+                let row_idx = (t - CONV_ROW_BASE) as usize;
+                if let Some(&item_idx) = self.filtered_conv_indices.get(row_idx)
+                    && let Some(entry) = self.conversations_items.get(item_idx)
+                {
+                    self.selected_record_id = Some(entry.id.clone());
+                    self.rebuild_records_list();
+                    self.open_record();
+                }
+            }
+            t if (TASK_ROW_BASE..TASK_ROW_BASE + MAX_LIST_ROWS as isize).contains(&t)
+                && self.tab == Tab::Tasks =>
+            {
+                let row_idx = (t - TASK_ROW_BASE) as usize;
+                if let Some(&item_idx) = self.filtered_task_indices.get(row_idx)
+                    && let Some(entry) = self.task_items.get(item_idx)
+                {
+                    self.selected_record_id = Some(entry.id.clone());
+                    self.rebuild_records_list();
+                    self.open_record();
+                }
+            }
             model3d::MODE if !self.memory_only => {
                 self.model3d.mode = !self.model3d.mode;
                 self.feedback("");
@@ -2974,14 +3577,23 @@ impl App {
             centered_y
         };
         self.energy_bar.setFrame(rect(left, bar_y, content, bar_h));
+        self.energy_hit.setFrame(rect(left, bar_y, content, bar_h));
         self.energy_logo
             .setFrame(rect(left + 11.0, row_y + 0.5, 17.0, 17.0));
         self.energy_dot
             .setFrame(rect(left + 33.0, row_y + 5.0, 8.0, 8.0));
+        self.energy_chevron
+            .setFrame(rect(right - 20.0, row_y + 3.0, 10.0, 12.0));
         let inner_left = left + 47.0;
-        let inner_right = right - 12.0;
+        let inner_right = right - 24.0;
         let inner_span = (inner_right - inner_left).max(0.0);
-        let title_needed = self.energy.intrinsicContentSize().width.ceil();
+        let title_needed = self
+            .energy
+            .intrinsicContentSize()
+            .width
+            .max(self.energy.fittingSize().width)
+            .ceil()
+            + 4.0;
         let max_values = (inner_span - title_needed - GAP).max(0.0);
         let candidates = energy_value_candidates_full(
             &self.energy_readings,
@@ -3030,7 +3642,7 @@ impl App {
     }
 
     fn refresh_energy_tooltip(&self) {
-        let mut lines = Vec::new();
+        let mut lines = vec!["Open System Overview".to_owned()];
         if !self.energy_title.is_empty() {
             lines.push(self.energy_title.clone());
         }
@@ -3070,6 +3682,7 @@ impl App {
         }
         let tooltip = string(&lines.join("\n"));
         self.energy_bar.setToolTip(Some(&tooltip));
+        self.energy_hit.setToolTip(Some(&tooltip));
         self.energy.setToolTip(Some(&tooltip));
         self.energy_values.setToolTip(Some(&tooltip));
     }
@@ -3457,7 +4070,7 @@ impl App {
         let Some(id) = self.selected_record() else {
             return;
         };
-        let meta = self.selected_task_meta().cloned();
+        let meta = self.selected_task_entry().cloned();
         if meta.as_ref().is_some_and(|task| task.is_model3d) || self.model3d.task.is_some() {
             return;
         }
@@ -3526,17 +4139,18 @@ impl App {
             self.input.setStringValue(&string(&self.task_draft));
             self.archive.clear();
             self.set_notes(Vec::new());
-            self.record_ids.clear();
-            self.record_tasks.clear();
+            self.conversations_items.clear();
+            self.filtered_conv_indices.clear();
+            self.conv_filter_query.clear();
+            self.conv_search.setStringValue(&string(""));
+            self.task_items.clear();
+            self.filtered_task_indices.clear();
+            self.task_filter_mode = TaskFilter::All;
+            self.task_filter.setSelectedSegment(0);
+            self.selected_record_id = None;
             self.selected_conversation = None;
             self.pending_notice = None;
-            self.records.removeAllItems();
-            self.records
-                .addItemWithTitle(&string(if self.tab == Tab::Tasks {
-                    "Tasks"
-                } else {
-                    "Saved conversations"
-                }));
+            self.rebuild_records_list();
             self.load_records(None);
         }
     }
@@ -3564,10 +4178,7 @@ impl App {
     }
 
     fn selected_record(&self) -> Option<String> {
-        usize::try_from(self.records.indexOfSelectedItem())
-            .ok()
-            .and_then(|index| self.record_ids.get(index))
-            .cloned()
+        self.selected_record_id.clone()
     }
 
     fn open_record(&mut self) {
@@ -3595,35 +4206,169 @@ impl App {
         }
     }
 
-    fn open_note(&mut self) {
-        let index = self.notes.indexOfSelectedItem();
-        self.notes.selectItemAtIndex(0);
-        if index > 0
-            && let Some(note) = self.note_links.get(index as usize - 1)
-        {
+    fn open_notes_menu(&mut self) {
+        if self.note_links.is_empty() {
+            return;
+        }
+        if self.note_links.len() == 1 {
+            self.open_note_at(0);
+            return;
+        }
+        let menu = NSMenu::new(self.mtm);
+        for (idx, note) in self.note_links.iter().take(MAX_NOTE_ITEMS).enumerate() {
+            let item = NSMenuItem::new(self.mtm);
+            item.setTitle(&string(&note.file));
+            item.setTag(NOTE_ITEM_BASE + idx as isize);
+            unsafe {
+                item.setTarget(Some(self.delegate.as_ref()));
+                item.setAction(Some(sel!(workspaceMenuAction:)));
+            }
+            menu.addItem(&item);
+        }
+        let bounds = self.notes_button.bounds();
+        menu.popUpMenuPositioningItem_atLocation_inView(
+            None,
+            objc2_foundation::NSPoint::new(0.0, bounds.size.height + 2.0),
+            Some(&self.notes_button),
+        );
+    }
+
+    fn open_note_at(&mut self, index: usize) {
+        if let Some(note) = self.note_links.get(index).cloned() {
             self.rpc(
                 Request::Note,
                 "session.note",
                 json!({"session_id": note.session, "file": note.file}),
                 "Loading note…",
             );
-        } else if self.tab == Tab::Conversations {
-            self.open_record();
         }
     }
 
     fn set_notes(&mut self, links: Vec<Note>) {
-        self.notes.removeAllItems();
-        self.notes
-            .addItemWithTitle(&string(if self.tab == Tab::Ask {
-                "Open note…"
-            } else {
-                "Conversation"
-            }));
-        for note in &links {
-            self.notes.addItemWithTitle(&string(&note.file));
-        }
+        let count = links.len();
+        let tip = if count == 1 {
+            format!("Open note: {}", links[0].file)
+        } else if count > 1 {
+            format!("Open one of {count} saved notes")
+        } else {
+            "Open a saved note".to_owned()
+        };
+        self.notes_button.setToolTip(Some(&string(&tip)));
         self.note_links = links;
+    }
+
+    pub(crate) fn rebuild_records_list(&mut self) {
+        for child in self.records_doc.subviews().iter() {
+            child.removeFromSuperview();
+        }
+        self.record_row_buttons.clear();
+
+        if self.tab == Tab::Conversations {
+            self.filtered_conv_indices =
+                filter_conversations(&self.conversations_items, &self.conv_filter_query);
+            let selected_visible = self.selected_record_id.as_deref().is_some_and(|sel| {
+                self.filtered_conv_indices
+                    .iter()
+                    .any(|&idx| self.conversations_items[idx].id == sel)
+            });
+            if !selected_visible {
+                self.selected_record_id = self
+                    .filtered_conv_indices
+                    .first()
+                    .map(|&idx| self.conversations_items[idx].id.clone());
+            }
+            for (row_idx, &item_idx) in self
+                .filtered_conv_indices
+                .iter()
+                .take(MAX_LIST_ROWS)
+                .enumerate()
+            {
+                let entry = &self.conversations_items[item_idx];
+                let selected = self.selected_record_id.as_deref() == Some(entry.id.as_str());
+                let meta = conversation_meta_line(entry);
+                let btn = views::ListRowButton::new_conversation(
+                    &entry.title,
+                    &meta,
+                    selected,
+                    CONV_ROW_BASE + row_idx as isize,
+                    self.delegate.as_ref(),
+                    self.mtm,
+                );
+                self.records_doc.addSubview(&btn);
+                self.record_row_buttons.push(btn);
+            }
+            self.records_empty_label.setStringValue(&string(
+                if self.conversations_items.is_empty() {
+                    "No saved conversations."
+                } else {
+                    "No matching conversations."
+                },
+            ));
+        } else if self.tab == Tab::Tasks {
+            self.filtered_task_indices = filter_tasks(&self.task_items, self.task_filter_mode);
+            let selected_visible = self.selected_record_id.as_deref().is_some_and(|sel| {
+                self.filtered_task_indices
+                    .iter()
+                    .any(|&idx| self.task_items[idx].id == sel)
+            });
+            if !selected_visible {
+                self.selected_record_id = self
+                    .filtered_task_indices
+                    .first()
+                    .map(|&idx| self.task_items[idx].id.clone());
+            }
+            for (row_idx, &item_idx) in self
+                .filtered_task_indices
+                .iter()
+                .take(MAX_LIST_ROWS)
+                .enumerate()
+            {
+                let entry = &self.task_items[item_idx];
+                let selected = self.selected_record_id.as_deref() == Some(entry.id.as_str());
+                let (id_badge, status_text, accent) = task_status_badge(entry);
+                let btn = views::ListRowButton::new_task(
+                    (&id_badge, status_text, accent),
+                    &entry.title,
+                    selected,
+                    TASK_ROW_BASE + row_idx as isize,
+                    self.delegate.as_ref(),
+                    self.mtm,
+                );
+                self.records_doc.addSubview(&btn);
+                self.record_row_buttons.push(btn);
+            }
+            self.records_empty_label.setStringValue(&string(
+                if self.task_items.is_empty() {
+                    "No queued or finished tasks."
+                } else {
+                    match self.task_filter_mode {
+                        TaskFilter::Waiting => "No waiting tasks.",
+                        TaskFilter::Done => "No finished tasks.",
+                        TaskFilter::All => "No tasks.",
+                    }
+                },
+            ));
+        }
+        let w = self.records_scroll.contentSize().width.max(120.0);
+        self.layout_record_rows(w);
+    }
+
+    fn layout_record_rows(&self, width: f64) {
+        let row_w = (width - 2.0).max(80.0);
+        let row_h = if self.tab == Tab::Conversations {
+            42.0
+        } else {
+            34.0
+        };
+        let gap = 4.0;
+        let mut y = 0.0;
+        for row in &self.record_row_buttons {
+            row.setFrame(rect(1.0, y, row_w, row_h));
+            y += row_h + gap;
+        }
+        let min_h = self.records_scroll.contentSize().height.max(24.0);
+        self.records_doc
+            .setFrame(rect(0.0, 0.0, width, y.max(min_h)));
     }
 
     fn rpc(&mut self, request: Request, method: &'static str, mut params: Value, opening: &str) {
@@ -4293,7 +5038,7 @@ impl App {
             Request::List(selected, notice) => {
                 self.pending_notice = notice;
                 self.fill_records(&value, selected);
-                if self.record_ids.is_empty()
+                if !self.has_active_records()
                     && let Some(msg) = self.pending_notice.take()
                 {
                     self.transient_feedback(msg);
@@ -4604,84 +5349,83 @@ impl App {
 
     fn fill_records(&mut self, value: &Value, selected: Option<String>) {
         let tasks = self.tab == Tab::Tasks;
-        self.record_ids.clear();
-        self.record_tasks.clear();
+        self.conversations_items.clear();
+        self.task_items.clear();
         self.selected_conversation = None;
-        self.records.removeAllItems();
-        let items: Vec<_> = if tasks {
-            rows(&value["pending"])
+        if tasks {
+            let items: Vec<_> = rows(&value["pending"])
                 .iter()
                 .chain(rows(&value["finished"]))
                 .chain(rows(&value["model3d"]))
-                .collect()
-        } else {
-            rows(&value["sessions"]).iter().collect()
-        };
-        for item in items {
-            let Some(id) = item["id"].as_str() else {
-                continue;
-            };
-            let title = text(&item[if tasks { "prompt" } else { "title" }])
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ");
-            let title: String = title.chars().take(78).collect();
-            let title = if tasks && item["kind"] == "model3d" {
-                let state = model3d::Stage::from_value(&item["state"])
-                    .map_or("3D task", |state| state.label());
-                format!("3D · {state} · {title}")
-            } else if tasks {
-                let state = match item["state"].as_str() {
-                    Some("finished") => "Finished",
-                    Some("needs_review") => "Needs review",
-                    _ => "Waiting",
+                .collect();
+            for item in items {
+                let Some(id) = item["id"].as_str() else {
+                    continue;
                 };
-                format!("#{id} · {state} · {title}")
-            } else if title.is_empty() {
-                "Conversation".into()
-            } else {
-                title
-            };
-            // NSPopUpButton's addItemWithTitle replaces duplicate titles.
-            let menu_item = NSMenuItem::new(self.mtm);
-            menu_item.setTitle(&string(&title));
-            if let Some(menu) = self.records.menu() {
-                menu.addItem(&menu_item);
-            }
-            self.record_ids.push(id.to_owned());
-            if tasks {
-                self.record_tasks.push(TaskMeta {
-                    state: item["state"].as_str().unwrap_or("pending").to_owned(),
-                    is_model3d: item["kind"] == "model3d",
+                let title = text(&item["prompt"])
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let title: String = title.chars().take(96).collect();
+                let is_model3d = item["kind"] == "model3d";
+                let state = item["state"].as_str().unwrap_or("pending").to_owned();
+                self.task_items.push(TaskEntry {
+                    id: id.to_owned(),
+                    title: if title.is_empty() {
+                        format!("Task #{id}")
+                    } else {
+                        title
+                    },
+                    state,
+                    is_model3d,
                 });
             }
-        }
-        if self.record_ids.is_empty() {
-            self.records.addItemWithTitle(&string(if tasks {
-                "No tasks"
-            } else {
-                "No saved conversations"
-            }));
-            self.model3d.task = None;
-            self.present(
-                if tasks { "Tasks" } else { "Conversations" },
-                if tasks {
-                    "No queued or finished tasks."
-                } else {
-                    "No saved conversations."
-                },
-                false,
-            );
-            if tasks {
+            self.selected_record_id = selected
+                .filter(|id| self.task_items.iter().any(|t| &t.id == id))
+                .or_else(|| self.task_items.first().map(|t| t.id.clone()));
+            self.rebuild_records_list();
+            if self.task_items.is_empty() {
+                self.model3d.task = None;
+                self.present("Tasks", "No queued or finished tasks.", false);
                 self.task_status(value);
+            } else {
+                self.open_record();
             }
         } else {
-            let index = selected
-                .as_ref()
-                .and_then(|id| self.record_ids.iter().position(|row| row == id))
-                .unwrap_or(0);
-            self.records.selectItemAtIndex(index as isize);
-            self.open_record();
+            for item in rows(&value["sessions"]) {
+                let Some(id) = item["id"].as_str() else {
+                    continue;
+                };
+                let title = text(&item["title"])
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                let title: String = title.chars().take(96).collect();
+                let turn_count = item["turn_count"]
+                    .as_u64()
+                    .or_else(|| item["turns"].as_u64())
+                    .map(|n| n as usize);
+                self.conversations_items.push(ConversationEntry {
+                    id: id.to_owned(),
+                    title: if title.is_empty() {
+                        "Conversation".into()
+                    } else {
+                        title
+                    },
+                    updated_at: item["updated_at"].as_str().unwrap_or("").to_owned(),
+                    kind: item["kind"].as_str().unwrap_or("text").to_owned(),
+                    turn_count,
+                });
+            }
+            self.selected_record_id = selected
+                .filter(|id| self.conversations_items.iter().any(|c| &c.id == id))
+                .or_else(|| self.conversations_items.first().map(|c| c.id.clone()));
+            self.rebuild_records_list();
+            if self.conversations_items.is_empty() {
+                self.present("Conversations", "No saved conversations.", false);
+            } else {
+                self.open_record();
+            }
         }
     }
 
@@ -4751,6 +5495,15 @@ impl App {
                 None,
                 self.mtm,
             );
+        }
+        self.archive.scroll_to_top();
+        let loaded_turns = turns.len();
+        if let Some(entry) = self.conversations_items.iter_mut().find(|c| c.id == id)
+            && entry.turn_count != Some(loaded_turns)
+            && loaded_turns > 0
+        {
+            entry.turn_count = Some(loaded_turns);
+            self.rebuild_records_list();
         }
         self.copy_text = full_copy;
         if let Some(places) = map_candidate {
@@ -4943,15 +5696,8 @@ impl App {
             }
             VoiceEvent::Level(level) => {
                 self.phase.mic = if self.phase.muted { 0.0 } else { level };
-                self.mic_level.setDoubleValue(self.phase.mic);
+                self.voice_meter.set_fraction(self.phase.mic);
                 let clamped = self.phase.mic.clamp(0.0, 1.0);
-                let meter_rgb = if clamped < 0.5 {
-                    views::mix_rgb(crate::theme::CYAN, crate::theme::VIOLET, clamped * 2.0)
-                } else {
-                    views::mix_rgb(crate::theme::VIOLET, crate::theme::PINK, (clamped - 0.5) * 2.0)
-                };
-                self.mic_level
-                    .setFillColor(Some(&views::themed(meter_rgb, 1.0)));
                 if !views::reduce_motion()
                     && self.window.isVisible()
                     && self
@@ -6076,5 +6822,83 @@ mod tests {
             retryable(rows(&turns)).map(|turn| text(&turn["user"])),
             Some("unfinished")
         );
+    }
+
+    #[test]
+    fn filters_conversations_by_multi_token_case_insensitive_query() {
+        let items = vec![
+            ConversationEntry {
+                id: "s_111111111111".into(),
+                title: "Plan weekend solar charging schedule for EV".into(),
+                updated_at: "2026-12-30T07:40:00Z".into(),
+                kind: "text".into(),
+                turn_count: Some(3),
+            },
+            ConversationEntry {
+                id: "s_222222222222".into(),
+                title: "Compare insulation quotes for the attic".into(),
+                updated_at: "2026-12-29T18:15:00Z".into(),
+                kind: "voice".into(),
+                turn_count: Some(1),
+            },
+            ConversationEntry {
+                id: "s_333333333333".into(),
+                title: "Check solar battery state".into(),
+                updated_at: "2026-12-28T10:00:00Z".into(),
+                kind: "text".into(),
+                turn_count: None,
+            },
+        ];
+
+        assert_eq!(filter_conversations(&items, ""), vec![0, 1, 2]);
+        assert_eq!(filter_conversations(&items, "solar"), vec![0, 2]);
+        assert_eq!(filter_conversations(&items, "SOLAR ev"), vec![0]);
+        assert_eq!(filter_conversations(&items, "voice attic"), vec![1]);
+        assert_eq!(filter_conversations(&items, "s_333333"), vec![2]);
+        assert!(filter_conversations(&items, "nonexistent").is_empty());
+
+        assert_eq!(conversation_meta_line(&items[0]), "3 turns · 12-30 07:40");
+        assert_eq!(conversation_meta_line(&items[1]), "1 turn · Voice · 12-29 18:15");
+    }
+
+    #[test]
+    fn filters_tasks_by_all_waiting_and_done_status_pills() {
+        let tasks = vec![
+            TaskEntry {
+                id: "012".into(),
+                title: "Draft weekly pantry shopping list".into(),
+                state: "pending".into(),
+                is_model3d: false,
+            },
+            TaskEntry {
+                id: "011".into(),
+                title: "Summarize electricity bill for Q4".into(),
+                state: "finished".into(),
+                is_model3d: false,
+            },
+            TaskEntry {
+                id: "010".into(),
+                title: "Compare heating receipts".into(),
+                state: "needs_review".into(),
+                is_model3d: false,
+            },
+            TaskEntry {
+                id: "m3-abc".into(),
+                title: "Cable organizer tray".into(),
+                state: "running".into(),
+                is_model3d: true,
+            },
+        ];
+
+        assert_eq!(filter_tasks(&tasks, TaskFilter::All), vec![0, 1, 2, 3]);
+        assert_eq!(filter_tasks(&tasks, TaskFilter::Waiting), vec![0, 3]);
+        assert_eq!(filter_tasks(&tasks, TaskFilter::Done), vec![1, 2]);
+
+        let (id0, status0, _) = task_status_badge(&tasks[0]);
+        assert_eq!((id0.as_str(), status0), ("#012", "Waiting"));
+        let (id1, status1, _) = task_status_badge(&tasks[1]);
+        assert_eq!((id1.as_str(), status1), ("#011", "Finished"));
+        let (id3, status3, _) = task_status_badge(&tasks[3]);
+        assert_eq!((id3.as_str(), status3), ("3D", "Waiting"));
     }
 }

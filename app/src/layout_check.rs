@@ -310,9 +310,13 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                 }
             ],
             "aliases": {
-                "agent": [{"model": "gpu-box:large-12b", "floor": "large", "quality_rank": 1, "role": "primary", "text_only": true}],
-                "fleet": [{"model": "edge-a:small-4b", "floor": "small", "quality_rank": 2, "role": "balanced", "text_only": true}],
-                "swarm": [{"model": "local-gguf:compact-9b", "floor": "small", "quality_rank": 3, "role": "parallel", "text_only": true}]
+                "agent": [{"model": "gpu-box:large-12b", "floor": "large", "quality_rank": 0, "role": "primary", "text_only": true}],
+                "fleet": [
+                    {"model": "gpu-box:large-12b", "floor": "large", "quality_rank": 0, "role": "primary", "text_only": true},
+                    {"model": "local-gguf:compact-9b", "floor": "small", "quality_rank": 1, "role": "local", "text_only": true},
+                    {"model": "edge-a:small-4b", "floor": "small", "quality_rank": 2, "role": "balanced", "text_only": true}
+                ],
+                "swarm": [{"model": "local-gguf:compact-9b", "floor": "small", "quality_rank": 0, "role": "parallel", "text_only": true}]
             },
             "local_workers": [
                 {
@@ -489,15 +493,85 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     models.select_tab(0);
     snapshot(&models_view, output, "models-routing.png", false, mtm)?;
     snapshot(&models_view, output, "models-routing-dark.png", true, mtm)?;
+    // Verify live fleet priority rank reordering via ▲ / ▼ buttons.
+    models.move_fleet_row(1, -1);
+    models.check_layout()?;
+    models.move_fleet_row(0, 1);
     models.select_tab(1);
     snapshot(&models_view, output, "models-benchmarks.png", false, mtm)?;
     snapshot(&models_view, output, "models-benchmarks-dark.png", true, mtm)?;
     models.select_tab(2);
     snapshot(&models_view, output, "models-local-workers.png", false, mtm)?;
     snapshot(&models_view, output, "models-local-workers-dark.png", true, mtm)?;
+
+    // Verify Studio Glossy Ask empty state (4 responsive starter cards, unified titlebar clearance,
+    // clickable Power header pill -> System Overview, Models quick pill in nav, collapsed idle voice).
     app.mic_picker.removeAllItems();
     app.mic_picker
         .addItemWithTitle(&string("Default microphone"));
+    app.receive(Incoming::Status(Ok(json!({
+        "setup": {"pi_runner_available": true},
+        "power": {
+            "reachable": true,
+            "mode": "on",
+            "source": "exporter",
+            "signals": {"pv_w": 1950.0, "battery_soc": 82.0},
+            "decision": {"allowed": true, "surplus_w": 1240.0},
+            "burst": {"allowed": true, "min_surplus_w": 500.0},
+            "voice": {"allowed": true}
+        },
+        "system": {
+            "cluster": {
+                "ok": true,
+                "totals": {
+                    "devices": 5,
+                    "online": 4,
+                    "busy": 0,
+                    "standby": 1,
+                    "offline": 0,
+                    "inflight": 0,
+                    "total_slots": 8
+                }
+            }
+        }
+    }))));
+    app.layout();
+    if app.energy_bar.frame().origin.y < 28.0 - 0.5 {
+        return Err("Top energy pill must clear macOS traffic lights (>= 28 pt).".into());
+    }
+    if app.energy_hit.frame() != app.energy_bar.frame()
+        || app.energy_hit.tag() != crate::SYSTEM_OVERVIEW
+    {
+        return Err("Top energy pill must be directly clickable to open System Overview.".into());
+    }
+    if app.models_button.tag() != crate::MODELS_SETTINGS || app.models_button.isHidden() {
+        return Err("Models quick pill must sit in the top navigation row.".into());
+    }
+    if app.voice_card.isDescendantOf(&app.root) || !app.microphone.isHidden() {
+        return Err("Idle voice strip must stay collapsed when Voice is inactive.".into());
+    }
+    if app.welcome.scroll.isHidden() || !app.empty.isHidden() {
+        return Err("Empty Ask timeline must show the Studio Glossy welcome surface.".into());
+    }
+    app.welcome.check_layout()?;
+    let empty_cards = app.welcome.card_frames();
+    if (empty_cards[0].origin.y - empty_cards[1].origin.y).abs() > 0.5 {
+        return Err("Ask welcome starter cards must render in a 2x2 grid at standard width.".into());
+    }
+    fit_button(&app.models_button)?;
+    fit_button(&app.palette_button)?;
+    fit_button(&app.composer_voice)?;
+    snapshot(&app.root, output, "ask-empty.png", false, mtm)?;
+    snapshot(&app.root, output, "ask-empty-dark.png", true, mtm)?;
+    app.set_size(crate::MIN_WIDTH, 560.0);
+    app.welcome.check_layout()?;
+    let narrow_cards = app.welcome.card_frames();
+    if narrow_cards[1].origin.y <= narrow_cards[0].max().y - 0.5 {
+        return Err("Ask welcome starter cards must wrap cleanly to 1 column at 456 pt width.".into());
+    }
+    snapshot(&app.root, output, "ask-empty-narrow.png", false, mtm)?;
+    app.set_size(crate::WIDTH, crate::workspace_height(None));
+
     app.set_energy(
         "Waiting for power",
         "1430 W solar · +880 W surplus",
@@ -535,16 +609,18 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     app.copy_text = "A saved answer.".into();
     app.feedback("Choose a file inside one of Fluxibri's local document folders. Open Diagnostics to check which folders are available.");
     app.layout();
-    let voice_action = app.microphone.frame();
-    fit_button(&app.microphone)?;
+    fit_button(&app.models_button)?;
     fit_button(&app.palette_button)?;
+    fit_button(&app.composer_voice)?;
+    fit_button(&app.notes_button)?;
     fit_label(&app.energy)?;
     fit_label(&app.energy_values)?;
-    if app.palette_button.frame().min().x < app.new_chat.frame().max().x + crate::GAP - 0.5
+    if app.models_button.frame().min().x < app.new_chat.frame().max().x + crate::GAP - 0.5
+        || app.palette_button.frame().min().x < app.models_button.frame().max().x + crate::GAP - 0.5
         || app.more.frame().min().x < app.palette_button.frame().max().x + crate::GAP - 0.5
         || (app.palette_button.frame().origin.y - app.navigation.frame().origin.y).abs() > 0.5
     {
-        return Err("The top ⌘K button must align cleanly between New chat and More.".into());
+        return Err("The top Models and ⌘K buttons must align cleanly between New chat and More.".into());
     }
     if let Some(surface) = &app.notice.surface {
         let sf = surface.frame();
@@ -560,13 +636,14 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     } else {
         return Err("Main workspace Notice must use the glass pill banner.".into());
     }
-    if !app.voice_title.isHidden()
-        || !app.voice_status.isHidden()
-        || (app.voice_card.frame().size.height - app.voice_card_height()).abs() > 0.5
-        || (voice_action.mid().y - app.mic_picker.frame().mid().y).abs() > 0.5
+    if app.voice_card.isDescendantOf(&app.root)
+        || !app.voice_title.isHidden()
+        || !app.mic_picker.isHidden()
+        || app.composer_voice.isHidden()
+        || app.notes_button.isHidden()
     {
         return Err(
-            "Idle voice should use one row with the microphone and the start button.".into(),
+            "Idle Ask must collapse the voice strip and keep Voice + Notes cleanly inside the composer.".into(),
         );
     }
     if app.send.isEnabled() {
@@ -574,35 +651,45 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }
     let editor = app.input.frame();
     let attach = app.attach.frame();
+    let cvoice = app.composer_voice.frame();
+    let notes_btn = app.notes_button.frame();
     let send = app.send.frame();
     if (editor.mid().y - send.mid().y).abs() > 0.5
         || send.origin.y != attach.origin.y
-        || attach.origin.x + attach.size.width >= editor.origin.x
-        || editor.origin.x + editor.size.width >= send.origin.x
+        || cvoice.origin.y != attach.origin.y
+        || notes_btn.origin.y != attach.origin.y
+        || attach.max().x >= cvoice.min().x
+        || cvoice.max().x >= notes_btn.min().x
+        || notes_btn.max().x >= editor.min().x
+        || editor.max().x >= send.min().x
     {
-        return Err("The composer and its buttons must share one row without overlap.".into());
+        return Err("The composer and its buttons (Attach, Voice, Notes, Input, Ask) must share one row without overlap.".into());
     }
     snapshot(&app.root, output, "ask.png", false, mtm)?;
     snapshot(&app.root, output, "ask-dark.png", true, mtm)?;
+    app.set_size(crate::MIN_WIDTH, 540.0);
+    fit_button(&app.models_button)?;
+    fit_button(&app.palette_button)?;
+    fit_button(&app.composer_voice)?;
+    fit_button(&app.notes_button)?;
+    app.navigation.check_tabs_fit()?;
+    snapshot(&app.root, output, "ask-narrow.png", false, mtm)?;
+    app.set_size(crate::WIDTH, crate::workspace_height(None));
+
     app.idle_voice_detail = Some("Microphone in use");
     app.layout();
-    if app.voice_status.isHidden()
-        || app.voice_status.stringValue().to_string() != "Microphone in use"
-        || app.mic_picker.frame().max().x >= app.microphone.frame().min().x
+    if !app
+        .composer_voice
+        .toolTip()
+        .is_some_and(|tip| tip.to_string().contains("Microphone in use"))
     {
-        return Err("The idle voice row must leave space for its availability message.".into());
+        return Err("The idle composer Voice button tooltip must surface voice availability.".into());
     }
     app.receive(Incoming::Status(Ok(json!({
         "setup": {"pi_runner_available": false},
         "power": {"reachable": true, "source": "simulated", "decision": {"allowed": true}}
     }))));
     fit_label(&app.energy)?;
-    fit_label(&app.voice_status)?;
-    if app.voice_status.isHidden()
-        || app.voice_status.stringValue().to_string() != "Ask and Voice need Pi"
-    {
-        return Err("The first-run power status must leave room for the setup detail.".into());
-    }
     app.toggle_voice();
     if app.voice.is_some() {
         return Err("Voice setup must be reported before requesting the microphone.".into());
@@ -661,8 +748,10 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     let stop = app.microphone.frame();
     let mute = app.mute_mic.frame();
     let capture = app.capture.frame();
-    let meter = app.mic_level.frame();
-    if app.mute_mic.isHidden()
+    let meter = app.voice_meter.frame();
+    if !app.voice_card.isDescendantOf(&app.root)
+        || app.mic_picker.isHidden()
+        || app.mute_mic.isHidden()
         || !app.mute_mic.isEnabled()
         || mute.origin.y != stop.origin.y
         || mute.max().x >= stop.origin.x
@@ -671,19 +760,20 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         || !app.voice_synthesis.isHidden()
         || !app.input.isHidden()
         || !app.attach.isHidden()
-        || stop.origin.x != voice_action.origin.x
+        || !app.composer_voice.isHidden()
         || capture.origin.x != stop.origin.x
+        || app.mic_picker.frame().max().x >= capture.origin.x
         || meter.origin.x != app.voice_title.frame().origin.x
-        || meter.origin.x + meter.size.width >= capture.origin.x
-        || capture.origin.y + capture.size.height > app.live.scroll.frame().origin.y
+        || meter.max().x >= capture.origin.x
+        || app.voice_card.frame().max().y > app.live.scroll.frame().origin.y + 0.5
     {
-        return Err("Voice controls must stay aligned and above the conversation.".into());
+        return Err("Expanded active Voice strip must align mic picker, spectrum meter, and controls above the timeline.".into());
     }
     app.phase.muted = true;
     app.layout();
     fit_label(&app.voice_title)?;
     fit_button(&app.mute_mic)?;
-    if !app.mic_level.isHidden()
+    if !app.voice_meter.isHidden()
         || !app.capture.isHidden()
         || app.capture.isEnabled()
         || app.voice_title.stringValue().to_string() != "Microphone muted"
@@ -716,10 +806,10 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         let synthesis = app.voice_synthesis.frame();
         if app.voice_synthesis.isHidden()
             || app.voice_synthesis.stringValue().to_string() != label
-            || synthesis.origin.x < meter.origin.x + meter.size.width
-            || synthesis.origin.x + synthesis.size.width > capture.origin.x
+            || synthesis.origin.x < app.voice_meter.frame().max().x
+            || synthesis.max().x > capture.origin.x
         {
-            return Err("The speech tier must fit alongside the microphone meter.".into());
+            return Err("The speech tier must fit alongside the microphone spectrum meter.".into());
         }
         fit_label(&app.voice_synthesis)?;
     }
@@ -1479,9 +1569,9 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }
     snapshot(&app.root, output, "conversations.png", true, mtm)?;
 
-    // Verify Conversations ergonomics actions ("Continue in Ask" + "Delete" + "Copy") at 580/456/1440 pt
-    // in Light + Dark, and verify "Continue in Ask" transfers session ID & turns cleanly into Tab::Ask.
-    let mut conv = App::new(&delegate, mtm, 520.0);
+    // Verify Conversations searchable list, zero top-bubble clipping, 2-column split on wide (>= 880 pt),
+    // and footer actions ("Delete" + "Copy" + "Continue in Ask") at 580/456/1440 pt in Light + Dark.
+    let mut conv = App::new(&delegate, mtm, 620.0);
     conv.receive(Incoming::Status(Ok(json!({
         "setup": {"pi_runner_available": true},
         "power": {
@@ -1496,13 +1586,31 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }))));
     conv.tab = Tab::Conversations;
     conv.navigation.setSelectedSegment(1);
-    conv.record_ids = vec!["s_0123456789ab".into(), "s_fedcba987654".into()];
-    conv.records.removeAllItems();
-    conv.records
-        .addItemWithTitle(&string("Plan weekend solar charging schedule for EV and heat pump"));
-    conv.records
-        .addItemWithTitle(&string("Compare insulation quotes for the attic"));
-    conv.records.selectItemAtIndex(0);
+    conv.conversations_items = vec![
+        crate::ConversationEntry {
+            id: "s_0123456789ab".into(),
+            title: "Plan weekend solar charging schedule for EV and heat pump".into(),
+            updated_at: "2026-12-30T07:45:00Z".into(),
+            kind: "text".into(),
+            turn_count: Some(2),
+        },
+        crate::ConversationEntry {
+            id: "s_fedcba987654".into(),
+            title: "Compare insulation quotes for the attic".into(),
+            updated_at: "2026-12-29T18:20:00Z".into(),
+            kind: "text".into(),
+            turn_count: Some(4),
+        },
+        crate::ConversationEntry {
+            id: "s_112233445566".into(),
+            title: "Morning voice check on surplus forecast".into(),
+            updated_at: "2026-12-29T09:10:00Z".into(),
+            kind: "voice".into(),
+            turn_count: Some(1),
+        },
+    ];
+    conv.selected_record_id = Some("s_0123456789ab".into());
+    conv.rebuild_records_list();
     conv.history(
         &json!({
             "turns": [
@@ -1515,7 +1623,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         "s_0123456789ab".into(),
     );
     conv.layout();
-    let check_conv_actions = |app: &App, ctx_label: &str| -> session::Result<()> {
+    let check_conv_actions = |app: &App, wide: bool, ctx_label: &str| -> session::Result<()> {
         fit_button(&app.delete_record)?;
         fit_button(&app.copy)?;
         fit_button(&app.continue_ask)?;
@@ -1523,7 +1631,36 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         let del = app.delete_record.frame();
         let copy = app.copy.frame();
         let cont = app.continue_ask.frame();
-        if app.delete_record.isHidden()
+        let list = app.records_list_surface.frame();
+        let arch = app.archive.scroll.frame();
+        let first_card = app
+            .archive
+            .first_card_frame()
+            .ok_or("Conversations transcript is missing its first bubble.")?;
+        if first_card.origin.y < 12.0 - 0.5 || app.archive.scroll_origin_y() > 0.5 {
+            return Err(format!(
+                "Conversations top bubble must start cleanly unclipped at {ctx_label} (y={:.1}, scroll={:.1}).",
+                first_card.origin.y,
+                app.archive.scroll_origin_y()
+            ));
+        }
+        if wide {
+            if list.max().x + 8.0 > arch.min().x + 0.5
+                || (list.origin.y - app.conv_search_surface.frame().max().y) < 4.0
+            {
+                return Err(format!(
+                    "Wide Conversations must render a clean 2-column split at {ctx_label}."
+                ));
+            }
+        } else if list.max().y > arch.min().y + 0.5 {
+            return Err(format!(
+                "Conversations list card overlaps transcript at {ctx_label}."
+            ));
+        }
+        if app.conv_search.isHidden()
+            || app.records_list_surface.isHidden()
+            || app.record_row_buttons.len() != 3
+            || app.delete_record.isHidden()
             || !app.delete_record.isEnabled()
             || app.continue_ask.isHidden()
             || !app.continue_ask.isEnabled()
@@ -1534,19 +1671,19 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
             || (copy.origin.y - cont.origin.y).abs() > 0.5
             || del.max().x + crate::GAP > copy.min().x + 0.5
             || copy.max().x + crate::GAP > cont.min().x + 0.5
-            || app.archive.scroll.frame().max().y > del.min().y + 0.5
+            || arch.max().y > del.min().y + 0.5
         {
             return Err(format!(
-                "Conversations footer actions (Delete / Copy / Continue in Ask) failed check at {ctx_label}."
+                "Conversations interactive list and footer actions failed check at {ctx_label}."
             ));
         }
         Ok(())
     };
-    check_conv_actions(&conv, "standard (580 pt)")?;
+    check_conv_actions(&conv, false, "standard (580 pt)")?;
     snapshot(&conv.root, output, "conversations-actions.png", false, mtm)?;
     snapshot(&conv.root, output, "conversations-actions-dark.png", true, mtm)?;
-    conv.set_size(crate::MIN_WIDTH, 460.0);
-    check_conv_actions(&conv, "narrow (456 pt)")?;
+    conv.set_size(crate::MIN_WIDTH, 520.0);
+    check_conv_actions(&conv, false, "narrow (456 pt)")?;
     snapshot(&conv.root, output, "conversations-actions-narrow.png", false, mtm)?;
     snapshot(
         &conv.root,
@@ -1555,9 +1692,22 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         true,
         mtm,
     )?;
-    conv.set_size(1440.0, 820.0);
-    check_conv_actions(&conv, "wide (1440 pt)")?;
-    conv.set_size(crate::WIDTH, 520.0);
+    conv.set_size(1120.0, 680.0);
+    check_conv_actions(&conv, true, "wide split (1120 pt)")?;
+    snapshot(&conv.root, output, "conversations-wide.png", false, mtm)?;
+    snapshot(&conv.root, output, "conversations-wide-dark.png", true, mtm)?;
+    // Verify live search filtering narrows the selectable list cleanly.
+    conv.conv_search.setStringValue(&string("attic"));
+    conv.on_conv_search_changed();
+    if conv.record_row_buttons.len() != 1 || conv.conv_search_clear.isHidden() {
+        return Err("Conversations search filter did not narrow the visible rows.".into());
+    }
+    conv.action(crate::CONV_SEARCH_CLEAR, &delegate);
+    if conv.record_row_buttons.len() != 3 || !conv.conv_search_clear.isHidden() {
+        return Err("Clearing conversation search filter did not restore all rows.".into());
+    }
+    conv.selected_record_id = Some("s_0123456789ab".into());
+    conv.set_size(crate::WIDTH, 620.0);
     conv.action(crate::CONTINUE_IN_ASK, &delegate);
     if conv.tab != Tab::Ask
         || conv.navigation.selectedSegment() != 0
@@ -1572,8 +1722,9 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         );
     }
 
-    // Verify Tasks ergonomics actions ("Cancel" for queued, "Remove" for finished) at 580/456/1440 pt.
-    let mut tasks_app = App::new(&delegate, mtm, 500.0);
+    // Verify Tasks status filter pills (All · Waiting · Done), selectable task list card,
+    // and Cancel/Remove actions at 580/456/1440 pt in Light + Dark.
+    let mut tasks_app = App::new(&delegate, mtm, 560.0);
     tasks_app.receive(Incoming::Status(Ok(json!({
         "setup": {"pi_runner_available": true},
         "power": {
@@ -1587,25 +1738,28 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     }))));
     tasks_app.tab = Tab::Tasks;
     tasks_app.navigation.setSelectedSegment(2);
-    tasks_app.record_ids = vec!["012".into(), "011".into()];
-    tasks_app.record_tasks = vec![
-        crate::TaskMeta {
+    tasks_app.task_items = vec![
+        crate::TaskEntry {
+            id: "012".into(),
+            title: "Draft weekly pantry shopping list".into(),
             state: "pending".into(),
             is_model3d: false,
         },
-        crate::TaskMeta {
+        crate::TaskEntry {
+            id: "011".into(),
+            title: "Summarize electricity bill for Q4".into(),
             state: "finished".into(),
             is_model3d: false,
         },
+        crate::TaskEntry {
+            id: "010".into(),
+            title: "Compare heating & grid receipts".into(),
+            state: "needs_review".into(),
+            is_model3d: false,
+        },
     ];
-    tasks_app.records.removeAllItems();
-    tasks_app
-        .records
-        .addItemWithTitle(&string("#012 · Waiting · Draft weekly pantry shopping list"));
-    tasks_app
-        .records
-        .addItemWithTitle(&string("#011 · Finished · Summarize electricity bill for Q4"));
-    tasks_app.records.selectItemAtIndex(0);
+    tasks_app.selected_record_id = Some("012".into());
+    tasks_app.rebuild_records_list();
     tasks_app.handle_reply(
         Request::Task,
         json!({
@@ -1620,21 +1774,26 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         fit_button(&app.delete_record)?;
         fit_button(&app.refresh)?;
         fit_button(&app.send)?;
-        let picker = app.records_surface.frame();
+        app.task_filter.check_tabs_fit()?;
+        let filter = app.task_filter.frame();
         let del = app.delete_record.frame();
         let ref_btn = app.refresh.frame();
-        if app.delete_record.isHidden()
+        let list = app.records_list_surface.frame();
+        let arch = app.archive.scroll.frame();
+        if app.task_filter.isHidden()
+            || app.records_list_surface.isHidden()
+            || app.delete_record.isHidden()
             || !app.delete_record.isEnabled()
             || app.delete_record.title().to_string() != expected_title
             || !app.continue_ask.isHidden()
-            || (picker.origin.y - del.origin.y).abs() > 0.5
+            || (filter.origin.y - del.origin.y).abs() > 0.5
             || (del.origin.y - ref_btn.origin.y).abs() > 0.5
-            || picker.max().x + crate::GAP > del.min().x + 0.5
+            || filter.max().x + crate::GAP > del.min().x + 0.5
             || del.max().x + crate::GAP > ref_btn.min().x + 0.5
-            || picker.size.width < 120.0
+            || list.max().y > arch.min().y + 0.5
         {
             return Err(format!(
-                "Tasks picker action ({expected_title}) failed layout check at {ctx_label}."
+                "Tasks filter pills, list card & action ({expected_title}) failed check at {ctx_label}."
             ));
         }
         Ok(())
@@ -1642,7 +1801,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     check_task_actions(&tasks_app, "Cancel", "queued standard (580 pt)")?;
     snapshot(&tasks_app.root, output, "tasks-queued.png", false, mtm)?;
     snapshot(&tasks_app.root, output, "tasks-queued-dark.png", true, mtm)?;
-    tasks_app.set_size(crate::MIN_WIDTH, 460.0);
+    tasks_app.set_size(crate::MIN_WIDTH, 500.0);
     check_task_actions(&tasks_app, "Cancel", "queued narrow (456 pt)")?;
     snapshot(&tasks_app.root, output, "tasks-queued-narrow.png", false, mtm)?;
     snapshot(
@@ -1655,8 +1814,23 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     tasks_app.set_size(1440.0, 820.0);
     check_task_actions(&tasks_app, "Cancel", "queued wide (1440 pt)")?;
 
-    tasks_app.set_size(crate::WIDTH, 500.0);
-    tasks_app.records.selectItemAtIndex(1);
+    // Verify status filter pills narrow the task list accurately.
+    tasks_app.task_filter.setSelectedSegment(1);
+    tasks_app.action(crate::TASK_FILTER, &delegate);
+    if tasks_app.record_row_buttons.len() != 1 {
+        return Err("Tasks 'Waiting' filter pill must show only pending tasks.".into());
+    }
+    tasks_app.task_filter.setSelectedSegment(2);
+    tasks_app.action(crate::TASK_FILTER, &delegate);
+    if tasks_app.record_row_buttons.len() != 2 {
+        return Err("Tasks 'Done' filter pill must show finished/needs_review tasks.".into());
+    }
+    tasks_app.task_filter.setSelectedSegment(0);
+    tasks_app.action(crate::TASK_FILTER, &delegate);
+
+    tasks_app.set_size(crate::WIDTH, 560.0);
+    tasks_app.selected_record_id = Some("011".into());
+    tasks_app.rebuild_records_list();
     tasks_app.feedback("");
     tasks_app.handle_reply(
         Request::Task,
@@ -1673,7 +1847,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     fit_button(&tasks_app.copy)?;
     snapshot(&tasks_app.root, output, "tasks-finished.png", false, mtm)?;
     snapshot(&tasks_app.root, output, "tasks-finished-dark.png", true, mtm)?;
-    tasks_app.set_size(crate::MIN_WIDTH, 460.0);
+    tasks_app.set_size(crate::MIN_WIDTH, 500.0);
     check_task_actions(&tasks_app, "Remove", "finished narrow (456 pt)")?;
     fit_button(&tasks_app.copy)?;
     snapshot(&tasks_app.root, output, "tasks-finished-narrow.png", false, mtm)?;
@@ -1727,12 +1901,17 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
         return Err("Closing Photo Booth must restore the same Ask conversation.".into());
     }
 
-    let mut app = App::new(&delegate, mtm, 320.0);
+    let mut app = App::new(&delegate, mtm, 420.0);
     app.tab = Tab::Tasks;
     app.navigation.setSelectedSegment(2);
-    app.records.removeAllItems();
-    app.records
-        .addItemWithTitle(&string("#031 · Waiting · Compare receipts"));
+    app.task_items = vec![crate::TaskEntry {
+        id: "031".into(),
+        title: "Compare receipts".into(),
+        state: "pending".into(),
+        is_model3d: false,
+    }];
+    app.selected_record_id = Some("031".into());
+    app.rebuild_records_list();
     app.handle_reply(
         Request::Task,
         json!({

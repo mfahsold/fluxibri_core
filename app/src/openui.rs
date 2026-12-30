@@ -7,16 +7,18 @@
 
 use crate::theme::{CYAN, INK, INK_2, LIME, ORANGE, PAPER, PINK, Rgb, VIOLET, YELLOW};
 use crate::views::{
-    Canvas, bubble_text_view, description, draw_gloss_lacquer, dynamic_color, gradient,
-    increase_contrast, is_dark, label, link_color, measure_text_view_height, mix_rgb, rect,
-    reduce_transparency, set_bubble_text, status_error_color, status_ok_color, string, themed,
-    wrapping_height, wrapping_text,
+    Canvas, attach_hover_tracking, bubble_text_view, description, draw_gloss_lacquer,
+    dynamic_color, glide_alpha, gradient, increase_contrast, is_dark, label, link_color,
+    measure_text_view_height, mix_rgb, rect, reduce_motion, reduce_transparency, set_bubble_text,
+    status_error_color, status_ok_color, string, tabular_digits, themed, wrapping_height,
+    wrapping_text,
 };
 use objc2::rc::Retained;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::runtime::AnyObject;
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::*;
 use objc2_foundation::{NSPoint, NSRect, NSSize};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 pub const MAX_BLOCK_BYTES: usize = 16 * 1024;
@@ -1362,6 +1364,100 @@ pub fn format_bar_value(value: f64, unit: Option<&str>) -> String {
     }
 }
 
+/// Format a Table node as clean tab-separated values (TSV) for spreadsheet & text paste.
+pub fn format_table_tsv(columns: &[String], rows: &[Vec<String>]) -> String {
+    let sanitize = |cell: &str| cell.replace(['\t', '\r', '\n'], " ");
+    let mut lines = Vec::with_capacity(rows.len() + 1);
+    lines.push(
+        columns
+            .iter()
+            .map(|c| sanitize(c))
+            .collect::<Vec<_>>()
+            .join("\t"),
+    );
+    for row in rows {
+        let mut cells = Vec::with_capacity(columns.len());
+        for col in 0..columns.len() {
+            let raw = row.get(col).map(String::as_str).unwrap_or("");
+            cells.push(sanitize(raw));
+        }
+        lines.push(cells.join("\t"));
+    }
+    lines.join("\n")
+}
+
+/// Format a MetricRow node as clean Markdown bullet entries.
+pub fn format_metrics_markdown(items: &[MetricItem]) -> String {
+    items
+        .iter()
+        .map(|item| match item.delta.as_deref().filter(|d| !d.trim().is_empty()) {
+            Some(delta) => format!("- **{}:** {} ({})", item.label, item.value, delta),
+            None => format!("- **{}:** {}", item.label, item.value),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Format a BarChart node as clean Markdown heading + TSV label/value lines.
+pub fn format_barchart_markdown(title: &str, items: &[BarItem]) -> String {
+    let mut lines = Vec::with_capacity(items.len() + 1);
+    if !title.trim().is_empty() {
+        lines.push(format!("### {}", title.trim()));
+    }
+    for item in items {
+        let label = item.label.replace(['\t', '\r', '\n'], " ");
+        let formatted = format_bar_value(item.value, item.unit.as_deref());
+        lines.push(format!("{label}\t{formatted}"));
+    }
+    lines.join("\n")
+}
+
+/// Format any OpenUI node into clean Markdown/TSV text suitable for clipboard copy.
+pub fn format_node_copy_text(node: &Node) -> String {
+    match node {
+        Node::Stack { children } => children
+            .iter()
+            .map(format_node_copy_text)
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+        Node::Card {
+            title,
+            subtitle,
+            children,
+        } => {
+            let mut parts = Vec::new();
+            if !title.trim().is_empty() {
+                parts.push(format!("### {}", title.trim()));
+            }
+            if let Some(sub) = subtitle.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                parts.push(format!("*{sub}*"));
+            }
+            for child in children {
+                let text = format_node_copy_text(child);
+                if !text.is_empty() {
+                    parts.push(text);
+                }
+            }
+            parts.join("\n\n")
+        }
+        Node::MetricRow { items } => format_metrics_markdown(items),
+        Node::Table { columns, rows } => format_table_tsv(columns, rows),
+        Node::BarChart { title, items } => format_barchart_markdown(title, items),
+        Node::Callout { title, text, .. } => format!("> **{title}:** {text}"),
+        Node::BadgeRow { items } => items
+            .iter()
+            .map(|b| b.text.as_str())
+            .collect::<Vec<_>>()
+            .join(" · "),
+        Node::List { items } => items
+            .iter()
+            .map(|item| format!("- {item}"))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    }
+}
+
 /// Detect quantitative / numeric cells so Table columns & cells apply tabular numerals.
 pub fn is_numeric_cell(text: &str) -> bool {
     let trimmed = text.trim();
@@ -2001,6 +2097,249 @@ fn draw_openui_table_surface(view: &NSView, metrics: &TablePaintMetrics) {
 }
 
 // ---------------------------------------------------------------------------
+// Subtle Studio Glossy OpenUI Copy Action Button (zero idle timers)
+// ---------------------------------------------------------------------------
+
+const COPY_BTN_HEIGHT: f64 = 20.0;
+const COPY_REST_ALPHA: f64 = 0.86;
+const TABLE_FOOTER_HEIGHT: f64 = 28.0;
+
+struct OpenUICopyState {
+    payload: String,
+    hovered: Cell<bool>,
+    copied: Cell<bool>,
+}
+
+define_class!(
+    #[unsafe(super(NSButton, NSControl, NSView, NSResponder, objc2_foundation::NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[ivars = RefCell<OpenUICopyState>]
+    struct OpenUICopyButton;
+
+    impl OpenUICopyButton {
+        #[unsafe(method(drawRect:))]
+        fn draw_rect(&self, _: NSRect) {
+            draw_openui_copy_button(self);
+        }
+
+        #[unsafe(method(performOpenUICopy:))]
+        fn perform_copy(&self, _: &AnyObject) {
+            let payload = self.ivars().borrow().payload.clone();
+            let board = NSPasteboard::generalPasteboard();
+            board.clearContents();
+            let ok = board.setString_forType(&string(&payload), unsafe { NSPasteboardTypeString });
+            if ok {
+                self.ivars().borrow().copied.set(true);
+                let check = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                    &string("checkmark"),
+                    Some(&string("Copied")),
+                );
+                self.setTitle(&string("Copied"));
+                self.setImage(check.as_deref());
+                self.setContentTintColor(Some(&status_ok_color()));
+                self.setAlphaValue(1.0);
+                NSView::setNeedsDisplay(self, true);
+                unsafe {
+                    let _: () = msg_send![
+                        self,
+                        performSelector: sel!(restoreOpenUICopy),
+                        withObject: Option::<&AnyObject>::None,
+                        afterDelay: 1.4_f64
+                    ];
+                }
+            }
+            crate::with_app(|app| {
+                app.transient_feedback(if ok {
+                    "Copied to clipboard."
+                } else {
+                    "Clipboard unavailable."
+                });
+            });
+        }
+
+        #[unsafe(method(restoreOpenUICopy))]
+        fn restore_copy(&self) {
+            let hovered = {
+                let state = self.ivars().borrow();
+                state.copied.set(false);
+                state.hovered.get()
+            };
+            let icon = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                &string("doc.on.doc"),
+                Some(&string("Copy")),
+            );
+            self.setTitle(&string("Copy"));
+            self.setImage(icon.as_deref());
+            self.setContentTintColor(Some(&dynamic_color(
+                mix_rgb(INK, PAPER, 0.24),
+                mix_rgb(PAPER, INK_2, 0.18),
+                1.0,
+            )));
+            self.setAlphaValue(if hovered { 1.0 } else { COPY_REST_ALPHA });
+            NSView::setNeedsDisplay(self, true);
+        }
+
+        #[unsafe(method(mouseEntered:))]
+        fn mouse_entered(&self, _: &AnyObject) {
+            self.ivars().borrow().hovered.set(true);
+            if !reduce_motion() {
+                glide_alpha(self, 1.0);
+            } else {
+                self.setAlphaValue(1.0);
+            }
+            NSView::setNeedsDisplay(self, true);
+        }
+
+        #[unsafe(method(mouseExited:))]
+        fn mouse_exited(&self, _: &AnyObject) {
+            let copied = {
+                let state = self.ivars().borrow();
+                state.hovered.set(false);
+                state.copied.get()
+            };
+            if !copied {
+                if !reduce_motion() {
+                    glide_alpha(self, COPY_REST_ALPHA);
+                } else {
+                    self.setAlphaValue(COPY_REST_ALPHA);
+                }
+            }
+            NSView::setNeedsDisplay(self, true);
+        }
+
+        #[unsafe(method(viewDidChangeEffectiveAppearance))]
+        fn appearance_changed(&self) {
+            NSView::setNeedsDisplay(self, true);
+        }
+    }
+);
+
+impl OpenUICopyButton {
+    fn new(payload: String, hint: &str, mtm: MainThreadMarker) -> Retained<Self> {
+        let state = RefCell::new(OpenUICopyState {
+            payload,
+            hovered: Cell::new(false),
+            copied: Cell::new(false),
+        });
+        let btn: Retained<Self> = unsafe {
+            msg_send![
+                super(Self::alloc(mtm).set_ivars(state)),
+                initWithFrame: rect(0.0, 0.0, 60.0, COPY_BTN_HEIGHT)
+            ]
+        };
+        btn.setBordered(false);
+        btn.setTitle(&string("Copy"));
+        btn.setFont(Some(&NSFont::systemFontOfSize_weight(10.5, unsafe {
+            NSFontWeightMedium
+        })));
+        btn.setImagePosition(NSCellImagePosition::ImageLeading);
+        let icon = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+            &string("doc.on.doc"),
+            Some(&string("Copy")),
+        )
+        .map(|img| {
+            let cfg = NSImageSymbolConfiguration::configurationWithPointSize_weight_scale(
+                10.5,
+                unsafe { NSFontWeightMedium },
+                NSImageSymbolScale::Small,
+            );
+            img.imageWithSymbolConfiguration(&cfg).unwrap_or(img)
+        });
+        btn.setImage(icon.as_deref());
+        btn.setContentTintColor(Some(&dynamic_color(
+            mix_rgb(INK, PAPER, 0.24),
+            mix_rgb(PAPER, INK_2, 0.18),
+            1.0,
+        )));
+        btn.setToolTip(Some(&string(hint)));
+        description(&btn, hint);
+        btn.setAlphaValue(COPY_REST_ALPHA);
+        attach_hover_tracking(&btn);
+        unsafe {
+            btn.setTarget(Some(btn.as_ref()));
+            btn.setAction(Some(sel!(performOpenUICopy:)));
+        }
+        btn
+    }
+
+    fn desired_width(&self) -> f64 {
+        // Reserve enough horizontal space for "Copied" so the button never clips on feedback.
+        (self.fittingSize().width.ceil() + 14.0).max(62.0)
+    }
+}
+
+fn draw_openui_copy_button(btn: &OpenUICopyButton) {
+    let bounds = btn.bounds();
+    if bounds.size.width <= 4.0 || bounds.size.height <= 4.0 {
+        return;
+    }
+    let (hovered, copied) = {
+        let state = btn.ivars().borrow();
+        (state.hovered.get(), state.copied.get())
+    };
+    let dark = is_dark(btn);
+    let contrast = increase_contrast();
+    let white = Rgb(1.0, 1.0, 1.0);
+    let pill = rect(
+        bounds.origin.x + 0.5,
+        bounds.origin.y + 0.5,
+        (bounds.size.width - 1.0).max(0.0),
+        (bounds.size.height - 1.0).max(0.0),
+    );
+    let r = pill.size.height / 2.0;
+    let path = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(pill, r, r);
+
+    NSGraphicsContext::saveGraphicsState_class();
+    if copied {
+        let fill = if dark {
+            mix_rgb(INK_2, LIME, 0.24)
+        } else {
+            mix_rgb(PAPER, LIME, 0.14)
+        };
+        themed(fill, 0.96).setFill();
+        path.fill();
+        path.setLineWidth(1.0);
+        themed(LIME, if dark { 0.52 } else { 0.44 }).setStroke();
+        path.stroke();
+    } else if hovered || btn.isHighlighted() {
+        let fill = if dark {
+            themed(white, if btn.isHighlighted() { 0.14 } else { 0.09 })
+        } else {
+            themed(INK, if btn.isHighlighted() { 0.10 } else { 0.06 })
+        };
+        fill.setFill();
+        path.fill();
+        path.setLineWidth(if contrast { 1.3 } else { 0.85 });
+        themed(
+            if dark { white } else { INK },
+            if contrast { 0.65 } else if dark { 0.22 } else { 0.16 },
+        )
+        .setStroke();
+        path.stroke();
+    } else {
+        let fill = if dark {
+            themed(white, 0.04)
+        } else {
+            themed(INK, 0.025)
+        };
+        fill.setFill();
+        path.fill();
+        path.setLineWidth(if contrast { 1.2 } else { 0.75 });
+        themed(
+            if dark { white } else { INK },
+            if contrast { 0.50 } else if dark { 0.12 } else { 0.10 },
+        )
+        .setStroke();
+        path.stroke();
+    }
+    NSGraphicsContext::restoreGraphicsState_class();
+
+    if let Some(cell) = btn.cell() {
+        cell.drawInteriorWithFrame_inView(bounds, btn);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Native AppKit Node Tree & Responsive Layout
 // ---------------------------------------------------------------------------
 
@@ -2014,22 +2353,27 @@ enum NodeView {
         surface: Retained<OpenUISurfaceView>,
         title: Retained<NSTextField>,
         subtitle: Option<Retained<NSTextField>>,
+        copy: Retained<OpenUICopyButton>,
         children: Vec<NodeView>,
     },
     MetricRow {
         container: Retained<Canvas>,
         tiles: Vec<MetricTileView>,
+        copy: Retained<OpenUICopyButton>,
     },
     Table {
         surface: Retained<OpenUITableSurfaceView>,
         headers: Vec<Retained<NSTextField>>,
         rows: Vec<Vec<Retained<NSTextField>>>,
+        footer_caption: Retained<NSTextField>,
+        copy: Retained<OpenUICopyButton>,
         col_weights: Vec<f64>,
         numeric_cols: Vec<bool>,
     },
     BarChart {
         surface: Retained<OpenUISurfaceView>,
         title: Retained<NSTextField>,
+        copy: Retained<OpenUICopyButton>,
         rows: Vec<BarRowView>,
     },
     Callout {
@@ -2122,10 +2466,17 @@ impl NodeView {
                     surface.addSubview(view.root_view());
                     child_views.push(view);
                 }
+                let copy = OpenUICopyButton::new(
+                    format_node_copy_text(node),
+                    "Copy card as Markdown",
+                    mtm,
+                );
+                surface.addSubview(&copy);
                 Self::Card {
                     surface,
                     title: title_field,
                     subtitle: subtitle_field,
+                    copy,
                     children: child_views,
                 }
             }
@@ -2174,7 +2525,17 @@ impl NodeView {
                         delta,
                     });
                 }
-                Self::MetricRow { container, tiles }
+                let copy = OpenUICopyButton::new(
+                    format_metrics_markdown(items),
+                    "Copy metrics as Markdown",
+                    mtm,
+                );
+                container.addSubview(&copy);
+                Self::MetricRow {
+                    container,
+                    tiles,
+                    copy,
+                }
             }
             Node::Table { columns, rows } => {
                 let surface = OpenUITableSurfaceView::new(mtm);
@@ -2233,10 +2594,30 @@ impl NodeView {
                     row_views.push(cells);
                 }
 
+                let row_count = rows.len();
+                let caption_text = if row_count == 1 {
+                    "1 row · TSV".to_owned()
+                } else {
+                    format!("{row_count} rows · TSV")
+                };
+                let footer_caption = label(&caption_text, 10.5, false, mtm);
+                footer_caption.setTextColor(Some(&NSColor::secondaryLabelColor()));
+                tabular_digits(&footer_caption, 10.5);
+                surface.addSubview(&footer_caption);
+
+                let copy = OpenUICopyButton::new(
+                    format_table_tsv(columns, rows),
+                    "Copy table as TSV",
+                    mtm,
+                );
+                surface.addSubview(&copy);
+
                 Self::Table {
                     surface,
                     headers,
                     rows: row_views,
+                    footer_caption,
+                    copy,
                     col_weights,
                     numeric_cols,
                 }
@@ -2251,6 +2632,13 @@ impl NodeView {
                 title_field.setFont(Some(&title_font));
                 title_field.setTextColor(Some(&NSColor::labelColor()));
                 surface.addSubview(&title_field);
+
+                let copy = OpenUICopyButton::new(
+                    format_barchart_markdown(title, items),
+                    "Copy chart data as TSV",
+                    mtm,
+                );
+                surface.addSubview(&copy);
 
                 let auto_max = items
                     .iter()
@@ -2297,6 +2685,7 @@ impl NodeView {
                 Self::BarChart {
                     surface,
                     title: title_field,
+                    copy,
                     rows: bar_rows,
                 }
             }
@@ -2385,13 +2774,22 @@ impl NodeView {
                 surface,
                 title,
                 subtitle,
+                copy,
                 children,
             } => {
                 let inner_w = (width - 2.0 * SPACE_MD).max(80.0);
+                let copy_w = copy.desired_width().min(inner_w * 0.4);
+                let title_w = (inner_w - copy_w - SPACE_SM).max(60.0);
                 let mut y = SPACE_MD;
-                let title_h = wrapping_height(title, inner_w);
-                title.setFrame(rect(SPACE_MD, y, inner_w, title_h));
-                y += title_h;
+                let title_h = wrapping_height(title, title_w);
+                title.setFrame(rect(SPACE_MD, y, title_w, title_h));
+                copy.setFrame(rect(
+                    width - SPACE_MD - copy_w,
+                    (y - 1.0).max(SPACE_SM),
+                    copy_w,
+                    COPY_BTN_HEIGHT,
+                ));
+                y += title_h.max(COPY_BTN_HEIGHT - 1.0);
                 if let Some(sub) = subtitle {
                     y += 2.0;
                     let sub_h = wrapping_height(sub, inner_w);
@@ -2408,7 +2806,11 @@ impl NodeView {
                 surface.setFrameSize(NSSize::new(width, total_h));
                 total_h
             }
-            Self::MetricRow { container, tiles } => {
+            Self::MetricRow {
+                container,
+                tiles,
+                copy,
+            } => {
                 let cols = metric_columns_for(width, tiles.len());
                 let mut y = 0.0;
                 let mut idx = 0usize;
@@ -2467,6 +2869,10 @@ impl NodeView {
                     y += row_h;
                     idx = end;
                 }
+                let copy_w = copy.desired_width().min(width);
+                y += SPACE_XS;
+                copy.setFrame(rect((width - copy_w).max(0.0), y, copy_w, COPY_BTN_HEIGHT));
+                y += COPY_BTN_HEIGHT;
                 container.setFrameSize(NSSize::new(width, y));
                 y
             }
@@ -2474,6 +2880,8 @@ impl NodeView {
                 surface,
                 headers,
                 rows,
+                footer_caption,
+                copy,
                 col_weights,
                 numeric_cols,
             } => {
@@ -2521,6 +2929,18 @@ impl NodeView {
                     }
                 }
 
+                separators.push(y);
+                let copy_w = copy.desired_width().min(usable_w * 0.45);
+                let cap_w = (usable_w - copy_w - SPACE_SM).max(40.0);
+                footer_caption.setFrame(rect(SPACE_MD, y + 6.0, cap_w, 15.0));
+                copy.setFrame(rect(
+                    width - SPACE_MD - copy_w,
+                    y + (TABLE_FOOTER_HEIGHT - COPY_BTN_HEIGHT) / 2.0,
+                    copy_w,
+                    COPY_BTN_HEIGHT,
+                ));
+                y += TABLE_FOOTER_HEIGHT;
+
                 surface.set_metrics(header_h, separators);
                 surface.setFrameSize(NSSize::new(width, y));
                 y
@@ -2528,13 +2948,22 @@ impl NodeView {
             Self::BarChart {
                 surface,
                 title,
+                copy,
                 rows,
             } => {
                 let inner_w = (width - 2.0 * SPACE_MD).max(80.0);
+                let copy_w = copy.desired_width().min(inner_w * 0.4);
+                let title_w = (inner_w - copy_w - SPACE_SM).max(60.0);
                 let mut y = SPACE_MD;
-                let title_h = wrapping_height(title, inner_w);
-                title.setFrame(rect(SPACE_MD, y, inner_w, title_h));
-                y += title_h + SPACE_SM;
+                let title_h = wrapping_height(title, title_w);
+                title.setFrame(rect(SPACE_MD, y, title_w, title_h));
+                copy.setFrame(rect(
+                    width - SPACE_MD - copy_w,
+                    (y - 1.0).max(SPACE_SM),
+                    copy_w,
+                    COPY_BTN_HEIGHT,
+                ));
+                y += title_h.max(COPY_BTN_HEIGHT - 1.0) + SPACE_SM;
 
                 for (idx, row) in rows.iter().enumerate() {
                     if idx > 0 {
@@ -2853,10 +3282,11 @@ fn check_subtree_bounds(parent: &NSView, max_w: f64, max_h: f64) -> crate::sessi
                 "OpenUI subview frame {frame:?} overflowed parent bounds ({max_w:.1} x {max_h:.1})."
             ));
         }
-        // Do not inspect AppKit's private internal subviews inside leaf text controls.
-        let is_text_leaf = child.isKindOfClass(NSTextField::class())
-            || child.isKindOfClass(NSTextView::class());
-        if !is_text_leaf && !child.subviews().is_empty() {
+        // Do not inspect AppKit's private internal subviews inside leaf controls.
+        let is_leaf = child.isKindOfClass(NSTextField::class())
+            || child.isKindOfClass(NSTextView::class())
+            || child.isKindOfClass(NSButton::class());
+        if !is_leaf && !child.subviews().is_empty() {
             check_subtree_bounds(&child, frame.size.width, frame.size.height)?;
         }
     }
@@ -3188,5 +3618,80 @@ tbl = Table(["A", "B", "C"], [["only-one"], ["x", "y", "z", "extra"]])
         let segs2 = parse_message_segments(frame2, true);
         assert_eq!(segs1.len(), 2);
         assert_eq!(segs1, segs2);
+    }
+
+    #[test]
+    fn formats_table_tsv_and_openui_containers_cleanly_for_copy() {
+        let cols = vec!["Worker".into(), "Draw".into(), "Latency".into()];
+        let rows = vec![
+            vec!["gpu-box".into(), "180 W".into(), "165 ms".into()],
+            vec!["edge-a\tfast".into(), "15 W\npeak".into(), "210 ms".into()],
+        ];
+        let tsv = format_table_tsv(&cols, &rows);
+        assert_eq!(
+            tsv,
+            "Worker\tDraw\tLatency\ngpu-box\t180 W\t165 ms\nedge-a fast\t15 W peak\t210 ms"
+        );
+
+        let metrics = vec![
+            MetricItem {
+                label: "Solar Surplus".into(),
+                value: "+1.610 W".into(),
+                delta: Some("+18%".into()),
+                tone: Tone::Ok,
+            },
+            MetricItem {
+                label: "Daily Budget".into(),
+                value: "24.5 Wh".into(),
+                delta: None,
+                tone: Tone::Info,
+            },
+        ];
+        assert_eq!(
+            format_metrics_markdown(&metrics),
+            "- **Solar Surplus:** +1.610 W (+18%)\n- **Daily Budget:** 24.5 Wh"
+        );
+
+        let bars = vec![
+            BarItem {
+                label: "gpu-box".into(),
+                value: 150.0,
+                max: Some(180.0),
+                unit: Some("tok/s".into()),
+                tone: Tone::Ok,
+            },
+            BarItem {
+                label: "edge-a".into(),
+                value: 42.5,
+                max: Some(180.0),
+                unit: Some("tok/s".into()),
+                tone: Tone::Info,
+            },
+        ];
+        assert_eq!(
+            format_barchart_markdown("Decode Throughput", &bars),
+            "### Decode Throughput\ngpu-box\t150 tok/s\nedge-a\t42.5 tok/s"
+        );
+
+        let card = Node::Card {
+            title: "Worker Telemetry".into(),
+            subtitle: Some("Live local fleet".into()),
+            children: vec![
+                Node::Table {
+                    columns: cols,
+                    rows: vec![vec!["gpu-box".into(), "180 W".into(), "165 ms".into()]],
+                },
+                Node::Callout {
+                    title: "Ready".into(),
+                    text: "High surplus.".into(),
+                    tone: Tone::Ok,
+                },
+            ],
+        };
+        let exported = format_node_copy_text(&card);
+        assert!(exported.contains("### Worker Telemetry"));
+        assert!(exported.contains("*Live local fleet*"));
+        assert!(exported.contains("Worker\tDraw\tLatency\ngpu-box\t180 W\t165 ms"));
+        assert!(exported.contains("> **Ready:** High surplus."));
     }
 }
