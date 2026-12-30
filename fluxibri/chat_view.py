@@ -11,16 +11,51 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Optional
+from typing import Any, Mapping, Optional
 from uuid import uuid4
 
 from .config import repo_root
-from .presentation import answer_with_sources
+from .openui import render_answer_terminal
+from .presentation import answer_with_sources, format_work_status
 from .terminal import show_copy_status
 from .ui_strings import t
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 _NOTE_TYPE = "fluxibri-saved-note"
+
+
+def _terminal_width() -> int:
+    cols = shutil.get_terminal_size((78, 24)).columns
+    return max(44, min(96, cols)) if cols >= 44 else max(28, cols)
+
+
+def _use_color() -> bool:
+    if os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
+        return False
+    try:
+        return bool(sys.stdout.isatty())
+    except Exception:
+        return False
+
+
+def _render_terminal_text(text: str, *, width: Optional[int] = None,
+                          color: Optional[bool] = None) -> str:
+    """Render valid ```` ```openui ```` blocks for terminal viewing without altering plain Markdown."""
+    cleaned = _CONTROL.sub("", str(text or ""))
+    if not cleaned or "```" not in cleaned or "openui" not in cleaned.lower():
+        return cleaned
+    resolved_width = _terminal_width() if width is None else width
+    resolved_color = _use_color() if color is None else color
+    return render_answer_terminal(cleaned, width=resolved_width, color=resolved_color)
+
+
+def _display_terminal_text(text: str) -> None:
+    less = shutil.which("less") if sys.stdout.isatty() else None
+    if less:
+        subprocess.run([less, "-FRX"], input=text, text=True,
+                       env=dict(os.environ, LESSSECURE="1"))
+    else:
+        print(text)
 
 
 def notes_dir() -> Path:
@@ -58,13 +93,40 @@ def read_or_open_note(path: Path, open_in_app: bool = False, *, copy: bool = Fal
         if copy:
             show_copy_status(text)
             return
-        less = shutil.which("less") if sys.stdout.isatty() else None
-        if less:
-            subprocess.run([less, "-FX"], input=text, text=True, env=dict(os.environ, LESSSECURE="1"))
-        else:
-            print(text)
+        _display_terminal_text(_render_terminal_text(text))
     except OSError:
         print(t("chat_view.unreadable", path=path))
+
+
+def render_chat_terminal(history: Mapping[str, Any], *, width: Optional[int] = None,
+                         color: Optional[bool] = None) -> str:
+    """Render a saved conversation for terminal viewing, including OpenUI blocks."""
+    lines: list[str] = []
+    for turn in history.get("turns") or ():
+        if not isinstance(turn, Mapping):
+            continue
+        user = _CONTROL.sub("", str(turn.get("user") or ""))
+        if failure := turn.get("failure"):
+            msg = _CONTROL.sub("", str((failure or {}).get("message") or ""))
+            lines.append(t("cli.chats.failed_turn", user=user, message=msg).rstrip())
+            continue
+        raw_assistant = str(turn.get("assistant") or "")
+        assistant = answer_with_sources(raw_assistant, turn.get("sources"))
+        rendered_assistant = _render_terminal_text(assistant, width=width, color=color)
+        lines.append(t("cli.chats.turn", user=user, assistant=rendered_assistant).rstrip())
+    if unanswered := history.get("unanswered"):
+        if isinstance(unanswered, Mapping) and unanswered.get("user"):
+            lines.append(t("cli.chats.unanswered",
+                           user=_CONTROL.sub("", str(unanswered["user"]))))
+    if work := history.get("work_checkpoint"):
+        if isinstance(work, Mapping):
+            status = format_work_status(work)
+            if status:
+                lines.append(_CONTROL.sub("", status))
+    for note in history.get("notes") or ():
+        if isinstance(note, Mapping) and note.get("file"):
+            lines.append(t("cli.chats.note", file=_CONTROL.sub("", str(note["file"]))))
+    return "\n\n".join(part for part in lines if part)
 
 
 def _snapshot(path: Path, turns: list, notes: list, notes_dir: Path) -> None:
@@ -117,9 +179,7 @@ def _snapshot(path: Path, turns: list, notes: list, notes_dir: Path) -> None:
     path.chmod(0o600)
 
 
-def show_chat(client, session_id: str) -> int:
-    from harness.pi_adapter import PiProfile
-
+def show_chat(client, session_id: str, *, plain: bool = False) -> int:
     history = client.call("session.history", session_id=session_id)
     turns, notes = history.get("turns", []), history.get("notes", [])
     if history.get("unanswered"):
@@ -127,6 +187,11 @@ def show_chat(client, session_id: str) -> int:
     if not turns and not notes:
         print(t("chat_view.empty"))
         return 0
+    if plain:
+        _display_terminal_text(render_chat_terminal(history))
+        return 0
+    from harness.pi_adapter import PiProfile
+
     root = notes_dir()
     extension = repo_root() / "harness" / "pi" / "fluxibri-chat.ts"
     with tempfile.TemporaryDirectory(prefix="fluxibri-chat-") as directory:
@@ -144,8 +209,8 @@ def show_chat(client, session_id: str) -> int:
                 env["FLUXIBRI_SESSION_SOCKET"] = str(client.path)
             return subprocess.call(command, cwd=directory, env=env)
         except FileNotFoundError:
-            print(t("chat_view.no_pi"))
-            return 1
+            _display_terminal_text(render_chat_terminal(history))
+            return 0
         except KeyboardInterrupt:
             return 0
         finally:

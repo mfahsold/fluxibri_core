@@ -536,6 +536,68 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(seen["timeout"], 300.0)
         self.assertEqual(ask.DEFAULT_CHAT_TIMEOUT, 600.0)
 
+    def test_configured_runtime_model_fleet_is_respected_unless_overridden(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_cfg = Path(tmp) / "missing.json"
+            corrupt_cfg = Path(tmp) / "corrupt.json"
+            corrupt_cfg.write_text("{not valid json", encoding="utf-8")
+            fleet_cfg = Path(tmp) / "config.json"
+            fleet_cfg.write_text(
+                json.dumps({"runtime": {"model": "fleet"}}),
+                encoding="utf-8",
+            )
+
+            # Missing or corrupt config fails safe to AUTO_TEXT_MODEL ("agent").
+            with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(missing_cfg)}):
+                self.assertEqual(ask._default_configured_model(), ask.AUTO_TEXT_MODEL)
+            with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(corrupt_cfg)}):
+                self.assertEqual(ask._default_configured_model(), ask.AUTO_TEXT_MODEL)
+            with mock.patch.dict(os.environ, {"FLUXIBRI_CONFIG": str(fleet_cfg)}):
+                self.assertEqual(ask._default_configured_model(), "fleet")
+
+            # Direct chat runner respects runtime.model = "fleet" automatically,
+            # while --model and FLUXIBRI_ASK_MODEL override it cleanly.
+            seen_chat = []
+
+            def capture(_base, _question, model=None, required_tier="", **_options):
+                seen_chat.append((model, required_tier))
+                return 200, {"choices": [{"message": {"content": "ok"}}]}, {}
+
+            env = {k: v for k, v in os.environ.items() if k != "FLUXIBRI_ASK_MODEL"}
+            env["FLUXIBRI_CONFIG"] = str(fleet_cfg)
+            with mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch.object(ask, "post_chat", side_effect=capture), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ask.main(["--runner", "chat", "--no-memory", "Hallo?"]), 0)
+                self.assertEqual(
+                    ask.main(["--runner", "chat", "--no-memory", "--model", "worker:pin", "Hallo?"]),
+                    0,
+                )
+                self.assertEqual(
+                    ask.main(["--runner", "chat", "--no-memory", "--model", "agent", "Hallo?"]),
+                    0,
+                )
+            self.assertEqual(seen_chat[0], ("fleet", ""))
+            self.assertEqual(seen_chat[1], ("worker:pin", ""))
+            # Explicit --model agent restores auto tier semantics (small floor).
+            self.assertEqual(seen_chat[2], ("fluxibri-small", "small"))
+
+            # Pi runner also respects runtime.model = "fleet" automatically.
+            with mock.patch.dict(os.environ, env, clear=True), \
+                    mock.patch("pi_adapter.PiRpcSession") as session_type, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                session = session_type.return_value.__enter__.return_value
+                session.prompt.return_value = {"text": "Fleet antwortet."}
+                self.assertEqual(ask.main(["--runner", "pi", "--no-memory", "Hallo?"]), 0)
+            self.assertEqual(session_type.call_args.kwargs["model"], "fleet")
+
+            # FLUXIBRI_ASK_MODEL takes precedence over config.json.
+            with mock.patch.dict(os.environ, {**env, "FLUXIBRI_ASK_MODEL": "env-pack"}, clear=True), \
+                    mock.patch.object(ask, "post_chat", side_effect=capture), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(ask.main(["--runner", "chat", "--no-memory", "Hallo?"]), 0)
+            self.assertEqual(seen_chat[-1], ("env-pack", ""))
+
     def test_a_dead_channel_identifies_the_model_server(self):
         text = ask.friendly(502, {"error": {
             "type": "upstream", "message": "worker: Connection refused"}}, {})

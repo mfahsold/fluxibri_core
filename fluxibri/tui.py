@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -34,14 +35,26 @@ from .presentation import (
 )
 from .prompts import persona_display_name
 from .tasks import (
+    TaskActiveError,
     create_receipt_task,
     create_task,
+    delete_task,
     list_tasks,
     task_queue_summary,
     task_snapshot,
 )
 from .terminal import read_text, saved_text, show_copy_status
-from .openui import render_answer_terminal
+from .openui import (
+    Bar,
+    Callout,
+    Card,
+    Metric,
+    MetricRow,
+    OpenUIDocument,
+    Table,
+    render_answer_terminal,
+    render_openui_terminal,
+)
 from .fleet import collect_fleet, render_fleet
 from .system_status import render_system_devices_summary
 from .voice_client import run_session
@@ -50,6 +63,9 @@ REPO = repo_root()
 TASKS_DIR = default_tasks_dir()
 RECENT_CONVERSATIONS = 10
 RECENT_RESULTS = 8
+_ANSI_RE = re.compile(r"\033\[[0-9;]*m")
+_TASK_FILTERS = ("all", "waiting", "done")
+_CONFIRM_YES = frozenset({"y", "yes", "j", "ja"})
 
 
 def _use_color() -> bool:
@@ -99,6 +115,10 @@ def _cells(text: str) -> int:
                2 if east_asian_width(char) in {"F", "W"} else 1 for char in text)
 
 
+def _visible_cells(text: str) -> int:
+    return _cells(_ANSI_RE.sub("", text))
+
+
 def _take_cells(text: str, width: int) -> str:
     end = 0
     for char in text:
@@ -126,9 +146,8 @@ def _clip(text: str, width: int) -> str:
     return prefix.rstrip(" ·\u200d") + "…"
 
 
-def _wrap(text: str) -> str:
-    """Keep terminal chrome inside the same column at narrow window sizes."""
-    limit = _width()
+def _wrap_to(text: str, limit: int) -> list[str]:
+    limit = max(4, limit)
     lines = []
     for paragraph in saved_text(text).expandtabs(4).split("\n"):
         if _cells(paragraph) <= limit:
@@ -149,7 +168,12 @@ def _wrap(text: str) -> str:
                 word = word[len(part):]
             line = indent + word
         lines.append(line.rstrip())
-    return "\n".join(lines)
+    return lines
+
+
+def _wrap(text: str) -> str:
+    """Keep terminal chrome inside the same column at narrow window sizes."""
+    return "\n".join(_wrap_to(text, _width()))
 
 
 def _action(key: str, label: str, detail: str = "") -> str:
@@ -220,67 +244,165 @@ def _pi_missing(status: Mapping[str, Any]) -> bool:
     return isinstance(setup, dict) and setup.get("pi_runner_available") is False
 
 
-def _render_banner(status: Optional[Dict[str, Any]]) -> str:
-    """Build a compact solar status header for the main menu."""
-    rule = _dim("─" * _width())
-    title = "☀  Fluxibri"
-    product = " · " + t("tui.product")
-    lines = ["", _style(title, "1;36") + (_dim(product) if _cells(title + product) <= _width() else ""),
-             rule]
-    if not status or not isinstance(status.get("power"), dict):
-        lines.append(_wrap(t("tui.no_status")))
-        return "\n".join(lines)
+def _render_banner(
+    status: Optional[Dict[str, Any]],
+    *,
+    conversation: str = "",
+    conversation_label: str = "",
+) -> str:
+    """Build a compact Studio Glossy rounded header card for the main menu."""
+    width = _width()
+    inner_w = max(8, width - 4)
+    use_color = _use_color()
 
-    power = status["power"]
-    if power.get("reachable") is False:
-        lines.append(_wrap(t("tui.gate_down")))
-        return "\n".join(lines)
-    if power.get("error"):
-        lines.append(_wrap(t("tui.power_down")))
-        return "\n".join(lines)
+    power = status.get("power") if isinstance(status, Mapping) and isinstance(status.get("power"), Mapping) else None
+    missing = _pi_missing(status) if isinstance(status, Mapping) else False
+    summary = (
+        summarize_power_state(power)
+        if power is not None and power.get("reachable") is not False and not power.get("error")
+        else None
+    )
 
-    summary = summarize_power_state(power)
-    ready = []
-    if summary["allowed"]:
-        ready.append(t("tui.ready.questions") if summary["tier"] == "large"
-                     else t("tui.ready.short_questions"))
-    if summary["voice_ok"]:
-        ready.append(t("tui.ready.voice"))
-    available = ready or [t("tui.ready.pause")]
-    if summary["voice_busy"]:
-        available.append(t("tui.ready.voice_busy"))
-    elif summary["voice_image_busy"]:
-        available.append(t("tui.ready.voice_image_busy"))
-    elif not summary["voice_configured"]:
-        available.append(t("tui.setup.voice"))
-    missing = _pi_missing(status)
-    color = "1;35" if summary["dev_mode"] else "1;32" if ready and not missing else "1;33"
-    lines.append(_style(_wrap("  " + " · ".join(available)), color))
-    if missing:
-        lines.append(_wrap(t("tui.setup.pi")))
-    if summary["dev_mode"]:
-        lines.append(_dim(_wrap(t("tui.dev_hint"))))
+    if summary is None:
+        border_code = "38;5;172" if power is not None else "2"
+    elif summary["dev_mode"]:
+        border_code = "38;5;98"
+    elif (summary["allowed"] or summary["voice_ok"]) and not missing:
+        border_code = "38;5;36"
     else:
-        readings = t("tui.energy_summary", solar=summary["pv_w"], surplus=summary["surplus_w"])
-        lines.append(_dim(_wrap("  " + readings)))
-        if summary["simulated"]:
-            lines.append(_dim(_wrap("  " + t("power.source.simulated"))))
-    if not ready:
-        reason = "  " + summary["reason"]
-        wait = t("tui.wait.short", wait=summary["wait"]) if summary["wait"] else ""
-        if wait and _cells(reason + " · " + wait) <= _width():
-            lines.append(reason + " · " + wait)
-        else:
-            lines.append(_wrap(reason))
-            if wait:
-                lines.append(_dim(_wrap("  " + wait)))
-    system = status.get("system")
-    if isinstance(system, Mapping):
-        devices_summary = render_system_devices_summary(system)
-        if devices_summary:
-            lines.append(_dim(_wrap("  " + devices_summary)))
+        border_code = "38;5;172"
 
-    return "\n".join(lines)
+    base_title = "☀ Fluxibri"
+    full_title = f"{base_title} · {t('tui.product')}"
+    max_title = max(4, width - 6)
+    if _cells(full_title) <= max_title:
+        header_plain = full_title
+        header_styled = _style(base_title, "1;38;5;98") + _dim(" · " + t("tui.product"))
+    else:
+        header_plain = _clip(base_title, max_title)
+        header_styled = _style(header_plain, "1;38;5;98")
+    fill_n = max(1, width - 5 - _cells(header_plain))
+    top = _style("╭─ ", border_code) + header_styled + _style(" " + ("─" * fill_n) + "╮", border_code)
+    bot = _style("╰" + ("─" * (width - 2)) + "╯", border_code)
+    left_bar = _style("│", border_code) + " "
+    right_bar = " " + _style("│", border_code)
+
+    rows: list[str] = []
+
+    def add_styled(content: str) -> None:
+        visible = _visible_cells(content)
+        if visible > inner_w:
+            content = _clip(_ANSI_RE.sub("", content), inner_w)
+            visible = _visible_cells(content)
+        rows.append(left_bar + content + (" " * (inner_w - visible)) + right_bar)
+
+    def add_wrapped(text: str, code: str = "") -> None:
+        for line in _wrap_to(text, inner_w):
+            add_styled(_style(line, code) if code else line)
+
+    if power is None:
+        add_wrapped(t("tui.no_status").strip(), "2")
+    elif power.get("reachable") is False:
+        add_wrapped(t("tui.gate_down").strip(), "1;38;5;172")
+    elif power.get("error"):
+        add_wrapped(t("tui.power_down").strip(), "1;38;5;172")
+    else:
+        assert summary is not None
+        ready = []
+        if summary["allowed"]:
+            ready.append(t("tui.ready.questions") if summary["tier"] == "large"
+                         else t("tui.ready.short_questions"))
+        if summary["voice_ok"]:
+            ready.append(t("tui.ready.voice"))
+        available = ready or [t("tui.ready.pause")]
+        if summary["voice_busy"]:
+            available.append(t("tui.ready.voice_busy"))
+        elif summary["voice_image_busy"]:
+            available.append(t("tui.ready.voice_image_busy"))
+        elif not summary["voice_configured"]:
+            available.append(t("tui.setup.voice"))
+        status_code = (
+            "1;38;5;98" if summary["dev_mode"]
+            else ("1;38;5;36" if ready and not missing else "1;38;5;172")
+        )
+        add_wrapped(" · ".join(available), status_code)
+        if missing:
+            add_wrapped(t("tui.setup.pi").strip(), "1;38;5;172")
+        if summary["dev_mode"]:
+            add_wrapped(t("tui.dev_hint").strip(), "2")
+        else:
+            signals = power.get("signals")
+            has_live_metrics = (
+                (isinstance(signals, Mapping) and bool(signals))
+                or summary["pv_w"] > 0
+                or summary["surplus_w"] != 0
+            )
+            if has_live_metrics:
+                bar_val = (
+                    max(0.0, summary["surplus_w"])
+                    if summary["surplus_w"] > 0
+                    else max(0.0, summary["pv_w"])
+                )
+                bar_max = max(summary["pv_w"], bar_val, 1500.0)
+                bar_label = (
+                    t("tui.banner.surplus") if summary["surplus_w"] > 0
+                    else t("tui.banner.solar")
+                )
+                bar_tone = (
+                    "ok" if (summary["allowed"] and summary["tier"] == "large")
+                    else ("info" if summary["allowed"] else "warn")
+                )
+                if inner_w >= 28:
+                    bar_doc = OpenUIDocument(
+                        root=Bar(bar_label, bar_val, bar_max, "W", bar_tone),
+                        node_count=1,
+                    )
+                    for bar_line in render_openui_terminal(
+                        bar_doc, width=inner_w, color=use_color
+                    ).splitlines():
+                        add_styled(bar_line)
+                else:
+                    bar_w = max(6, inner_w - 8)
+                    ratio = max(0.0, min(1.0, bar_val / bar_max))
+                    filled = int(round(ratio * bar_w))
+                    if bar_val > 0 and filled == 0:
+                        filled = 1
+                    tone_code = (
+                        "38;5;36" if bar_tone == "ok"
+                        else ("38;5;38" if bar_tone == "info" else "38;5;172")
+                    )
+                    compact_bar = (
+                        _style("█" * filled, tone_code)
+                        + _dim("░" * max(0, bar_w - filled))
+                        + f" {bar_val:.0f}W"
+                    )
+                    add_styled(compact_bar)
+            metric_parts = [t("tui.energy_summary", solar=summary["pv_w"], surplus=summary["surplus_w"])]
+            if summary["allowed"]:
+                metric_parts.append(
+                    t("tui.banner.burst_ready") if summary["tier"] == "large"
+                    else t("tui.banner.small_tier")
+                )
+            if summary["soc"] is not None:
+                metric_parts.append(t("tui.banner.battery", percent=float(summary["soc"])))
+            add_wrapped(" · ".join(metric_parts), "2")
+            if summary["simulated"]:
+                add_wrapped(t("power.source.simulated"), "2")
+        if not ready:
+            reason = summary["reason"]
+            wait = t("tui.wait.short", wait=summary["wait"]) if summary["wait"] else ""
+            add_wrapped(f"{reason} · {wait}" if wait else reason)
+        system = status.get("system") if isinstance(status, Mapping) else None
+        if isinstance(system, Mapping):
+            devices_summary = render_system_devices_summary(system)
+            if devices_summary:
+                add_wrapped(devices_summary, "2")
+
+    if conversation:
+        label = _excerpt(conversation_label or conversation, max(12, inner_w - 14))
+        add_wrapped(t("tui.banner.active_chat", label=label), "38;5;38")
+
+    return "\n".join(["", top, *rows, bot])
 
 
 def _render_status_view(status: Optional[Dict[str, Any]],
@@ -377,12 +499,15 @@ def _render_help(persona_name: str) -> str:
         t("tui.help.what"),
         t("tui.help.speak", persona=persona_name),
         t("tui.help.speak_stop"),
+        t("tui.help.conversations"),
         t("tui.help.resume"),
         t("tui.help.chat"),
         t("tui.help.ask"),
         t("tui.help.photo"),
         t("tui.help.ask_2"),
         t("tui.help.energy"),
+        t("tui.help.fleet"),
+        t("tui.help.models"),
         t("tui.help.tasks"),
         t("tui.help.tasks_2"),
         t("tui.help.memory"),
@@ -730,33 +855,120 @@ def _task_detail(item: dict) -> str:
     return item.get("detail", "")
 
 
-def _render_task_list(snapshot: dict) -> str:
+def _render_task_list(snapshot: dict, *, status_filter: str = "all") -> str:
+    mode = status_filter if status_filter in _TASK_FILTERS else "all"
     designs = snapshot.get("model3d", [])
     pending = snapshot["pending"] + [row for row in designs if row["state"] not in DESIGN_TERMINAL]
     results = snapshot["finished"] + [row for row in designs if row["state"] in DESIGN_TERMINAL]
-    lines = ["", _style(t("tasks.title"), "1;36"), _dim(_wrap(snapshot["scheduler"]["message"]))]
-    sections = ((t("tasks.waiting"), pending, None), (t("tasks.done"), results, RECENT_RESULTS))
+    title = t("tasks.title")
+    if mode != "all":
+        title = f"{title} · {t('tasks.filter.' + mode)}"
+    lines = ["", _style(title, "1;36"), _dim(_wrap(snapshot["scheduler"]["message"]))]
+    sections = []
+    if mode in ("all", "waiting"):
+        sections.append((t("tasks.waiting"), pending, None))
+    if mode in ("all", "done"):
+        sections.append((t("tasks.done"), results, RECENT_RESULTS))
+    shown_any = False
     for label, rows, limit in sections:
         if not rows:
             continue
+        shown_any = True
         lines.extend(("", _bold(f"{label} · {len(rows)}")))
         visible = rows[:limit]
         lines.extend(_list_row(row["id"], row["prompt"], _task_detail(row)) for row in visible)
         if len(visible) < len(rows):
             lines.append(_dim(_wrap(t("tasks.done.more", count=len(rows) - len(visible)))))
-    if not (pending or results):
-        lines.extend(("", _wrap(t("cli.tasks.empty"))))
+    if not shown_any:
+        if mode == "all":
+            lines.extend(("", _wrap(t("cli.tasks.empty"))))
+        else:
+            lines.extend(("", _wrap(t("tasks.filter_empty", filter=t("tasks.filter." + mode)))))
     return "\n".join(lines)
 
 
-def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
-    """Interactive household task list: add tasks for later and read results."""
+def _confirm_delete_task(
+    tasks_dir: Path,
+    task_id: str,
+    *,
+    client: Optional[ControlClient] = None,
+) -> bool:
+    """Confirm and delete/cancel a queued or finished task via RPC or local fallback."""
+    try:
+        match = task_snapshot(tasks_dir, task_id)
+    except KeyError:
+        print(_wrap(t("cli.tasks.missing", id=task_id)))
+        return False
+    canonical_id = str(match["id"])
+    print(_wrap(t("tasks.delete_confirm", id=canonical_id,
+                  prompt=_excerpt(match.get("prompt") or canonical_id, 44))))
+    try:
+        confirm = input(t("tasks.delete_prompt")).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    if confirm not in _CONFIRM_YES:
+        print(t("tasks.cancelled"))
+        return False
+    try:
+        if match.get("kind") == "model3d":
+            if client is not None:
+                client.call("task.cancel", id=canonical_id)
+            else:
+                from .model3d import Model3DTasks
+                Model3DTasks(tasks_dir).change(canonical_id, "cancel", None)
+            print(_wrap(t("tasks.cancelled_3d", id=canonical_id)))
+            return True
+        result: Optional[dict] = None
+        if client is not None:
+            try:
+                result = client.call("tasks.delete", id=canonical_id)
+            except ApiError as error:
+                if error.code == "method_not_found":
+                    result = delete_task(canonical_id, tasks_dir=tasks_dir)
+                else:
+                    raise
+        else:
+            result = delete_task(canonical_id, tasks_dir=tasks_dir)
+        if isinstance(result, Mapping) and result.get("ok") and result.get("deleted"):
+            print(_wrap(t("tasks.deleted", id=canonical_id)))
+            return True
+        print(_wrap(t("cli.tasks.missing", id=canonical_id)))
+        return False
+    except TaskActiveError:
+        print(_wrap(t("tasks.delete_active", id=canonical_id)))
+        return False
+    except ApiError as error:
+        if error.code == "task_active":
+            print(_wrap(t("tasks.delete_active", id=canonical_id)))
+        else:
+            print(_wrap(t("tasks.delete_failed", id=canonical_id, error=error.message)))
+        return False
+    except (OSError, ValueError) as error:
+        print(_wrap(t("tasks.delete_failed", id=canonical_id, error=saved_text(error))))
+        return False
+
+
+def _tasks_menu(
+    tasks_dir: Path = TASKS_DIR,
+    *,
+    on_answer=None,
+    client: Optional[ControlClient] = None,
+) -> int:
+    """Interactive household task list: filter, add, inspect, and remove tasks."""
     answer_to_copy = ""
+    current_task_id = ""
+    status_filter = "all"
     show_list = True
     while True:
         if show_list:
-            print(_render_task_list(task_snapshot(tasks_dir)))
-        commands = [("n", t("tasks.create")), ("r", t("receipts.menu"))]
+            print(_render_task_list(task_snapshot(tasks_dir), status_filter=status_filter))
+        commands = [
+            ("n", t("tasks.create")),
+            ("r", t("receipts.menu")),
+            ("f", t("tasks.filter_action", mode=t("tasks.filter." + status_filter))),
+            ("x", t("tasks.delete")),
+        ]
         if answer_to_copy:
             commands.append(("k", t("tasks.copy")))
         if not show_list:
@@ -774,9 +986,44 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
             return 0
         if low == "l":
             show_list = True
+            current_task_id = ""
             continue
         if low == "k" and answer_to_copy:
             show_copy_status(answer_to_copy)
+            continue
+
+        if low == "f":
+            idx = (_TASK_FILTERS.index(status_filter) + 1) % len(_TASK_FILTERS)
+            status_filter = _TASK_FILTERS[idx]
+            show_list = True
+            current_task_id = ""
+            continue
+        if low in _TASK_FILTERS:
+            status_filter = low
+            show_list = True
+            current_task_id = ""
+            continue
+        if low.startswith("f ") and low[2:].strip() in _TASK_FILTERS:
+            status_filter = low[2:].strip()
+            show_list = True
+            current_task_id = ""
+            continue
+
+        if low == "x" or low.startswith(("x ", "del ", "delete ", "cancel ")):
+            target = sub.split(None, 1)[1].strip() if " " in sub else current_task_id
+            if not target:
+                try:
+                    target = input(t("tasks.delete_pick")).strip()
+                except (EOFError, KeyboardInterrupt):
+                    print()
+                    return 0
+            if not target:
+                print(t("tasks.cancelled"))
+                continue
+            if _confirm_delete_task(tasks_dir, target, client=client):
+                current_task_id = ""
+                answer_to_copy = ""
+                show_list = True
             continue
 
         if low == "r":
@@ -824,6 +1071,7 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
             print()
             show_list = False
             answer_to_copy = ""
+            current_task_id = str(match["id"])
             if match.get("kind") == "model3d":
                 from .model3d_cli import show
                 show(match)
@@ -846,6 +1094,372 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
             continue
 
         print(_wrap(t("tasks.unknown")))
+
+
+def _filter_sessions(sessions: list, query: str) -> list:
+    """Case-insensitive substring search across saved conversation metadata and last turn."""
+    needle = (query or "").strip().casefold()
+    if not needle:
+        return list(sessions)
+    matched = []
+    for item in sessions:
+        if not isinstance(item, Mapping):
+            continue
+        previous = item.get("last_turn") or {}
+        haystack = " ".join(
+            str(part or "")
+            for part in (
+                item.get("id"),
+                item.get("title"),
+                item.get("transcript"),
+                item.get("answer"),
+                previous.get("user") if isinstance(previous, Mapping) else "",
+                previous.get("assistant") if isinstance(previous, Mapping) else "",
+            )
+        ).casefold()
+        if needle in haystack:
+            matched.append(item)
+    return matched
+
+
+def _render_conversations_list(
+    sessions: list,
+    *,
+    query: str = "",
+    active_id: str = "",
+) -> str:
+    title = t("conversations.title")
+    if query:
+        title = f"{title} · {t('conversations.filter_tag', query=_excerpt(query, 24))}"
+    lines = ["", _style(title, "1;36")]
+    visible = sessions[:RECENT_CONVERSATIONS]
+    if not visible:
+        msg = t("conversations.no_match", query=query) if query else t("tui.no_conversation")
+        lines.extend(("", _wrap("  " + msg)))
+        return "\n".join(lines)
+    for index, session in enumerate(visible, 1):
+        detail = _session_detail(session)
+        if active_id and session.get("id") == active_id:
+            detail = f"{detail} · {t('conversations.active')}" if detail else t("conversations.active")
+        lines.append(_list_row(str(index), _session_title(session), detail))
+    return "\n".join(lines)
+
+
+def _confirm_delete_conversation(client: ControlClient, chosen: Mapping[str, Any]) -> bool:
+    """Confirm and delete a saved conversation via ``conversations.delete`` RPC."""
+    title = _excerpt(_session_title(dict(chosen)), 44)
+    print(_wrap(t("conversations.delete_confirm", title=title)))
+    try:
+        confirm = input(t("conversations.delete_prompt")).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    if confirm not in _CONFIRM_YES:
+        print(t("tasks.cancelled"))
+        return False
+    try:
+        result = client.call("conversations.delete", session_id=str(chosen["id"]))
+    except ApiError as error:
+        print(_wrap(t("conversations.delete_failed", error=error.message)))
+        return False
+    except OSError as error:
+        print(_wrap(t("conversations.delete_failed", error=saved_text(error))))
+        return False
+    if isinstance(result, Mapping) and result.get("ok"):
+        if result.get("deleted"):
+            print(_wrap(t("conversations.deleted", title=title)))
+        else:
+            print(_wrap(t("conversations.not_found")))
+        return True
+    print(_wrap(t("conversations.delete_failed", error=t("api.operation_failed"))))
+    return False
+
+
+def _conversations_menu(
+    client: ControlClient,
+    saved: list,
+    profile: Optional[str] = None,
+    *,
+    on_answer=None,
+    on_context=None,
+    active_conversation: str = "",
+) -> int:
+    """Interactive Conversations browser: search/filter, OpenUI view, resume, delete."""
+    from .chat_view import show_chat
+
+    items = list(saved)
+    query = ""
+    current_active = active_conversation
+
+    def pick_target(visible: list, arg: str = "") -> Optional[dict]:
+        if not visible:
+            print(t("tui.no_conversation"))
+            return None
+        raw_num = arg.strip()
+        if not raw_num:
+            try:
+                raw_num = input(t("conversations.pick_for_action", last=len(visible))).strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return None
+        if raw_num.isdigit() and 1 <= int(raw_num) <= len(visible):
+            return visible[int(raw_num) - 1]
+        if raw_num:
+            print(t("tui.pick_number"))
+        return None
+
+    while True:
+        filtered = _filter_sessions(items, query)
+        visible = filtered[:RECENT_CONVERSATIONS]
+        print(_render_conversations_list(filtered, query=query, active_id=current_active))
+        commands = []
+        if visible:
+            commands.append((f"1-{len(visible)}" if len(visible) > 1 else "1", t("conversations.view")))
+        commands.append(("/text", t("conversations.search")))
+        if query:
+            commands.append(("/", t("conversations.clear_filter")))
+        if visible:
+            commands.append(("r", t("conversations.resume")))
+            commands.append(("x", t("conversations.delete")))
+        commands.append(("Enter", t("tasks.back")))
+        print("\n" + _command_bar(*commands))
+        try:
+            raw = input(t("conversations.prompt")).strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        low = raw.lower()
+        if low in ("", "q", "b", "back", "z", "zurück", "zurueck"):
+            return 0
+        if raw.startswith("/"):
+            query = raw[1:].strip()
+            continue
+
+        chosen: Optional[dict] = None
+        action = ""
+        if low.isdigit() and 1 <= int(low) <= len(visible):
+            chosen = visible[int(low) - 1]
+            action = "view"
+        elif low == "v" or low.startswith("v "):
+            chosen = pick_target(visible, raw[1:])
+            action = "view"
+        elif low == "r" or low.startswith(("r ", "resume ")):
+            arg = raw.split(None, 1)[1] if " " in raw else ""
+            chosen = visible[0] if (not arg and len(visible) == 1) else pick_target(visible, arg)
+            action = "resume"
+        elif low == "x" or low.startswith(("x ", "del ", "delete ")):
+            arg = raw.split(None, 1)[1] if " " in raw else ""
+            chosen = pick_target(visible, arg)
+            action = "delete"
+        else:
+            print(_wrap(t("conversations.unknown")))
+            continue
+
+        if chosen is None:
+            continue
+
+        if action == "resume":
+            if on_context:
+                on_context(chosen["id"])
+                current_active = chosen["id"]
+            return _continue_chat(client, chosen, profile, on_answer=on_answer)
+
+        if action == "delete":
+            if _confirm_delete_conversation(client, chosen):
+                items = [row for row in items if row.get("id") != chosen.get("id")]
+                if current_active == chosen.get("id"):
+                    current_active = ""
+                    if on_context:
+                        on_context("")
+            continue
+
+        # action == "view": render conversation cleanly with OpenUI right in terminal.
+        print()
+        show_chat(client, chosen["id"], plain=True)
+        latest = _latest_saved_answer(client, [chosen])
+        if latest and on_answer:
+            on_answer(latest)
+        detail_cmds = [
+            ("r", t("conversations.resume")),
+            ("p", t("conversations.open_pi")),
+        ]
+        if latest:
+            detail_cmds.append(("k", t("conversations.copy")))
+        detail_cmds.extend([
+            ("x", t("conversations.delete")),
+            ("Enter", t("conversations.back_list")),
+        ])
+        print("\n" + _command_bar(*detail_cmds))
+        try:
+            sub = input(t("conversations.action_prompt")).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if sub in ("r", "resume"):
+            if on_context:
+                on_context(chosen["id"])
+                current_active = chosen["id"]
+            return _continue_chat(client, chosen, profile, on_answer=on_answer)
+        if sub == "p":
+            show_chat(client, chosen["id"], plain=False)
+        elif sub == "k" and latest:
+            show_copy_status(latest)
+        elif sub in ("x", "del", "delete"):
+            if _confirm_delete_conversation(client, chosen):
+                items = [row for row in items if row.get("id") != chosen.get("id")]
+                if current_active == chosen.get("id"):
+                    current_active = ""
+                    if on_context:
+                        on_context("")
+
+
+def _channel_state_label(channel: Mapping[str, Any]) -> str:
+    if channel.get("circuit_open"):
+        return t("models.tui.state.circuit_open")
+    inflight = int(channel.get("inflight") or 0)
+    if inflight > 0:
+        return t("models.tui.state.busy", count=inflight)
+    if channel.get("on_demand"):
+        if channel.get("backend_running") is True:
+            return t("models.tui.state.warm")
+        return t("models.tui.state.standby")
+    return t("models.tui.state.ready")
+
+
+def _render_models_view(
+    inventory: Mapping[str, Any],
+    *,
+    width: Optional[int] = None,
+    color: Optional[bool] = None,
+) -> str:
+    """Render Powergate's ``models.inventory`` snapshot as an OpenUI terminal card."""
+    term_width = _width() if width is None else width
+    use_color = _use_color() if color is None else color
+
+    gate_reachable = bool(inventory.get("gate_reachable"))
+    gate_mode = str(inventory.get("gate_mode") or "unknown")
+    source = str(inventory.get("power_source") or "unknown")
+    busy = bool(inventory.get("busy"))
+    subtitle = (
+        t("models.tui.gate_status", mode=gate_mode, source=source)
+        if gate_reachable
+        else t("models.tui.gate_offline")
+    )
+    if busy:
+        subtitle = f"{subtitle} · {t('models.tui.busy')}"
+
+    tiers = inventory.get("tiers") if isinstance(inventory.get("tiers"), Mapping) else {}
+    prefs = inventory.get("client_prefs") if isinstance(inventory.get("client_prefs"), Mapping) else {}
+    channels = [c for c in (inventory.get("channels") or []) if isinstance(c, Mapping)]
+    aliases = inventory.get("aliases") if isinstance(inventory.get("aliases"), Mapping) else {}
+
+    ask_default = str(prefs.get("runtime_model") or "agent")
+    small_tier = str(tiers.get("small") or "-")
+    large_tier = str(tiers.get("large") or "-")
+
+    children: list[Any] = [
+        MetricRow(
+            (
+                Metric(
+                    t("models.tui.ask_default"),
+                    ask_default,
+                    tone="accent" if ask_default == "fleet" else "info",
+                ),
+                Metric(
+                    t("models.tui.channels_count"),
+                    str(len(channels)),
+                    tone="ok" if channels else "warn",
+                ),
+            )
+        ),
+        MetricRow(
+            (
+                Metric(t("models.tui.small_tier"), small_tier, tone="default"),
+                Metric(t("models.tui.large_tier"), large_tier, tone="default"),
+            )
+        ),
+    ]
+
+    if channels:
+        compact_table = term_width < 58
+        rows = []
+        for ch in channels:
+            models_list = [str(m) for m in (ch.get("models") or []) if str(m).strip()]
+            if len(models_list) > 2:
+                models_cell = f"{models_list[0]}, {models_list[1]} (+{len(models_list) - 2})"
+            elif models_list:
+                models_cell = ", ".join(models_list)
+            else:
+                models_cell = "-"
+            if compact_table:
+                rows.append((
+                    str(ch.get("name") or "?"),
+                    _channel_state_label(ch),
+                    models_cell,
+                ))
+            else:
+                rows.append((
+                    str(ch.get("name") or "?"),
+                    str(ch.get("capability") or "?"),
+                    _channel_state_label(ch),
+                    models_cell,
+                ))
+        columns = (
+            (
+                t("models.tui.col.channel"),
+                t("models.tui.col.state"),
+                t("models.tui.col.models"),
+            )
+            if compact_table
+            else (
+                t("models.tui.col.channel"),
+                t("models.tui.col.capability"),
+                t("models.tui.col.state"),
+                t("models.tui.col.models"),
+            )
+        )
+        children.append(Table(columns=columns, rows=tuple(rows)))
+    else:
+        children.append(Callout(t("models.tui.channels_count"), t("models.tui.no_channels"), tone="warn"))
+
+    if aliases:
+        ordered_aliases = sorted(aliases.keys(), key=lambda name: (0 if name == "fleet" else 1, name))
+        pool_items = []
+        for name in ordered_aliases:
+            raw_members = aliases.get(name) or []
+            member_names = []
+            for member in raw_members:
+                if isinstance(member, Mapping) and member.get("model"):
+                    member_names.append(str(member["model"]))
+                elif isinstance(member, str) and member.strip():
+                    member_names.append(member.strip())
+            if not member_names:
+                continue
+            shown = ", ".join(member_names[:3])
+            if len(member_names) > 3:
+                shown += f" (+{len(member_names) - 3})"
+            pool_items.append(f"{name}: {shown}")
+        if pool_items:
+            children.append(Callout(t("models.tui.pools"), "\n".join(pool_items), tone="accent"))
+
+    children.append(Callout(t("models.tui.hint_title"), t("models.tui.hint_body"), tone="info"))
+    card = Card(title=t("models.tui.title"), children=tuple(children), subtitle=subtitle)
+    doc = OpenUIDocument(root=card, node_count=len(children) + 1)
+    return render_openui_terminal(doc, width=term_width, color=use_color)
+
+
+def _models_view(client: ControlClient) -> int:
+    """Query ``models.inventory`` and render active channels and fleet routing."""
+    try:
+        inventory = client.call("models.inventory")
+    except (ApiError, OSError):
+        print(_wrap(t("models.tui.unavailable")))
+        return 0
+    if not isinstance(inventory, Mapping):
+        print(_wrap(t("models.tui.unavailable")))
+        return 0
+    print("\n" + _render_models_view(inventory))
+    return 0
 
 
 def _looks_like_question(raw: str) -> bool:
@@ -892,19 +1506,39 @@ def _memory_menu(client, saved, results, *, on_answer=None, context_session="", 
     return 0
 
 
+def _conversation_label(chats: list, conversation: str) -> str:
+    if not conversation:
+        return ""
+    for item in chats:
+        if isinstance(item, Mapping) and item.get("id") == conversation:
+            return _session_title(dict(item))
+    return conversation
+
+
 def _render_menu(status, queue, chats, persona, conversation, has_copy):
-    lines = [_render_banner(status), "", _bold(t("menu.section.talk")),
-             _action("1", t("menu.voice_start"), persona),
-             _action("2", t("menu.ask"), t("menu.ask.tip"))]
+    banner = _render_banner(
+        status,
+        conversation=conversation,
+        conversation_label=_conversation_label(chats, conversation),
+    )
+    lines = [
+        banner,
+        "",
+        _bold(t("menu.section.primary")),
+        _action("1", t("menu.voice_start"), persona),
+        _action("2", t("menu.ask"), t("menu.ask.tip")),
+    ]
     if not conversation and not chats and status and not _pi_missing(status):
         power = status.get("power") or {}
         if power.get("reachable") and not power.get("error"):
             allowed = (power.get("decision") or {}).get("allowed")
             if isinstance(allowed, bool):
                 lines.append(_dim(_wrap(t("tui.first_question" if allowed else "tui.first_task"))))
-    if conversation:
-        lines.append(_action("n", t("menu.new_conversation"), t("menu.new_conversation.tip")))
-    lines.extend(("", _bold(t("menu.section.workspace")), _action("v", t("menu.chat"))))
+    conv_hint = (
+        t("menu.conversations.tip", count=len(chats))
+        if chats else t("menu.conversations.empty")
+    )
+    lines.append(_action("c", t("menu.chat"), conv_hint))
     if chats:
         last = chats[0]
         previous = last.get("last_turn") or {}
@@ -914,6 +1548,8 @@ def _render_menu(status, queue, chats, persona, conversation, has_copy):
         hint = t("tui.resume.unanswered") if unanswered else (
             _excerpt(_session_title(last)) + " · " + _rounds(last.get("history_turns", 0)))
         lines.append(_action("r", t("menu.resume"), hint))
+    if conversation:
+        lines.append(_action("n", t("menu.new_conversation"), t("menu.new_conversation.tip")))
     counts = [t(name, count=queue[key]) for key, name in
               (("pending", "tui.tasks.pending"), ("finished", "tui.tasks.finished")) if queue.get(key)]
     lines.append(_list_row("4", t("menu.tasks"), " · ".join(counts)))
@@ -921,6 +1557,7 @@ def _render_menu(status, queue, chats, persona, conversation, has_copy):
         lines.append(_action("b", t("model3d.title")))
     if has_copy:
         lines.append(_action("k", t("menu.copy")))
+
     def _menu_label(key: str, fallback: str) -> str:
         try:
             return t(key)
@@ -930,10 +1567,11 @@ def _render_menu(status, queue, chats, persona, conversation, has_copy):
     lines.extend(("", _command_bar(*[(key, _menu_label(label, fallback)) for key, label, fallback in
                  (("3", "menu.energy", "menu.energy"),
                   ("f", "menu.fleet", "system.cluster.heading"),
+                  ("o", "menu.models", "models.tui.title"),
                   ("m", "menu.memory", "menu.memory"),
                   ("d", "menu.doctor", "menu.doctor"),
                   ("w", "menu.network", "menu.network"),
-                  ("5", "menu.help", "menu.help"),
+                  ("?", "menu.help", "menu.help"),
                   ("q", "menu.quit", "menu.quit"))])))
     return "\n".join(lines)
 
@@ -998,7 +1636,14 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
             elif choice in ("r", "resume", "fortsetzen", "weiter"):
                 chosen = _choose_session(saved_chats)
                 result = _continue_chat(client, chosen, profile, on_answer=remember_answer) if chosen else 0
-            elif choice in ("2", "t", "text", "fragen", "frage"):
+            elif choice in ("c", "chats", "conversations", "unterhaltungen"):
+                result = _conversations_menu(
+                    client, saved_chats, profile,
+                    on_answer=remember_answer,
+                    on_context=remember_context,
+                    active_conversation=conversation,
+                )
+            elif choice in ("2", "t", "text", "fragen", "frage", "ask"):
                 result = _text(client, on_answer=remember_answer, context_session=conversation,
                                on_context=remember_context)
             elif choice in ("n", "new"):
@@ -1011,7 +1656,9 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 print(_render_status_view(fresh, counts["pending"], counts["finished"]))
                 result = 0
             elif choice in ("4", "a", "aufgaben", "aufgabe", "task", "tasks"):
-                result = _tasks_menu(TASKS_DIR, on_answer=remember_answer)
+                result = _tasks_menu(TASKS_DIR, on_answer=remember_answer, client=client)
+            elif choice in ("o", "models", "modelle", "routing"):
+                result = _models_view(client)
             elif choice in ("b", "3d") and (status or {}).get("model3d"):
                 from .model3d_cli import menu as model3d_menu
                 result = model3d_menu(ControlClient(socket_path, timeout=20), conversation)
@@ -1026,7 +1673,7 @@ def run(socket_path: Path, profile: Optional[str] = None) -> int:
                 from .chat_view import show_chat
                 chosen = _choose_session(saved_chats)
                 result = show_chat(client, chosen["id"]) if chosen else 0
-            elif choice == "k":
+            elif choice in ("k", "copy"):
                 latest_copy = answer_to_copy or _latest_saved_answer(client, saved_chats)
                 if latest_copy:
                     show_copy_status(latest_copy)

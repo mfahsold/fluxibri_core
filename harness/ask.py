@@ -36,7 +36,14 @@ from fluxibri.api import ApiError, ControlClient
 from fluxibri.answer_sources import (find_out_of_range_citations,
     SourceCollector, clean_sources, find_unbacked_work_claims, find_unverified_urls, map_places,
 )
-from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_socket, qualify_model
+from fluxibri.config import (
+    AUTO_TEXT_MODEL,
+    ConfigError,
+    default_gate_url,
+    default_socket,
+    load as load_user_config,
+    qualify_model,
+)
 from fluxibri import documents
 from fluxibri.gate_http import (
     InflightPoller,
@@ -97,6 +104,17 @@ DEFAULT_URL = default_gate_url()
 DEFAULT_CHAT_TIMEOUT = 600.0  # match the Powergate text-channel deadline
 SYSTEM_PROMPT = ask_system_prompt()
 logger = logging.getLogger("fluxibri.ask")
+
+
+def _default_configured_model() -> str:
+    """Read ``runtime.model`` from user config, failing safe to ``AUTO_TEXT_MODEL``."""
+    try:
+        cfg = load_user_config()
+    except (ConfigError, OSError, ValueError):
+        return AUTO_TEXT_MODEL
+    runtime = cfg.get("runtime") if isinstance(cfg, dict) else None
+    model = str((runtime or {}).get("model") or "").strip() if isinstance(runtime, dict) else ""
+    return model or AUTO_TEXT_MODEL
 
 
 def _granted_tokens(arguments):
@@ -685,9 +703,10 @@ def _run(arguments, parser, report):
             return 1
         tool_names = ()
     lowered = question.lower()
-    operator_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
-    if operator_model == AUTO_TEXT_MODEL:
-        operator_model = ""
+    explicit_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
+    configured_model = "" if explicit_model else _default_configured_model()
+    selected_model = explicit_model or configured_model
+    operator_model = "" if selected_model == AUTO_TEXT_MODEL else selected_model
     has_context = bool(context_turns)
     required_tool = ""
     capability_only = False
@@ -818,7 +837,8 @@ def _run(arguments, parser, report):
                            previous_document=previous_document, previous_version=previous_version,
                            visual_document=visual_document,
                            context_turns=context_turns,
-                           turn_id=turn)
+                           turn_id=turn,
+                           default_model=selected_model or AUTO_TEXT_MODEL)
     except WorkUnavailable:
         print(t("ask.work_state_down"))
         return 1
@@ -1006,7 +1026,7 @@ def _maybe_run_burst_swarm(arguments, question, prompt, plan, sources, system_pr
 
 def _answer(arguments, question, tool_names, plan, work, owner, resuming, report, *,
             previous_document="", previous_version="", visual_document="", context_turns=(),
-            turn_id=""):
+            turn_id="", default_model=AUTO_TEXT_MODEL):
     turn_started = time.monotonic()
     live_events = bool(arguments.progress and os.environ.get("FLUXIBRI_ASK_LIVE_EVENTS") == "1")
     emit_lock = threading.Lock()
@@ -1027,7 +1047,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         with emit_lock:
             print(format_live_event(**data), file=sys.stderr, flush=True)
 
-    chosen_model = plan.model or AUTO_TEXT_MODEL
+    chosen_model = plan.model or default_model or AUTO_TEXT_MODEL
     allowed_browser_url = "" if arguments.memory_only else browser_target(question)
     memory = (None if allowed_browser_url or visual_document
               or prohibits_memory(intent_text(question)) else _load_memory(arguments))
@@ -1620,7 +1640,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         }
                         if instructions:
                             repair_options["turn_instructions"] = instructions
-                        repair_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
+                        repair_model = (
+                            arguments.model
+                            or os.environ.get("FLUXIBRI_ASK_MODEL")
+                            or default_model
+                            or ""
+                        ).strip()
                         if not repair_model or repair_model == AUTO_TEXT_MODEL:
                             repair_model = AUTO_TEXT_MODEL
                         try:

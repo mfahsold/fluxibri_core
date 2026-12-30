@@ -418,7 +418,7 @@ def chats(argv):
     if args.json:
         print(json.dumps(data, ensure_ascii=False))
     elif args.note:
-        _show_saved_text(data["text"])
+        print(_format_cli_answer(data["text"]))
         if data["truncated"]:
             print(t("cli.chats.note_truncated"))
     elif args.id:

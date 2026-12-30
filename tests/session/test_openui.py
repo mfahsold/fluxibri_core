@@ -544,10 +544,10 @@ class OpenUITuiCliPromptWiringTest(unittest.TestCase):
         ):
             self.assertIn(name, prompt_text)
         self.assertIn("Voice", prompt_text)
-        # Keep the OpenUI hint lean (<350 chars) so small 8K lanes stay compact.
+        # Keep the OpenUI hint lean (two lines including compact syntax example) so 8K lanes stay compact.
         hint_lines = [line for line in prompt_text.splitlines() if "openui" in line.lower() or "MetricRow" in line]
         self.assertEqual(len(hint_lines), 2)
-        self.assertLess(len("\n".join(hint_lines)), 350)
+        self.assertLess(len("\n".join(hint_lines)), 550)
 
     def test_tui_tasks_menu_renders_openui_and_keeps_raw_copy_text(self):
         raw_answer = (
@@ -646,6 +646,123 @@ class OpenUITuiCliPromptWiringTest(unittest.TestCase):
                 self.assertEqual(cli.chats(["s_123456789abc"]), 0)
             self.assertIn("[ Fleet Ready ]", tty_out.getvalue())
             self.assertNotIn("```openui", tty_out.getvalue())
+
+    def test_cli_chats_note_renders_openui_on_tty_and_preserves_raw_on_pipe_and_json(self):
+        cli = _load_cli_module()
+        raw_note = (
+            "# Solar Note\n\n"
+            "```openui\n"
+            'Callout("Summary", "Surplus high.", "ok")\n'
+            "```"
+        )
+        fake_client = mock.Mock()
+        fake_client.call.return_value = {"text": raw_note, "truncated": False}
+        with mock.patch.object(cli, "ControlClient", return_value=fake_client), \
+                mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            piped = io.StringIO()
+            with contextlib.redirect_stdout(piped):
+                self.assertEqual(cli.chats(["s_123456789abc", "--note", "solar.md"]), 0)
+            self.assertIn("```openui", piped.getvalue())
+
+            as_json = io.StringIO()
+            with contextlib.redirect_stdout(as_json):
+                self.assertEqual(cli.chats(["s_123456789abc", "--note", "solar.md", "--json"]), 0)
+            self.assertEqual(json.loads(as_json.getvalue())["text"], raw_note)
+
+            tty_out = io.StringIO()
+            with mock.patch.object(cli, "_stdout_is_tty", return_value=True), \
+                    contextlib.redirect_stdout(tty_out):
+                self.assertEqual(cli.chats(["s_123456789abc", "--note", "solar.md"]), 0)
+            self.assertIn("┃ Summary", tty_out.getvalue())
+            self.assertIn("Surplus high.", tty_out.getvalue())
+            self.assertNotIn("```openui", tty_out.getvalue())
+
+
+class OpenUIChatViewCompletenessTest(unittest.TestCase):
+    def test_read_or_open_note_renders_openui_and_copy_preserves_raw_verbatim(self):
+        from fluxibri import chat_view
+
+        raw_note = (
+            "# Solar Report\n\n"
+            "```openui\n"
+            'MetricRow([Metric("Surplus", "+1.420 W", "+18%", "ok")])\n'
+            "```\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            note = Path(tmp) / "solar-report.md"
+            note.write_text(raw_note, encoding="utf-8")
+
+            # Terminal print path renders OpenUI cleanly without raw fence
+            out = io.StringIO()
+            with mock.patch.dict(os.environ, {"NO_COLOR": "1"}), \
+                    contextlib.redirect_stdout(out):
+                chat_view.read_or_open_note(note)
+            rendered = out.getvalue()
+            self.assertIn("# Solar Report", rendered)
+            self.assertIn("╭", rendered)
+            self.assertIn("+1.420 W", rendered)
+            self.assertNotIn("```openui", rendered)
+
+            # Interactive pager path passes -FRX so ANSI color survives in less
+            tty = mock.Mock(isatty=lambda: True)
+            with mock.patch.object(chat_view.sys, "stdout", tty), \
+                    mock.patch.dict(os.environ, {}, clear=True), \
+                    mock.patch.object(chat_view.shutil, "which", return_value="/usr/bin/less"), \
+                    mock.patch.object(chat_view.subprocess, "run") as run_less:
+                chat_view.read_or_open_note(note)
+            run_less.assert_called_once()
+            self.assertEqual(run_less.call_args.args[0], ["/usr/bin/less", "-FRX"])
+            self.assertIn("╭", run_less.call_args.kwargs["input"])
+            self.assertNotIn("```openui", run_less.call_args.kwargs["input"])
+
+            # --copy path preserves the raw Markdown + OpenUI block verbatim
+            with mock.patch.object(chat_view, "show_copy_status") as copy:
+                chat_view.read_or_open_note(note, copy=True)
+            copy.assert_called_once_with(raw_note)
+
+    def test_snapshot_preserves_raw_openui_and_show_chat_fallback_renders_openui(self):
+        from fluxibri import chat_view
+
+        raw_answer = (
+            "Übersicht:\n\n"
+            "```openui\n"
+            'Badge("Burst Ready", "ok")\n'
+            "```"
+        )
+        history = {
+            "turns": [{"turn_id": "t1", "at": 1.0, "user": "Status?", "assistant": raw_answer}],
+            "notes": [],
+        }
+
+        # Pi snapshot JSONL keeps raw Markdown + OpenUI verbatim
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot_path = Path(tmp) / "chat.jsonl"
+            chat_view._snapshot(snapshot_path, history["turns"], history["notes"], Path(tmp))
+            entries = [json.loads(line) for line in snapshot_path.read_text(encoding="utf-8").splitlines()]
+        assistant_entry = next(
+            e for e in entries
+            if e.get("type") == "message" and e["message"]["role"] == "assistant"
+        )
+        self.assertEqual(assistant_entry["message"]["content"][0]["text"], raw_answer)
+
+        # Plain terminal view renders OpenUI cleanly
+        client = mock.Mock()
+        client.call.return_value = history
+        out_plain = io.StringIO()
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}), \
+                contextlib.redirect_stdout(out_plain):
+            self.assertEqual(chat_view.show_chat(client, "s_123456789abc", plain=True), 0)
+        self.assertIn("[ Burst Ready ]", out_plain.getvalue())
+        self.assertNotIn("```openui", out_plain.getvalue())
+
+        # Missing Pi binary falls back cleanly to OpenUI terminal rendering
+        out_fallback = io.StringIO()
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}), \
+                mock.patch.object(chat_view.subprocess, "call", side_effect=FileNotFoundError), \
+                contextlib.redirect_stdout(out_fallback):
+            self.assertEqual(chat_view.show_chat(client, "s_123456789abc"), 0)
+        self.assertIn("[ Burst Ready ]", out_fallback.getvalue())
+        self.assertNotIn("```openui", out_fallback.getvalue())
 
 
 if __name__ == "__main__":
