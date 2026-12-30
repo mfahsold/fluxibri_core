@@ -1,4 +1,4 @@
-"""Compare the Lean admission specification with the Python policy."""
+"""Compare the Lean admission specification with the Rust Powergate policy."""
 
 import argparse
 from itertools import product
@@ -7,12 +7,12 @@ from pathlib import Path
 import subprocess
 
 from fluxibri.calibration import route_tier
+from fluxibri.gate_config import Policy, eval_policy_batch
 from harness.conversation import pack
-from powergate.policy import Policy, Signals, decide, decide_vision, decide_voice
 
 
 def cases():
-    # Integer units in Lean, quarter watts / sixteenth euros in Python.
+    # Integer units in Lean, quarter watts / sixteenth euros in Powergate.
     # These values and the plant arithmetic are exact in binary floating point.
     green_grid_variants = (
         (False, None, None, None),
@@ -50,11 +50,11 @@ def cases():
                             reserve_w=100, cheap_price_eur_kwh=0.125, allow_cheap_grid=opt_in,
                             allow_green_grid=False, green_grid_min_renewable_pct=75.0,
                             green_grid_max_co2_g_kwh=150.0, green_grid_max_price_eur_kwh=1 / 16)
-            signals = Signals(pv_w=530 + surplus / 4, load_w=360, battery_charge_w=70,
-                              battery_soc=70 if battery else 69, price_eur_kwh=price)
+            signals = {"pv_w": 530 + surplus / 4, "load_w": 360.0, "battery_charge_w": 70.0,
+                       "battery_soc": 70.0 if battery else 69.0, "price_eur_kwh": price}
             yield ({"thresholds": thresholds, "surplus": surplus, "battery": battery,
                     "greenGridPolicy": gp, "greenGridSignal": gs,
-                    "tariff": cheap, "stale": False}, signals, policy, False)
+                    "tariff": cheap, "stale": False}, signals, policy.to_dict(), False)
         for surplus, (allow_gg, ren, co2, sprice_16), stale in product(
             (-800, 4 * small - 1, 4 * small, 4 * batch),
             green_grid_variants,
@@ -68,28 +68,34 @@ def cases():
                             reserve_w=100, cheap_price_eur_kwh=0.125, allow_cheap_grid=False,
                             allow_green_grid=allow_gg, green_grid_min_renewable_pct=75.0,
                             green_grid_max_co2_g_kwh=150.0, green_grid_max_price_eur_kwh=1 / 16)
-            signals = Signals(
-                pv_w=530 + surplus / 4, load_w=360, battery_charge_w=70, battery_soc=20,
-                grid_renewable_pct=float(ren) if ren is not None else None,
-                grid_co2_g_kwh=float(co2) if co2 is not None else None,
-                surplus_price_eur_kwh=sprice_16 / 16 if sprice_16 is not None else None,
-            )
+            signals = {
+                "pv_w": 530 + surplus / 4, "load_w": 360.0, "battery_charge_w": 70.0,
+                "battery_soc": 20.0, "price_eur_kwh": None,
+                "grid_renewable_pct": float(ren) if ren is not None else None,
+                "grid_co2_g_kwh": float(co2) if co2 is not None else None,
+                "surplus_price_eur_kwh": sprice_16 / 16 if sprice_16 is not None else None,
+            }
             yield ({"thresholds": thresholds, "surplus": surplus, "battery": False,
                     "greenGridPolicy": gp, "greenGridSignal": gs,
-                    "tariff": False, "stale": stale}, signals, policy, stale)
+                    "tariff": False, "stale": stale}, signals, policy.to_dict(), stale)
 
 
-def python_outcomes(signals, policy, stale):
-    grants = {(True, "small", policy.small_max_tokens): 1,
-              (True, "large", policy.large_max_tokens): 2,
-              (True, "large", policy.batch_max_tokens): 3,
-              (False, "idle", 0): 0}
-    text = [policy.with_signal_freshness(decide(signals, policy, job_class=kind), stale=stale)
-            for kind in ("interactive", "background")]
-    ranks = [grants[d.allowed, d.tier, d.max_tokens] for d in text]
-    vision = policy.with_signal_freshness(decide_vision(signals, policy), stale=stale)
-    voice = policy.with_signal_freshness(decide_voice(signals, policy), stale=stale)
-    return ranks + [int(vision.allowed), int(voice.allowed)]
+def evaluate_admission_cases():
+    raw_cases = list(cases())
+    eval_inputs = [
+        {"signals": signals, "policy": policy, "stale": stale}
+        for _item, signals, policy, stale in raw_cases
+    ]
+    results = eval_policy_batch(eval_inputs, timeout=60.0)
+    admission = []
+    for (item, _signals, _policy, _stale), res in zip(raw_cases, results):
+        if not res.get("ok"):
+            raise SystemExit(f"Rust policy evaluation failed for {item}: {res}")
+        rank = res["rank"]
+        if any(v < 0 for v in rank):
+            raise SystemExit(f"Unexpected rank vector {rank} for {item}")
+        admission.append((item, rank))
+    return admission
 
 
 def harness_cases():
@@ -107,10 +113,14 @@ def harness_cases():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lean", default="lean", help="Lean executable")
+    parser.add_argument("--rust-only", action="store_true",
+                        help="evaluate all cases through Rust fluxibri-gate without invoking Lean")
     args = parser.parse_args()
-    admission = [(item, python_outcomes(signals, policy, stale))
-                 for item, signals, policy, stale in cases()]
+    admission = evaluate_admission_cases()
     harness = list(harness_cases())
+    if args.rust_only:
+        print(f"Rust policy batch ok ({len(admission)} admission cases, {len(harness)} harness cases).")
+        return
     fixtures = admission + harness
     inputs = "".join(json.dumps(item) + "\n" for item, _ in fixtures)
     proof_dir = Path(__file__).resolve().parent
@@ -122,11 +132,11 @@ def main():
     lines = result.stdout.splitlines()
     if len(lines) != len(fixtures):
         raise SystemExit(f"Lean returned {len(lines)} rows for {len(fixtures)} cases")
-    for row, (item, python) in zip(lines, fixtures):
+    for row, (item, rust_out) in zip(lines, fixtures):
         lean = json.loads(row)
-        if lean != python:
-            raise SystemExit(f"Specification mismatch for {item}: Lean {lean}, Python {python}")
-    print(f"Lean proofs checked. Python agreed on {len(admission)} admission cases "
+        if lean != rust_out:
+            raise SystemExit(f"Specification mismatch for {item}: Lean {lean}, Rust {rust_out}")
+    print(f"Lean proofs checked. Rust Powergate agreed on {len(admission)} admission cases "
           f"and {len(harness)} routing and context cases.")
 
 

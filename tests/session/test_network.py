@@ -4,8 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fluxibri import network
-from powergate import config, network as profile
+from fluxibri import gate_config as config, network, network_profile as profile
 
 
 class NetworkTest(unittest.TestCase):

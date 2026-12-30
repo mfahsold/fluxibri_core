@@ -196,7 +196,7 @@ class SearchBackupAndSearxngTests(unittest.TestCase):
             ],
         }
         raw = json.dumps(payload).encode("utf-8")
-        with mock.patch("powergate.network.open_endpoint", return_value=_FakeHttpResponse(raw)):
+        with mock.patch("fluxibri.network_profile.open_endpoint", return_value=_FakeHttpResponse(raw)):
             out = searxng_search("Station Nord", max_results=5, base_url="http://searx.test")
 
         self.assertIn("https://answer.example/nord", out)

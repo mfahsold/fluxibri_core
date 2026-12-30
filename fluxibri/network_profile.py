@@ -1,4 +1,4 @@
-"""Private host substitutions shared by Powergate and the session service."""
+"""Private host substitutions shared by Powergate clients and the session service."""
 
 import hashlib
 import ipaddress

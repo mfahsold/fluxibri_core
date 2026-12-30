@@ -1,6 +1,6 @@
 //! Plant snapshot sampler with freshness and trend history.
 //!
-//! Port of `Sampler` in `powergate/server.py`. Fetches the configured
+//! Plant exporter telemetry sampler. Fetches the configured
 //! exporter, caches the reading for `ENERGY_TTL`, and marks old, invalid or
 //! non-monotonic samples stale so the gate fails closed.
 

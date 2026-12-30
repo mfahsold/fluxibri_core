@@ -96,7 +96,7 @@ def searxng_url() -> str:
     if not url:
         return ""
     from .network import applied_settings
-    from powergate.network import endpoint
+    from .network_profile import endpoint
 
     profile = applied_settings(runtime["gate_url"])
     return endpoint(url, profile) if profile else url
@@ -273,7 +273,7 @@ def searxng_search(query: str, max_results: int = 5, base_url: str = "") -> str:
         "q": search_query(query), "format": "json", "language": "de"})
     request = urllib.request.Request(base + "/search?" + params,
                                      headers={"User-Agent": USER_AGENT})
-    from powergate.network import open_endpoint
+    from .network_profile import open_endpoint
 
     with open_endpoint(request, timeout=15.0, context=ssl_context()) as response:
         data = json.loads(_read_bounded(response).decode("utf-8", "replace"))

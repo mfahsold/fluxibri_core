@@ -42,7 +42,7 @@ if str(REPO) not in sys.path:
 
 from fluxibri.config import (ConfigError, SESSIOND_LABEL, chat_url_for_gate, default_config,
                              default_path, default_socket, load)
-from powergate import config as gate_config
+from fluxibri import gate_config
 
 GATE_LABEL = "com.fluxibri.powergate"
 PLANT_LABEL = "com.fluxibri.plant-sim"

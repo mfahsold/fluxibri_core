@@ -1,4 +1,4 @@
-"""Compare the Lean dynamic fleet dispatch specification with Python."""
+"""Compare the Lean dynamic fleet dispatch specification with Rust Powergate."""
 
 from __future__ import annotations
 
@@ -9,43 +9,64 @@ from pathlib import Path
 import random
 import subprocess
 
-from powergate.fleet_scheduler import (
-    DispatchRequest,
-    Worker,
-    auto_concurrency,
-    select_worker,
-)
+from fluxibri.gate_config import eval_fleet_batch
 
 
-def _worker_json(w: Worker) -> dict:
+def _worker(
+    *,
+    id: int,
+    host_group: int,
+    capability_ok: bool = True,
+    online: bool = True,
+    active_slots: int = 0,
+    max_slots: int = 1,
+    draw_w: int = 0,
+    additional_w: int = 0,
+    on_demand: bool = False,
+    backend_running: bool = False,
+    host_image_busy: bool = False,
+    host_voice_yield: bool = False,
+    host_any_busy: bool = False,
+    quality_rank: int = 0,
+    latency_bucket: int = 0,
+) -> dict:
     return {
-        "id": w.id,
-        "hostGroup": w.host_group,
-        "capabilityOk": w.capability_ok,
-        "online": w.online,
-        "activeSlots": w.active_slots,
-        "maxSlots": w.max_slots,
-        "drawW": w.draw_w,
-        "additionalW": w.additional_w,
-        "onDemand": w.on_demand,
-        "backendRunning": w.backend_running,
-        "hostImageBusy": w.host_image_busy,
-        "hostVoiceYield": w.host_voice_yield,
-        "hostAnyBusy": w.host_any_busy,
-        "qualityRank": w.quality_rank,
-        "latencyBucket": w.latency_bucket,
+        "id": id,
+        "hostGroup": host_group,
+        "capabilityOk": capability_ok,
+        "online": online,
+        "activeSlots": active_slots,
+        "maxSlots": max_slots,
+        "drawW": draw_w,
+        "additionalW": additional_w,
+        "onDemand": on_demand,
+        "backendRunning": backend_running,
+        "hostImageBusy": host_image_busy,
+        "hostVoiceYield": host_voice_yield,
+        "hostAnyBusy": host_any_busy,
+        "qualityRank": quality_rank,
+        "latencyBucket": latency_bucket,
     }
 
 
-def _request_json(r: DispatchRequest) -> dict:
+def _request(
+    *,
+    is_image: bool = False,
+    metered: bool = False,
+    single: bool = False,
+    available_w: int = 0,
+    reserved_w: int = 0,
+    any_active: bool = False,
+    ordered: bool = False,
+) -> dict:
     return {
-        "isImage": r.is_image,
-        "metered": r.metered,
-        "single": r.single,
-        "availableW": r.available_w,
-        "reservedW": r.reserved_w,
-        "anyActive": r.any_active,
-        "ordered": r.ordered,
+        "isImage": is_image,
+        "metered": metered,
+        "single": single,
+        "availableW": available_w,
+        "reservedW": reserved_w,
+        "anyActive": any_active,
+        "ordered": ordered,
     }
 
 
@@ -54,43 +75,37 @@ def cases():
     #    exercising dynamic joins, drops, voice-yield, image exclusivity, on-demand spill,
     #    latency shifts, and metered power limits.
     base_fleet = [
-        Worker(id=0, host_group=0, active_slots=0, max_slots=2, draw_w=140, additional_w=140,
-               on_demand=False, quality_rank=0, latency_bucket=0),
-        Worker(id=1, host_group=1, active_slots=0, max_slots=1, draw_w=140, additional_w=140,
-               on_demand=False, quality_rank=1, latency_bucket=1),
-        Worker(id=2, host_group=0, active_slots=0, max_slots=1, draw_w=140, additional_w=0,
-               on_demand=False, quality_rank=2, latency_bucket=1),
-        Worker(id=3, host_group=2, active_slots=0, max_slots=2, draw_w=80, additional_w=80,
-               on_demand=False, quality_rank=3, latency_bucket=0),
-        Worker(id=4, host_group=3, active_slots=0, max_slots=1, draw_w=108, additional_w=108,
-               on_demand=True, quality_rank=4, latency_bucket=2),
-        Worker(id=5, host_group=4, active_slots=0, max_slots=1, draw_w=108, additional_w=108,
-               on_demand=True, quality_rank=5, latency_bucket=2),
+        (0, 0, 0, 2, 140, 140, False, 0, 0),
+        (1, 1, 0, 1, 140, 140, False, 1, 1),
+        (2, 0, 0, 1, 140, 0, False, 2, 1),
+        (3, 2, 0, 2, 80, 80, False, 3, 0),
+        (4, 3, 0, 1, 108, 108, True, 4, 2),
+        (5, 4, 0, 1, 108, 108, True, 5, 2),
     ]
 
     for ordered, metered, single, is_image, voice_pi1, mac_img in product(
             (False, True), (False, True), (False, True), (False, True), (False, True), (False, True)):
         workers = [
-            Worker(
-                id=w.id,
-                host_group=w.host_group,
+            _worker(
+                id=wid,
+                host_group=hg,
                 capability_ok=True,
                 online=True,
-                active_slots=w.active_slots,
-                max_slots=w.max_slots,
-                draw_w=w.draw_w,
-                additional_w=w.additional_w,
-                on_demand=w.on_demand,
-                backend_running=(not w.on_demand) or (w.id == 4 and voice_pi1),
-                host_image_busy=(mac_img and w.host_group == 0),
-                host_voice_yield=(voice_pi1 and w.host_group == 4),
-                host_any_busy=(mac_img and w.host_group == 0) or (voice_pi1 and w.host_group == 4),
-                quality_rank=w.quality_rank,
-                latency_bucket=w.latency_bucket,
+                active_slots=active,
+                max_slots=max_slots,
+                draw_w=draw_w,
+                additional_w=additional_w,
+                on_demand=on_demand,
+                backend_running=(not on_demand) or (wid == 4 and voice_pi1),
+                host_image_busy=(mac_img and hg == 0),
+                host_voice_yield=(voice_pi1 and hg == 4),
+                host_any_busy=(mac_img and hg == 0) or (voice_pi1 and hg == 4),
+                quality_rank=qrank,
+                latency_bucket=lbucket,
             )
-            for w in base_fleet
+            for wid, hg, active, max_slots, draw_w, additional_w, on_demand, qrank, lbucket in base_fleet
         ]
-        req = DispatchRequest(
+        req = _request(
             is_image=is_image,
             metered=metered,
             single=single,
@@ -99,8 +114,8 @@ def cases():
             any_active=mac_img or voice_pi1,
             ordered=ordered,
         )
-        yield req, workers, 8, True
-        yield req, workers, 8, False
+        yield {"request": req, "workers": workers, "maxCap": 8, "includeOnDemand": True}
+        yield {"request": req, "workers": workers, "maxCap": 8, "includeOnDemand": False}
 
     # 2. Deterministic randomized dynamic fleet topologies (0..8 nodes joining/dropping).
     rng = random.Random(20261221)
@@ -114,7 +129,7 @@ def cases():
             additional = 0 if active > 0 else rng.choice([0, draw])
             img_busy = rng.random() < 0.15
             voice_yield = rng.random() < 0.2
-            workers.append(Worker(
+            workers.append(_worker(
                 id=idx,
                 host_group=rng.randint(0, 5),
                 capability_ok=rng.random() > 0.1,
@@ -131,7 +146,7 @@ def cases():
                 quality_rank=rng.randint(0, 6),
                 latency_bucket=rng.randint(0, 4),
             ))
-        req = DispatchRequest(
+        req = _request(
             is_image=rng.random() < 0.15,
             metered=rng.random() < 0.6,
             single=rng.random() < 0.2,
@@ -140,23 +155,33 @@ def cases():
             any_active=rng.random() < 0.4,
             ordered=rng.random() < 0.5,
         )
-        yield req, workers, rng.choice([0, 1, 4, 8, 16]), rng.choice([True, False])
+        yield {
+            "request": req,
+            "workers": workers,
+            "maxCap": rng.choice([0, 1, 4, 8, 16]),
+            "includeOnDemand": rng.choice([True, False]),
+        }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lean", default="lean", help="Lean executable")
+    parser.add_argument("--rust-only", action="store_true",
+                        help="evaluate all cases through Rust fluxibri-gate without invoking Lean")
     args = parser.parse_args()
     fixtures = list(cases())
-    payload = "".join(
-        json.dumps({
-            "request": _request_json(req),
-            "workers": [_worker_json(w) for w in workers],
-            "maxCap": max_cap,
-            "includeOnDemand": include_od,
-        }) + "\n"
-        for req, workers, max_cap, include_od in fixtures
-    )
+    rust_rows = eval_fleet_batch(fixtures, timeout=60.0)
+    if args.rust_only:
+        for item, res in zip(fixtures, rust_rows):
+            if res["selected"] is not None:
+                ids = {w["id"] for w in item["workers"]}
+                if res["selected"] not in ids:
+                    raise SystemExit(f"Rust selected invalid worker {res['selected']} for {item}")
+            if not (0 <= res["autoWorkers"] <= item["maxCap"]):
+                raise SystemExit(f"Rust autoWorkers out of bounds {res} for {item}")
+        print(f"Rust fleet dispatch batch ok ({len(fixtures)} dynamic multi-node cases).")
+        return
+    payload = "".join(json.dumps(item) + "\n" for item in fixtures)
     response = subprocess.run(
         [args.lean, "--error=warning", "--run", "FleetDispatch.lean"],
         cwd=Path(__file__).resolve().parent,
@@ -171,19 +196,14 @@ def main():
     rows = response.stdout.splitlines()
     if len(rows) != len(fixtures):
         raise SystemExit(f"Lean returned {len(rows)} rows for {len(fixtures)} cases")
-    for row, (req, workers, max_cap, include_od) in zip(rows, fixtures):
+    for row, item, rust_out in zip(rows, fixtures, rust_rows):
         lean_out = json.loads(row)
-        chosen = select_worker(req, workers)
-        py_out = {
-            "selected": chosen.id if chosen is not None else None,
-            "autoWorkers": auto_concurrency(workers, max_cap, include_on_demand=include_od),
-        }
-        if lean_out != py_out:
+        if lean_out != rust_out:
             raise SystemExit(
                 f"FleetDispatch specification mismatch!\n"
-                f"Request: {req}\nWorkers: {workers}\nLean: {lean_out}\nPython: {py_out}"
+                f"Input: {item}\nLean: {lean_out}\nRust: {rust_out}"
             )
-    print(f"Lean fleet dispatch proofs checked. Python agreed on {len(fixtures)} dynamic multi-node cases.")
+    print(f"Lean fleet dispatch proofs checked. Rust Powergate agreed on {len(fixtures)} dynamic multi-node cases.")
 
 
 if __name__ == "__main__":

@@ -29,8 +29,7 @@ SETUP_SPEC = importlib.util.spec_from_file_location(
 setup = importlib.util.module_from_spec(SETUP_SPEC)
 SETUP_SPEC.loader.exec_module(setup)
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "powergate"))
-import config
+from fluxibri import gate_config as config
 
 
 class LauncherTest(unittest.TestCase):

@@ -1,6 +1,6 @@
 //! Decode the plant exporter's wire format into policy inputs.
 //!
-//! Port of `powergate/telemetry.py`. Pure decoding, no I/O.
+//! Pure decoding, no I/O.
 
 use crate::policy::Signals;
 use serde_json::Value;
@@ -22,6 +22,24 @@ pub const GRID_CO2_KEYS: &[&str] =
 pub const SURPLUS_PRICE_KEYS: &[&str] = &["surplus_price_eur_kwh", "spot_price_eur_kwh"];
 pub const TIME_KEYS: &[&str] = &["ts", "timestamp", "updated_at", "time"];
 pub const CENT_PRICE_KEYS: &[&str] = &["price_cents"];
+
+/// True if `key` is one of the recognized numeric measurement fields.
+pub fn is_measurement_key(key: &str) -> bool {
+    PV_KEYS.contains(&key)
+        || LOAD_KEYS.contains(&key)
+        || SOC_KEYS.contains(&key)
+        || CHARGE_KEYS.contains(&key)
+        || PRICE_KEYS.contains(&key)
+        || CENT_PRICE_KEYS.contains(&key)
+        || GRID_RENEWABLE_KEYS.contains(&key)
+        || GRID_CO2_KEYS.contains(&key)
+        || SURPLUS_PRICE_KEYS.contains(&key)
+}
+
+/// True if `key` is recognized as either a measurement or timestamp field.
+pub fn is_known_key(key: &str) -> bool {
+    is_measurement_key(key) || TIME_KEYS.contains(&key)
+}
 
 /// Reject booleans and non-finite values, matching `finite_number`.
 pub fn finite_number(raw: &Value) -> Result<f64, String> {

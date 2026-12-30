@@ -1,10 +1,11 @@
-//! Energy policy — port of powergate/policy.py
+//! Energy policy for Fluxibri Powergate.
 //!
 //! Pure power-budget logic. No I/O, no clock, no environment.
 
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
 pub struct Signals {
     pub pv_w: f64,
     pub load_w: f64,
@@ -631,9 +632,10 @@ pub fn refusal_code(reason: &str) -> &'static str {
     "power_deferred"
 }
 
-/// Same defaults as `powergate.policy.DEFAULT_MODELS`; callers should pass
-/// their configured model identities to `decide_with_models`.
-#[derive(Clone, Debug)]
+/// Default tier model identities; callers should pass their configured
+/// model identities to `decide_with_models`.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
 pub struct Models {
     pub small: String,
     pub large: String,

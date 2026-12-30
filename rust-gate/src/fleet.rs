@@ -1,4 +1,4 @@
-//! Fleet scheduler — port of powergate/fleet_scheduler.py
+//! Fleet scheduler for Fluxibri Powergate.
 //!
 //! Pure decision logic plus the latency tracker, aligned with the Lean 4
 //! verification in verification/FleetDispatch.lean.
@@ -11,19 +11,32 @@ use std::sync::Mutex;
 #[serde(default)]
 pub struct Worker {
     pub id: i32,
+    #[serde(alias = "hostGroup")]
     pub host_group: i32,
+    #[serde(alias = "capabilityOk")]
     pub capability_ok: bool,
     pub online: bool,
+    #[serde(alias = "activeSlots")]
     pub active_slots: i32,
+    #[serde(alias = "maxSlots")]
     pub max_slots: i32,
+    #[serde(alias = "drawW")]
     pub draw_w: i32,
+    #[serde(alias = "additionalW")]
     pub additional_w: i32,
+    #[serde(alias = "onDemand")]
     pub on_demand: bool,
+    #[serde(alias = "backendRunning")]
     pub backend_running: bool,
+    #[serde(alias = "hostImageBusy")]
     pub host_image_busy: bool,
+    #[serde(alias = "hostVoiceYield")]
     pub host_voice_yield: bool,
+    #[serde(alias = "hostAnyBusy")]
     pub host_any_busy: bool,
+    #[serde(alias = "qualityRank")]
     pub quality_rank: i32,
+    #[serde(alias = "latencyBucket")]
     pub latency_bucket: i32,
 }
 
@@ -52,11 +65,15 @@ impl Default for Worker {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct DispatchRequest {
+    #[serde(alias = "isImage")]
     pub is_image: bool,
     pub metered: bool,
     pub single: bool,
+    #[serde(alias = "availableW")]
     pub available_w: i64,
+    #[serde(alias = "reservedW")]
     pub reserved_w: i64,
+    #[serde(alias = "anyActive")]
     pub any_active: bool,
     pub ordered: bool,
 }

@@ -23,7 +23,7 @@ from fluxibri.artifact_promotion import PROMOTION_RUNTIMES, normalize_runtime  #
 TABLE = ROOT / "docs" / "architecture.md"
 SCAN_DIRS = ("deploy",)
 PORT_FLAG = re.compile(r"--(?:backend-)?port[= ]+(\d{2,5})\b")
-TABLE_ROW = re.compile(r"^\|\s*`(\d{2,5})`\s*\|", re.MULTILINE)
+TABLE_ROW = re.compile(r"^[ \t]*\|\s*`(\d{2,5})`\s*\|", re.MULTILINE)
 UNIT_PAIR = re.compile(r"^([^:]+):([A-Za-z0-9@_.-]+\.(?:service|socket|timer|path))$")
 FILE_PAIR = re.compile(r"^([^:]+):(/[^:]*)$")
 ON_DEMAND_REF = re.compile(r"([^\s=\"'`]+(?:fluxibri-on-demand|on_demand\.py))")

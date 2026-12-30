@@ -3,7 +3,7 @@
         powergate plant plant-day agent links ports serve-gate doctor doctor-dev \
         dev-on dev-off dev-status stats routing-report placement release-audit \
         app config check-exporter up down \
-        install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server install-edgeever nodes fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate on-demand-rust energy-exporter
+        install-jetson install-pi install-pi-worker install-t14s install-fluxibri-server install-edgeever nodes fleet build-hexagon build-linux-arm64 memory memory-consolidate memory-report kv-gate rust-gate rust-gate-debug on-demand-rust energy-exporter
 
 .DEFAULT_GOAL := help
 RUN := .run
@@ -111,8 +111,8 @@ build-hexagon: ## Cross-build llama.cpp Hexagon backend; push (HOST=user@host) o
 ask: ## Ask a question: make ask Q="What is the plan?" (MOD=... forces a model, URL=... sets the gate)
 	@$(PY) harness/ask.py $(if $(URL),--url $(URL)) $(if $(MOD),--model "$(MOD)") $(if $(T),--timeout $(T)) "$(Q)"
 
-test: ## Gate tests: policy, configuration, HTTP (standard library only)
-	cd powergate && $(PY) -m unittest discover -s . -p "test_*.py"
+test: ## Gate tests: Rust Powergate unit, HTTP, and golden contract suites
+	cargo test --locked --manifest-path rust-gate/Cargo.toml
 
 test-tools: ## Harness + script tests: scheduler, memory, front doors, exporter
 	$(PY) -m unittest discover -s harness -p "test_*.py"
@@ -131,7 +131,7 @@ native-client: ## Build the optional Rust status and MCP client on macOS or Linu
 verify-native: ## Verify the shared Rust socket client and MCP stdio protocol
 	cargo test --locked --manifest-path clients/control/Cargo.toml
 
-verify-lean: ## Check Lean admission, memory, swarm and receipt proofs against Python
+verify-lean: ## Check Lean admission, memory, swarm, receipt, and fleet proofs against Rust & Python
 	$(PY) -m verification.check_powergate --lean "$(LEAN)"
 	$(PY) -m verification.check_memory --lean "$(LEAN)"
 	$(PY) -m verification.check_swarm --lean "$(LEAN)"
@@ -173,7 +173,8 @@ app: ## Build the menu-bar app into ~/Applications
 	$(PY) scripts/build_app.py --install
 
 config: ## Validate the gate configuration (ENV_FILE=powergate.env)
-	$(PY) powergate/server.py --check $(if $(ENV_FILE),--env-file $(ENV_FILE))
+	cargo build --locked --manifest-path rust-gate/Cargo.toml
+	build/cargo.noindex/debug/fluxibri-gate --check $(if $(ENV_FILE),--env $(ENV_FILE))
 
 dev-on: ## Temporarily generous development energy (120-minute voice grants)
 	$(PY) scripts/setup.py --dev-on
@@ -203,7 +204,7 @@ check-exporter: ## Validate a real exporter (URL=http://host:9100/energy)
 doctor: ## Check the running chain; DOCTOR_ARGS=--acp also sends a real prompt
 	$(PY) scripts/doctor.py $(DOCTOR_ARGS)
 
-doctor-dev: ## Check an isolated local chain with simulated power and a fixture worker
+doctor-dev: rust-gate-debug ## Check an isolated local chain with simulated power and a fixture worker
 	$(PY) -m unittest discover -s tests/session -p test_user_journeys.py -k test_development_chain -v
 
 serve-gate: ## Rust Powergate in front of the model server (:8091 -> :8090)
@@ -213,12 +214,15 @@ serve-gate: ## Rust Powergate in front of the model server (:8091 -> :8090)
 	POWERGATE_PORT=$${POWERGATE_PORT:-8091} \
 	build/cargo.noindex/release/fluxibri-gate --production --bind 127.0.0.1 --port $${POWERGATE_PORT:-8091}
 
+rust-gate-debug: ## Build debug Rust Powergate binary for local tests and CLI checks
+	cargo build --locked --manifest-path rust-gate/Cargo.toml
+
 verify-rust: ## Run Rust Powergate, on-demand worker proxy, and energy exporter tests
 	cargo test --locked --manifest-path rust-gate/Cargo.toml
 	cargo test --locked --manifest-path workers/on-demand-rust/Cargo.toml
 	cargo test --locked --manifest-path bridges/energy-exporter-rust/Cargo.toml
 
-verify-local: test test-tools test-session test-acp verify-rust theme-check strings links ports ## Everything that must pass before a commit
+verify-local: rust-gate-debug verify-rust test-tools test-session test-acp theme-check strings links ports ## Everything that must pass before a commit
 
 verify: verify-local verify-voice voice-client ## Full checkout verification on the Mac
 

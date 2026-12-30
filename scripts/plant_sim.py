@@ -44,16 +44,36 @@ import random
 import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
-GATE = Path(__file__).resolve().parents[1] / "powergate"
-if str(GATE) not in sys.path:
-    sys.path.insert(0, str(GATE))
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
 
-from config import DEFAULTS
-from http_server import BoundHTTPServer
-from policy import Policy, Signals, decide, policy_from_json, surplus_w
-from telemetry import finite_number, sample_timestamp, signals_from
+from fluxibri.gate_config import (  # noqa: E402
+    DEFAULTS, Decision, Policy, PolicyEvaluator, eval_policy_batch,
+)
+
+
+class _BoundHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+    def server_bind(self):
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
+def _finite_number(raw):
+    if isinstance(raw, bool):
+        raise ValueError("boolean is not a measurement")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("expected a finite number") from exc
+    if not math.isfinite(value):
+        raise ValueError("expected a finite number")
+    return value
 
 
 DAY_S = 24 * 3600
@@ -241,38 +261,84 @@ POWER_FIELDS = ("pv_w", "house_w", "inference_w", "charge_w", "discharge_w",
 
 
 class PolicyReplay:
-    """Evaluate the same policy for each probe, with a timed reading cache."""
+    """Evaluate the same policy for each probe via `fluxibri-gate --eval-policy`."""
 
     def __init__(self, policy, job_class, max_age_s):
-        self.policy = policy
+        self.policy = policy if isinstance(policy, Policy) else Policy(**policy)
+        self._policy_dict = self.policy.to_dict()
         self.job_class = job_class
         self.max_age_s = max_age_s
         self.probed_at = -1.0
         self.sampled_at = None
-        self.signal = Signals()
+        self.signal = {"pv_w": 0.0, "load_w": 120.0, "battery_soc": 0.0,
+                       "battery_charge_w": 0.0, "price_eur_kwh": None}
+        self.last_surplus_w = -120.0 - self.policy.reserve_w
         self.invalid = False
+        self._evaluator = PolicyEvaluator()
+
+    def close(self):
+        self._evaluator.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        self.close()
+
+    @staticmethod
+    def _decision(raw):
+        return Decision(
+            allowed=bool(raw["allowed"]),
+            tier=str(raw["tier"]),
+            model=str(raw["model"]),
+            max_tokens=int(raw["max_tokens"]),
+            reason=str(raw["reason"]),
+            retry_after_s=int(raw["retry_after_s"]),
+            surplus_w=float(raw["surplus_w"]),
+            seconds=int(raw.get("seconds") or 0),
+            job_class=str(raw.get("job_class") or "interactive"),
+        )
 
     def evaluate(self, at_s, reading):
         if at_s <= self.probed_at:
             raise ValueError("trace times must increase strictly")
         self.probed_at = at_s
+        fresh_result = None
         if reading is not None:
-            try:
-                signal = signals_from(reading)
-                sampled = sample_timestamp(reading)
-                sampled = at_s if sampled is None else sampled
-                if (not 0 <= at_s - sampled <= self.max_age_s
-                        or self.sampled_at is not None and sampled < self.sampled_at
-                        or not math.isfinite(surplus_w(signal, self.policy))):
-                    raise ValueError("invalid or expired sample")
-            except ValueError:
+            res = self._evaluator.evaluate({
+                "payload": reading,
+                "policy": self._policy_dict,
+                "job_class": self.job_class,
+                "stale": False,
+            })
+            if not res.get("ok"):
                 self.invalid = True
             else:
-                self.signal, self.sampled_at, self.invalid = signal, sampled, False
+                sampled = res.get("sample_timestamp")
+                sampled = at_s if sampled is None else sampled
+                surplus = res.get("surplus_w")
+                if (not 0 <= at_s - sampled <= self.max_age_s
+                        or (self.sampled_at is not None and sampled < self.sampled_at)
+                        or surplus is None or not math.isfinite(surplus)):
+                    self.invalid = True
+                else:
+                    self.signal = res["signals"]
+                    self.sampled_at = sampled
+                    self.last_surplus_w = float(surplus)
+                    self.invalid = False
+                    fresh_result = res
         stale = (self.invalid or self.sampled_at is None
                  or at_s - self.sampled_at > self.max_age_s)
-        decision = decide(self.signal, self.policy, job_class=self.job_class)
-        return self.policy.with_signal_freshness(decision, stale=stale)
+        if fresh_result is not None and not stale:
+            return self._decision(fresh_result["decision"])
+        res = self._evaluator.evaluate({
+            "signals": self.signal,
+            "policy": self._policy_dict,
+            "job_class": self.job_class,
+            "stale": stale,
+        })
+        self.last_surplus_w = float(res["surplus_w"])
+        return self._decision(res["decision"])
 
 
 def read_trace(lines):
@@ -282,7 +348,7 @@ def read_trace(lines):
             continue
         try:
             item = json.loads(line)
-            at_s = finite_number(item["at_s"])
+            at_s = _finite_number(item["at_s"])
             if at_s < 0:
                 raise ValueError("at_s must be nonnegative")
             yield at_s, item["signals"]
@@ -343,7 +409,7 @@ def simulate(plant, probe, results, *, ticks, step_s, transitions=False,
             results.observe(at_s, decision, signals=reading)
             continue
 
-        available_w = surplus_w(probe.signal, probe.policy)
+        available_w = probe.last_surplus_w
         single = decision.tier == "small" and available_w < probe.policy.small_threshold_w
         if running:
             dispatch = "busy"
@@ -480,24 +546,27 @@ def main(argv=None):
                 or not 0 < args.charge_efficiency <= 1 or not 0 < args.discharge_efficiency <= 1):
             parser.error("invalid experiment parameters; the step must divide a day and the inference duration")
         try:
-            policy = policy_from_json(args.policy) if args.policy else Policy()
-            problems = policy.validate()
-            if problems:
-                raise ValueError("; ".join(problems))
-            probe = PolicyReplay(policy, args.job_class, args.stale_seconds)
-            results = Results(args.details)
-            if args.trace:
-                with args.trace.open(encoding="utf-8") as handle:
-                    for at_s, reading in read_trace(handle):
-                        results.observe(at_s, probe.evaluate(at_s, reading), signals=reading)
-                summary = results.report(mode="trace-replay", source="file")
+            if args.policy:
+                checked = eval_policy_batch([{"policy_json": args.policy, "signals": {}}])[0]
+                if not checked.get("ok"):
+                    raise ValueError("; ".join(checked.get("problems") or ["invalid policy"]))
+                policy = Policy(**checked["policy"])
             else:
-                ticks = len(TRANSITIONS) if args.scenario else args.days * DAY_S // args.step_seconds
-                summary = simulate(plant, probe, results, ticks=ticks, step_s=args.step_seconds,
-                                   transitions=bool(args.scenario), inference_w=args.inference_w,
-                                   run_s=run_s if args.closed_loop else None)
+                policy = Policy()
+            with PolicyReplay(policy, args.job_class, args.stale_seconds) as probe:
+                results = Results(args.details)
+                if args.trace:
+                    with args.trace.open(encoding="utf-8") as handle:
+                        for at_s, reading in read_trace(handle):
+                            results.observe(at_s, probe.evaluate(at_s, reading), signals=reading)
+                    summary = results.report(mode="trace-replay", source="file")
+                else:
+                    ticks = len(TRANSITIONS) if args.scenario else args.days * DAY_S // args.step_seconds
+                    summary = simulate(plant, probe, results, ticks=ticks, step_s=args.step_seconds,
+                                       transitions=bool(args.scenario), inference_w=args.inference_w,
+                                       run_s=run_s if args.closed_loop else None)
             print(json.dumps({"job_class": args.job_class, **summary}, indent=2))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RuntimeError) as exc:
             parser.error(str(exc))
         return 0
 
@@ -525,7 +594,7 @@ def main(argv=None):
             time.sleep(0.25)
 
     threading.Thread(target=ticker, daemon=True).start()
-    server = BoundHTTPServer((args.bind, args.port), Handler)
+    server = _BoundHTTPServer((args.bind, args.port), Handler)
     banner = "frozen" if args.speed == 0 else "a day in %.0f s" % (86400 / args.speed)
     print("[plant-sim] %s:%d speed %gx seed %d (%s)"
           % (args.bind, args.port, args.speed, args.seed, banner),

@@ -1,7 +1,5 @@
-//! Pure helpers for the experimental inference proxy.
-//!
-//! Mirrors the corresponding helpers in `powergate/server.py` so tests can
-//! compare the join/outcome rules without sockets.
+//! Pure HTTP proxy helpers for Fluxibri Powergate: upstream URL joining,
+//! loading detection, response classification, body validation, and usage extraction.
 
 pub const MAX_REQUEST_BODY_BYTES: usize = 32 * 1024 * 1024;
 pub const MAX_TRACE_ID_LEN: usize = 64;

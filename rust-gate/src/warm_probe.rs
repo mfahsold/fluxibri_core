@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 pub const WARM_PROBE_TIMEOUT: Duration = Duration::from_millis(500);
 /// Answer cache TTL, mirroring the Python WarmProbe default.
 pub const WARM_PROBE_CACHE_S: Duration = Duration::from_secs(1);
-/// Maximum `/healthz` body bytes read by a warm probe, mirroring `powergate/server.py`.
+/// Maximum `/healthz` body bytes read by a warm probe.
 pub const MAX_WARM_PROBE_BODY_BYTES: usize = 4096;
 
 pub struct WarmProbe {

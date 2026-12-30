@@ -42,7 +42,7 @@ from xml.parsers.expat import ExpatError
 from xml.sax.saxutils import escape as xml_escape
 import zlib
 
-from powergate import config as gate_config
+from . import gate_config
 from .config import (
     ConfigError,
     chat_url_for_gate,
@@ -1211,7 +1211,7 @@ def _sanitize_pool_member_input(item: Any, alias_name: str) -> Dict[str, Any]:
     """Strip unset sentinel fields from incoming alias member payloads before validation.
 
     Non-empty invalid values (for example ``floor="huge"`` or negative
-    ``quality_rank``) are preserved so ``powergate.config.load()`` still rejects them.
+    ``quality_rank``) are preserved so ``fluxibri.gate_config.load()`` still rejects them.
     """
     if not isinstance(item, Mapping):
         raise ModelsControlError("bad_request", f"Alias {alias_name!r} members must be JSON objects.")
@@ -1906,7 +1906,7 @@ def save_and_apply_routing(
             if cleaned_aliases:
                 pools_obj["aliases"] = cleaned_aliases
                 # Ensure qualified `channel:model` alias members on the primary text channel
-                # are also listed in that channel's models[] so powergate.config validates cleanly.
+                # are also listed in that channel's models[] so fluxibri.gate_config validates cleanly.
                 raw_ch_str = updates.get("CHANNELS_JSON") or values.get("CHANNELS_JSON", "").strip()
                 if raw_ch_str:
                     try:

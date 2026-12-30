@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from fluxibri.gate_config import Policy
 from scripts.plant_sim import DAY_S, Plant, PolicyReplay
-from policy import Policy
 
 
 class PlantTest(unittest.TestCase):
@@ -51,16 +51,16 @@ class PlantTest(unittest.TestCase):
         self.assertAlmostEqual(plant.load_w, 235)
 
     def test_replay_closes_on_invalid_and_repeated_stale_samples(self):
-        replay = PolicyReplay(Policy(), "background", 10)
-        self.assertEqual(replay.evaluate(0, None).reason, "stale power signal")
-        self.assertTrue(replay.evaluate(1, {"pv_w": 2000, "ts": 1}).allowed)
-        self.assertTrue(replay.evaluate(11, None).allowed)
-        self.assertFalse(replay.evaluate(12, {"pv_w": 2000, "ts": 1}).allowed)
-        self.assertTrue(replay.evaluate(13, {"pv_w": 2000, "ts": 13}).allowed)
-        self.assertFalse(replay.evaluate(14, {"pv_w": "broken"}).allowed)
-        self.assertFalse(replay.evaluate(15, None).allowed)
-        self.assertFalse(replay.evaluate(16, {"pv_w": 2000, "ts": 12}).allowed)
-        self.assertTrue(replay.evaluate(17, {"pv_w": 2000}).allowed)
+        with PolicyReplay(Policy(), "background", 10) as replay:
+            self.assertEqual(replay.evaluate(0, None).reason, "stale power signal")
+            self.assertTrue(replay.evaluate(1, {"pv_w": 2000, "ts": 1}).allowed)
+            self.assertTrue(replay.evaluate(11, None).allowed)
+            self.assertFalse(replay.evaluate(12, {"pv_w": 2000, "ts": 1}).allowed)
+            self.assertTrue(replay.evaluate(13, {"pv_w": 2000, "ts": 13}).allowed)
+            self.assertFalse(replay.evaluate(14, {"pv_w": "broken"}).allowed)
+            self.assertFalse(replay.evaluate(15, None).allowed)
+            self.assertFalse(replay.evaluate(16, {"pv_w": 2000, "ts": 12}).allowed)
+            self.assertTrue(replay.evaluate(17, {"pv_w": 2000}).allowed)
 
 
 class ExperimentTest(unittest.TestCase):

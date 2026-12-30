@@ -4,7 +4,7 @@
 No hardware, no dependencies. Point the gate at it:
 
     python3 scripts/fake_plant.py --pv 500 --load 120
-    ENERGY_ENDPOINT=http://127.0.0.1:9100/energy python3 powergate/server.py
+    ENERGY_ENDPOINT=http://127.0.0.1:9100/energy build/cargo.noindex/release/fluxibri-gate --production
 
 With --curve the values follow a half-day sine between 0 and --pv, so you can
 watch the tiers change without waiting for the weather.

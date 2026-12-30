@@ -12,15 +12,16 @@ import unittest
 from http.server import BaseHTTPRequestHandler
 from unittest.mock import patch
 
-from fluxibri.api import ApiError, ControlClient, ControlServer
-from fluxibri.config import default_config
-from fluxibri.documents import extract
-from fluxibri.service import SessionService
-from powergate.test_server import Gate, Stub
-from test_session import FakeRuntime
-
-
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from fluxibri.api import ApiError, ControlClient, ControlServer  # noqa: E402
+from fluxibri.config import default_config  # noqa: E402
+from fluxibri.documents import extract  # noqa: E402
+from fluxibri.service import SessionService  # noqa: E402
+from tests.gate_fixture import Gate, Stub  # noqa: E402
+from test_session import FakeRuntime  # noqa: E402
 
 
 class UserJourneysTest(unittest.TestCase):

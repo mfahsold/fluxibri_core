@@ -251,6 +251,7 @@ pub struct GateConfig {
     raw_pools: String,
     raw_network_config: String,
     env_file_path: Option<PathBuf>,
+    network_override: Option<PathBuf>,
 }
 
 impl Default for GateConfig {
@@ -258,8 +259,7 @@ impl Default for GateConfig {
         let defaults = Models::default();
         GateConfig {
             bind: "127.0.0.1".to_string(),
-            // Keep the incomplete scaffold off the production Powergate port.
-            port: 18091,
+            port: 8091,
             listen_backlog: 32,
             mode: "on".to_string(),
             energy_endpoint: String::new(),
@@ -285,6 +285,7 @@ impl Default for GateConfig {
             raw_pools: String::new(),
             raw_network_config: String::new(),
             env_file_path: None,
+            network_override: None,
         }
     }
 }
@@ -437,6 +438,219 @@ impl GateConfig {
             });
         }
         members
+    }
+
+    /// Concise human-readable summary printed by `fluxibri-gate --check`.
+    pub fn describe(&self) -> String {
+        let policy = &self.policy;
+        let bypass = if self.bypass.is_empty() {
+            "disabled".to_string()
+        } else {
+            format!("set ({} chars)", self.bypass.len())
+        };
+        let energy = if self.energy_endpoint.is_empty() {
+            "not configured (gating bypassed)".to_string()
+        } else {
+            format!(
+                "{} (timeout {}s, ttl {}s, stale after {}s)",
+                self.energy_endpoint, self.energy_timeout, self.energy_ttl, self.energy_stale_max
+            )
+        };
+        let channels = self
+            .channels
+            .values()
+            .map(|c| format!("{}({}/{})", c.name, c.capability, c.energy_class()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let session = if self.voice_model.is_empty() {
+            "no voice channel".to_string()
+        } else {
+            format!("voice via VOICE_ALIAS={}", self.voice_model)
+        };
+        let mut peers = Vec::new();
+        if !self.model_pools.small.is_empty() {
+            let list = self
+                .model_pools
+                .small
+                .iter()
+                .map(|m| m.model.as_str())
+                .collect::<Vec<_>>()
+                .join("/");
+            peers.push(format!("small={list}"));
+        }
+        if !self.model_pools.large.is_empty() {
+            let list = self
+                .model_pools
+                .large
+                .iter()
+                .map(|m| m.model.as_str())
+                .collect::<Vec<_>>()
+                .join("/");
+            peers.push(format!("large={list}"));
+        }
+        let peers_text = if peers.is_empty() {
+            "none".to_string()
+        } else {
+            peers.join(", ")
+        };
+        let green_grid = if policy.allow_green_grid {
+            format!(
+                "enabled (renewable >= {} %, price <= {} EUR/kWh, co2 <= {} g/kWh)",
+                policy.green_grid_min_renewable_pct,
+                policy.green_grid_max_price_eur_kwh,
+                policy.green_grid_max_co2_g_kwh
+            )
+        } else {
+            "disabled".to_string()
+        };
+        let budget = if policy.background_energy_budget_wh > 0.0 {
+            format!("{} Wh/day background", policy.background_energy_budget_wh)
+        } else {
+            "none (power thresholds only)".to_string()
+        };
+        let upstream = self
+            .default_channel()
+            .map(|c| c.base.as_str())
+            .unwrap_or(&self.upstream_base);
+        [
+            "powergate config ok".to_string(),
+            format!("  bind            {}:{}", self.bind, self.port),
+            format!("  listen backlog  {}", self.listen_backlog),
+            format!("  context count   timeout {}s", self.context_count_timeout_s),
+            format!("  upstream        {upstream}"),
+            format!("  channels        {channels}"),
+            format!("  session         {session}"),
+            format!("  mode            {}", self.mode),
+            format!("  energy          {energy}"),
+            format!("  models          small={} large={}", self.models.small, self.models.large),
+            format!("  model peers     {peers_text}"),
+            format!(
+                "  policy          reserve {} W, small >= {} W, large >= {} W, batch >= {} W",
+                policy.reserve_w,
+                policy.small_threshold_w,
+                policy.large_threshold_w,
+                policy.batch_threshold_w
+            ),
+            format!(
+                "  retry           interactive {} s, scarcity {} s, background {} s; low PV below {} W",
+                policy.interactive_retry_after_s,
+                policy.scarcity_retry_after_s,
+                policy.background_retry_after_s,
+                policy.low_production_w
+            ),
+            format!(
+                "  battery         floor {} %, buffer {} %",
+                policy.battery_floor, policy.battery_buffer
+            ),
+            format!("  green grid      {green_grid}"),
+            format!("  budget          {budget}"),
+            format!("  bypass          {bypass}"),
+        ]
+        .join("\n")
+    }
+
+    /// Machine-readable validated configuration emitted by `fluxibri-gate --check --json`.
+    pub fn to_check_json(&self) -> serde_json::Value {
+        let default_channel = self
+            .default_channel()
+            .map(|c| c.name.as_str())
+            .unwrap_or("");
+        let upstream = self
+            .default_channel()
+            .map(|c| c.base.as_str())
+            .unwrap_or(&self.upstream_base);
+        let channels: BTreeMap<String, serde_json::Value> = self
+            .channels
+            .iter()
+            .map(|(name, ch)| {
+                let max_slots = ch.max_inflight.unwrap_or(0);
+                (
+                    name.clone(),
+                    serde_json::json!({
+                        "base": ch.base,
+                        "capability": ch.capability,
+                        "energy_class": ch.energy_class(),
+                        "models": ch.models,
+                        "draw_w": ch.draw_w,
+                        "host_group": ch.host_group.clone().unwrap_or_default(),
+                        "io_host_group": ch.io_host_group(),
+                        "physical_group": ch.physical_group(),
+                        "family": ch.family.clone().unwrap_or_default(),
+                        "accelerator": ch.accelerator.clone().unwrap_or_default(),
+                        "size_class": ch.size_class.clone().unwrap_or_default(),
+                        "max_slots": max_slots,
+                        "max_inflight": max_slots,
+                        "on_demand": ch.on_demand(),
+                        "text_only": ch.text_only(),
+                        "default": ch.is_default(),
+                        "timeout": ch.timeout(),
+                        "session_base": ch.session_base.clone().unwrap_or_default(),
+                        "context_window": ch.context_window(),
+                        "context_counter": ch.context_counter.clone().unwrap_or_default(),
+                        "context_margin_tokens": ch.context_margin_tokens(),
+                        "params": ch.params.clone().unwrap_or_default(),
+                        "forced_tool_params": ch.forced_tool_params.clone().unwrap_or_default(),
+                    }),
+                )
+            })
+            .collect();
+        let routes: BTreeMap<String, [String; 2]> = self
+            .routes
+            .iter()
+            .map(|(model, (channel, upstream_model))| {
+                (model.clone(), [channel.clone(), upstream_model.clone()])
+            })
+            .collect();
+        let model_aliases: BTreeMap<String, serde_json::Value> = self
+            .model_pools
+            .aliases
+            .iter()
+            .map(|(name, alias)| {
+                (
+                    name.clone(),
+                    serde_json::json!({
+                        "members": alias.members,
+                        "ordered": true,
+                    }),
+                )
+            })
+            .collect();
+        let active = self.network_profile.active();
+        let network_profile = serde_json::json!({
+            "mode": active["mode"],
+            "revision": active["revision"],
+            "hosts": self.network_profile.hosts,
+        });
+        serde_json::json!({
+            "ok": true,
+            "mode": self.mode,
+            "bind": self.bind,
+            "port": self.port,
+            "listen_backlog": self.listen_backlog,
+            "context_count_timeout_s": self.context_count_timeout_s,
+            "upstream": upstream,
+            "endpoint": self.energy_endpoint,
+            "timeout": self.energy_timeout,
+            "ttl": self.energy_ttl,
+            "stale_max": self.energy_stale_max,
+            "models": {
+                "small": self.models.small,
+                "large": self.models.large,
+            },
+            "vision_model": self.vision_model,
+            "voice_model": self.voice_model,
+            "default_channel": default_channel,
+            "channels": channels,
+            "routes": routes,
+            "model_pools": {
+                "small": self.model_pools.small,
+                "large": self.model_pools.large,
+            },
+            "model_aliases": model_aliases,
+            "swarm_members": self.swarm_members(),
+            "policy": self.policy,
+            "network_profile": network_profile,
+        })
     }
 }
 
@@ -885,7 +1099,7 @@ pub fn apply_pairs(cfg: &mut GateConfig, pairs: &[(String, String)]) -> Result<(
                     .parse::<u16>()
                     .ok()
                     .filter(|port| *port != 0)
-                    .ok_or("invalid POWERGATE_PORT")?;
+                    .ok_or("POWERGATE_PORT must be a number between 1 and 65535")?;
             }
             "POWERGATE_LISTEN_BACKLOG" => {
                 let backlog = value
@@ -1017,7 +1231,13 @@ pub fn finalize(cfg: &mut GateConfig) -> Result<(), String> {
     } else {
         Some(cfg.raw_network_config.as_str())
     };
-    let network_path = network::profile_path(explicit_network, cfg.env_file_path.as_deref());
+    let network_path = if explicit_network.is_some() {
+        network::profile_path(explicit_network, cfg.env_file_path.as_deref())
+    } else if let Some(override_path) = &cfg.network_override {
+        Some(override_path.clone())
+    } else {
+        network::profile_path(None, cfg.env_file_path.as_deref())
+    };
     let profile = network::load(network_path.as_deref())
         .map_err(|error| format!("Network profile: {error}"))?;
     cfg.energy_endpoint = network::endpoint(&cfg.energy_endpoint, &profile)
@@ -1244,8 +1464,17 @@ pub fn config_from_pairs_with_env_file(
     pairs: &[(String, String)],
     env_file: Option<&Path>,
 ) -> Result<GateConfig, String> {
+    config_from_pairs_with_options(pairs, env_file, None)
+}
+
+pub fn config_from_pairs_with_options(
+    pairs: &[(String, String)],
+    env_file: Option<&Path>,
+    network_override: Option<&Path>,
+) -> Result<GateConfig, String> {
     let mut cfg = GateConfig {
         env_file_path: env_file.map(Path::to_path_buf),
+        network_override: network_override.map(Path::to_path_buf),
         ..Default::default()
     };
     apply_pairs(&mut cfg, pairs)?;
@@ -1356,7 +1585,7 @@ mod tests {
     fn test_config_from_pairs_defaults() {
         let pairs = vec![("POWERGATE_MODE".to_string(), "off".to_string())];
         let cfg = config_from_pairs(&pairs).unwrap();
-        assert_eq!(cfg.port, 18091);
+        assert_eq!(cfg.port, 8091);
         assert_eq!(cfg.bind, "127.0.0.1");
         assert_eq!(cfg.mode, "off");
         assert_eq!(cfg.energy_endpoint, "");

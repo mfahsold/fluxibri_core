@@ -11,7 +11,7 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-from powergate import network as profile
+from . import network_profile as profile
 from .config import default_gate_url
 from .gate_http import fetch_gate_json
 from .ui_strings import t

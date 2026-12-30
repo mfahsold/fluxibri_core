@@ -17,15 +17,19 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from fluxibri.api import ControlClient, ControlServer
-from fluxibri.config import repo_root
-from fluxibri.receipt_work import (Receipt, ReceiptError, accept_receipt, new_checkpoint,
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from fluxibri.api import ControlClient, ControlServer  # noqa: E402
+from fluxibri.config import repo_root  # noqa: E402
+from fluxibri.receipt_work import (Receipt, ReceiptError, accept_receipt, new_checkpoint,  # noqa: E402
                                    release_attempt, start_attempt)
-from fluxibri.tasks import create_receipt_task, receipt_checkpoint, task_snapshot
-from fluxibri.tui import _tasks_menu
-from harness.pi_tool_bridge import make_socket_dir
-from harness.scheduler import run_cycle
-from powergate.test_server import Gate, Plant, STATE, Stub
+from fluxibri.tasks import create_receipt_task, receipt_checkpoint, task_snapshot  # noqa: E402
+from fluxibri.tui import _tasks_menu  # noqa: E402
+from harness.pi_tool_bridge import make_socket_dir  # noqa: E402
+from harness.scheduler import run_cycle  # noqa: E402
+from tests.gate_fixture import Gate, Plant, STATE, Stub  # noqa: E402
 
 
 def invoice(issuer, identifier, amount="52,10", due="05.01.2027", note=""):

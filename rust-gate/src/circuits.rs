@@ -1,4 +1,4 @@
-//! Circuit breaker — port of powergate/server.py Circuits class.
+//! Circuit breaker for Powergate upstream channels.
 //!
 //! Per-channel upstream health: closed -> open -> half-open.
 //! It can only refuse, never reroute.

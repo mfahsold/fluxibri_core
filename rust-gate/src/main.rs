@@ -1,10 +1,15 @@
-//! Fluxibri Powergate — Rust port (experimental)
+//! Fluxibri Powergate — Rust decision authority
 //!
-//! Reads the real plant exporter with freshness checks, reports the policy
-//! decision, holds voice session grants and proxies gated inference with
-//! model-slot reservations. Not a replacement for the production gate.
+//! Reads the plant exporter with freshness checks, evaluates solar and
+//! renewable-grid policy, holds voice session grants, and proxies gated
+//! inference with model-slot reservations, context counting, and SSE.
 //!
-//! Usage: cargo run -- --experimental --bind 127.0.0.1 --port 18091
+//! Usage:
+//!   fluxibri-gate --production [--env <path>] [--bind 127.0.0.1] [--port 8091]
+//!   fluxibri-gate --experimental [--env <path>] [--bind 127.0.0.1] [--port 18091]
+//!   fluxibri-gate --check [--env <path> | --env-file <path>] [--network <path>] [--env-only] [--json]
+//!   fluxibri-gate --eval-policy
+//!   fluxibri-gate --eval-fleet
 
 use actix_web::http::header::{HeaderName as ActixHeaderName, HeaderValue as ActixHeaderValue};
 use actix_web::{middleware, web, App, HttpRequest, HttpResponse, HttpServer};
@@ -12,9 +17,12 @@ use fluxibri_gate::circuits::Circuits;
 use fluxibri_gate::config::{self, GateConfig};
 use fluxibri_gate::context_budget;
 use fluxibri_gate::dynamic_inflight::dynamic_max_inflight;
-use fluxibri_gate::fleet::{auto_concurrency, worker_free_slots, LatencyTracker, Worker};
+use fluxibri_gate::fleet::{
+    auto_concurrency, select as select_worker, worker_free_slots, DispatchRequest, LatencyTracker,
+    Worker,
+};
 use fluxibri_gate::meter::{seconds_to_midnight, ChannelLedger, EnergyMeter};
-use fluxibri_gate::policy::{refusal_code, surplus_w, Decision};
+use fluxibri_gate::policy::{refusal_code, surplus_w, Decision, Models, Policy, Signals};
 use fluxibri_gate::proxy;
 use fluxibri_gate::reservations::Reservations;
 use fluxibri_gate::routing::{
@@ -22,6 +30,7 @@ use fluxibri_gate::routing::{
     SWARM_ROUTE,
 };
 use fluxibri_gate::sampler::{mono_now, PowerReading, Sampler};
+use fluxibri_gate::telemetry;
 use fluxibri_gate::warm_probe::WarmProbe;
 use futures_util::stream;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
@@ -3100,7 +3109,13 @@ async fn proxy_fallback_inner(
 struct Args {
     experimental: bool,
     production: bool,
+    check: bool,
+    eval_policy: bool,
+    eval_fleet: bool,
     env_path: Option<String>,
+    network_path: Option<String>,
+    env_only: bool,
+    json: bool,
     port: Option<u16>,
     bind: Option<String>,
 }
@@ -3116,11 +3131,23 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> std::io::Result<Args> {
         match arg.as_str() {
             "--experimental" => result.experimental = true,
             "--production" => result.production = true,
-            "--env" => {
+            "--check" => result.check = true,
+            "--eval-policy" => result.eval_policy = true,
+            "--eval-fleet" => result.eval_fleet = true,
+            "--env-only" => result.env_only = true,
+            "--json" => result.json = true,
+            "--env" | "--env-file" => {
                 result.env_path = Some(
                     args.next()
                         .filter(|v| !v.starts_with("--") && !v.is_empty())
                         .ok_or_else(|| invalid("--env requires a path"))?,
+                )
+            }
+            "--network" => {
+                result.network_path = Some(
+                    args.next()
+                        .filter(|v| !v.starts_with("--") && !v.is_empty())
+                        .ok_or_else(|| invalid("--network requires a path"))?,
                 )
             }
             "--bind" => {
@@ -3145,12 +3172,37 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> std::io::Result<Args> {
             _ => return Err(invalid("unknown argument")),
         }
     }
-    match (result.experimental, result.production) {
-        (true, false) | (false, true) => Ok(result),
-        _ => Err(invalid(
-            "pass either --production for the production gate or --experimental for isolated testing",
-        )),
+    let modes = [
+        result.experimental,
+        result.production,
+        result.check,
+        result.eval_policy,
+        result.eval_fleet,
+    ]
+    .into_iter()
+    .filter(|flag| *flag)
+    .count();
+    if modes != 1 {
+        return Err(invalid(
+            "pass exactly one mode: --production, --experimental, --check, --eval-policy, or --eval-fleet",
+        ));
     }
+    if (result.json || result.env_only) && !result.check {
+        return Err(invalid("--json and --env-only require --check"));
+    }
+    if (result.bind.is_some() || result.port.is_some())
+        && !(result.production || result.experimental)
+    {
+        return Err(invalid("--bind and --port require --production or --experimental"));
+    }
+    if (result.env_path.is_some() || result.network_path.is_some())
+        && (result.eval_policy || result.eval_fleet)
+    {
+        return Err(invalid(
+            "--env and --network cannot be used with --eval-policy or --eval-fleet",
+        ));
+    }
+    Ok(result)
 }
 
 fn validate_isolation(config: &GateConfig, production: bool) -> std::io::Result<()> {
@@ -3173,6 +3225,331 @@ fn validate_isolation(config: &GateConfig, production: bool) -> std::io::Result<
     Ok(())
 }
 
+fn load_config_pairs(args: &Args, stdin_text: Option<&str>) -> Result<(Vec<(String, String)>, Option<std::path::PathBuf>), String> {
+    let mut pairs = if let Some(path) = &args.env_path {
+        if path == "-" {
+            let text = match stdin_text {
+                Some(t) => t.to_string(),
+                None => {
+                    use std::io::Read;
+                    let mut buf = String::new();
+                    std::io::stdin()
+                        .read_to_string(&mut buf)
+                        .map_err(|e| format!("cannot read stdin env: {e}"))?;
+                    buf
+                }
+            };
+            config::parse_env_text(&text)
+                .map_err(|e| format!("cannot parse env from stdin: {e}"))?
+        } else {
+            config::load_env_file(path)
+                .map_err(|e| format!("cannot read --env file: {e}"))?
+        }
+    } else {
+        Vec::new()
+    };
+    if !args.env_only {
+        pairs.extend(config::env_pairs()?);
+    }
+    let env_file_path = args
+        .env_path
+        .as_deref()
+        .filter(|path| *path != "-")
+        .map(std::path::PathBuf::from);
+    Ok((pairs, env_file_path))
+}
+
+fn run_check(args: &Args, stdin_text: Option<&str>) -> (i32, String, String) {
+    let loaded = load_config_pairs(args, stdin_text).and_then(|(pairs, env_file_path)| {
+        let network_override = args.network_path.as_deref().map(std::path::Path::new);
+        config::config_from_pairs_with_options(&pairs, env_file_path.as_deref(), network_override)
+    });
+    match loaded {
+        Ok(cfg) => {
+            if args.json {
+                let out = serde_json::to_string(&cfg.to_check_json()).unwrap_or_default();
+                (0, format!("{out}\n"), String::new())
+            } else {
+                (0, format!("{}\n", cfg.describe()), String::new())
+            }
+        }
+        Err(problem) => {
+            if args.json {
+                let out = serde_json::to_string(&json!({
+                    "ok": false,
+                    "problems": [problem],
+                }))
+                .unwrap_or_default();
+                (1, format!("{out}\n"), String::new())
+            } else {
+                (1, String::new(), format!("powergate config error: {problem}\n"))
+            }
+        }
+    }
+}
+
+fn decision_rank(decision: &Decision, policy: &Policy) -> i32 {
+    if !decision.allowed {
+        return 0;
+    }
+    if decision.tier == "small" && decision.max_tokens == policy.small_max_tokens {
+        return 1;
+    }
+    if decision.tier == "large" && decision.max_tokens == policy.large_max_tokens {
+        return 2;
+    }
+    if decision.tier == "large" && decision.max_tokens == policy.batch_max_tokens {
+        return 3;
+    }
+    -1
+}
+
+fn eval_policy_row(row: &Value) -> Value {
+    let Some(obj) = row.as_object() else {
+        return json!({"ok": false, "problems": ["input row must be a JSON object"], "warnings": []});
+    };
+    let policy: Policy = if let Some(raw_json) = obj.get("policy_json").and_then(Value::as_str) {
+        if raw_json.trim().is_empty() {
+            Policy::default()
+        } else {
+            match serde_json::from_str::<Policy>(raw_json) {
+                Ok(p) => p,
+                Err(err) => {
+                    return json!({"ok": false, "problems": [format!("invalid policy_json: {err}")], "warnings": []});
+                }
+            }
+        }
+    } else if let Some(policy_val) = obj.get("policy") {
+        if policy_val.is_null() {
+            Policy::default()
+        } else {
+            match serde_json::from_value::<Policy>(policy_val.clone()) {
+                Ok(p) => p,
+                Err(err) => {
+                    return json!({"ok": false, "problems": [format!("invalid policy: {err}")], "warnings": []});
+                }
+            }
+        }
+    } else {
+        Policy::default()
+    };
+    let policy_problems = policy.validate();
+    if !policy_problems.is_empty() {
+        return json!({"ok": false, "problems": policy_problems, "warnings": []});
+    }
+
+    let models: Models = if let Some(models_val) = obj.get("models") {
+        if models_val.is_null() {
+            Models::default()
+        } else {
+            match serde_json::from_value::<Models>(models_val.clone()) {
+                Ok(m) => m,
+                Err(err) => {
+                    return json!({"ok": false, "problems": [format!("invalid models: {err}")], "warnings": []});
+                }
+            }
+        }
+    } else {
+        Models::default()
+    };
+
+    let stale = obj.get("stale").and_then(Value::as_bool).unwrap_or(false);
+    let job_class = obj
+        .get("job_class")
+        .and_then(Value::as_str)
+        .unwrap_or("interactive");
+    let mut problems: Vec<String> = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
+    let mut sample_ts: Option<f64> = None;
+
+    let signals: Signals = if let Some(payload) = obj.get("payload") {
+        let decoded = match telemetry::signals_from(payload) {
+            Ok(s) => s,
+            Err(err) => {
+                return json!({"ok": false, "problems": [err], "warnings": warnings});
+            }
+        };
+        sample_ts = match telemetry::sample_timestamp(payload) {
+            Ok(ts) => ts,
+            Err(err) => {
+                return json!({"ok": false, "problems": [err], "warnings": warnings});
+            }
+        };
+        if let Some(map) = payload.as_object() {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            let mut unused = Vec::new();
+            for key in keys {
+                if telemetry::is_measurement_key(key) && map[key].is_string() {
+                    warnings.push(format!("{key} is a string; send a JSON number"));
+                }
+                if !telemetry::is_known_key(key) {
+                    unused.push(key.as_str());
+                }
+            }
+            if !unused.is_empty() {
+                warnings.push(format!("unused keys: {}", unused.join(", ")));
+            }
+        }
+        if let (Some(stamp), Some(now_s)) = (sample_ts, obj.get("now_s").and_then(Value::as_f64)) {
+            let age = now_s - stamp;
+            if let Some(max_age) = obj.get("max_age_s").and_then(Value::as_f64) {
+                if age > max_age {
+                    problems.push(format!(
+                        "snapshot is {age:.0}s old; ENERGY_STALE_MAX is {max_age}s"
+                    ));
+                }
+            }
+            if let Some(skew) = obj.get("clock_skew_s").and_then(Value::as_f64) {
+                if age < -skew {
+                    problems.push(format!(
+                        "snapshot is dated {:.0}s in the future; ENERGY_TTL is {skew}s",
+                        -age
+                    ));
+                }
+            }
+        }
+        decoded
+    } else if let Some(sig_val) = obj.get("signals") {
+        match serde_json::from_value::<Signals>(sig_val.clone()) {
+            Ok(s) => s,
+            Err(err) => {
+                return json!({"ok": false, "problems": [format!("invalid signals: {err}")], "warnings": []});
+            }
+        }
+    } else {
+        Signals::default()
+    };
+
+    let interactive = policy.with_signal_freshness(
+        &policy.decide_with_models(&signals, "interactive", &models),
+        stale,
+    );
+    let background = policy.with_signal_freshness(
+        &policy.decide_with_models(&signals, "background", &models),
+        stale,
+    );
+    let vision = policy.with_signal_freshness(&policy.decide_vision(&signals, "vision"), stale);
+    let voice = policy.with_signal_freshness(&policy.decide_voice(&signals, "voice"), stale);
+    let decision = if job_class == "background" {
+        &background
+    } else {
+        &interactive
+    };
+    let rank = [
+        decision_rank(&interactive, &policy),
+        decision_rank(&background, &policy),
+        i32::from(vision.allowed),
+        i32::from(voice.allowed),
+    ];
+    let surplus = surplus_w(&signals, &policy);
+    json!({
+        "ok": problems.is_empty(),
+        "signals": signals,
+        "sample_timestamp": sample_ts,
+        "surplus_w": surplus,
+        "decision": decision,
+        "interactive": interactive,
+        "background": background,
+        "vision": vision,
+        "voice": voice,
+        "rank": rank,
+        "policy": policy,
+        "problems": problems,
+        "warnings": warnings,
+    })
+}
+
+fn run_eval_policy() -> i32 {
+    use std::io::{BufRead, Write};
+    let stdin = std::io::stdin();
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    for line in stdin.lock().lines() {
+        let line = match line {
+            Ok(l) => l,
+            Err(err) => {
+                eprintln!("eval-policy read error: {err}");
+                return 1;
+            }
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let response = match serde_json::from_str::<Value>(&line) {
+            Ok(val) => eval_policy_row(&val),
+            Err(err) => json!({
+                "ok": false,
+                "problems": [format!("invalid JSON input: {err}")],
+                "warnings": [],
+            }),
+        };
+        if writeln!(out, "{response}").is_err() || out.flush().is_err() {
+            return 1;
+        }
+    }
+    0
+}
+
+#[derive(serde::Deserialize)]
+struct FleetEvalInput {
+    request: DispatchRequest,
+    workers: Vec<Worker>,
+    #[serde(alias = "maxCap", alias = "max_cap")]
+    max_cap: i32,
+    #[serde(alias = "includeOnDemand", alias = "include_on_demand")]
+    include_on_demand: bool,
+}
+
+fn eval_fleet_row(row: &Value) -> Result<Value, String> {
+    let input: FleetEvalInput =
+        serde_json::from_value(row.clone()).map_err(|err| format!("invalid fleet input: {err}"))?;
+    let selected = select_worker(&input.request, &input.workers).map(|idx| input.workers[idx].id);
+    let auto_workers =
+        auto_concurrency(&input.workers, input.max_cap, input.include_on_demand);
+    Ok(json!({
+        "selected": selected,
+        "autoWorkers": auto_workers,
+    }))
+}
+
+fn run_eval_fleet() -> i32 {
+    use std::io::{BufRead, Write};
+    let stdin = std::io::stdin();
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    for line in stdin.lock().lines() {
+        let line = match line {
+            Ok(l) => l,
+            Err(err) => {
+                eprintln!("eval-fleet read error: {err}");
+                return 1;
+            }
+        };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let parsed: Value = match serde_json::from_str(&line) {
+            Ok(val) => val,
+            Err(err) => {
+                eprintln!("eval-fleet invalid JSON: {err}");
+                return 1;
+            }
+        };
+        let response = match eval_fleet_row(&parsed) {
+            Ok(res) => res,
+            Err(err) => {
+                eprintln!("eval-fleet error: {err}");
+                return 1;
+            }
+        };
+        if writeln!(out, "{response}").is_err() || out.flush().is_err() {
+            return 1;
+        }
+    }
+    0
+}
+
 fn configure(cfg: &mut web::ServiceConfig) {
     cfg.app_data(web::PayloadConfig::new(proxy::MAX_REQUEST_BODY_BYTES))
         .route("/healthz", web::get().to(healthz))
@@ -3186,23 +3563,19 @@ fn configure(cfg: &mut web::ServiceConfig) {
         .default_service(web::to(proxy_fallback));
 }
 
-#[actix_web::main]
-async fn main() -> std::io::Result<()> {
+async fn serve(args: Args) -> std::io::Result<()> {
     // Load config from --env file (powergate.env style), env vars win.
-    let args = parse_args(env::args().skip(1))?;
-    let mut config = {
-        let mut pairs = if let Some(path) = &args.env_path {
-            config::load_env_file(path)
-                .map_err(|e| invalid(format!("cannot read --env file: {e}")))?
-        } else {
-            Vec::new()
-        };
-        pairs.extend(config::env_pairs().map_err(invalid)?);
-        let env_path = args.env_path.as_deref().map(std::path::Path::new);
-        config::config_from_pairs_with_env_file(&pairs, env_path).map_err(invalid)?
-    };
+    let (pairs, env_file_path) = load_config_pairs(&args, None).map_err(invalid)?;
+    let has_explicit_port = args.port.is_some()
+        || pairs.iter().any(|(key, _)| key == "POWERGATE_PORT");
+    let network_override = args.network_path.as_deref().map(std::path::Path::new);
+    let mut config =
+        config::config_from_pairs_with_options(&pairs, env_file_path.as_deref(), network_override)
+            .map_err(invalid)?;
     if let Some(port) = args.port {
         config.port = port;
+    } else if args.experimental && !has_explicit_port {
+        config.port = 18091;
     }
     if let Some(bind) = args.bind {
         config.bind = bind;
@@ -3244,7 +3617,7 @@ async fn main() -> std::io::Result<()> {
         eprintln!("Fluxibri Powergate (Rust) listening on {}:{}", bind, port);
     } else {
         eprintln!(
-            "EXPERIMENTAL ONLY: real energy admission, voice session grants and gated inference proxy with model-slot reservations, context counting and SSE are wired, but this mode is not the production gate."
+            "Isolated test mode: real energy admission, voice session grants, and gated inference proxy on non-production port."
         );
         println!("Experimental Rust gate listening on {}:{}", bind, port);
     }
@@ -3259,6 +3632,39 @@ async fn main() -> std::io::Result<()> {
     .bind((bind, port))?
     .run()
     .await
+}
+
+fn main() -> std::process::ExitCode {
+    let args = match parse_args(env::args().skip(1)) {
+        Ok(args) => args,
+        Err(err) => {
+            eprintln!("fluxibri-gate: {err}");
+            return std::process::ExitCode::from(2);
+        }
+    };
+    if args.check {
+        let (code, stdout_text, stderr_text) = run_check(&args, None);
+        if !stdout_text.is_empty() {
+            print!("{stdout_text}");
+        }
+        if !stderr_text.is_empty() {
+            eprint!("{stderr_text}");
+        }
+        return std::process::ExitCode::from(code as u8);
+    }
+    if args.eval_policy {
+        return std::process::ExitCode::from(run_eval_policy() as u8);
+    }
+    if args.eval_fleet {
+        return std::process::ExitCode::from(run_eval_fleet() as u8);
+    }
+    match actix_web::rt::System::new().block_on(serve(args)) {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("fluxibri-gate: {err}");
+            std::process::ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]
@@ -3361,17 +3767,111 @@ mod tests {
     #[test]
     fn isolates_experimental_port_and_requires_loopback_in_both_modes() {
         let mut cfg = GateConfig::default();
-        assert!(validate_isolation(&cfg, false).is_ok());
-        cfg.port = 8091;
+        assert_eq!(cfg.port, 8091);
         assert!(validate_isolation(&cfg, false).is_err());
+        assert!(validate_isolation(&cfg, true).is_ok());
+        cfg.port = 18091;
+        assert!(validate_isolation(&cfg, false).is_ok());
         assert!(validate_isolation(&cfg, true).is_ok());
         cfg.bind = "0.0.0.0".into();
         assert!(validate_isolation(&cfg, true).is_err());
         assert!(validate_isolation(&cfg, false).is_err());
         cfg.bind = "127.0.0.2".into();
-        cfg.port = 18091;
         assert!(validate_isolation(&cfg, false).is_ok());
         assert!(validate_isolation(&cfg, true).is_ok());
+    }
+
+    #[test]
+    fn cli_submodes_are_mutually_exclusive_and_validate_cleanly() {
+        assert!(args(&["--check"]).is_ok());
+        assert!(args(&["--check", "--env", "-", "--env-only", "--json"]).is_ok());
+        assert!(args(&["--check", "--env-file", "/tmp/x.env", "--network", "/tmp/n.json"]).is_ok());
+        assert!(args(&["--eval-policy"]).is_ok());
+        assert!(args(&["--eval-fleet"]).is_ok());
+        for bad in [
+            vec!["--check", "--production"],
+            vec!["--check", "--experimental"],
+            vec!["--check", "--eval-policy"],
+            vec!["--eval-policy", "--eval-fleet"],
+            vec!["--production", "--json"],
+            vec!["--production", "--env-only"],
+            vec!["--check", "--port", "8091"],
+            vec!["--check", "--bind", "127.0.0.1"],
+            vec!["--eval-policy", "--env", "-"],
+            vec!["--eval-fleet", "--network", "/tmp/n.json"],
+        ] {
+            assert!(args(&bad).is_err(), "expected CLI rejection for {bad:?}");
+        }
+
+        // Valid --check --json --env-only from stdin text.
+        let parsed = args(&["--check", "--env", "-", "--env-only", "--json"]).unwrap();
+        let (code, stdout, stderr) = run_check(
+            &parsed,
+            Some("POWERGATE_MODE=off\nUPSTREAM_BASE=http://127.0.0.1:8090/v1\n"),
+        );
+        assert_eq!(code, 0, "stderr={stderr}");
+        assert!(stderr.is_empty());
+        let data: Value = serde_json::from_str(&stdout).unwrap();
+        assert_eq!(data["ok"], true);
+        assert_eq!(data["mode"], "off");
+        assert_eq!(data["port"], 8091);
+        assert_eq!(data["default_channel"], "text");
+        assert_eq!(data["upstream"], "http://127.0.0.1:8090/v1");
+        assert_eq!(data["network_profile"]["mode"], "lan");
+
+        // Invalid config fails closed with exit 1 and JSON problems list.
+        let (bad_code, bad_stdout, _) = run_check(
+            &parsed,
+            Some("POWERGATE_PORT=free\nENERGY_ENDPOINT=http://127.0.0.1:9123/energy\n"),
+        );
+        assert_eq!(bad_code, 1);
+        let bad_data: Value = serde_json::from_str(&bad_stdout).unwrap();
+        assert_eq!(bad_data["ok"], false);
+        assert!(bad_data["problems"][0]
+            .as_str()
+            .unwrap()
+            .contains("POWERGATE_PORT must be a number"));
+
+        // Human summary mode.
+        let human_args = args(&["--check", "--env", "-", "--env-only"]).unwrap();
+        let (h_code, h_out, _) = run_check(&human_args, Some("POWERGATE_MODE=off\n"));
+        assert_eq!(h_code, 0);
+        assert!(h_out.contains("powergate config ok"));
+        assert!(h_out.contains("127.0.0.1:8091"));
+    }
+
+    #[test]
+    fn eval_policy_and_eval_fleet_rows_return_exact_contract() {
+        let row = eval_policy_row(&json!({
+            "payload": {"pv_w": 1000, "load_w": 100, "battery_soc": 50, "extra_key": 1},
+            "job_class": "interactive",
+        }));
+        assert_eq!(row["ok"], true);
+        assert_eq!(row["surplus_w"], 800.0);
+        assert_eq!(row["decision"]["allowed"], true);
+        assert_eq!(row["decision"]["tier"], "large");
+        assert_eq!(row["rank"], json!([2, 0, 1, 1]));
+        assert_eq!(row["warnings"], json!(["unused keys: extra_key"]));
+
+        let stale = eval_policy_row(&json!({
+            "signals": {"pv_w": 2000.0, "load_w": 100.0, "battery_soc": 80.0},
+            "stale": true,
+        }));
+        assert_eq!(stale["ok"], true);
+        assert_eq!(stale["rank"], json!([0, 0, 0, 0]));
+        assert_eq!(stale["decision"]["reason"], "stale power signal");
+
+        let fleet_out = eval_fleet_row(&json!({
+            "request": {"isImage": false, "metered": true, "single": false, "availableW": 200, "reservedW": 0, "anyActive": false, "ordered": true},
+            "workers": [
+                {"id": 0, "hostGroup": 0, "capabilityOk": true, "online": true, "activeSlots": 0, "maxSlots": 2, "drawW": 80, "additionalW": 80, "onDemand": false, "backendRunning": true, "hostImageBusy": false, "hostVoiceYield": false, "hostAnyBusy": false, "qualityRank": 0, "latencyBucket": 0},
+                {"id": 1, "hostGroup": 1, "capabilityOk": true, "online": true, "activeSlots": 0, "maxSlots": 1, "drawW": 100, "additionalW": 100, "onDemand": true, "backendRunning": false, "hostImageBusy": false, "hostVoiceYield": false, "hostAnyBusy": false, "qualityRank": 1, "latencyBucket": 1},
+            ],
+            "maxCap": 8,
+            "includeOnDemand": false,
+        }))
+        .unwrap();
+        assert_eq!(fleet_out, json!({"selected": 0, "autoWorkers": 2}));
     }
 
     #[tokio::test]
@@ -4978,10 +5478,7 @@ mod tests {
     }
 
     #[test]
-    fn augment_models_list_matches_python() {
-        use std::io::Write;
-        use std::process::{Command, Stdio};
-
+    fn augment_models_list_golden_contract() {
         let channels = json!({
             "text": {"base": "http://127.0.0.1:8090/v1", "capability": "text", "draw_w": 20.0, "max_inflight": 1, "models": ["tiny"]},
             "remote": {"base": "http://192.0.2.14:8080/v1", "capability": "text", "draw_w": 15.0, "max_inflight": 2, "models": ["fast-2b"]},
@@ -5012,68 +5509,80 @@ mod tests {
             ("Content-Length".to_string(), "999".to_string()),
             ("X-Upstream".to_string(), "ok".to_string()),
         ];
-        let cases: Vec<Vec<u8>> = vec![
-            br#"{"object":"list","data":[{"id":"tiny","object":"model"},{"id":"fleet","object":"model","owned_by":"upstream"}]}"#.to_vec(),
-            br#"{"object":"list","data":["weird",{"id":42},{"object":"model"},{"id":"tiny"}]}"#.to_vec(),
-            br#"{"object":"list","data":[]}"#.to_vec(),
-            vec![0xff, 0xfe, 0x00],
-            b"not json".to_vec(),
-            b"[]".to_vec(),
-            br#"{"object":"list"}"#.to_vec(),
-            br#"{"object":"list","data":"bad"}"#.to_vec(),
-            br#"{"object":"list","data":[],"x":NaN}"#.to_vec(),
+        let rewritten_headers = json!([["Content-Type", "application/json"], ["X-Upstream", "ok"]]);
+        let unchanged_headers = json!([["Content-Type", "application/json"], ["Content-Length", "999"], ["X-Upstream", "ok"]]);
+        let cases: Vec<(Vec<u8>, Value)> = vec![
+            (
+                br#"{"object":"list","data":[{"id":"tiny","object":"model"},{"id":"fleet","object":"model","owned_by":"upstream"}]}"#.to_vec(),
+                json!({
+                    "headers": rewritten_headers,
+                    "json": {
+                        "object": "list",
+                        "data": [
+                            {"id": "tiny", "object": "model"},
+                            {"id": "fleet", "object": "model", "owned_by": "upstream"},
+                            {"id": "alpha", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "zeta", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "swarm", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "remote:fast-2b", "object": "model", "owned_by": "fluxibri-channel"},
+                            {"id": "text:tiny", "object": "model", "owned_by": "fluxibri-channel"},
+                            {"id": "vision:vl-4b", "object": "model", "owned_by": "fluxibri-channel"},
+                        ],
+                    },
+                }),
+            ),
+            (
+                br#"{"object":"list","data":["weird",{"id":42},{"object":"model"},{"id":"tiny"}]}"#.to_vec(),
+                json!({
+                    "headers": rewritten_headers,
+                    "json": {
+                        "object": "list",
+                        "data": [
+                            "weird",
+                            {"id": 42},
+                            {"object": "model"},
+                            {"id": "tiny"},
+                            {"id": "alpha", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "fleet", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "zeta", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "swarm", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "remote:fast-2b", "object": "model", "owned_by": "fluxibri-channel"},
+                            {"id": "text:tiny", "object": "model", "owned_by": "fluxibri-channel"},
+                            {"id": "vision:vl-4b", "object": "model", "owned_by": "fluxibri-channel"},
+                        ],
+                    },
+                }),
+            ),
+            (
+                br#"{"object":"list","data":[]}"#.to_vec(),
+                json!({
+                    "headers": rewritten_headers,
+                    "json": {
+                        "object": "list",
+                        "data": [
+                            {"id": "alpha", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "fleet", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "zeta", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "swarm", "object": "model", "owned_by": "fluxibri-pool"},
+                            {"id": "remote:fast-2b", "object": "model", "owned_by": "fluxibri-channel"},
+                            {"id": "text:tiny", "object": "model", "owned_by": "fluxibri-channel"},
+                            {"id": "vision:vl-4b", "object": "model", "owned_by": "fluxibri-channel"},
+                        ],
+                    },
+                }),
+            ),
+            (vec![0xff, 0xfe, 0x00], json!({"headers": unchanged_headers, "raw": [255, 254, 0]})),
+            (b"not json".to_vec(), json!({"headers": unchanged_headers, "raw": b"not json".to_vec()})),
+            (b"[]".to_vec(), json!({"headers": unchanged_headers, "json": []})),
+            (br#"{"object":"list"}"#.to_vec(), json!({"headers": unchanged_headers, "json": {"object": "list"}})),
+            (br#"{"object":"list","data":"bad"}"#.to_vec(), json!({"headers": unchanged_headers, "json": {"object": "list", "data": "bad"}})),
+            (
+                br#"{"object":"list","data":[],"x":NaN}"#.to_vec(),
+                json!({"headers": unchanged_headers, "raw": br#"{"object":"list","data":[],"x":NaN}"#.to_vec()}),
+            ),
         ];
 
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap();
-        let script = r#"import json, sys
-sys.path.insert(0, "powergate")
-import config, server
-data = json.load(sys.stdin)
-settings = config.load(data["env"])
-headers = [tuple(pair) for pair in data["headers"]]
-out = []
-for raw_bytes in data["cases"]:
-    h, b = server.augment_models_list(settings, list(headers), bytes(raw_bytes))
-    try:
-        parsed = json.loads(
-            b.decode("utf-8"), parse_constant=server._reject_json_constant
-        )
-        out.append({"headers": [list(p) for p in h], "json": parsed})
-    except (UnicodeDecodeError, ValueError):
-        out.append({"headers": [list(p) for p in h], "raw": list(b)})
-print(json.dumps(out))
-"#;
-        let py_input = json!({
-            "env": env_pairs.iter().cloned().collect::<HashMap<_, _>>(),
-            "headers": headers.iter().map(|(k, v)| json!([k, v])).collect::<Vec<_>>(),
-            "cases": cases.iter().map(|c| c.to_vec()).collect::<Vec<_>>(),
-        });
-        let mut child = Command::new("python3")
-            .current_dir(root)
-            .arg("-c")
-            .arg(script)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        child
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(serde_json::to_string(&py_input).unwrap().as_bytes())
-            .unwrap();
-        let output = child.wait_with_output().unwrap();
-        assert!(
-            output.status.success(),
-            "Python reference failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let reference: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
-        assert_eq!(reference.len(), cases.len());
-        for (idx, raw) in cases.iter().enumerate() {
+        for (idx, (raw, expected)) in cases.iter().enumerate() {
             let (rust_h, rust_b) = augment_models_list(&cfg, headers.clone(), raw.clone());
             let rust_val = match serde_json::from_slice::<Value>(&rust_b) {
                 Ok(parsed) => json!({
@@ -5085,15 +5594,12 @@ print(json.dumps(out))
                     "raw": rust_b,
                 }),
             };
-            assert_eq!(rust_val, reference[idx], "augment_models_list mismatch on case {idx}");
+            assert_eq!(rust_val, *expected, "augment_models_list mismatch on case {idx}");
         }
     }
 
     #[actix_web::test]
-    async fn channels_io_host_group_matches_python() {
-        use std::net::TcpListener;
-        use std::process::{Command, Stdio};
-
+    async fn channels_io_host_group_golden_contract() {
         let channels = json!({
             "text": {"base": "http://127.0.0.1:18090/v1", "capability": "text", "draw_w": 20.0, "max_inflight": 1, "models": ["local-m"]},
             "remote": {"base": "http://192.0.2.14:8080/v1", "capability": "text", "draw_w": 15.0, "max_inflight": 1, "models": ["remote-m"]},
@@ -5110,50 +5616,6 @@ print(json.dumps(out))
         ];
         let cfg = config::config_from_pairs(&env_pairs).unwrap();
         let rust_inv = channel_inventory(&state(cfg)).await;
-
-        let port = {
-            let probe = TcpListener::bind("127.0.0.1:0").unwrap();
-            probe.local_addr().unwrap().port()
-        };
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap();
-        let mut cmd = Command::new("python3");
-        cmd.current_dir(root)
-            .arg("powergate/server.py")
-            .env("POWERGATE_BIND", "127.0.0.1")
-            .env("POWERGATE_PORT", port.to_string())
-            .env("ENERGY_ENDPOINT", "")
-            .env("POLICY_JSON", "")
-            .env("MODEL_POOLS_JSON", "")
-            .env("MODEL_VISION", "")
-            .env("MODEL_VOICE", "")
-            .env("BYPASS_TOKEN", "")
-            .env("FLUXIBRI_NETWORK_CONFIG", "")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        for (k, v) in &env_pairs {
-            cmd.env(k, v);
-        }
-        let mut child = cmd.spawn().unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        let url = format!("http://127.0.0.1:{port}/channels");
-        let mut py_inv: Option<Value> = None;
-        for _ in 0..100 {
-            if let Ok(resp) = client.get(&url).send().await {
-                if resp.status().is_success() {
-                    let raw = resp.bytes().await.unwrap();
-                    py_inv = Some(serde_json::from_slice::<Value>(&raw).unwrap());
-                    break;
-                }
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-        let py_inv = py_inv.expect("Python powergate /channels did not respond");
-
-        assert_eq!(rust_inv["channels"], py_inv["channels"]);
         let by_name: HashMap<&str, (&str, &str, bool)> = rust_inv["channels"]
             .as_array()
             .unwrap()
@@ -5169,94 +5631,12 @@ print(json.dumps(out))
                 )
             })
             .collect();
+        assert_eq!(by_name.len(), 5);
         assert_eq!(by_name["text"], ("local", "", true));
         assert_eq!(by_name["remote"], ("192.0.2.14", "192.0.2.14", false));
         assert_eq!(by_name["voice"], ("local", "192.0.2.14", false));
         assert_eq!(by_name["tunneled"], ("edge-box", "edge-box", false));
         assert_eq!(by_name["remote-local"], ("local", "192.0.2.15", false));
-    }
-
-    #[actix_web::test]
-    async fn channels_explicit_default_and_voice_io_host_group_match_python() {
-        use std::net::TcpListener;
-        use std::process::{Command, Stdio};
-
-        let channels = json!({
-            "mac-text": {"base": "http://127.0.0.1:18090/v1", "capability": "text", "default": true, "draw_w": 35.0, "max_inflight": 1, "models": ["mac-m"]},
-            "gpu-text": {"base": "http://127.0.0.1:8188/v1", "capability": "text", "host_group": "fluxibri-server", "draw_w": 180.0, "max_inflight": 2, "models": ["gpu-m"]},
-            "pi-voice": {"base": "http://192.0.2.14:8085", "capability": "voice", "io_host_group": "pi", "draw_w": 8.0, "session_base": "http://192.0.2.14:8085"},
-        });
-        let env_pairs = vec![
-            ("POWERGATE_MODE".to_string(), "off".to_string()),
-            ("CHANNELS_JSON".to_string(), channels.to_string()),
-            ("MODEL_SMALL".to_string(), "gpu-text:gpu-m".to_string()),
-            ("MODEL_LARGE".to_string(), "mac-m".to_string()),
-            ("VOICE_ALIAS".to_string(), "pi-voice:chain".to_string()),
-        ];
-        let cfg = config::config_from_pairs(&env_pairs).unwrap();
-        let rust_inv = channel_inventory(&state(cfg)).await;
-
-        let port = {
-            let probe = TcpListener::bind("127.0.0.1:0").unwrap();
-            probe.local_addr().unwrap().port()
-        };
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap();
-        let mut cmd = Command::new("python3");
-        cmd.current_dir(root)
-            .arg("powergate/server.py")
-            .env("POWERGATE_BIND", "127.0.0.1")
-            .env("POWERGATE_PORT", port.to_string())
-            .env("ENERGY_ENDPOINT", "")
-            .env("POLICY_JSON", "")
-            .env("MODEL_POOLS_JSON", "")
-            .env("MODEL_VISION", "")
-            .env("MODEL_VOICE", "")
-            .env("BYPASS_TOKEN", "")
-            .env("FLUXIBRI_NETWORK_CONFIG", "")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        for (k, v) in &env_pairs {
-            cmd.env(k, v);
-        }
-        let mut child = cmd.spawn().unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        let url = format!("http://127.0.0.1:{port}/channels");
-        let mut py_inv: Option<Value> = None;
-        for _ in 0..100 {
-            if let Ok(resp) = client.get(&url).send().await {
-                if resp.status().is_success() {
-                    let raw = resp.bytes().await.unwrap();
-                    py_inv = Some(serde_json::from_slice::<Value>(&raw).unwrap());
-                    break;
-                }
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-        let py_inv = py_inv.expect("Python powergate /channels did not respond");
-
-        assert_eq!(rust_inv["channels"], py_inv["channels"]);
-        let by_name: HashMap<&str, (&str, &str, bool)> = rust_inv["channels"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|row| {
-                (
-                    row["name"].as_str().unwrap(),
-                    (
-                        row["host_group"].as_str().unwrap(),
-                        row["io_host_group"].as_str().unwrap(),
-                        row["default"].as_bool().unwrap(),
-                    ),
-                )
-            })
-            .collect();
-        assert_eq!(by_name["mac-text"], ("local", "", true));
-        assert_eq!(by_name["gpu-text"], ("fluxibri-server", "fluxibri-server", false));
-        assert_eq!(by_name["pi-voice"], ("local", "pi", false));
     }
 
     #[actix_web::test]
@@ -5290,16 +5670,14 @@ print(json.dumps(out))
                 )
             })
             .collect();
+        assert_eq!(by_name.len(), 3);
         assert_eq!(by_name["mac-text"], ("local", "", true));
         assert_eq!(by_name["gpu-text"], ("fluxibri-server", "fluxibri-server", false));
         assert_eq!(by_name["pi-voice"], ("local", "pi", false));
     }
 
     #[actix_web::test]
-    async fn channels_metadata_matches_python() {
-        use std::net::TcpListener;
-        use std::process::{Command, Stdio};
-
+    async fn channels_metadata_golden_contract() {
         let channels = json!({
             "text": {
                 "base": "http://127.0.0.1:18090/v1",
@@ -5336,57 +5714,13 @@ print(json.dumps(out))
         ];
         let cfg = config::config_from_pairs(&env_pairs).unwrap();
         let rust_inv = channel_inventory(&state(cfg)).await;
-
-        let port = {
-            let probe = TcpListener::bind("127.0.0.1:0").unwrap();
-            probe.local_addr().unwrap().port()
-        };
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap();
-        let mut cmd = Command::new("python3");
-        cmd.current_dir(root)
-            .arg("powergate/server.py")
-            .env("POWERGATE_BIND", "127.0.0.1")
-            .env("POWERGATE_PORT", port.to_string())
-            .env("ENERGY_ENDPOINT", "")
-            .env("POLICY_JSON", "")
-            .env("MODEL_POOLS_JSON", "")
-            .env("MODEL_VISION", "")
-            .env("VOICE_ALIAS", "")
-            .env("MODEL_VOICE", "")
-            .env("BYPASS_TOKEN", "")
-            .env("FLUXIBRI_NETWORK_CONFIG", "")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        for (k, v) in &env_pairs {
-            cmd.env(k, v);
-        }
-        let mut child = cmd.spawn().unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
-        let url = format!("http://127.0.0.1:{port}/channels");
-        let mut py_inv: Option<Value> = None;
-        for _ in 0..100 {
-            if let Ok(resp) = client.get(&url).send().await {
-                if resp.status().is_success() {
-                    let raw = resp.bytes().await.unwrap();
-                    py_inv = Some(serde_json::from_slice::<Value>(&raw).unwrap());
-                    break;
-                }
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        let _ = child.kill();
-        let _ = child.wait();
-        let py_inv = py_inv.expect("Python powergate /channels did not respond");
-
-        assert_eq!(rust_inv["channels"], py_inv["channels"]);
         let by_name: HashMap<&str, &serde_json::Map<String, Value>> = rust_inv["channels"]
             .as_array()
             .unwrap()
             .iter()
             .map(|row| (row["name"].as_str().unwrap(), row.as_object().unwrap()))
             .collect();
+        assert_eq!(by_name.len(), 3);
         assert_eq!(by_name["text"].get("family"), Some(&json!("gemma")));
         assert_eq!(by_name["text"].get("accelerator"), Some(&json!("apple")));
         assert_eq!(by_name["text"].get("size_class"), Some(&json!("large")));
@@ -5399,166 +5733,118 @@ print(json.dumps(out))
     }
 
     #[actix_web::test]
-    async fn power_burst_verdict_matches_python() {
-        use std::net::TcpListener;
-        use std::process::{Command, Stdio};
-
-        let snapshot = Arc::new(Mutex::new(json!({
-            "pv_w": 700.0,
-            "load_w": 100.0,
-            "battery_soc": 50.0,
-        })));
-        let exporter_snapshot = snapshot.clone();
-        let exporter = StubServer::start(move |_req| {
-            let body = serde_json::to_vec(&*exporter_snapshot.lock().unwrap()).unwrap();
-            StubReply {
-                status: 200,
-                headers: vec![("Content-Type".into(), "application/json".into())],
-                body,
-            }
-        });
-        let exporter_url = format!("{}/energy", exporter.url());
-
-        type BurstScenario<'a> = (&'a str, &'a str, &'a str, &'a str, &'a str, Value, bool, f64);
+    async fn power_burst_verdict_golden_contract() {
+        type BurstScenario<'a> = (
+            &'a str,
+            &'a str,
+            &'a str,
+            &'a str,
+            Result<Value, &'static str>,
+            bool,
+            bool,
+            f64,
+        );
         let scenarios: Vec<BurstScenario<'_>> = vec![
             (
                 "exact_threshold",
                 "on",
-                &exporter_url,
                 "",
                 "interactive",
-                json!({"pv_w": 700.0, "load_w": 100.0, "battery_soc": 50.0}),
+                Ok(json!({"pv_w": 700.0, "load_w": 100.0, "battery_soc": 50.0})),
+                true,
                 true,
                 500.0,
             ),
             (
                 "below_threshold_large_allowed",
                 "on",
-                &exporter_url,
                 "",
                 "interactive",
-                json!({"pv_w": 699.9, "load_w": 100.0, "battery_soc": 50.0}),
+                Ok(json!({"pv_w": 699.9, "load_w": 100.0, "battery_soc": 50.0})),
+                true,
                 false,
                 500.0,
             ),
             (
                 "battery_buffer_only",
                 "on",
-                &exporter_url,
                 "",
                 "interactive",
-                json!({"pv_w": 0.0, "load_w": 100.0, "battery_soc": 85.0}),
+                Ok(json!({"pv_w": 0.0, "load_w": 100.0, "battery_soc": 85.0})),
+                true,
                 false,
                 500.0,
             ),
             (
                 "background_refused_above_burst_floor",
                 "on",
-                &exporter_url,
                 "",
                 "background",
-                json!({"pv_w": 800.0, "load_w": 100.0, "battery_soc": 50.0}),
+                Ok(json!({"pv_w": 800.0, "load_w": 100.0, "battery_soc": 50.0})),
+                false,
                 false,
                 500.0,
             ),
             (
                 "zero_floor_still_fails_closed_when_decision_refused",
                 "on",
-                &exporter_url,
                 r#"{"burst_min_surplus_w": 0}"#,
                 "interactive",
-                json!({"pv_w": 200.0, "load_w": 100.0, "battery_soc": 0.0}),
+                Ok(json!({"pv_w": 200.0, "load_w": 100.0, "battery_soc": 0.0})),
+                false,
                 false,
                 0.0,
             ),
             (
                 "stale_signal_fails_closed",
                 "on",
-                "http://127.0.0.1:1/energy",
                 "",
                 "interactive",
-                json!({"pv_w": 2000.0, "load_w": 0.0, "battery_soc": 100.0}),
+                Err("connection refused"),
+                false,
                 false,
                 500.0,
             ),
             (
                 "mode_off_allows_burst_above_any_threshold",
                 "off",
-                "",
                 r#"{"burst_min_surplus_w": 20000}"#,
                 "interactive",
-                json!({"pv_w": 0.0, "load_w": 100.0, "battery_soc": 0.0}),
+                Ok(json!({"pv_w": 0.0, "load_w": 100.0, "battery_soc": 0.0})),
+                true,
                 true,
                 20000.0,
             ),
         ];
 
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
-
-        for (label, mode, endpoint, policy_json, class, snap, expect_allowed, expect_min) in scenarios {
-            *snapshot.lock().unwrap() = snap;
-            let env_pairs = vec![
+        for (label, mode, policy_json, class, snap, expect_decision, expect_burst, expect_min) in
+            scenarios
+        {
+            let mut env_pairs = vec![
                 ("POWERGATE_MODE".to_string(), mode.to_string()),
-                ("ENERGY_ENDPOINT".to_string(), endpoint.to_string()),
                 ("ENERGY_TTL".to_string(), "0".to_string()),
                 ("POLICY_JSON".to_string(), policy_json.to_string()),
             ];
+            if mode == "on" {
+                env_pairs.push((
+                    "ENERGY_ENDPOINT".to_string(),
+                    "http://127.0.0.1:9100/energy".to_string(),
+                ));
+            }
             let cfg = config::config_from_pairs(&env_pairs).unwrap();
-            let rust_power = power_payload(&state(cfg), class).await;
-
-            let port = {
-                let probe = TcpListener::bind("127.0.0.1:0").unwrap();
-                probe.local_addr().unwrap().port()
-            };
-            let mut cmd = Command::new("python3");
-            cmd.current_dir(root)
-                .arg("powergate/server.py")
-                .env("POWERGATE_BIND", "127.0.0.1")
-                .env("POWERGATE_PORT", port.to_string())
-                .env("CHANNELS_JSON", "")
-                .env("MODEL_POOLS_JSON", "")
-                .env("MODEL_VISION", "")
-                .env("VOICE_ALIAS", "")
-                .env("MODEL_VOICE", "")
-                .env("BYPASS_TOKEN", "")
-                .env("FLUXIBRI_NETWORK_CONFIG", "")
-                .stdout(Stdio::null())
-                .stderr(Stdio::null());
-            for (k, v) in &env_pairs {
-                cmd.env(k, v);
-            }
-            let mut child = cmd.spawn().unwrap();
-            let url = if class == "interactive" {
-                format!("http://127.0.0.1:{port}/power")
-            } else {
-                format!("http://127.0.0.1:{port}/power?class={class}")
-            };
-            let mut py_power: Option<Value> = None;
-            for _ in 0..100 {
-                if let Ok(resp) = client.get(&url).send().await {
-                    if resp.status().is_success() {
-                        let raw = resp.bytes().await.unwrap();
-                        py_power = Some(serde_json::from_slice::<Value>(&raw).unwrap());
-                        break;
-                    }
-                }
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
-            let _ = child.kill();
-            let _ = child.wait();
-            let py_power = py_power.unwrap_or_else(|| panic!("Python /power failed for {label}"));
-
-            let expected_burst = json!({
-                "allowed": expect_allowed,
-                "min_surplus_w": expect_min,
-            });
-            assert_eq!(rust_power["burst"], expected_burst, "Rust burst mismatch for {label}");
-            assert_eq!(py_power["burst"], expected_burst, "Python burst mismatch for {label}");
+            let payload = Arc::new(Mutex::new(match snap {
+                Ok(val) => Ok(serde_json::to_vec(&val).unwrap()),
+                Err(msg) => Err(msg.to_string()),
+            }));
+            let (st, _) = state_with_static_fetcher(cfg, payload);
+            let rust_power = power_payload(&st, class).await;
             assert_eq!(
-                rust_power["decision"]["allowed"], py_power["decision"]["allowed"],
+                rust_power["burst"],
+                json!({"allowed": expect_burst, "min_surplus_w": expect_min}),
+                "burst mismatch for {label}"
+            );
+            assert_eq!(
+                rust_power["decision"]["allowed"], expect_decision,
                 "decision.allowed mismatch for {label}"
             );
         }
@@ -5777,10 +6063,8 @@ print(json.dumps(out))
     }
 
     #[actix_web::test]
-    async fn edge_cases_http_parity_between_rust_and_python_gates() {
+    async fn edge_cases_http_golden_contract() {
         use actix_web::test;
-        use std::net::TcpListener;
-        use std::process::{Command, Stdio};
 
         let cold_text = StubServer::start(|req| {
             if req.path == "/healthz" {
@@ -5818,10 +6102,29 @@ print(json.dumps(out))
             },
         });
         let pools = json!({"aliases": {"fleet": [{"model": "rocm:rocm-large"}]}});
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap();
-        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let expected_models = json!({
+            "object": "list",
+            "data": [
+                {"id": "fleet", "object": "model", "owned_by": "fluxibri-pool"},
+                {"id": "swarm", "object": "model", "owned_by": "fluxibri-pool"},
+                {
+                    "id": "rocm:rocm-large",
+                    "object": "model",
+                    "owned_by": "fluxibri-channel",
+                    "family": "qwen",
+                    "accelerator": "gpu",
+                    "size_class": "medium",
+                },
+                {
+                    "id": "text:text-small",
+                    "object": "model",
+                    "owned_by": "fluxibri-channel",
+                    "family": "gemma",
+                    "accelerator": "apple",
+                    "size_class": "large",
+                },
+            ],
+        });
 
         for mode in ["on", "off"] {
             let mut env_pairs = vec![
@@ -5845,39 +6148,7 @@ print(json.dumps(out))
             )
             .await;
 
-            let port = {
-                let probe = TcpListener::bind("127.0.0.1:0").unwrap();
-                probe.local_addr().unwrap().port()
-            };
-            let mut cmd = Command::new("python3");
-            cmd.current_dir(root)
-                .arg("powergate/server.py")
-                .env("POWERGATE_BIND", "127.0.0.1")
-                .env("POWERGATE_PORT", port.to_string())
-                .env("MODEL_VISION", "")
-                .env("VOICE_ALIAS", "")
-                .env("MODEL_VOICE", "")
-                .env("FLUXIBRI_NETWORK_CONFIG", "")
-                .stdout(Stdio::null())
-                .stderr(Stdio::null());
-            for (k, v) in &env_pairs {
-                cmd.env(k, v);
-            }
-            let mut child = cmd.spawn().unwrap();
-            let base = format!("http://127.0.0.1:{port}");
-            let mut ready = false;
-            for _ in 0..100 {
-                if let Ok(resp) = client.get(format!("{base}/healthz")).send().await {
-                    if resp.status().is_success() {
-                        ready = true;
-                        break;
-                    }
-                }
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
-            assert!(ready, "Python gate did not start for mode={mode}");
-
-            // 1. Passive GET /v1/models parity (0 cold wakes on cold_text).
+            // 1. Passive GET /v1/models (0 cold wakes on cold_text).
             let r_models = test::call_service(
                 &app,
                 test::TestRequest::get().uri("/v1/models").to_request(),
@@ -5885,14 +6156,19 @@ print(json.dumps(out))
             .await;
             assert_eq!(r_models.status().as_u16(), 200);
             let r_models_json: Value = test::read_body_json(r_models).await;
-            let p_models_resp = client.get(format!("{base}/v1/models")).send().await.unwrap();
-            assert_eq!(p_models_resp.status().as_u16(), 200);
-            let p_models_bytes = p_models_resp.bytes().await.unwrap();
-            let p_models_json: Value = serde_json::from_slice(&p_models_bytes).unwrap();
-            assert_eq!(r_models_json, p_models_json, "/v1/models parity mismatch in mode={mode}");
+            assert_eq!(r_models_json, expected_models, "/v1/models mismatch in mode={mode}");
 
-            // 2. Pre-proxy validation parity for malformed JSON and empty messages.
-            for raw in [b"{not valid json".as_slice(), br#"{"model":"x","messages":[]}"#.as_slice()] {
+            // 2. Pre-proxy validation for malformed JSON and empty messages.
+            for (raw, expected_msg) in [
+                (
+                    b"{not valid json".as_slice(),
+                    "chat completions request body must be a valid JSON object",
+                ),
+                (
+                    br#"{"model":"x","messages":[]}"#.as_slice(),
+                    "chat completions request requires a non-empty messages array",
+                ),
+            ] {
                 let r_bad = test::call_service(
                     &app,
                     test::TestRequest::post()
@@ -5902,23 +6178,15 @@ print(json.dumps(out))
                         .to_request(),
                 )
                 .await;
-                let r_status = r_bad.status().as_u16();
+                assert_eq!(r_bad.status().as_u16(), 400);
                 let r_body: Value = test::read_body_json(r_bad).await;
-                let p_bad = client
-                    .post(format!("{base}/v1/chat/completions"))
-                    .header("Content-Type", "application/json")
-                    .body(raw.to_vec())
-                    .send()
-                    .await
-                    .unwrap();
-                let p_status = p_bad.status().as_u16();
-                let p_body_bytes = p_bad.bytes().await.unwrap();
-                let p_body: Value = serde_json::from_slice(&p_body_bytes).unwrap();
-                assert_eq!((r_status, &r_body), (400, &p_body), "validation parity mismatch");
-                assert_eq!(p_status, 400);
+                assert_eq!(
+                    r_body,
+                    json!({"error": {"type": "bad_request", "message": expected_msg}})
+                );
             }
 
-            // 2b. Pre-proxy unsupported POST path parity (404 unsupported_endpoint, 0 cold wakes).
+            // 2b. Pre-proxy unsupported POST path (404 unsupported_endpoint, 0 cold wakes).
             for unsupported_path in ["/v1/messages", "/v1/messages/count_tokens", "/v1/responses"] {
                 let req_body = json!({"model": "text:text-small", "messages": [{"role": "user", "content": "hi"}]})
                     .to_string();
@@ -5927,34 +6195,33 @@ print(json.dumps(out))
                     test::TestRequest::post()
                         .uri(unsupported_path)
                         .insert_header(("Content-Type", "application/json"))
-                        .set_payload(req_body.clone())
+                        .set_payload(req_body)
                         .to_request(),
                 )
                 .await;
-                let r_status = r_404.status().as_u16();
-                let r_err_type = r_404.headers().get("X-Fluxibri-Error-Type").unwrap().to_str().unwrap().to_string();
-                let r_err_code = r_404.headers().get("X-Fluxibri-Error-Code").unwrap().to_str().unwrap().to_string();
+                assert_eq!(r_404.status().as_u16(), 404);
+                assert_eq!(
+                    r_404.headers().get("X-Fluxibri-Error-Type").unwrap().to_str().unwrap(),
+                    "unsupported_endpoint"
+                );
+                assert_eq!(
+                    r_404.headers().get("X-Fluxibri-Error-Code").unwrap().to_str().unwrap(),
+                    "unsupported_endpoint"
+                );
                 let r_body: Value = test::read_body_json(r_404).await;
-                let p_404 = client
-                    .post(format!("{base}{unsupported_path}"))
-                    .header("Content-Type", "application/json")
-                    .body(req_body)
-                    .send()
-                    .await
-                    .unwrap();
-                let p_status = p_404.status().as_u16();
-                let p_err_type = p_404.headers().get("X-Fluxibri-Error-Type").unwrap().to_str().unwrap().to_string();
-                let p_err_code = p_404.headers().get("X-Fluxibri-Error-Code").unwrap().to_str().unwrap().to_string();
-                let p_body_bytes = p_404.bytes().await.unwrap();
-                let p_body: Value = serde_json::from_slice(&p_body_bytes).unwrap();
-                assert_eq!((r_status, r_err_type.as_str(), r_err_code.as_str(), &r_body),
-                           (404, "unsupported_endpoint", "unsupported_endpoint", &p_body),
-                           "unsupported POST parity mismatch for {unsupported_path} in mode={mode}");
-                assert_eq!((p_status, p_err_type.as_str(), p_err_code.as_str()),
-                           (404, "unsupported_endpoint", "unsupported_endpoint"));
+                assert_eq!(
+                    r_body,
+                    json!({
+                        "error": {
+                            "type": "unsupported_endpoint",
+                            "code": "unsupported_endpoint",
+                            "message": proxy::UNSUPPORTED_ENDPOINT_MESSAGE,
+                        }
+                    })
+                );
             }
 
-            // 3. Unknown model routing parity in mode=on and mode=off.
+            // 3. Unknown model routing in mode=on and mode=off resolves to rocm:rocm-large.
             let unknown_body = json!({
                 "model": "nonexistent-model-xyz-99999",
                 "messages": [{"role": "user", "content": "hi"}],
@@ -5965,7 +6232,7 @@ print(json.dumps(out))
                 test::TestRequest::post()
                     .uri("/v1/chat/completions")
                     .insert_header(("Content-Type", "application/json"))
-                    .set_payload(unknown_body.clone())
+                    .set_payload(unknown_body)
                     .to_request(),
             )
             .await;
@@ -5984,33 +6251,7 @@ print(json.dumps(out))
                 .to_str()
                 .unwrap()
                 .to_string();
-            let p_unk = client
-                .post(format!("{base}/v1/chat/completions"))
-                .header("Content-Type", "application/json")
-                .body(unknown_body)
-                .send()
-                .await
-                .unwrap();
-            assert_eq!(p_unk.status().as_u16(), 200);
-            let p_ch = p_unk
-                .headers()
-                .get("X-Fluxibri-Channel")
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .to_string();
-            let p_mod = p_unk
-                .headers()
-                .get("X-Power-Model")
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .to_string();
             assert_eq!((r_ch, r_mod), ("rocm".to_string(), "rocm-large".to_string()));
-            assert_eq!((p_ch, p_mod), ("rocm".to_string(), "rocm-large".to_string()));
-
-            let _ = child.kill();
-            let _ = child.wait();
         }
         assert!(
             cold_text.requests().iter().all(|req| req.path == "/healthz"),

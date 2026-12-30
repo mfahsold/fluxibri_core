@@ -8,8 +8,9 @@ import check_ports
 class PortCheckTest(unittest.TestCase):
     def test_table_rows_are_parsed(self):
         text = ("| `8091` | workstation | Powergate |\n"
-                "| `8080` | Jetson | llama.cpp |\n")
-        self.assertEqual(check_ports.documented_ports(text), {8091, 8080})
+                "| `8080` | Jetson | llama.cpp |\n"
+                "    | `8082` | Pi 5 | Vision |\n")
+        self.assertEqual(check_ports.documented_ports(text), {8091, 8080, 8082})
 
     def test_bound_ports_are_collected_from_units(self):
         with tempfile.TemporaryDirectory() as tmp:

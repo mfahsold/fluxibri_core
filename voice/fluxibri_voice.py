@@ -100,7 +100,7 @@ from fluxibri.gate_http import (
     suppress_thinking,
 )
 from fluxibri.model_output import has_tool_protocol
-from powergate.network import open_endpoint
+from fluxibri.network_profile import open_endpoint
 from fluxibri.search_core import dated_opening_request, single_page_url
 from fluxibri.presentation import format_answer_sources, is_short_draft, summarize_tool_finding
 from fluxibri.i18n import is_tool_error, wrap_tool_error

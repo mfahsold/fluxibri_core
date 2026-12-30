@@ -1,6 +1,6 @@
 //! Background energy budget and per-channel watt-hour ledger.
 //!
-//! Ports of `EnergyMeter` and `ChannelLedger` in `powergate/server.py`.
+//! Energy accounting helpers (`EnergyMeter` and `ChannelLedger`).
 //! The ledger is display-only arithmetic: watts times seconds / 3600.
 
 use chrono::{Datelike, Local, TimeZone};

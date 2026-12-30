@@ -20,7 +20,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from powergate.network import open_endpoint
+from .network_profile import open_endpoint
 from .api import ControlClient
 from .config import default_socket, load as load_config
 from .gate_http import (
