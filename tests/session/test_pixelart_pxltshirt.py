@@ -93,7 +93,7 @@ class PixelArtPxlTshirtUpgradesTest(unittest.TestCase):
             "prompt": "harbour boat emblem",
             "width": 512,
             "height": 512,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
             "target": "1024x1024",
             "target_native_grid": 256,
             "dehalo": True,
@@ -140,7 +140,7 @@ class PixelArtPxlTshirtUpgradesTest(unittest.TestCase):
             "prompt": "complex photo emblem",
             "width": 512,
             "height": 512,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
             "target": "1024x1024",
             "target_native_grid": 256,
             "include_soft_matte": True,
@@ -177,7 +177,7 @@ class PixelArtPxlTshirtUpgradesTest(unittest.TestCase):
             "prompt": "twilight harbour badge",
             "width": 1536,
             "height": 1536,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
             "target": "4096x4096",
             "target_native_grid": 512,
             "dither": "smooth-gradients",
@@ -199,7 +199,7 @@ class PixelArtPxlTshirtUpgradesTest(unittest.TestCase):
             "prompt": "bad divisor",
             "width": 1536,
             "height": 1536,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
             "target": "4096x4096",
             "target_native_grid": 600,
             "image": _png_b64(stage1),
@@ -228,7 +228,7 @@ class PixelArtPxlTshirtUpgradesTest(unittest.TestCase):
         self.addCleanup(lambda: (stub.shutdown(), stub.server_close(), stub_thread.join(timeout=2)))
         unload_url = f"http://127.0.0.1:{stub.server_address[1]}/_fluxibri/unload"
 
-        # 1. Pure-Pillow high-detail pxltshirt-print must NOT evict warm peer models.
+        # 1. Pure-Pillow high-detail shirt-print must NOT evict warm peer models.
         base_print = self._start(auto_matting=True, release_urls=(unload_url,))
         stage1 = Image.new("RGB", (512, 512), (224, 180, 0))
         ImageDraw.Draw(stage1).rectangle((128, 128, 383, 383), fill=(32, 64, 128))
@@ -236,7 +236,7 @@ class PixelArtPxlTshirtUpgradesTest(unittest.TestCase):
             "prompt": "keep peers warm",
             "width": 512,
             "height": 512,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
             "target": "1024x1024",
             "target_native_grid": 256,
             "image": _png_b64(stage1),
@@ -292,7 +292,7 @@ class PixelArtPrintQualityTest(unittest.TestCase):
             "prompt": "harbour badge emblem",
             "width": 256,
             "height": 256,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
             "target": "512x512",
             "target_native_grid": 256,
             "image": _png_b64(reference),

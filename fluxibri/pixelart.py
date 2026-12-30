@@ -337,7 +337,7 @@ def plan_print_native_grid(
     minimum: int = PRINT_MIN_NATIVE_SIZE,
     maximum: int = MAX_NATIVE_SIZE,
 ):
-    """Resolve the exact native grid for ``pxltshirt-print``.
+    """Resolve the exact native grid for the print profile.
 
     When ``target_native_grid`` is provided (e.g. ``512`` on a ``1536x1536``
     Stage-1 render targeting ``4096x4096`` for chunky ``8x`` DTF clusters),

@@ -856,7 +856,7 @@ class _SectionOutlineExtractor(HTMLParser):
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self._skip: List[str] = []
+        self._skip: List[List[Any]] = []
         self._in_heading: Optional[str] = None
         self._heading_buf: List[str] = []
         self._current_heading: str = model_text("tools.smart_digest.intro_heading")
@@ -871,11 +871,16 @@ class _SectionOutlineExtractor(HTMLParser):
         self._current_parts = []
 
     def handle_starttag(self, tag, attrs):
-        if (tag in _CHROME_TAGS or tag == "head"
-                or dict(attrs).get("role") == "navigation"):
-            self._skip.append(tag)
-            return
         if self._skip:
+            if tag not in _VOID_TAGS and tag == self._skip[-1][0]:
+                self._skip[-1][1] += 1
+            return
+        attr_map = dict(attrs)
+        role = str(attr_map.get("role") or "").strip().lower()
+        if (tag in _CHROME_TAGS or tag == "head"
+                or role in _CHROME_ROLES or _is_cmp_container(tag, attr_map)):
+            if tag not in _VOID_TAGS:
+                self._skip.append([tag, 1])
             return
         if tag in _ARTICLE_HEADINGS:
             self._flush()
@@ -886,8 +891,10 @@ class _SectionOutlineExtractor(HTMLParser):
 
     def handle_endtag(self, tag):
         if self._skip:
-            if self._skip[-1] == tag:
-                self._skip.pop()
+            if self._skip[-1][0] == tag:
+                self._skip[-1][1] -= 1
+                if self._skip[-1][1] <= 0:
+                    self._skip.pop()
             return
         if self._in_heading == tag:
             self._in_heading = None
@@ -1208,6 +1215,20 @@ def _existing_durable_note(path: str) -> bool:
     if not stat.S_ISREG(file.st_mode) or not file.st_size:
         raise ValueError(model_text("tools.error.note_invalid_file"))
     return True
+
+
+def _read_note_file(path: str, max_chars: int = 4000) -> str:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(model_text("tools.error.note_invalid_file"))
+        with os.fdopen(fd, "r", encoding="utf-8", errors="replace") as handle:
+            fd = -1
+            return handle.read(max_chars)
+    finally:
+        if fd >= 0:
+            os.close(fd)
 
 
 def _write_note(path: str, text: str, operation: str, *, confirm_exact: bool = False) -> None:
@@ -1718,11 +1739,12 @@ class FluxibriToolbox:
                 path = os.path.join(self.notes_dir, safe_note_name(args.get("name", "")))
                 if name == "note_read":
                     try:
-                        with open(path, "r", encoding="utf-8") as handle:
-                            return handle.read(4000)
+                        return _read_note_file(path, 4000)
                     except FileNotFoundError:
                         return json.dumps({"status": "not_found", "name": os.path.basename(path)},
                                           ensure_ascii=False)
+                    except (OSError, ValueError):
+                        return wrap_tool_error(model_text("tools.error.note_invalid_file"))
                 operation = args.get("operation", "replace")
                 if operation not in ("replace", "append", "create"):
                     return model_text("tools.error.note_unknown_mode")

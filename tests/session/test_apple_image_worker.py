@@ -338,13 +338,13 @@ class AppleImageWorkerTest(unittest.TestCase):
 
             status, health = _http_json(base + "/healthz")
             self.assertEqual(status, 200)
-            self.assertIn("pxltshirt-print", health["capabilities"]["presets"])
+            self.assertIn("shirt-print", health["capabilities"]["presets"])
             self.assertTrue(health["capabilities"]["supports_print_preset"])
 
             status, body = _http_json(base + "/v1/images/generations", {
                 "prompt": "retro harbour boat emblem with text and a frame",
                 "negative_prompt": "white sticker outline",
-                "preset": "pxltshirt-print",
+                "preset": "shirt-print",
                 "include_soft_matte": True,
                 "width": 256,
                 "height": 256,
@@ -355,7 +355,7 @@ class AppleImageWorkerTest(unittest.TestCase):
             self.assertIn("Single centered iconic emblem illustration", sent_prompt)
             self.assertNotIn("No text", sent_prompt)
             settings = body["render_settings"]
-            self.assertEqual(settings["preset"], "pxltshirt-print")
+            self.assertEqual(settings["preset"], "shirt-print")
             self.assertEqual(settings["background"], "#E0B400")
             self.assertTrue(settings["dehalo"])
             self.assertTrue(settings["background_keyed"])

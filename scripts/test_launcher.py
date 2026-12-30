@@ -1302,7 +1302,7 @@ class LocalInstallProfileTest(unittest.TestCase):
             root = Path(directory)
             gate_env = root / "powergate.env"
             gate_env.write_text('export POWERGATE_PORT="19091"\n'
-                                'POWERGATE_BIND=0.0.0.0\n'
+                                'POWERGATE_BIND=127.0.0.1\n'
                                 'ENERGY_ENDPOINT=http://localhost:19123/energy\n')
             args = mock.Mock(core=True, dry_run=False, no_start=False, prepare_model=False)
             with mock.patch.multiple(setup, GATE_ENV=gate_env,
@@ -1391,6 +1391,51 @@ class LocalInstallProfileTest(unittest.TestCase):
                 self.assertEqual(setup.install_launcher(start=False), 0)
                 self.assertEqual(link.resolve(), ROOT / "bin" / "fluxibri.py")
                 self.assertIn("--no-start", build.call_args.args[0])
+
+    def test_dev_off_preserves_backup_and_marker_when_gate_env_write_fails(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import setup
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env = root / "powergate.env"
+            env.write_text(
+                'POWERGATE_PORT="19091"\nPOWERGATE_MODE="off"\n'
+                'POLICY_JSON={"voice_max_minutes":120}\n'
+                "ENERGY_ENDPOINT=http://127.0.0.1:9123/energy\n",
+                encoding="utf-8",
+            )
+            marker = root / "development-mode.json"
+            backup = root / "powergate.env.before-development"
+            marker.write_text(json.dumps({"POWERGATE_MODE": "on", "POLICY_JSON": {}}), encoding="utf-8")
+            backup.write_text("POWERGATE_MODE=on\n", encoding="utf-8")
+            with mock.patch.multiple(
+                    setup, GATE_ENV=env, DEV_MODE_MARKER=marker, DEV_ENV_BACKUP=backup), \
+                    mock.patch.object(setup, "_atomic_write_private", side_effect=OSError("disk full")):
+                with self.assertRaises(OSError):
+                    setup.set_development_mode(False)
+            self.assertTrue(marker.exists())
+            self.assertTrue(backup.exists())
+
+    def test_doctor_check_memory_ignores_invalid_json_and_null_ts(self):
+        from scripts import doctor
+        with tempfile.TemporaryDirectory() as tmp:
+            journal = Path(tmp) / "journal.jsonl"
+            journal.write_text(
+                "not-json\n"
+                '{"ts": null, "answer": "ok"}\n'
+                '{"ts": 1700000000, "answer": "good"}\n',
+                encoding="utf-8",
+            )
+            report = doctor.Report()
+            doctor.check_memory(tmp, report)
+            self.assertEqual(len(report.rows), 1)
+            self.assertIn("2 episodes", report.rows[0][2])
+
+    def test_browser_cli_returns_nonzero_for_english_tool_error(self):
+        with mock.patch("fluxibri.tools.FluxibriToolbox.run_tool",
+                        return_value="tool-error: blocked"):
+            with mock.patch("sys.stdout", io.StringIO()):
+                self.assertEqual(fluxibri.browser(["https://example.com"]), 1)
 
 
 if __name__ == "__main__":

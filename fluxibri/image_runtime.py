@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import math
 import os
 import re
 import threading as _threading
@@ -60,10 +61,13 @@ _VALID_DITHERS = (
 _CORE_FIELDS = {"prompt", "model", "width", "height", "seed", "image"}
 _MAX_EXTRA_STRING = 4096
 _MAX_EXTRA_ITEMS = 64
+_MAX_EXTRA_DEPTH = 6
 
 
-def _validate_extra(name, value):
+def _validate_extra(name, value, *, _depth=0):
     """Bound unknown extension fields so they cannot carry unbounded blobs."""
+    if _depth > _MAX_EXTRA_DEPTH:
+        raise ValueError(f"Image field {name!r} is nested too deeply.")
     if isinstance(value, str):
         if len(value) > _MAX_EXTRA_STRING:
             raise ValueError(f"Image field {name!r} is too large.")
@@ -71,12 +75,14 @@ def _validate_extra(name, value):
     if isinstance(value, bool) or value is None:
         return
     if isinstance(value, (int, float)):
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"Image field {name!r} must be a finite number.")
         return
     if isinstance(value, list):
         if len(value) > _MAX_EXTRA_ITEMS:
             raise ValueError(f"Image field {name!r} has too many items.")
         for item in value:
-            _validate_extra(name, item)
+            _validate_extra(name, item, _depth=_depth + 1)
         return
     if isinstance(value, dict):
         if len(value) > _MAX_EXTRA_ITEMS:
@@ -84,25 +90,25 @@ def _validate_extra(name, value):
         for key, item in value.items():
             if not isinstance(key, str) or len(key) > 64:
                 raise ValueError(f"Image field {name!r} has an invalid key.")
-            _validate_extra(name, item)
+            _validate_extra(name, item, _depth=_depth + 1)
         return
     raise ValueError(f"Image field {name!r} has an unsupported type.")
 
 
 def image_request(operation, data, *, allow_extra=True):
-    if not isinstance(operation, str) or not operation:
-        raise ValueError("An image request must name an operation.")
+    if not isinstance(operation, str) or operation not in OPERATIONS:
+        raise ValueError("Image operation must be one of: %s." % ", ".join(sorted(OPERATIONS)))
     if not isinstance(data, dict):
         raise ValueError("An image request must be a JSON object.")
-    # Known operations keep their strict core validation. Unknown operations
-    # are allowed when the caller provides an explicit endpoint path; the
-    # worker owns validation for its own extension fields.
-    known = operation in OPERATIONS
+    known = True
     unknown = set(data) - _CORE_FIELDS
     if unknown and not allow_extra:
         raise ValueError("Unsupported image request field.")
     for name in unknown:
         if name == "mask":
+            mask = data[name]
+            if mask is not None:
+                reference_bytes(mask)
             continue
         _validate_extra(name, data[name])
     if "model" in data and (not isinstance(data["model"], str) or len(data["model"]) > 256):
@@ -243,19 +249,37 @@ def _health_ok(gate_url, base, http):
     return value
 
 
+def _validated_image_endpoint(operation, path):
+    if path is None:
+        return "/v1/images/" + OPERATIONS[operation]
+    if (not isinstance(path, str)
+            or not path.startswith("/v1/images/")
+            or "\\" in path
+            or "?" in path
+            or "#" in path):
+        raise ValueError("Image requests must target an /v1/images endpoint.")
+    suffix = path[len("/v1/images/"):]
+    if (not suffix
+            or "/" in suffix
+            or "\\" in suffix
+            or ".." in suffix
+            or "%" in suffix
+            or suffix == "."):
+        raise ValueError("Image requests must target a single /v1/images/<endpoint> path.")
+    return path
+
+
 def render_image(gate_url, operation, data, *, retries=0, path=None):
     try:
         base = normalize_gate_url(gate_url, require_local=True)
     except ValueError as error:
         raise ValueError("Image requests require a local Powergate.") from error
     body = json.dumps(image_request(operation, data)).encode("utf-8")
+    endpoint = _validated_image_endpoint(operation, path)
     http = local_opener()
     if not _health_ok(gate_url, base, http):
         return {"status": 503, "payload": {"error": {"type": "image_unavailable",
                  "message": "Image rendering is unavailable on the local gate."}}}
-    endpoint = path or ("/v1/images/" + OPERATIONS.get(operation, operation))
-    if not endpoint.startswith("/v1/images/"):
-        raise ValueError("Image requests must target an /v1/images endpoint.")
     request = urllib.request.Request(base + endpoint, data=body,
                                      headers={"Content-Type": "application/json"})
     for attempt in range(max(1, retries + 1)):
@@ -273,7 +297,14 @@ def render_image(gate_url, operation, data, *, retries=0, path=None):
             raw = response.read(MAX_IMAGE_REPLY + 1)
             if len(raw) > MAX_IMAGE_REPLY:
                 raise ValueError("The image worker returned more than %d MiB." % (MAX_IMAGE_REPLY // (1024 * 1024)))
-            return {"status": response.status, "payload": json.loads(raw),
+            try:
+                payload = json.loads(raw)
+            except (ValueError, UnicodeDecodeError):
+                payload = {"error": {
+                    "type": "image_invalid_response",
+                    "message": "The image gate returned a non-JSON response (HTTP %d)." % response.status,
+                }}
+            return {"status": response.status, "payload": payload,
                     "model": response.headers.get("X-Power-Model", ""),
                     "retry_after": response.headers.get("Retry-After", ""),
                     "admitted": bool(response.headers.get("X-Fluxibri-Channel"))}

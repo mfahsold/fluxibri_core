@@ -29,6 +29,7 @@ DETECT_MODEL = os.path.join(BASE, "cv_demo", "yolov5s.axmodel")
 CLASSIFY = os.path.join(BASE, "cv_demo", "axcl_sample_classification")
 CLASSIFY_MODEL = os.path.join(BASE, "cv_demo", "mobilenetv2.axmodel")
 MODEL_ID = os.environ.get("NPU_MODEL_ID", "ax-vision")
+DEFAULT_BIND = "127.0.0.1"
 # Accept the same envelope as Powergate, including base64 image data.
 MAX_REQUEST_BODY_BYTES = 32 * 1024 * 1024
 REQUEST_IDLE_TIMEOUT_S = 5
@@ -52,8 +53,18 @@ def native_binary(script_path=None):
             here.parents[2] / "build" / "cargo.noindex" / "release" / "fluxibri-ax-vision"
         )
     for candidate in candidates:
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return candidate
+        if not (candidate.is_file() and os.access(candidate, os.X_OK)):
+            continue
+        try:
+            if candidate.resolve() == here:
+                continue
+            with candidate.open("rb") as handle:
+                first_line = handle.readline(128)
+            if first_line.startswith(b"#!") and b"python" in first_line.lower():
+                continue
+        except OSError:
+            continue
+        return candidate
     return None
 
 
@@ -140,6 +151,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": {"message": "not found"}})
 
     def do_POST(self):
+        clean = self.path.split("?", 1)[0].rstrip("/")
+        if clean != "/v1/chat/completions":
+            return self._json(404, {"error": {"message": "not found"}})
         try:
             n = int(self.headers.get("Content-Length", "0"))
             if n <= 0:
@@ -185,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
             lines.append("Detected: nothing above threshold.")
         if tags:
             lines.append("Scene guess: " + ", ".join(
-                "%s %.1f%%" % (t["label"], t["confidence"]) for t in tags) + ".")
+                "%s %.1f%%" % (t["label"], t["confidence"] * 100.0) for t in tags) + ".")
         self._json(200, self._answer("\n".join(lines)))
 
     def _answer(self, text):
@@ -203,5 +217,5 @@ if __name__ == "__main__":
     if binary is not None:
         os.execv(str(binary), [str(binary), *sys.argv[1:]])
     port = int(os.environ.get("NPU_PORT", "8082"))
-    bind = os.environ.get("NPU_BIND", "0.0.0.0")
+    bind = os.environ.get("NPU_BIND", DEFAULT_BIND)
     ThreadingHTTPServer((bind, port), Handler).serve_forever()

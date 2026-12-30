@@ -376,7 +376,7 @@ class PixelQualityAndPrintProfileTest(unittest.TestCase):
                          ["motif_touches_edge"])
 
     def test_print_profile_composes_direction_once_and_warns_about_risky_terms(self):
-        self.assertEqual(validate_print_profile("pxltshirt-print"), "pxltshirt-print")
+        self.assertEqual(validate_print_profile("shirt-print"), "shirt-print")
         self.assertIsNone(validate_print_profile(None))
         with self.assertRaises(ValueError):
             validate_print_profile("another-profile")

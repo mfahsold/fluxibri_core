@@ -27,6 +27,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -144,6 +145,26 @@ def loaded(label):
     return result.returncode == 0
 
 
+def _atomic_write_private(path: Path, text: str, *, mode: int = 0o600) -> None:
+    path = Path(path)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        os.fchmod(fd, mode)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            fd = -1
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        if fd >= 0:
+            os.close(fd)
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def gate_env_ready():
     """The household env file: created once from the example, then only the
     household edits it. If a real exporter exists the user points
@@ -158,9 +179,14 @@ def gate_env_ready():
     try:
         contents = GATE_ENV_EXAMPLE.read_text(encoding="utf-8")
         GATE_ENV_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with GATE_ENV.open("x", encoding="utf-8") as file:
-            file.write(contents)
-        GATE_ENV.chmod(0o600)
+        fd = os.open(GATE_ENV, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as file:
+                fd = -1
+                file.write(contents)
+        finally:
+            if fd >= 0:
+                os.close(fd)
     except (OSError, UnicodeError) as error:
         print("Could not create %s: %s" % (GATE_ENV, error), file=sys.stderr)
         return False
@@ -293,20 +319,17 @@ def set_development_mode(enabled, restart=True, dry=False):
     print(change)
     if dry:
         return 0
+    rendered = _env_with_values(current, updates)
+    mode = (GATE_ENV.stat().st_mode & 0o777) or 0o600
     if enabled:
-        DEV_ENV_BACKUP.write_text(current, encoding="utf-8")
-        DEV_ENV_BACKUP.chmod(0o600)
-        DEV_MODE_MARKER.write_text(json.dumps(marker, indent=2) + "\n",
-                                   encoding="utf-8")
-        DEV_MODE_MARKER.chmod(0o600)
+        _atomic_write_private(DEV_ENV_BACKUP, current, mode=0o600)
+        _atomic_write_private(DEV_MODE_MARKER, json.dumps(marker, indent=2) + "\n", mode=0o600)
+        _atomic_write_private(GATE_ENV, rendered, mode=mode)
     else:
+        _atomic_write_private(GATE_ENV, rendered, mode=mode)
         if DEV_ENV_BACKUP.exists():
             DEV_ENV_BACKUP.unlink()
         DEV_MODE_MARKER.unlink()
-    rendered = _env_with_values(current, updates)
-    mode = GATE_ENV.stat().st_mode & 0o777
-    GATE_ENV.write_text(rendered, encoding="utf-8")
-    GATE_ENV.chmod(mode)
     if restart:
         if loaded(GATE_LABEL):
             return bootstrap_label(GATE_LABEL, local_service_url(settings.bind, settings.port) + "/power", GATE_LOG)
@@ -354,7 +377,7 @@ def bootstrap_label(label, url, log, wait_s=HTTP_STARTUP_TIMEOUT_S, *, readiness
     while time.monotonic() < deadline:
         try:
             with urllib.request.urlopen(url, timeout=2) as response:
-                body = response.read()
+                body = response.read(65536)
                 if readiness_key is None:
                     ready = True
                 else:
@@ -667,7 +690,10 @@ def launcher_link_owned():
 
 
 def uninstall_launcher(dry=False):
-    from build_app import owns_bundle, stop_app
+    if __package__:
+        from .build_app import owns_bundle, stop_app
+    else:
+        from build_app import owns_bundle, stop_app
     status = 0
     if launcher_link_owned():
         print("$ rm %s" % BIN_LINK)
@@ -726,9 +752,7 @@ def install_session_service(args, start=True, restart=True, gate_url=None):
             config = default_config()
             if gate_url is not None:
                 config["runtime"].update(gate_url=gate_url, chat_url=chat_url_for_gate(gate_url))
-            SESSIOND_CONFIG.write_text(json.dumps(config, indent=2) + "\n",
-                                       encoding="utf-8")
-            SESSIOND_CONFIG.chmod(0o600)
+            _atomic_write_private(SESSIOND_CONFIG, json.dumps(config, indent=2) + "\n", mode=0o600)
     if args.dry_run:
         print("$ render %s -> %s" % (SESSIOND_TEMPLATE, SESSIOND_PLIST))
         if not start:

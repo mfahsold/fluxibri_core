@@ -717,6 +717,48 @@ class BridgeTest(unittest.TestCase):
         self.assertIn("make setup", result.stderr)
         self.assertIn("bash install.sh", result.stderr)
 
+    def test_reset_does_not_cold_wake_gate_or_on_demand_proxy(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        seen_paths = []
+        health_payload = {"status": "ok", "on_demand": True, "backend_running": False}
+
+        class ProbeHandler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                seen_paths.append(self.path)
+                body = json.dumps(health_payload).encode() if self.path == "/healthz" else b"{}"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = HTTPServer(("127.0.0.1", 0), ProbeHandler)
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close(), t.join(timeout=2)))
+        client = bridge.ModelClient(f"http://127.0.0.1:{srv.server_address[1]}/v1", "fleet")
+
+        # Cold on-demand proxy must not receive GET /reset.
+        self.assertFalse(client.reset())
+        self.assertEqual(seen_paths, ["/healthz"])
+
+        # Powergate (/healthz includes mode) must not receive GET /reset.
+        seen_paths.clear()
+        health_payload.clear()
+        health_payload.update({"status": "ok", "mode": "on", "image": False})
+        self.assertFalse(client.reset())
+        self.assertEqual(seen_paths, ["/healthz"])
+
+        # Warm direct non-gate backend may receive GET /reset.
+        seen_paths.clear()
+        health_payload.clear()
+        health_payload.update({"status": "ok"})
+        self.assertTrue(client.reset())
+        self.assertEqual(seen_paths, ["/healthz", "/reset"])
+
 
 if __name__ == "__main__":
     unittest.main()

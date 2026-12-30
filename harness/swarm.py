@@ -416,7 +416,8 @@ class _SwarmProcess:
         )
         self.command = profile.command(rpc=True)
         environment = profile.environment()
-        environment["PI_SWARM_MD"] = str(PROMPT_LAYER)
+        if not environment.get("PI_SWARM_MD"):
+            environment["PI_SWARM_MD"] = str(PROMPT_LAYER)
         self.process = subprocess.Popen(
             self.command, cwd=str(cwd), stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,

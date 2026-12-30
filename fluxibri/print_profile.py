@@ -1,4 +1,4 @@
-"""Shared PxlTshirt print art direction, defaults and prompt safeguards.
+"""Shared T-shirt print art direction, defaults and prompt safeguards.
 
 The profile is deliberately pure data plus tiny pure functions so both the
 Stage-1 FLUX worker and the Stage-2 pixel-art worker can apply the same
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-PRINT_PROFILE = "pxltshirt-print"
+PRINT_PROFILE = "shirt-print"
 PRINT_DEFAULT_BACKGROUND = "#E0B400"
 PRINT_DEFAULT_DEHALO = True
 PRINT_DEFAULT_PALETTE = 32

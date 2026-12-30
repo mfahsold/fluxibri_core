@@ -1,6 +1,10 @@
+import base64
+import io
 import unittest
+from unittest import mock
 
-from fluxibri.image_runtime import image_request
+from fluxibri import image_runtime
+from fluxibri.image_runtime import image_request, render_image
 
 
 class TestImageRequest(unittest.TestCase):
@@ -74,13 +78,13 @@ class TestImageRequest(unittest.TestCase):
             dehalo=True,
             dehalo_width=3,
             cutout_strategy="auto",
-            preset="pxltshirt-print",
+            preset="shirt-print",
             pixel_cleanup=True,
             min_island_pixels=2,
             min_hole_pixels=3,
         )
         out = image_request("generate", data)
-        self.assertEqual(out["preset"], "pxltshirt-print")
+        self.assertEqual(out["preset"], "shirt-print")
         self.assertTrue(out["pixel_cleanup"])
         self.assertEqual(out["min_island_pixels"], 2)
         self.assertEqual(out["min_hole_pixels"], 3)
@@ -120,6 +124,57 @@ class TestImageRequest(unittest.TestCase):
             with self.subTest(overrides=overrides):
                 with self.assertRaises(ValueError):
                     image_request("generate", self._base(**overrides))
+
+    def test_rejects_unknown_or_traversal_operations(self):
+        for bad_op in ("", "../../v1/session", "../../_fluxibri/unload", "sprite-sheet", "other"):
+            with self.subTest(op=bad_op), self.assertRaises(ValueError):
+                image_request(bad_op, self._base())
+
+    def test_validates_mask_type_and_size_and_extra_depth(self):
+        valid_mask = base64.b64encode(b"png-bytes").decode("ascii")
+        out = image_request("generate", self._base(mask=valid_mask))
+        self.assertEqual(out["mask"], valid_mask)
+        self.assertIsNone(image_request("generate", self._base(mask=None))["mask"])
+        for bad_mask in (123, {"raw": "x"}, "not-base64!!!", ""):
+            with self.subTest(mask=bad_mask), self.assertRaises(ValueError):
+                image_request("generate", self._base(mask=bad_mask))
+        nested = "leaf"
+        for _ in range(10):
+            nested = [nested]
+        with self.assertRaises(ValueError):
+            image_request("generate", self._base(extra_nested=nested))
+        with self.assertRaises(ValueError):
+            image_request("generate", self._base(extra_nan=float("nan")))
+
+    def test_render_image_rejects_traversal_paths_and_handles_non_json_replies(self):
+        for bad_path in (
+            "/v1/images/../../_fluxibri/unload",
+            "/v1/images/edits/../unload",
+            "/v1/images/%2e%2e/unload",
+            "/v1/images/a\\b",
+            "/v1/images/",
+            "/v1/chat/completions",
+        ):
+            with self.subTest(path=bad_path), self.assertRaises(ValueError):
+                render_image("http://127.0.0.1:8091", "generate", self._base(), path=bad_path)
+
+        class FakeResp(io.BytesIO):
+            status = 502
+            headers = {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        fake_opener = mock.Mock()
+        fake_opener.open.return_value = FakeResp(b"<html>502 Bad Gateway</html>")
+        with mock.patch.object(image_runtime, "local_opener", return_value=fake_opener), \
+                mock.patch.object(image_runtime, "_health_ok", return_value=True):
+            res = render_image("http://127.0.0.1:8091", "generate", self._base())
+        self.assertEqual(res["status"], 502)
+        self.assertEqual(res["payload"]["error"]["type"], "image_invalid_response")
 
 
 if __name__ == "__main__":

@@ -29,6 +29,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from fluxibri.config import default_gate_url
+from fluxibri.gate_http import local_opener
 from fluxibri.task_profile import plan_turn
 
 PROTOCOL_VERSION = 1
@@ -441,6 +442,7 @@ class ModelClient:
         self.max_tokens = max_tokens
         self.connect_attempts = max(1, int(connect_attempts))
         self.connect_delay = max(0.0, float(connect_delay))
+        self._opener = local_opener()
 
     def complete(self, messages, tools=None, *, on_delta=None, cancel=None):
         headers = {
@@ -475,7 +477,7 @@ class ModelClient:
         last_reason = None
         for attempt in range(self.connect_attempts):
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                with self._opener.open(request, timeout=self.timeout) as response:
                     content_type = (response.headers.get("content-type") or "").split(";", 1)[0].strip().lower()
                     if content_type == "text/event-stream":
                         return _parse_sse_stream(response, on_delta=on_delta, cancel=cancel)
@@ -508,12 +510,36 @@ class ModelClient:
         )
 
     def reset(self):
-        """Ask the backend to forget the conversation (best effort)."""
+        """Ask a warm non-gate backend to forget conversation state without cold-waking workers."""
         root = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
+        try:
+            health_req = urllib.request.Request(root + "/healthz", method="GET")
+            with self._opener.open(health_req, timeout=5) as resp:
+                raw = resp.read(MAX_GATE_ERROR_BYTES + 1)
+            if len(raw) <= MAX_GATE_ERROR_BYTES:
+                info = json.loads(raw.decode("utf-8", "replace"))
+                if isinstance(info, dict):
+                    if "mode" in info or "image" in info:
+                        return False
+                    if info.get("on_demand") is True and not (
+                        info.get("backend_running") is True or info.get("running") is True
+                    ):
+                        return False
+        except urllib.error.HTTPError as error:
+            try:
+                error.read(MAX_GATE_ERROR_BYTES)
+            except OSError:
+                pass
+            if error.code != 404:
+                return False
+        except Exception as error:  # noqa: BLE001 - reset probe is advisory
+            log("reset probe failed: " + repr(error))
+            return False
+
         request = urllib.request.Request(root + "/reset", method="GET")
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                response.read()
+            with self._opener.open(request, timeout=30) as response:
+                response.read(MAX_GATE_ERROR_BYTES)
             return True
         except Exception as error:  # noqa: BLE001 - reset is advisory
             log("reset failed: " + repr(error))

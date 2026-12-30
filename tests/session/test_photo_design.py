@@ -93,8 +93,10 @@ class PhotoDesignTest(unittest.TestCase):
     def test_photo_cannot_be_proxied_or_redirected(self):
         with self.assertRaisesRegex(ValueError, "local Powergate"):
             plan_photo_print("https://example.test", PNG)
-        with self.assertRaisesRegex(ValueError, "local PNG or JPEG"):
+        with self.assertRaisesRegex(ValueError, "local PNG or JPEG up to 16 MiB"):
             plan_photo_print(self.url, "https://example.test/photo.png")
+        from fluxibri.photo_design import SYSTEM_PROMPT
+        self.assertNotIn("Lixity", SYSTEM_PROMPT)
         self.assertEqual(self.requests, [])
         self.status = 303
         with self.assertRaises(PhotoDesignError) as error:

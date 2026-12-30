@@ -764,7 +764,7 @@ def bench():
         ([970, 596, 1251, 706], "POWERGATE (:8091)", "6.1 MB RSS", ["vs 26.1 MB Python", "3,768 rps /power"], C["cyan"]),
         ([1265, 596, 1546, 706], "STANDBY PROXY (MUSL)", "0.44–0.55 MiB", ["0.6–1.7 MiB macOS", "1.4 ms WarmProbe"], C["lime"]),
         ([970, 718, 1251, 822], "PI 5 AX8850 VISION", "0.75 s · 5 W", ["528 KiB idle Rust RSS", "zero GPU wake"], C["pink"]),
-        ([1265, 718, 1546, 822], "ROOM VOICE & PRINT", "0.52 s TTS", ["sanoTTS · PxlTshirt", "2K cutout 0.44 s"], C["yellow"]),
+        ([1265, 718, 1546, 822], "ROOM VOICE & PRINT", "0.52 s TTS", ["sanoTTS · Print", "2K cutout 0.44 s"], C["yellow"]),
     ]
     for b, k, big, sm_lines, col in specs:
         c.rrect(b, 14, fill=C["ink"] + (235,), outline=col + (195,), width=1.6)

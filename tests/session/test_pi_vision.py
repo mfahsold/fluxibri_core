@@ -48,8 +48,9 @@ def ensure_rust_ax_vision():
 
 
 class VisionRequestTests(unittest.TestCase):
-    def handler(self, content_length, raw=b""):
+    def handler(self, content_length, raw=b"", path="/v1/chat/completions"):
         handler = object.__new__(vision.Handler)
+        handler.path = path
         handler.headers = {"Content-Length": str(content_length)}
         handler.rfile = mock.Mock()
         handler.rfile.read.return_value = raw
@@ -87,6 +88,50 @@ class VisionRequestTests(unittest.TestCase):
                 self.assertEqual(vision.native_binary(script), binary)
             with mock.patch.dict(os.environ, {"FLUXIBRI_AX_VISION_PYTHON": "1"}, clear=False):
                 self.assertIsNone(vision.native_binary(script))
+
+    def test_native_binary_skips_self_and_python_shebangs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_dir = Path(tmp).resolve()
+            # Installed as fluxibri-ax-vision itself (self-exec guard).
+            self_installed = fake_dir / "fluxibri-ax-vision"
+            self_installed.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            self_installed.chmod(0o755)
+            with mock.patch.dict(os.environ, {"FLUXIBRI_AX_VISION_PYTHON": "", "FLUXIBRI_AX_VISION_BIN": ""}, clear=False):
+                self.assertIsNone(vision.native_binary(self_installed))
+
+            # Sibling fluxibri-ax-vision is a Python script, not a compiled Rust binary.
+            script = fake_dir / "npu_server.py"
+            script.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"FLUXIBRI_AX_VISION_PYTHON": "", "FLUXIBRI_AX_VISION_BIN": ""}, clear=False):
+                self.assertIsNone(vision.native_binary(script))
+
+    def test_default_bind_is_loopback_and_unknown_post_returns_404(self):
+        self.assertEqual(vision.DEFAULT_BIND, "127.0.0.1")
+        handler = self.handler(2, b"{}", path="/_fluxibri/unload")
+        handler.do_POST()
+        handler.rfile.read.assert_not_called()
+        self.assertEqual(handler._json.call_args.args[0], 404)
+
+    def test_python_formats_classification_confidence_as_percentage(self):
+        img_b64 = base64.b64encode(b"\xff\xd8\xff\xe0fake-jpeg").decode("ascii")
+        request = json.dumps({
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}},
+                ],
+            }]
+        }).encode()
+        handler = self.handler(len(request), request)
+        with mock.patch.object(vision, "detect", return_value=[]), \
+                mock.patch.object(vision, "classify", return_value=[
+                    {"label": "photovoltaic array", "confidence": 0.912},
+                    {"label": "roof", "confidence": 0.42},
+                ]):
+            handler.do_POST()
+        self.assertEqual(handler._json.call_args.args[0], 200)
+        content = handler._json.call_args.args[1]["choices"][0]["message"]["content"]
+        self.assertIn("Scene guess: photovoltaic array 91.2%, roof 42.0%.", content)
 
 
 class VisionParityHttpTests(unittest.TestCase):
@@ -260,7 +305,7 @@ class VisionParityHttpTests(unittest.TestCase):
                 results["rust"][5][1]["choices"][0]["message"]["content"],
             )
             self.assertIn(
-                "Scene guess: photovoltaic array 0.9%, roof 0.4%.",
+                "Scene guess: photovoltaic array 91.2%, roof 42.0%.",
                 results["rust"][5][1]["choices"][0]["message"]["content"],
             )
 

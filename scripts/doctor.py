@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -43,6 +44,7 @@ if ROOT not in sys.path:
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.config import ConfigError, default_gate_url, default_path, default_socket, load
 from fluxibri.fleet import on_demand_addresses, resident_connections, worker_address
+from fluxibri.gate_http import local_opener
 from fluxibri.ui_strings import t
 
 
@@ -84,11 +86,11 @@ def get(url, timeout):
     """Return (status, parsed body, seconds). Never raises for HTTP errors."""
     started = time.time()
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:
-            raw = response.read()
+        with local_opener().open(url, timeout=timeout) as response:
+            raw = response.read(2 * 1024 * 1024)
             status = response.status
     except urllib.error.HTTPError as error:
-        raw = error.read()
+        raw = error.read(256 * 1024)
         status = error.code
     except (urllib.error.URLError, OSError) as error:
         return None, {"error": str(getattr(error, "reason", error))}, time.time() - started
@@ -284,19 +286,30 @@ def check_memory(directory, report):
                 if not line:
                     continue
                 try:
-                    episodes += 1
-                    newest = max(newest, float(json.loads(line).get("ts", 0)))
+                    entry = json.loads(line)
                 except ValueError:
                     continue
+                if not isinstance(entry, dict):
+                    continue
+                episodes += 1
+                raw_ts = entry.get("ts")
+                if raw_ts is not None and not isinstance(raw_ts, bool):
+                    try:
+                        ts = float(raw_ts)
+                    except (TypeError, ValueError):
+                        ts = 0.0
+                    if math.isfinite(ts):
+                        newest = max(newest, ts)
     live_facts = 0
     if os.path.exists(facts):
         with open(facts, encoding="utf-8") as handle:
             for line in handle:
                 try:
-                    if json.loads(line).get("valid_to") is None:
-                        live_facts += 1
+                    entry = json.loads(line)
                 except ValueError:
                     continue
+                if isinstance(entry, dict) and entry.get("valid_to") is None:
+                    live_facts += 1
     age = (time.time() - newest) if newest else None
     state = OK if episodes else WARN
     detail = "%d episodes, %d live facts" % (episodes, live_facts)

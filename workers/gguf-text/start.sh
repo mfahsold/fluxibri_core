@@ -29,7 +29,7 @@ SLOTS="${GGUF_SLOTS:-2}"
 LLAMA_SERVER="${LLAMA_SERVER:-llama-server}"
 
 if [ "${1:-}" = "stop" ]; then
-    if pkill -f "on_demand.py.*--port $PORT"; then
+    if pkill -f "(fluxibri-on-demand|on_demand\.py).*--port[ =]$PORT([^0-9]|\$)"; then
         echo "gguf worker proxy stopped (:$PORT)"
     else
         echo "no gguf worker proxy was running on :$PORT"

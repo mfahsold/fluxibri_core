@@ -26,6 +26,7 @@ if str(ROOT) not in sys.path:
 from fluxibri.answer_sources import find_unbacked_work_claims, find_unverified_urls
 from fluxibri.config import default_gate_url
 from fluxibri.gate_http import fetch_channels
+from fluxibri.i18n import is_tool_error
 from fluxibri.power import PowerClient, power_source
 from fluxibri.skills import parse
 from fluxibri.tools import FluxibriToolbox, safe_note_name
@@ -252,7 +253,7 @@ class Environment:
             self.failures.append("tool failed: " + type(error).__name__)
             return "werkzeug-fehler: fixture operation failed"
         missing_note = name == "note_read" and output.startswith('{"status": "not_found"')
-        if missing_note or (output.startswith("werkzeug-fehler:") and not (name == "web_search" and not self.pages)):
+        if missing_note or (is_tool_error(output) and not (name == "web_search" and not self.pages)):
             self.failures.append("tool error")
         else:
             self.trace.append(name + (":" + target if target else ""))

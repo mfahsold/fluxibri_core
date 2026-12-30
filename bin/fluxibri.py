@@ -173,11 +173,12 @@ def browser(argv):
                                      description=t("cli.browser.command"))
     parser.add_argument("url")
     args = parser.parse_args(argv)
+    from fluxibri.i18n import is_tool_error
     from fluxibri.tools import BROWSER_TOOL, FluxibriToolbox
 
     result = FluxibriToolbox(browser_enabled=True).run_tool(BROWSER_TOOL, {"url": args.url})
     print(result)
-    return 1 if result.startswith("werkzeug-fehler:") else 0
+    return 1 if is_tool_error(result) else 0
 
 
 def doctor(argv):
@@ -262,7 +263,7 @@ def hosts(argv):
     args = parser.parse_args(argv)
     try:
         with urllib.request.urlopen(args.url + "/channels", timeout=5) as response:
-            body = json.loads(response.read())
+            body = json.loads(response.read(2 * 1024 * 1024))
     except (urllib.error.URLError, OSError, ValueError) as error:
         print(t("cli.channels.unreachable", error=error))
         return 1

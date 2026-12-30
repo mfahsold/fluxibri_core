@@ -19,7 +19,9 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 from datetime import datetime, timezone
+import fcntl
 import http.client
 import json
 import math
@@ -33,6 +35,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import urllib.error
@@ -227,6 +230,31 @@ def default_hf_cache_dir() -> Path:
     return Path.home() / ".cache" / "huggingface" / "hub"
 
 
+_ENV_THREAD_LOCKS: Dict[str, threading.Lock] = {}
+_ENV_THREAD_LOCKS_GUARD = threading.Lock()
+
+
+@contextlib.contextmanager
+def _gate_env_lock(env_path: Path):
+    """Serialize powergate.env and backup mutations across threads and processes."""
+    target = Path(env_path)
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    lock_path = target.with_name(target.name + ".lock")
+    key = str(lock_path.resolve())
+    with _ENV_THREAD_LOCKS_GUARD:
+        tlock = _ENV_THREAD_LOCKS.setdefault(key, threading.Lock())
+    with tlock:
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+
+
 def _gate_env_backup_path(env_path: Path) -> Path:
     return env_path.with_name(env_path.name + ".bak")
 
@@ -367,16 +395,26 @@ def _resolve_hf_snapshot(model_dir: Path) -> Optional[Path]:
     snapshots_dir = model_dir / "snapshots"
     if not snapshots_dir.is_dir():
         return None
+    snapshots_root = snapshots_dir.resolve()
     ref_main = model_dir / "refs" / "main"
     if ref_main.is_file():
         try:
             rev = ref_main.read_text(encoding="utf-8").strip()
-            candidate = snapshots_dir / rev
-            if rev and candidate.is_dir():
-                return candidate
+            if rev and "/" not in rev and "\\" not in rev and rev not in (".", ".."):
+                candidate = (snapshots_dir / rev).resolve()
+                if (
+                    candidate.is_dir()
+                    and candidate.is_relative_to(snapshots_root)
+                    and candidate != snapshots_root
+                ):
+                    return candidate
         except OSError:
             pass
-    candidates = [p for p in snapshots_dir.iterdir() if p.is_dir()]
+    candidates = [
+        p
+        for p in snapshots_dir.iterdir()
+        if p.is_dir() and not p.is_symlink() and p.resolve().is_relative_to(snapshots_root)
+    ]
     if not candidates:
         return None
     candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
@@ -1847,129 +1885,130 @@ def save_and_apply_routing(
     warning = ""
 
     if gate_changed:
-        if not resolved_env.is_file():
-            raise ModelsControlError("env_missing", f"Powergate environment file not found: {resolved_env}")
-        try:
-            original_text = resolved_env.read_text(encoding="utf-8")
-            values = gate_config.read_env_file(str(resolved_env))
-        except (OSError, ValueError, gate_config.ConfigError) as error:
-            raise ModelsControlError("env_invalid", f"Cannot read Powergate config: {error}") from error
-
-        updates: Dict[str, str] = {}
-        if tiers:
-            tier_map = {
-                "small": "MODEL_SMALL",
-                "large": "MODEL_LARGE",
-                "vision": "MODEL_VISION",
-                "voice": "VOICE_ALIAS",
-            }
-            unknown_tiers = sorted(set(tiers) - set(tier_map))
-            if unknown_tiers:
-                raise ModelsControlError("bad_request", f"Unknown tier(s): {', '.join(unknown_tiers)}")
-            for tier_key, env_key in tier_map.items():
-                if tier_key in tiers and tiers[tier_key] is not None:
-                    val = str(tiers[tier_key]).strip()
-                    if val:
-                        updates[env_key] = val
-
-        if channel_updates:
-            raw_channels = values.get("CHANNELS_JSON", "").strip()
-            if not raw_channels:
-                raise ModelsControlError("env_invalid", "CHANNELS_JSON is empty in powergate.env.")
+        with _gate_env_lock(resolved_env):
+            if not resolved_env.is_file():
+                raise ModelsControlError("env_missing", f"Powergate environment file not found: {resolved_env}")
             try:
-                channels_obj = json.loads(raw_channels)
-            except ValueError as error:
-                raise ModelsControlError("env_invalid", f"CHANNELS_JSON is invalid JSON: {error}") from error
-            if not isinstance(channels_obj, dict):
-                raise ModelsControlError("env_invalid", "CHANNELS_JSON must be a JSON object.")
-            _apply_channel_updates(channels_obj, channel_updates)
-            updates["CHANNELS_JSON"] = json.dumps(channels_obj, ensure_ascii=False, separators=(",", ":"))
+                original_text = resolved_env.read_text(encoding="utf-8")
+                values = gate_config.read_env_file(str(resolved_env))
+            except (OSError, ValueError, gate_config.ConfigError) as error:
+                raise ModelsControlError("env_invalid", f"Cannot read Powergate config: {error}") from error
 
-        if aliases is not None:
-            if not isinstance(aliases, Mapping):
-                raise ModelsControlError("bad_request", "aliases must be an object mapping alias names to member lists.")
-            raw_pools = values.get("MODEL_POOLS_JSON", "").strip()
+            updates: Dict[str, str] = {}
+            if tiers:
+                tier_map = {
+                    "small": "MODEL_SMALL",
+                    "large": "MODEL_LARGE",
+                    "vision": "MODEL_VISION",
+                    "voice": "VOICE_ALIAS",
+                }
+                unknown_tiers = sorted(set(tiers) - set(tier_map))
+                if unknown_tiers:
+                    raise ModelsControlError("bad_request", f"Unknown tier(s): {', '.join(unknown_tiers)}")
+                for tier_key, env_key in tier_map.items():
+                    if tier_key in tiers and tiers[tier_key] is not None:
+                        val = str(tiers[tier_key]).strip()
+                        if val:
+                            updates[env_key] = val
+
+            if channel_updates:
+                raw_channels = values.get("CHANNELS_JSON", "").strip()
+                if not raw_channels:
+                    raise ModelsControlError("env_invalid", "CHANNELS_JSON is empty in powergate.env.")
+                try:
+                    channels_obj = json.loads(raw_channels)
+                except ValueError as error:
+                    raise ModelsControlError("env_invalid", f"CHANNELS_JSON is invalid JSON: {error}") from error
+                if not isinstance(channels_obj, dict):
+                    raise ModelsControlError("env_invalid", "CHANNELS_JSON must be a JSON object.")
+                _apply_channel_updates(channels_obj, channel_updates)
+                updates["CHANNELS_JSON"] = json.dumps(channels_obj, ensure_ascii=False, separators=(",", ":"))
+
+            if aliases is not None:
+                if not isinstance(aliases, Mapping):
+                    raise ModelsControlError("bad_request", "aliases must be an object mapping alias names to member lists.")
+                raw_pools = values.get("MODEL_POOLS_JSON", "").strip()
+                try:
+                    pools_obj = json.loads(raw_pools) if raw_pools else {}
+                except ValueError as error:
+                    raise ModelsControlError("env_invalid", f"MODEL_POOLS_JSON is invalid JSON: {error}") from error
+                if not isinstance(pools_obj, dict):
+                    raise ModelsControlError("env_invalid", "MODEL_POOLS_JSON must be a JSON object.")
+                cleaned_aliases: Dict[str, Any] = {}
+                for name, members in aliases.items():
+                    if not isinstance(name, str) or not name.strip() or not isinstance(members, list):
+                        raise ModelsControlError("bad_request", f"Alias {name!r} must map to a member list.")
+                    alias_key = name.strip()
+                    cleaned_aliases[alias_key] = [
+                        _sanitize_pool_member_input(item, alias_key) for item in members
+                    ]
+                if cleaned_aliases:
+                    pools_obj["aliases"] = cleaned_aliases
+                    # Ensure qualified `channel:model` alias members on the primary text channel
+                    # are also listed in that channel's models[] so fluxibri.gate_config validates cleanly.
+                    raw_ch_str = updates.get("CHANNELS_JSON") or values.get("CHANNELS_JSON", "").strip()
+                    if raw_ch_str:
+                        try:
+                            ch_map = json.loads(raw_ch_str)
+                        except ValueError:
+                            ch_map = None
+                        if isinstance(ch_map, dict):
+                            changed_ch = False
+                            for members in cleaned_aliases.values():
+                                for item in members:
+                                    mod = item.get("model", "") if isinstance(item, Mapping) else ""
+                                    ch_n, sep, bare = str(mod).partition(":")
+                                    if sep and bare and ch_n in ch_map and isinstance(ch_map[ch_n], dict):
+                                        cur_models = list(ch_map[ch_n].get("models") or [])
+                                        if bare not in cur_models and ch_map[ch_n].get("capability") == "text":
+                                            cur_models.append(bare)
+                                            ch_map[ch_n]["models"] = cur_models
+                                            changed_ch = True
+                            if changed_ch:
+                                updates["CHANNELS_JSON"] = json.dumps(ch_map, ensure_ascii=False, separators=(",", ":"))
+                else:
+                    pools_obj.pop("aliases", None)
+                updates["MODEL_POOLS_JSON"] = json.dumps(pools_obj, ensure_ascii=False, separators=(",", ":")) if pools_obj else ""
+
+            candidate_values = {**values, **updates}
+            # Validate BEFORE touching disk (fail closed!).
             try:
-                pools_obj = json.loads(raw_pools) if raw_pools else {}
-            except ValueError as error:
-                raise ModelsControlError("env_invalid", f"MODEL_POOLS_JSON is invalid JSON: {error}") from error
-            if not isinstance(pools_obj, dict):
-                raise ModelsControlError("env_invalid", "MODEL_POOLS_JSON must be a JSON object.")
-            cleaned_aliases: Dict[str, Any] = {}
-            for name, members in aliases.items():
-                if not isinstance(name, str) or not name.strip() or not isinstance(members, list):
-                    raise ModelsControlError("bad_request", f"Alias {name!r} must map to a member list.")
-                alias_key = name.strip()
-                cleaned_aliases[alias_key] = [
-                    _sanitize_pool_member_input(item, alias_key) for item in members
-                ]
-            if cleaned_aliases:
-                pools_obj["aliases"] = cleaned_aliases
-                # Ensure qualified `channel:model` alias members on the primary text channel
-                # are also listed in that channel's models[] so fluxibri.gate_config validates cleanly.
-                raw_ch_str = updates.get("CHANNELS_JSON") or values.get("CHANNELS_JSON", "").strip()
-                if raw_ch_str:
-                    try:
-                        ch_map = json.loads(raw_ch_str)
-                    except ValueError:
-                        ch_map = None
-                    if isinstance(ch_map, dict):
-                        changed_ch = False
-                        for members in cleaned_aliases.values():
-                            for item in members:
-                                mod = item.get("model", "") if isinstance(item, Mapping) else ""
-                                ch_n, sep, bare = str(mod).partition(":")
-                                if sep and bare and ch_n in ch_map and isinstance(ch_map[ch_n], dict):
-                                    cur_models = list(ch_map[ch_n].get("models") or [])
-                                    if bare not in cur_models and ch_map[ch_n].get("capability") == "text":
-                                        cur_models.append(bare)
-                                        ch_map[ch_n]["models"] = cur_models
-                                        changed_ch = True
-                        if changed_ch:
-                            updates["CHANNELS_JSON"] = json.dumps(ch_map, ensure_ascii=False, separators=(",", ":"))
-            else:
-                pools_obj.pop("aliases", None)
-            updates["MODEL_POOLS_JSON"] = json.dumps(pools_obj, ensure_ascii=False, separators=(",", ":")) if pools_obj else ""
+                gate_config.load(candidate_values, network_path=resolved_env.with_name("network.json"))
+            except (ValueError, gate_config.ConfigError) as error:
+                raise ModelsControlError("invalid_gate_config", f"Powergate rejected the updated configuration: {error}") from error
 
-        candidate_values = {**values, **updates}
-        # Validate BEFORE touching disk (fail closed!).
-        try:
-            gate_config.load(candidate_values, network_path=resolved_env.with_name("network.json"))
-        except (ValueError, gate_config.ConfigError) as error:
-            raise ModelsControlError("invalid_gate_config", f"Powergate rejected the updated configuration: {error}") from error
+            if apply:
+                _assert_gate_idle(resolved_gate, opener=opener)
 
-        if apply:
-            _assert_gate_idle(resolved_gate, opener=opener)
+            backup_path = _gate_env_backup_path(resolved_env)
+            _atomic_write_text(backup_path, original_text, mode=0o600)
+            rendered = _env_with_values(original_text, updates)
+            _atomic_write_text(resolved_env, rendered, mode=0o600)
 
-        backup_path = _gate_env_backup_path(resolved_env)
-        _atomic_write_text(backup_path, original_text, mode=0o600)
-        rendered = _env_with_values(original_text, updates)
-        _atomic_write_text(resolved_env, rendered, mode=0o600)
-
-        if apply:
-            restarted = _restart_powergate(
-                resolved_gate,
-                runner=runner,
-                opener=opener,
-                sleeper=sleeper,
-                monotonic=monotonic,
-            )
-            if not restarted:
-                _atomic_write_text(resolved_env, original_text, mode=0o600)
-                _restart_powergate(
+            if apply:
+                restarted = _restart_powergate(
                     resolved_gate,
                     runner=runner,
                     opener=opener,
                     sleeper=sleeper,
                     monotonic=monotonic,
                 )
-                rolled_back = True
-                warning = "Powergate did not become ready after applying routing; previous powergate.env was restored."
+                if not restarted:
+                    _atomic_write_text(resolved_env, original_text, mode=0o600)
+                    _restart_powergate(
+                        resolved_gate,
+                        runner=runner,
+                        opener=opener,
+                        sleeper=sleeper,
+                        monotonic=monotonic,
+                    )
+                    rolled_back = True
+                    warning = "Powergate did not become ready after applying routing; previous powergate.env was restored."
+                else:
+                    applied = True
+                    warning = t("models.restart_ledger_warning")
             else:
-                applied = True
-                warning = t("models.restart_ledger_warning")
-        else:
-            warning = "Saved to powergate.env; restart Powergate to apply."
+                warning = "Saved to powergate.env; restart Powergate to apply."
 
     if client_prefs and not rolled_back:
         try:
@@ -2534,6 +2573,36 @@ def _update_gate_for_local_swap(
     sleeper: Callable[[float], None],
     monotonic: Callable[[], float],
 ) -> None:
+    with _gate_env_lock(env_path):
+        _update_gate_for_local_swap_locked(
+            service=service,
+            port=port,
+            old_alias=old_alias,
+            new_alias=new_alias,
+            max_kv_size=max_kv_size,
+            gate_url=gate_url,
+            env_path=env_path,
+            opener=opener,
+            runner=runner,
+            sleeper=sleeper,
+            monotonic=monotonic,
+        )
+
+
+def _update_gate_for_local_swap_locked(
+    *,
+    service: str,
+    port: int,
+    old_alias: str,
+    new_alias: str,
+    max_kv_size: int,
+    gate_url: str,
+    env_path: Path,
+    opener: Optional[Any],
+    runner: Callable[..., Any],
+    sleeper: Callable[[float], None],
+    monotonic: Callable[[], float],
+) -> None:
     original_text = env_path.read_text(encoding="utf-8")
     values = gate_config.read_env_file(str(env_path))
     raw_channels = values.get("CHANNELS_JSON", "").strip()
@@ -2695,26 +2764,27 @@ def rollback_target(
     resolved_backup_dir = Path(backup_dir) if backup_dir is not None else default_backup_dir()
 
     if target == "gate":
-        bak = _gate_env_backup_path(resolved_env)
-        if not bak.is_file():
-            raise ModelsControlError("no_backup", "No Powergate backup snapshot is available to restore.")
-        try:
-            bak_text = bak.read_text(encoding="utf-8")
-            values = gate_config.read_env_file(str(bak))
-            gate_config.load(values, network_path=resolved_env.with_name("network.json"))
-        except (OSError, ValueError, gate_config.ConfigError) as error:
-            raise ModelsControlError("invalid_backup", f"Powergate backup failed validation: {error}") from error
-        _assert_gate_idle(resolved_gate, opener=opener)
-        _atomic_write_text(resolved_env, bak_text, mode=0o600)
-        if not _restart_powergate(
-            resolved_gate,
-            runner=runner,
-            opener=opener,
-            sleeper=sleeper,
-            monotonic=monotonic,
-        ):
-            raise ModelsControlError("gate_restart_failed", "Powergate did not become ready after rollback.")
-        detail = "Restored powergate.env from backup and restarted Powergate."
+        with _gate_env_lock(resolved_env):
+            bak = _gate_env_backup_path(resolved_env)
+            if not bak.is_file():
+                raise ModelsControlError("no_backup", "No Powergate backup snapshot is available to restore.")
+            try:
+                bak_text = bak.read_text(encoding="utf-8")
+                values = gate_config.read_env_file(str(bak))
+                gate_config.load(values, network_path=resolved_env.with_name("network.json"))
+            except (OSError, ValueError, gate_config.ConfigError) as error:
+                raise ModelsControlError("invalid_backup", f"Powergate backup failed validation: {error}") from error
+            _assert_gate_idle(resolved_gate, opener=opener)
+            _atomic_write_text(resolved_env, bak_text, mode=0o600)
+            if not _restart_powergate(
+                resolved_gate,
+                runner=runner,
+                opener=opener,
+                sleeper=sleeper,
+                monotonic=monotonic,
+            ):
+                raise ModelsControlError("gate_restart_failed", "Powergate did not become ready after rollback.")
+            detail = "Restored powergate.env from backup and restarted Powergate."
     else:
         spec = SWAPPABLE_WORKERS[target]
         active_label, plist_path = _resolve_worker_plist_and_label(spec, resolved_plist_dir)

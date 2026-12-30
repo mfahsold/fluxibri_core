@@ -153,18 +153,18 @@ async function readTab(binary, profile, requestedURL) {
                 responseStatus.set(event.params.loaderId, event.params.response.status);
             }
             if (event.method !== "Fetch.requestPaused") return;
-            const { requestId, request, frameId } = event.params;
+            const { requestId, request, frameId, resourceType } = event.params;
             publicURL(request.url).then(
                 () => call("Fetch.continueRequest", { requestId }),
                 () => {
-                    blockedFrames.add(frameId);
+                    if (resourceType === "Document") blockedFrames.add(frameId);
                     return call("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
                 },
             ).catch(() => { /* The tab or the CDP connection closed first. */ });
         });
         await call("Network.enable");
         await call("Network.setBypassServiceWorker", { bypass: true });
-        await call("Fetch.enable", { patterns: [{ resourceType: "Document", requestStage: "Request" }] });
+        await call("Fetch.enable", { patterns: [{ requestStage: "Request" }] });
         await call("Page.bringToFront");
         const navigation = await call("Page.navigate", { url });
         if (blockedFrames.has(navigation.frameId)) throw new Error("the page redirects to a non-public address");
@@ -189,17 +189,13 @@ async function readTab(binary, profile, requestedURL) {
             const page = result?.value;
             if (page?.ready && page.text && page.url !== "about:blank") {
                 await publicURL(page.url);
-                await call("Fetch.disable");
-                provisionalTab = undefined;
                 return { url: page.url, title: page.title, text: page.text };
             }
             await delay(250);
         }
         throw new Error("the page did not render readable text");
-    } catch (error) {
-        await closeProvisionalTab();
-        throw error;
     } finally {
+        await closeProvisionalTab();
         connection.close();
     }
 }

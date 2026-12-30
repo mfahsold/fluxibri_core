@@ -42,9 +42,9 @@ from fluxibri.config import default_gate_url
 from fluxibri.gate_http import fetch_gate_json, normalize_gate_url
 
 if __package__:
-    from ._hosts import hosts_file_path, load_hosts, load_profile_entries
+    from ._hosts import hosts_file_path, load_hosts, load_profile_entries, validate_ssh_target
 else:
-    from _hosts import hosts_file_path, load_hosts, load_profile_entries
+    from _hosts import hosts_file_path, load_hosts, load_profile_entries, validate_ssh_target
 
 DEFAULT_STATE = Path.home() / ".fluxibri" / "channel-lease.json"
 
@@ -104,8 +104,9 @@ def host_for(device):
 
 def run_ssh(host, *command, dry=False):
     """Run one remote command; returns (exit code, stdout)."""
+    target = validate_ssh_target(host)
     argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-            host, *command]
+            "-o", "StrictHostKeyChecking=yes", "--", target, *command]
     if dry:
         print("+ " + " ".join(argv))
         return 0, ""
@@ -163,6 +164,7 @@ def poll_once(gate_url, host, unit, channel, idle_minutes, state,
         code, _ = ssh(host, "systemctl", "--user", "start", unit, dry=dry)
         if code == 0:
             slot["wanted_seen"] = wanted
+            slot["last_activity"] = now
             report = "started %s on %s (wanted %d, surplus %s W)" % (
                 unit, channel, wanted,
                 (power.get("decision") or {}).get("surplus_w"))

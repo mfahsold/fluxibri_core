@@ -148,11 +148,9 @@ class NoRedirects(urllib.request.HTTPRedirectHandler):
 
 
 def open_endpoint(url_or_request, *, timeout, context=None):
-    url = getattr(url_or_request, "full_url", url_or_request)
-    if is_tailnet(url):
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirects(),
-                                             urllib.request.HTTPSHandler(context=context))
-        return opener.open(url_or_request, timeout=timeout)
-    if context is not None:
-        return urllib.request.urlopen(url_or_request, timeout=timeout, context=context)
-    return urllib.request.urlopen(url_or_request, timeout=timeout)
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        NoRedirects(),
+        urllib.request.HTTPSHandler(context=context),
+    )
+    return opener.open(url_or_request, timeout=timeout)

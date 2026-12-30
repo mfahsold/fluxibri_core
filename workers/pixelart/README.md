@@ -25,7 +25,7 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   `data[0].layers.cutout.b64_json`), `require_cutout` (boolean; fail with
   `cutout_unavailable` when no mask/matting/segmenter/XPixel alpha source exists),
   `dpi` (integer 72–1200; adds PNG dpi metadata), an optional base64 `mask`,
-  and the fixed `preset: "pxltshirt-print"`. The preset requires
+  and the fixed `preset: "shirt-print"`. The preset requires
   `/v1/images/edits` with a reference image, defaults to
   `target: "4000x4000"`, `palette: 32`, `binary_alpha: true`, `dpi: 300`,
   `outline: 1` (lineless), `dehalo: true`, `pixel_cleanup: true` (with
@@ -45,7 +45,7 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   smallest DTF feature, island/hole counts, edge clipping) and additive
   `small_dtf_feature` / `motif_touches_edge` warnings. Both image workers
   advertise `print_profile_defaults` in capabilities.
-  See [PxlTshirt print workflow](../../docs/pxltshirt-integration.md).
+  See [print workflow](../../docs/pxltshirt-integration.md).
 - **High-detail grid (`native_size > 96`):** XPixel's model-side limit is 96
   native pixels. For `native_size` `128–2048`, an edit reference or a
   configured renderer is snapped directly to the requested native grid,
@@ -114,7 +114,7 @@ Loopback image worker for pixel-art assets on `:8096` (`pixelart-xpixel`).
   posts to `http://127.0.0.1:8090/_fluxibri/unload` and
   `http://127.0.0.1:8094/_fluxibri/unload` first so three large MLX heaps do
   not stack in unified memory. Pure-Pillow high-detail reference snaps
-  (including `pxltshirt-print`) skip peer eviction so warm vision and Stage-1
+  (including `shirt-print`) skip peer eviction so warm vision and Stage-1
   image workers remain resident across multi-design batches.
 - **Capability discovery:** `GET /healthz` and `GET /v1/models` declare
   `capability`, `operations`, `pipeline`, and `capabilities` (`xpixel`,

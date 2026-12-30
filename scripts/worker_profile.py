@@ -233,8 +233,15 @@ def build_backend_argv(profile: Mapping[str, Any]) -> List[str]:
             "--model", profile["model"],
             "--alias", profile["alias"],
         ])
+    elif runtime == "unsloth-mlx":
+        argv.extend([
+            "--model", profile["model"],
+            "--model-name", profile["alias"],
+            "--host", profile["backend_host"],
+            "--port", str(profile["backend_port"]),
+        ])
     else:
-        # llama-cpp (including legacy "dust" alias) and unsloth-mlx accept standard server flags.
+        # llama-cpp (including legacy "dust" alias) accepts standard llama-server flags.
         argv.extend([
             "--model", profile["model"],
             "--alias", profile["alias"],

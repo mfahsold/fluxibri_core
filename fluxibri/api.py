@@ -195,10 +195,10 @@ class ControlHandler(socketserver.StreamRequestHandler):
         gate_url = service.effective_config()["runtime"]["gate_url"]
 
         def disconnected() -> bool:
-            ready, _, _ = select.select([self.connection], [], [], 0)
             try:
+                ready, _, _ = select.select([self.connection], [], [], 0)
                 return bool(ready and not self.connection.recv(1, socket.MSG_PEEK))
-            except ConnectionResetError:
+            except (ConnectionResetError, BrokenPipeError, OSError, ValueError):
                 return True
 
         def progress(text: str) -> None:

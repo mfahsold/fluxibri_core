@@ -449,7 +449,7 @@ STRINGS: Dict[str, str] = {
     "photo.preview": "Preview an existing photo in the terminal.",
     "photo.input": "Use a saved photo instead of opening the camera.",
     "photo.style": "Describe a portrait backdrop or add an optional idea to a T-shirt print.",
-    "photo.shirt": "Make a transparent Lixity T-shirt print. Use with --output.",
+    "photo.shirt": "Make a transparent T-shirt print. Use with --output.",
     "photo.output": "Save the generated portrait or T-shirt print as PNG.",
     "photo.cutout": "Save the transparent subject cutout at source resolution.",
     "photo.subject": "Select another detected subject by its number, starting at 1.",

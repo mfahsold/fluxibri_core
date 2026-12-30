@@ -41,9 +41,9 @@ class AuditTest(unittest.TestCase):
         rows = release_audit.audit(
             PROFILES, {"jetson": "user@jetson", "t14s": "user@t14s"}, "abc1234", runner)
         by_device = {row["device"]: row for row in rows}
-        self.assertEqual(by_device["jetson"]["status"], "gleich")
-        self.assertEqual(by_device["t14s"]["status"], "abweichend")
-        self.assertEqual(by_device["pi"]["status"], "kein SSH-Target")
+        self.assertEqual(by_device["jetson"]["status"], "match")
+        self.assertEqual(by_device["t14s"]["status"], "drift")
+        self.assertEqual(by_device["pi"]["status"], "no SSH target")
         self.assertEqual(by_device["t14s"]["commit"], "def5678")
 
     def test_root_is_expanded_remotely_not_here(self):
@@ -55,7 +55,7 @@ class AuditTest(unittest.TestCase):
     def test_an_unreachable_host_is_not_a_matching_host(self):
         rows = release_audit.audit(PROFILES[:1], {"jetson": "user@jetson"}, "abc",
                                    self.runner({}))
-        self.assertEqual(rows[0]["status"], "kein Stamp / nicht lesbar")
+        self.assertEqual(rows[0]["status"], "no stamp / unreadable")
 
     def test_ssh_timeout_still_audits_other_targets_and_fails(self):
         reachable = self.runner({"user@t14s": (0, "commit=abc")})
@@ -68,7 +68,7 @@ class AuditTest(unittest.TestCase):
         hosts = {"jetson": "user@jetson", "t14s": "user@t14s"}
         rows = release_audit.audit(PROFILES, hosts, "abc", runner)
         self.assertEqual([row["status"] for row in rows],
-                         ["SSH fehlgeschlagen", "gleich", "kein SSH-Target"])
+                         ["SSH failed", "match", "no SSH target"])
         with patch.object(release_audit, "local_head", return_value="abc"), \
                 patch.object(release_audit, "load_hosts", return_value=hosts), \
                 patch.object(release_audit, "audit", return_value=rows), \
@@ -84,7 +84,7 @@ class AuditTest(unittest.TestCase):
         rows = release_audit.audit(PROFILES[:1], {"jetson": "user@jetson"}, "new",
                                    self.runner({"user@jetson": (0, "commit=old")}))
         text = release_audit.render(rows, "new")
-        self.assertIn("abweichend", text)
+        self.assertIn("drift", text)
         self.assertIn("Drift: jetson", text)
 
     def test_profiles_are_the_install_manifests(self):

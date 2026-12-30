@@ -28,6 +28,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .gate_http import local_opener, normalize_gate_url
+
 DEFAULT_NOTEBOOK = "Fluxibri Workspace"
 DEFAULT_CONFIG_PATH = Path.home() / ".fluxibri" / "edgeever.json"
 DEFAULT_LOGIN_PATH = Path.home() / ".fluxibri" / "edgeever.login.json"
@@ -35,6 +37,7 @@ DEFAULT_LOGIN_USER = "admin"
 KEYCHAIN_SERVICE = "fluxibri-edgeever"
 DEFAULT_TIMEOUT_S = 15.0
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 _IMAGE_MIME_TYPES = {
     "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/svg+xml",
 }
@@ -484,14 +487,17 @@ class EdgeEverClient:
         body = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            with local_opener().open(req, timeout=timeout_s) as resp:
                 resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-                raw = resp.read().decode("utf-8")
+                raw_bytes = resp.read(MAX_RESPONSE_BYTES + 1)
+                if len(raw_bytes) > MAX_RESPONSE_BYTES:
+                    raise EdgeEverError("EdgeEver response exceeded size limit")
+                raw = raw_bytes.decode("utf-8")
                 return raw, resp_headers.get("content-type", ""), resp_headers
         except urllib.error.HTTPError as error:
             detail = ""
             try:
-                detail = error.read().decode("utf-8")[:300]
+                detail = error.read(4096).decode("utf-8", "replace")[:300]
             except OSError:
                 pass
             raise EdgeEverError(f"EdgeEver HTTP {error.code}: {detail}") from error
@@ -1023,8 +1029,11 @@ def export_model3d_to_edgeever(
 def check_health(base_url: str, *, timeout_s: float = 2.0) -> bool:
     """Return True if EdgeEver ``/api/health`` answers HTTP 200."""
     target = str(base_url or "").rstrip("/") + "/api/health"
+    if not _valid_http_url(target):
+        return False
     try:
-        with urllib.request.urlopen(target, timeout=timeout_s) as resp:
+        with local_opener().open(target, timeout=timeout_s) as resp:
+            resp.read(4096)
             return 200 <= getattr(resp, "status", 0) < 300
     except (OSError, urllib.error.URLError):
         return False
@@ -1038,9 +1047,7 @@ def _resolve_comment_via_powergate(
     timeout_s: float = 90.0,
 ) -> Tuple[str, str]:
     """Resolve one ``@fluxibri:`` note comment through local Powergate."""
-    from fluxibri.config import default_gate_url
-
-    base = (gate_url or default_gate_url()).rstrip("/")
+    base = normalize_gate_url(gate_url or None, require_local=True)
     prompt = (
         "Du bearbeitest eine kollaborative Markdown-Notiz.\n"
         f"Nutzer-Kommentar: {comment.instruction}\n\n"
@@ -1070,8 +1077,11 @@ def _resolve_comment_via_powergate(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        with local_opener().open(req, timeout=timeout_s) as resp:
+            raw_bytes = resp.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw_bytes) > MAX_RESPONSE_BYTES:
+                raise EdgeEverError("Powergate response exceeded size limit")
+            data = json.loads(raw_bytes.decode("utf-8"))
     except (OSError, urllib.error.URLError, ValueError) as error:
         raise EdgeEverError(f"Powergate resolve failed: {error}") from error
     raw = str((((data.get("choices") or [{}])[0].get("message") or {}).get("content")) or "").strip()
@@ -1195,13 +1205,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "copied": copied,
             }))
         else:
-            store_label = "macOS-Schlüsselbund" if meta["store"] == "keychain" else meta["store"]
-            print(f"Benutzername: {meta['username']}")
-            print(f"Speicherort:  {store_label}")
+            store_label = "macOS Keychain" if meta["store"] == "keychain" else meta["store"]
+            print(f"Username: {meta['username']}")
+            print(f"Storage:  {store_label}")
             if copied:
-                print("Passwort in die Zwischenablage kopiert (nicht angezeigt).")
+                print("Password copied to clipboard (not displayed).")
             else:
-                print("Passwort kopieren: `fluxibri workspace login --copy` oder „Login kopieren“ in Fluxibri.app.")
+                print("Copy password: `fluxibri workspace login --copy` or 'Copy login' in Fluxibri.app.")
         return 0 if (not args.copy or copied) else 1
 
     if cfg is None:

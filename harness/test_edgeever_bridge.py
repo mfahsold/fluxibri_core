@@ -129,6 +129,17 @@ class EdgeEverBridgeTest(unittest.TestCase):
         parsed = json.loads(raw)
         self.assertEqual(parsed, {"ok": True, "has_login": True, "username": "admin", "store": "keychain", "copied": True})
 
+        text_buf = io.StringIO()
+        with mock.patch("fluxibri.edgeever_bridge.load_edgeever_login_meta",
+                        return_value={"has_login": True, "username": "admin", "store": "keychain"}), \
+             redirect_stdout(text_buf):
+            self.assertEqual(main(["login"]), 0)
+        rendered = text_buf.getvalue()
+        self.assertIn("Username: admin", rendered)
+        self.assertIn("macOS Keychain", rendered)
+        self.assertNotIn("Benutzername", rendered)
+        self.assertNotIn("Schlüsselbund", rendered)
+
     def test_sse_and_json_mcp_roundtrip_and_expected_revision(self):
         transport = FakeMcpTransport([
             {"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-03-26"}},
@@ -625,7 +636,9 @@ class EdgeEverBridgeTest(unittest.TestCase):
                 "note": "Route ergänzt",
             })}}]
         }).encode("utf-8")
-        with mock.patch("fluxibri.edgeever_bridge.urllib.request.urlopen", return_value=fake_resp):
+        fake_opener = mock.Mock()
+        fake_opener.open.return_value = fake_resp
+        with mock.patch("fluxibri.edgeever_bridge.local_opener", return_value=fake_opener):
             updated, note = _resolve_comment_via_powergate(md, comment, gate_url="http://127.0.0.1:8091")
         self.assertEqual(note, "Route ergänzt")
         # Only the original open comment line should remain matchable; the added reply must be stripped.

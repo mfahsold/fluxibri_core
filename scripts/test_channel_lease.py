@@ -160,6 +160,30 @@ class LeaseTest(unittest.TestCase):
                              {"channels": {"t14s-cpu": {"wanted_seen": 2}}})
             self.assertEqual(lease.load_state(Path(tmp) / "missing.json"), {})
 
+    def test_starting_a_unit_refreshes_last_activity_so_next_poll_does_not_stop_it(self):
+        ssh = Ssh(active=False)
+        state = {"channels": {"t14s-cpu": {"wanted_seen": 0, "served_seen": 0,
+                                           "last_activity": 100.0}}}
+        report = self.poll(ssh, state, now=2000.0, get=fake_gate(wanted=1))
+        self.assertIn("started", report)
+        self.assertEqual(state["channels"]["t14s-cpu"]["last_activity"], 2000.0)
+        # Immediately following poll must NOT stop the newly started unit.
+        next_report = self.poll(ssh, state, now=2060.0, get=fake_gate(wanted=1))
+        self.assertEqual(next_report, "")
+        self.assertEqual(ssh.actions(), ["start"])
+
+    def test_run_ssh_hardens_flags_and_validates_target(self):
+        with mock.patch("channel_lease.subprocess.run",
+                        return_value=mock.Mock(returncode=0, stdout="active\n")) as run:
+            code, out = lease.run_ssh("user@box", "systemctl", "--user", "is-active", "u")
+        self.assertEqual((code, out), (0, "active"))
+        argv = run.call_args.args[0]
+        self.assertIn("StrictHostKeyChecking=yes", argv)
+        self.assertIn("--", argv)
+        self.assertEqual(argv[argv.index("--") + 1], "user@box")
+        with self.assertRaises(ValueError):
+            lease.run_ssh("-oProxyCommand=evil", "true")
+
 
 if __name__ == "__main__":
     unittest.main()

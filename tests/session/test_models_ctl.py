@@ -1454,6 +1454,39 @@ class CliSmokeTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(out.getvalue())["gate_mode"], "on")
 
+    def test_resolve_hf_snapshot_rejects_traversal_and_symlink_escapes(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = root / "outside"
+            outside.mkdir()
+            model_dir = root / "models--example--pack"
+            snaps = model_dir / "snapshots"
+            refs = model_dir / "refs"
+            snaps.mkdir(parents=True)
+            refs.mkdir(parents=True)
+            valid = snaps / "abc123"
+            valid.mkdir()
+            # refs/main traversal outside snapshots_dir must be ignored.
+            (refs / "main").write_text("../../outside", encoding="utf-8")
+            resolved = models_ctl._resolve_hf_snapshot(model_dir)
+            self.assertEqual(resolved.resolve(), valid.resolve())
+
+            # Symlink pointing outside snapshots_dir must not be resolved.
+            os.symlink(outside, snaps / "evil")
+            (refs / "main").write_text("evil", encoding="utf-8")
+            resolved_symlink = models_ctl._resolve_hf_snapshot(model_dir)
+            self.assertEqual(resolved_symlink.resolve(), valid.resolve())
+
+    def test_gate_env_lock_creates_private_lock_and_serializes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env_path = Path(tmp) / "powergate.env"
+            with models_ctl._gate_env_lock(env_path):
+                lock_file = env_path.with_name("powergate.env.lock")
+                self.assertTrue(lock_file.is_file())
+                self.assertEqual(lock_file.stat().st_mode & 0o777, 0o600)
+
 
 if __name__ == "__main__":
     unittest.main()

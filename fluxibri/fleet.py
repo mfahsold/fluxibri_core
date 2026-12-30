@@ -37,10 +37,10 @@ def _http_json(url: str, timeout: float) -> Tuple[Optional[int], Dict[str, Any],
     started = time.monotonic()
     try:
         with open_endpoint(url, timeout=timeout) as response:
-            raw = response.read()
+            raw = response.read(2 * 1024 * 1024)
             status = response.status
     except urllib.error.HTTPError as error:
-        raw = error.read()
+        raw = error.read(256 * 1024)
         status = error.code
     except (urllib.error.URLError, OSError, TimeoutError) as error:
         reason = getattr(error, "reason", error)

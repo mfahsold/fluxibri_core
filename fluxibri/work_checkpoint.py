@@ -6,6 +6,7 @@ from pathlib import PurePath
 import re
 from typing import Any, Mapping, Optional
 
+from .i18n import SOURCE_HEADER_PREFIXES
 from .model_output import has_tool_protocol
 from .search_core import canonical_url, page_urls, read_source_block
 from .tool_catalog import WEB_READ_TOOLS as SOURCE_TOOLS
@@ -191,7 +192,11 @@ def _paragraphs(text: str):
 
 
 def _source_address(evidence: str) -> str:
-    return read_source_block(evidence).partition("\n")[0].removeprefix("Quelle: ")
+    first = read_source_block(evidence).partition("\n")[0]
+    for prefix in SOURCE_HEADER_PREFIXES:
+        if first.startswith(prefix):
+            return first[len(prefix):]
+    return first
 
 
 def _dossier_record(value, plan: dict, evidence: str) -> Optional[dict]:

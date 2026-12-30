@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 from typing import Any, Dict, List, Optional
 
 from .config import default_gate_url
@@ -145,8 +146,21 @@ def write_config(path: Optional[Path] = None, *, gate_url: Optional[str] = None,
                 "%s already exists; use --force to replace it" % target)
     try:
         target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        target.write_text(text, encoding="utf-8")
-        os.chmod(target, 0o600)
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=str(target.parent))
+        tmp_path = Path(tmp_name)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                fd = -1
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_path, target)
+        except Exception:
+            if fd >= 0:
+                os.close(fd)
+            tmp_path.unlink(missing_ok=True)
+            raise
     except OSError as error:
         raise DesktopError("cannot write %s: %s" % (target, error)) from error
     return target

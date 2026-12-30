@@ -80,10 +80,12 @@ class NetworkTest(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["env"]["TAILSCALE_BE_CLI"], "1")
 
     def test_tailnet_transport_uses_a_direct_no_redirect_opener(self):
-        with mock.patch.object(profile.urllib.request, "build_opener") as create, \
-                mock.patch.object(profile.urllib.request, "urlopen") as normal:
-            profile.open_endpoint("http://100.80.32.11:8080/v1", timeout=1)
-        proxy, redirect, _https = create.call_args.args
-        self.assertEqual(proxy.proxies, {})
-        self.assertIsInstance(redirect, profile.NoRedirects)
-        normal.assert_not_called()
+        for url in ("http://100.80.32.11:8080/v1", "http://127.0.0.1:8091/power", "http://192.168.1.20:8080/v1"):
+            with self.subTest(url=url), \
+                    mock.patch.object(profile.urllib.request, "build_opener") as create, \
+                    mock.patch.object(profile.urllib.request, "urlopen") as normal:
+                profile.open_endpoint(url, timeout=1)
+            proxy, redirect, _https = create.call_args.args
+            self.assertEqual(proxy.proxies, {})
+            self.assertIsInstance(redirect, profile.NoRedirects)
+            normal.assert_not_called()

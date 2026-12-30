@@ -291,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
         print_preset = preset == PRINT_PROFILE
         if print_preset and operation != "edit":
             raise WorkerError("invalid_preset",
-                              "pxltshirt-print requires /v1/images/edits with a reference image",
+                              "%s requires /v1/images/edits with a reference image" % PRINT_PROFILE,
                               status=400, stage="request")
         palette = int(raw.pop(
             "palette", PRINT_DEFAULT_PALETTE if print_preset else 32,
@@ -306,12 +306,12 @@ class Handler(BaseHTTPRequestHandler):
                               status=400, stage="request")
         if print_preset and not cutout:
             raise WorkerError("invalid_preset",
-                              "pxltshirt-print requires cutout: true",
+                              "%s requires cutout: true" % PRINT_PROFILE,
                               status=400, stage="request")
         native_explicit = "native_size" in raw
         if print_preset and native_explicit:
             raise WorkerError("invalid_preset",
-                              "pxltshirt-print chooses native_size automatically; use target_native_grid or max_native_grid to decouple the print grid",
+                              "%s chooses native_size automatically; use target_native_grid or max_native_grid to decouple the print grid" % PRINT_PROFILE,
                               status=400, stage="request")
         native_value = raw.pop("native_size", None)
         target_native_grid = raw.pop("target_native_grid", None)
@@ -516,7 +516,7 @@ class Handler(BaseHTTPRequestHandler):
         if print_preset:
             if reference is None:
                 raise WorkerError("invalid_reference",
-                                  "pxltshirt-print requires a reference image.",
+                                  "%s requires a reference image." % PRINT_PROFILE,
                                   status=400, stage="reference")
             planned = plan_print_native_grid(
                 reference[1].size,

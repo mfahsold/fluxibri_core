@@ -53,11 +53,11 @@ def _profile_directory() -> Path:
 
 
 def open_tab(url: str) -> dict:
-    """Return bounded rendered text from a visible, independent HTTP(S) tab.
+    """Return bounded rendered text from a dedicated HTTP(S) browser tab.
 
     Requires a local graphical session, Chrome or Chromium, and Node.js 22+.
-    The tab remains open and the private loopback debugger is available until
-    the dedicated browser instance exits.
+    Request interception stays active for all resource types until the tab is
+    closed after readback.
     """
     if (not isinstance(url, str) or "\\" in url
             or any(ord(char) < 33 or ord(char) == 127 for char in url)):

@@ -100,8 +100,8 @@ class PromotionScriptTest(unittest.TestCase):
         profiles = promote.load_profiles()
         rows = promote.target_specs(profiles)
         names = {(row.device, row.name, row.runtime) for row in rows}
-        self.assertIn(("jetson", "qwen3.5-4b", "llama.cpp"), names)
-        self.assertIn(("t14s", "qwen3.5-4b", "llama.cpp"), names)
+        self.assertIn(("jetson", "qwen3.5-4b", "llama-cpp"), names)
+        self.assertIn(("t14s", "qwen3.5-4b", "llama-cpp"), names)
         target = promote.resolve_target(
             "t14s:qwen3.5-4b", profiles, {"t14s": "user@example"})
         self.assertEqual(target.service, "fluxibri-worker@npu.service")
@@ -231,6 +231,51 @@ class PromotionScriptTest(unittest.TestCase):
             self.assertEqual(result["status"], "rolled_back")
             self.assertEqual(result["code"], "qualification_failed")
             self.assertEqual(runner.files[remote], b"old-model")
+
+    def test_canonical_llama_cpp_target_and_failed_rollback_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            artifact, _, _ = make_artifact(root)
+            remote = "/models/model.gguf"
+            runner = FakeRunner({remote: b"old-model"})
+            target = promote.Target("lab", "model", "llama-cpp", remote,
+                                    "model.service", "user", False, "host")
+            result = promote.promote(
+                artifact=artifact, target=target, confirm=True, restart=False,
+                record_dir=root / "records", runner=runner)
+            self.assertEqual(result["status"], "ok", result)
+
+            # If rollback fails after qualification failure, status must be "failed", not "rolled_back".
+            def fail_qualify(*_args):
+                raise promote.PromotionError("contract mismatch")
+
+            broken_rollback_runner = FakeRunner({remote: b"old-model"})
+
+            def flaky_runner(host, command, **kwargs):
+                if ".fluxibri-previous.json" in command and command.startswith("cat "):
+                    import subprocess
+                    return subprocess.CompletedProcess([], 0, stdout=b'{"bytes": 999, "sha256": "bad"}', stderr=b"")
+                return broken_rollback_runner(host, command, **kwargs)
+
+            outcome = promote.promote(
+                artifact=artifact, target=target, confirm=True, restart=False,
+                qualify_base="http://127.0.0.1:1", qualify_model="model",
+                record_dir=root / "records", runner=flaky_runner,
+                qualify_fn=fail_qualify)
+            self.assertEqual(outcome["status"], "failed")
+            self.assertEqual(outcome["code"], "qualification_failed")
+            self.assertEqual(outcome["rollback"]["status"], "refused")
+
+    def test_cli_rollback_does_not_require_artifact(self):
+        import contextlib
+        import io
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            code = promote.main(["--rollback", "--target", "jetson:qwen3.5-4b"])
+        self.assertEqual(code, 2)
+        payload = json.loads(stdout.getvalue())
+        self.assertEqual(payload["status"], "refused")
+        self.assertEqual(payload["code"], "refuse_unconfirmed")
 
 
 if __name__ == "__main__":

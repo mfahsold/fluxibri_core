@@ -77,7 +77,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         self.assertIn(256, entry["capabilities"]["native_size_presets"])
         self.assertIn(1000, entry["capabilities"]["native_size_presets"])
         self.assertIn(2048, entry["capabilities"]["native_size_presets"])
-        self.assertEqual(entry["capabilities"]["print_profiles"], ["pxltshirt-print"])
+        self.assertEqual(entry["capabilities"]["print_profiles"], ["shirt-print"])
         status, rejected = _http_json(base + "/v1/images/generations", {
             "prompt": "pixel shirt", "width": 256, "height": 256,
             "model": "pixelart-sdxl",
@@ -533,13 +533,13 @@ class PixelArtWorkerServerTest(unittest.TestCase):
             "model": "pixelart-xpixel",
             "prompt": "print-ready pixel art emblem",
             "width": 1024, "height": 1024,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
             "image": _png_b64(reference),
             "mask": _png_b64(mask),
         }
         status, body = _http_json(base + "/v1/images/edits", payload)
         self.assertEqual(status, 200, body)
-        self.assertEqual(body["preset"], "pxltshirt-print")
+        self.assertEqual(body["preset"], "shirt-print")
         self.assertEqual(body["effective_native_size"], 1000)
         self.assertEqual(body["native_grid"], [1000, 1000])
         self.assertEqual(body["render_settings"]["scale_factor"], 4)
@@ -582,7 +582,7 @@ class PixelArtWorkerServerTest(unittest.TestCase):
 
         status, body = _http_json(base + "/v1/images/generations", {
             "prompt": "wrong endpoint", "width": 256, "height": 256,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
         })
         self.assertEqual(status, 400)
         self.assertEqual(body["error"]["code"], "invalid_preset")
@@ -596,12 +596,12 @@ class PixelArtWorkerServerTest(unittest.TestCase):
         status, body = _http_json(base + "/v1/images/edits", {
             "prompt": "transparent emblem",
             "width": 512, "height": 512,
-            "preset": "pxltshirt-print",
+            "preset": "shirt-print",
             "target": "4096x4096",
             "image": _png_b64(reference),
         })
         self.assertEqual(status, 200, body)
-        self.assertEqual(body["preset"], "pxltshirt-print")
+        self.assertEqual(body["preset"], "shirt-print")
         self.assertEqual(body["effective_native_size"], 512)
         self.assertEqual(body["render_settings"]["scale_factor"], 8)
         self.assertEqual(body["render_settings"]["padding"], [0, 0, 0, 0])

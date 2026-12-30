@@ -112,6 +112,14 @@ class ContractProbeTest(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertFalse(report["checks"]["models"])
 
+    def test_tiny_png_is_valid_png_with_iend(self):
+        import base64
+        prefix = "data:image/png;base64,"
+        self.assertTrue(probe.TINY_PNG.startswith(prefix))
+        raw = base64.b64decode(probe.TINY_PNG[len(prefix):], validate=True)
+        self.assertTrue(raw.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertTrue(raw.endswith(b"\x00\x00\x00\x00IEND\xaeB`\x82"))
+
 
 if __name__ == "__main__":
     unittest.main()

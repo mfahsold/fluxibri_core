@@ -118,6 +118,7 @@ class SearchTest(unittest.TestCase):
             raise AssertionError("unexpected URL: " + request.full_url)
 
         with mock.patch.object(tools, "searxng_url", return_value="http://searx.test"), \
+                mock.patch("fluxibri.network_profile.open_endpoint", fake_urlopen), \
                 mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen):
             return tools.web_search(query)
 
@@ -173,6 +174,7 @@ class SearchTest(unittest.TestCase):
 
         with mock.patch.object(tools, "searxng_url",
                                return_value="http://searx.test"), \
+                mock.patch("fluxibri.network_profile.open_endpoint", fake_urlopen), \
                 mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen):
             result = tools.web_search("Fusionskraftwerk Europa")
         self.assertIn("Wikipedia: Fusionsenergie", result)
@@ -214,6 +216,7 @@ class SearchTest(unittest.TestCase):
             raise OSError("searx down")
 
         with mock.patch.object(tools, "searxng_url", return_value="http://searx.test"), \
+                mock.patch("fluxibri.network_profile.open_endpoint", fake_urlopen), \
                 mock.patch.object(tools.urllib.request, "urlopen", fake_urlopen), \
                 self.assertLogs("fluxibri.tools", level="WARNING"):
             result = tools.web_search("Fusionskraftwerk Europa")
@@ -1262,6 +1265,44 @@ class NoteNameTest(unittest.TestCase):
     def test_names_are_flat_and_end_in_md(self):
         self.assertEqual(safe_note_name("../../Einkauf Liste"), "einkauf-liste.md")
         self.assertEqual(safe_note_name(""), "notiz.md")
+
+    def test_note_read_rejects_symlinks_and_fifos_inside_notes_dir(self):
+        from fluxibri.i18n import is_tool_error
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = Path(tmp) / "notes"
+            notes.mkdir()
+            outside = Path(tmp) / "secret.txt"
+            outside.write_text("TOP_SECRET_DATA", encoding="utf-8")
+            os.symlink(outside, notes / "linked.md")
+            fifo = notes / "pipe.md"
+            os.mkfifo(fifo)
+            (notes / "ok.md").write_text("Hello note", encoding="utf-8")
+            toolbox = tools.FluxibriToolbox(notes_dir=str(notes))
+            self.assertEqual(toolbox.run_tool("note_read", {"name": "ok"}), "Hello note")
+            symlink_res = toolbox.run_tool("note_read", {"name": "linked"})
+            self.assertTrue(is_tool_error(symlink_res), symlink_res)
+            self.assertNotIn("TOP_SECRET_DATA", symlink_res)
+            fifo_res = toolbox.run_tool("note_read", {"name": "pipe"})
+            self.assertTrue(is_tool_error(fifo_res), fifo_res)
+
+    def test_section_outline_extractor_tracks_nested_navigation_depth(self):
+        html = (
+            '<html><body>'
+            '<div role="navigation"><div>Nav Link</div>Still Nav Chrome</div>'
+            '<main>'
+            '<h2>Alpha Section</h2><p>Alpha body text with enough content to stay readable.</p>'
+            '<h2>Beta Section</h2><p>Beta body text with enough content to stay readable.</p>'
+            '</main>'
+            '</body></html>'
+        )
+        extractor = tools._SectionOutlineExtractor()
+        extractor.feed(html)
+        extractor.close()
+        rendered = "\n".join(f"{h}: {b}" for h, b in extractor.sections)
+        self.assertNotIn("Nav Link", rendered)
+        self.assertNotIn("Still Nav Chrome", rendered)
+        self.assertIn("Alpha Section", rendered)
+        self.assertIn("Beta Section", rendered)
 
 
 if __name__ == "__main__":

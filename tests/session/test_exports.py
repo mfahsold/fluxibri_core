@@ -472,6 +472,39 @@ class NativeExportEngineTests(unittest.TestCase):
         hello_turn = plan_turn("Hallo!", tools=FLUXIBRI_TOOL_NAMES)
         self.assertIn("document_export", hello_turn.denied_tools)
 
+    def test_pandoc_pdflatex_disables_raw_tex_and_raw_html(self) -> None:
+        from unittest import mock
+
+        note = self._write_sample_dossier()
+        seen_argv = []
+
+        def fake_which(name: str):
+            if name in ("pandoc", "pdflatex"):
+                return f"/usr/bin/{name}"
+            return None
+
+        def fake_run(argv, **_kwargs):
+            seen_argv.append(list(argv))
+            out_idx = argv.index("-o") + 1
+            Path(argv[out_idx]).write_bytes(b"%PDF-1.4\n%%EOF\n")
+            return mock.Mock(returncode=0, stdout=b"", stderr=b"")
+
+        with mock.patch.object(exports, "converter", side_effect=fake_which), \
+                mock.patch.object(exports.subprocess, "run", side_effect=fake_run):
+            res = exports.export_document(
+                fmt="pdf",
+                source_note=note,
+                output_name="safe-pdf",
+                notes_dir=str(self.notes_dir),
+                exports_dir=str(self.exports_dir),
+            )
+        self.assertEqual(res["engine"], "pandoc+pdflatex")
+        self.assertEqual(len(seen_argv), 1)
+        argv = seen_argv[0]
+        self.assertIn("-f", argv)
+        self.assertEqual(argv[argv.index("-f") + 1], "markdown-raw_tex-raw_html")
+        self.assertIn("--pdf-engine=pdflatex", argv)
+
 
 if __name__ == "__main__":
     unittest.main()

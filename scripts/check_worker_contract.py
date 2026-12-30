@@ -25,8 +25,10 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from fluxibri.artifact_promotion import CANONICAL_RUNTIMES, normalize_runtime  # noqa: E402
+from fluxibri.gate_http import local_opener  # noqa: E402
 
 RUNTIME_PROFILES = ("auto", "generic", *CANONICAL_RUNTIMES)
+MAX_CONTRACT_REPLY_BYTES = 4 * 1024 * 1024
 
 
 def normalize_contract_runtime(value):
@@ -42,7 +44,7 @@ def normalize_contract_runtime(value):
     )
 
 TINY_PNG = ("data:image/png;base64,"
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/")
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
 WEATHER_TOOL = [{
     "type": "function",
     "function": {
@@ -64,11 +66,11 @@ def _request(url, payload=None, timeout=120.0):
         headers={"Content-Type": "application/json"} if data is not None else {})
     started = time.perf_counter()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read()
+        with local_opener().open(request, timeout=timeout) as response:
+            raw = response.read(MAX_CONTRACT_REPLY_BYTES)
             return response.status, dict(response.headers), raw, time.perf_counter() - started
     except urllib.error.HTTPError as error:
-        raw = error.read()
+        raw = error.read(MAX_CONTRACT_REPLY_BYTES)
         return error.code, dict(error.headers), raw, time.perf_counter() - started
 
 
@@ -137,9 +139,6 @@ def check(base, model="", timeout=120.0, require_tools=False, expect_text_only=F
         parsed = _json(line[6:].encode("utf-8"))
         if isinstance(parsed, dict):
             chunks.append(parsed)
-    content = "".join(
-        ((chunk.get("choices") or [{}])[0].get("delta") or {}).get("content", "") or ""
-        for chunk in chunks if isinstance(chunk, dict))
     final = next((((chunk.get("choices") or [{}])[0]).get("finish_reason")
                   for chunk in reversed(chunks)
                   if isinstance(chunk, dict) and (chunk.get("choices") or [{}])[0].get("finish_reason")), None)

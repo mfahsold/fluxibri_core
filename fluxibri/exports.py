@@ -1873,6 +1873,8 @@ def _convert_rich_document(
                         f"pandoc+{pdf_engine}",
                         [
                             pandoc,
+                            "-f",
+                            "markdown-raw_tex-raw_html",
                             f"--pdf-engine={pdf_engine}",
                             "-o",
                             str(staged_out),

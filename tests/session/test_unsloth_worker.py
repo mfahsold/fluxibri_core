@@ -391,6 +391,22 @@ class UnslothWorkerContractTest(unittest.TestCase):
         self.assertEqual(calls[0]["function"]["name"], "known")
         self.assertEqual(json.loads(calls[0]["function"]["arguments"]), {"x": 1})
 
+    def test_unsloth_mlx_imports_context_length_error_and_raises_it(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "unsloth_mlx_test_mod", SERVER.parent / "unsloth_mlx.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        engine = object.__new__(mod.UnslothEngine)
+        engine.supports_vision = False
+        engine.max_seq_length = 10
+        engine._render_prompt = lambda *_a, **_kw: "prompt"
+        engine._count_prompt = lambda _p: 25
+        with self.assertRaises(mod.ContextLengthError):
+            engine._prepare([{"role": "user", "content": "hi"}], None, None)
+
 
 if __name__ == "__main__":
     unittest.main()

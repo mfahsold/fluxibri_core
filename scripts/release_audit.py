@@ -83,7 +83,7 @@ def audit(profiles, hosts, head, runner=run_ssh):
         row = {"device": device, "commit": "", "deployed_at": "",
                "status": ""}
         if not host:
-            row["status"] = "kein SSH-Target"
+            row["status"] = "no SSH target"
         else:
             try:
                 code, output = runner(
@@ -95,28 +95,28 @@ def audit(profiles, hosts, head, runner=run_ssh):
             row["commit"] = stamp.get("commit", "")
             row["deployed_at"] = stamp.get("deployed_at", "")
             if code == 255:
-                row["status"] = "SSH fehlgeschlagen"
+                row["status"] = "SSH failed"
             elif code != 0 or not row["commit"]:
-                row["status"] = "kein Stamp / nicht lesbar"
+                row["status"] = "no stamp / unreadable"
             elif row["commit"] == head:
-                row["status"] = "gleich"
+                row["status"] = "match"
             else:
-                row["status"] = "abweichend"
+                row["status"] = "drift"
         rows.append(row)
     return rows
 
 
 def render(rows, head):
-    lines = ["Fluxibri Release-Audit · lokal HEAD %s" % (head or "?")]
-    lines.append("  %-12s %-10s %-22s %s" % ("device", "commit", "deployed_at", "Status"))
+    lines = ["Fluxibri Release Audit · local HEAD %s" % (head or "?")]
+    lines.append("  %-12s %-10s %-22s %s" % ("device", "commit", "deployed_at", "status"))
     for row in rows:
         lines.append("  %-12s %-10s %-22s %s" % (
             row["device"], row["commit"] or "-", row["deployed_at"] or "-",
             row["status"]))
-    drift = [row["device"] for row in rows if row["status"] == "abweichend"]
+    drift = [row["device"] for row in rows if row["status"] == "drift"]
     if drift:
         lines.append("  Drift: " + ", ".join(drift)
-                     + " laufen nicht auf HEAD - 'make install-<device>' gleicht aus.")
+                     + " not running HEAD - run 'make install-<device>' to sync.")
     return "\n".join(lines)
 
 
@@ -131,7 +131,7 @@ def main(argv=None):
         print(json.dumps({"head": head, "rows": rows}, ensure_ascii=False, indent=2))
     else:
         print(render(rows, head))
-    return 1 if any(row["status"] not in ("gleich", "kein SSH-Target")
+    return 1 if any(row["status"] not in ("match", "no SSH target")
                     for row in rows) else 0
 
 

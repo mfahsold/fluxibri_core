@@ -47,13 +47,8 @@ LOW_CONFIDENCE_THRESHOLD = 0.55
 DEFAULT_HOTWORDS: Tuple[str, ...] = (
     "Fluxibri",
     "Powergate",
-    "PxlTshirt",
     "DeskDive",
     "Tailscale",
-    "ThinkPad",
-    "Jetson",
-    "Raspberry Pi",
-    "ROCm",
 )
 
 

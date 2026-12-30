@@ -21,7 +21,7 @@ MAX_REQUEST_BYTES="${UNSLOTH_MAX_REQUEST_BYTES:-33554432}"
 PY="$UNSLOTH_ROOT/.venv/bin/python"
 
 if [ "${1:-}" = "stop" ]; then
-    if pkill -f "unsloth-text/server.py.*--port $PORT"; then
+    if pkill -f "(unsloth-text/server\.py|fluxibri-on-demand|on_demand\.py).*--port[ =]$PORT([^0-9]|\$)"; then
         echo "unsloth MLX server stopped (:$PORT)"
     else
         echo "no unsloth MLX server was running on :$PORT"

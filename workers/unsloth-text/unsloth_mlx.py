@@ -13,10 +13,11 @@ import io
 from pathlib import Path
 import threading
 import time
-from typing import Any, Dict, Mapping, Optional, Sequence
+from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
 from worker_contract import (
     Completion,
+    ContextLengthError,
     DEFAULT_MAX_KV_SIZE,
     DEFAULT_MAX_SEQ_LENGTH,
     RequestError,

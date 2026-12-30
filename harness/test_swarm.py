@@ -778,6 +778,17 @@ class RunSwarmReliabilityTest(unittest.TestCase):
             self.assertEqual(result.run_id, "fresh-run")
             self.assertTrue(result.finished)
 
+    def test_swarm_process_preserves_explicit_pi_swarm_md(self):
+        from harness.swarm import _SwarmProcess
+        profile = mock.Mock()
+        profile.command.return_value = ["pi", "--mode", "rpc"]
+        profile.environment.return_value = {"PI_SWARM_MD": "/tmp/variant-a.md"}
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("harness.swarm.subprocess.Popen") as popen:
+            _SwarmProcess(profile, Path(tmp))
+        env = popen.call_args.kwargs["env"]
+        self.assertEqual(env["PI_SWARM_MD"], "/tmp/variant-a.md")
+
 
 if __name__ == "__main__":
     unittest.main()

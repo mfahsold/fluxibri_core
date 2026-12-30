@@ -62,6 +62,19 @@ class WorkerProfileTests(unittest.TestCase):
         self.assertEqual(t_argv[1], "--serve")
         self.assertIn("--model", t_argv)
 
+        mlx = wp.validate_profile(_base_profile(
+            name="mac-unsloth",
+            runtime="unsloth-mlx",
+            port=8099,
+            backend_port=8299,
+            gpu_probe=None,
+            args=[],
+        ))
+        mlx_argv = wp.build_backend_argv(mlx)
+        self.assertIn("--model-name", mlx_argv)
+        self.assertNotIn("--alias", mlx_argv)
+        self.assertEqual(mlx_argv[mlx_argv.index("--model-name") + 1], mlx["alias"])
+
     def test_rejects_bad_paths_ports_release_urls_and_unknown_keys(self):
         with self.assertRaises(wp.ProfileError):
             wp.validate_profile(_base_profile(extra_key=True))

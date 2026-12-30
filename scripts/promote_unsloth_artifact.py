@@ -43,15 +43,16 @@ from fluxibri.artifact_promotion import (  # noqa: E402
     ArtifactError,
     decide_promotion,
     decide_rollback,
+    normalize_runtime,
     select_artifact,
     validate_manifest,
     verify_files,
 )
 
 if __package__:
-    from ._hosts import load_hosts, load_profiles
+    from ._hosts import load_hosts, load_profiles, validate_ssh_target
 else:
-    from _hosts import load_hosts, load_profiles
+    from _hosts import load_hosts, load_profiles, validate_ssh_target
 
 DEFAULT_RECORD_DIR = Path.home() / ".fluxibri" / "training" / "promotions"
 
@@ -82,14 +83,15 @@ def target_specs(profiles: Mapping[str, Mapping[str, Any]]) -> List[Target]:
             if not isinstance(name, str) or not isinstance(item, Mapping):
                 continue
             runtime = item.get("runtime")
+            canonical_runtime = normalize_runtime(runtime)
             path = item.get("path")
-            if not isinstance(runtime, str) or runtime not in RUNTIMES:
+            if not isinstance(runtime, str) or runtime not in RUNTIMES or not canonical_runtime:
                 continue
             if not isinstance(path, str) or not path.strip():
                 continue
             service = item.get("service")
             targets.append(Target(
-                device=device, name=name, runtime=runtime, path=path.strip(),
+                device=device, name=name, runtime=canonical_runtime, path=path.strip(),
                 service=service if isinstance(service, str) else "",
                 scope=str(item.get("scope") or profile.get("scope") or "system"),
                 sudo=bool(item.get("sudo", profile.get("sudo", False))),
@@ -169,8 +171,9 @@ def _remote_prefix(target: Target) -> str:
 
 def _ssh(host: str, command: str, *, stdin_path: Optional[Path] = None,
          stdin_bytes: Optional[bytes] = None, timeout: float = 120.0):
+    validated = validate_ssh_target(host)
     argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-            "-o", "StrictHostKeyChecking=yes", "--", host, command]
+            "-o", "StrictHostKeyChecking=yes", "--", validated, command]
     if stdin_path is not None:
         with Path(stdin_path).open("rb") as handle:
             return subprocess.run(argv, stdin=handle, stdout=subprocess.PIPE,
@@ -277,7 +280,7 @@ def _remote_rollback(target: Target, runner, *, restart: bool, confirm: bool) ->
                         and recorded.get("sha256") == backup_stat["sha256"])
     decision = decide_rollback(
         backup_available=available, backup_verified=verified,
-        target_supported=target.runtime == "llama.cpp", confirm=confirm)
+        target_supported=normalize_runtime(target.runtime) == "llama-cpp", confirm=confirm)
     if decision != "rollback":
         return {"status": "refused", "code": decision}
     _check(runner(target.host, "%scp -p %s %s" % (
@@ -328,9 +331,10 @@ def promote(*, artifact: Path, target: Target, artifact_file: str = "",
             "artifact_manifest_sha256": manifest_sha,
             "selection": local,
         }
-    target_supported = (target.runtime == "llama.cpp" and bool(target.host)
+    is_llama_cpp = normalize_runtime(target.runtime) == "llama-cpp"
+    target_supported = (is_llama_cpp and bool(target.host)
                         and bool(target.path))
-    if target.runtime == "llama.cpp" and not artifact_selected:
+    if is_llama_cpp and not artifact_selected:
         # Keep the precise selection refusal in front of the generic decision code.
         selection_code = local.get("code", "no_artifact")
         if selection_code not in ("invalid_manifest",):
@@ -411,11 +415,19 @@ def promote(*, artifact: Path, target: Target, artifact_file: str = "",
                 }
             except PromotionError as error:
                 if remote_exists:
-                    rollback = _remote_rollback(
-                        target, runner, restart=restart, confirm=True)
-                    result.update({"status": "rolled_back", "code": "qualification_failed",
-                                   "qualification_error": str(error),
-                                   "rollback": rollback})
+                    try:
+                        rollback = _remote_rollback(
+                            target, runner, restart=restart, confirm=True)
+                    except PromotionError as rollback_error:
+                        rollback = {"status": "failed", "code": "rollback_failed",
+                                    "error": str(rollback_error)}
+                    rolled = rollback.get("status") == "ok"
+                    result.update({
+                        "status": "rolled_back" if rolled else "failed",
+                        "code": "qualification_failed",
+                        "qualification_error": str(error),
+                        "rollback": rollback,
+                    })
                 else:
                     result.update({"status": "failed", "code": "qualification_failed",
                                    "qualification_error": str(error)})
@@ -456,9 +468,13 @@ def main(argv: Optional[Sequence[str]] = None):
             })
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
-    if not args.artifact or not args.target:
-        print("unsloth-promote: --artifact and --target are required (or use --list-targets)",
-              file=sys.stderr)
+    if not args.target or (not args.rollback and not args.artifact):
+        if args.rollback:
+            print("unsloth-promote: --target is required with --rollback",
+                  file=sys.stderr)
+        else:
+            print("unsloth-promote: --artifact and --target are required (or use --list-targets)",
+                  file=sys.stderr)
         return 2
     try:
         target = resolve_target(args.target, profiles, hosts, args.host)
@@ -466,7 +482,7 @@ def main(argv: Optional[Sequence[str]] = None):
             if not args.confirm:
                 decision = decide_rollback(
                     backup_available=True, backup_verified=True,
-                    target_supported=target.runtime == "llama.cpp", confirm=False)
+                    target_supported=normalize_runtime(target.runtime) == "llama-cpp", confirm=False)
                 result = {"status": "refused", "code": decision,
                           "target": "%s:%s" % (target.device, target.name)}
             elif not target.host:

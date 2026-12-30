@@ -337,10 +337,13 @@ class MemoryTest(unittest.TestCase):
         base = 1_000_000.0
         with open(self.m.journal_path, "w", encoding="utf-8") as handle:
             handle.write(json.dumps({"ts": base, "summary": "alt"}) + "\n")
+            handle.write(json.dumps({"ts": None, "summary": "null ts"}) + "\n")
             handle.write("kaputt{\n")
         self.m.consolidate(now=base + 40 * 86400, keep_days=30)
         with open(self.m.journal_path, encoding="utf-8") as handle:
-            self.assertIn("kaputt{", handle.read())
+            text = handle.read()
+            self.assertIn("kaputt{", text)
+            self.assertIn("null ts", text)
 
 
 if __name__ == "__main__":

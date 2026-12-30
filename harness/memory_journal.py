@@ -116,8 +116,16 @@ class Journal:
                             continue
                         # A digest is already the compacted form; its ts is
                         # old by construction and must not be re-archived.
+                        raw_ts = row.get("ts") if isinstance(row, dict) else None
+                        ts = (
+                            float(raw_ts)
+                            if isinstance(raw_ts, (int, float))
+                            and not isinstance(raw_ts, bool)
+                            and raw_ts == raw_ts
+                            else now
+                        )
                         if (isinstance(row, dict) and not row.get("digest")
-                                and row.get("ts", now) < cutoff):
+                                and ts < cutoff):
                             archived.append(line)
                         else:
                             kept.append(line)
@@ -126,11 +134,18 @@ class Journal:
             days = {}
             for line in archived:
                 row = json.loads(line)
-                day = time.strftime("%Y-%m-%d",
-                                    time.localtime(row.get("ts", now)))
+                raw_ts = row.get("ts")
+                ts = (
+                    float(raw_ts)
+                    if isinstance(raw_ts, (int, float))
+                    and not isinstance(raw_ts, bool)
+                    and raw_ts == raw_ts
+                    else now
+                )
+                day = time.strftime("%Y-%m-%d", time.localtime(ts))
                 bucket = days.setdefault(day, {"count": 0, "ts": 0, "texts": []})
                 bucket["count"] += 1
-                bucket["ts"] = max(bucket["ts"], row.get("ts", 0))
+                bucket["ts"] = max(bucket["ts"], ts)
                 summary = episode_text(row).strip()
                 if summary:
                     bucket["texts"].append(summary)
