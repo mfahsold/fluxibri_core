@@ -196,7 +196,23 @@ python3 scripts/bench_campaign.py --routes all --unload-local-between \
 python3 scripts/bench_campaign.py --community-cmd --routes all
 ```
 
-*Status:* Automated verifier and runner tests pass (`scripts/test_bench_campaign.py`). **OPEN:** Live multi-node hardware campaign scores and metered `Wh/req` tables remain open until executed on the target fleet.
+*Measured live on **2026-12-30** (`thinking=off`, `concurrency=1`, `--unload-local-between`, `POWERGATE_MODE=off` development bypass — energy gating bypassed, NOT metered real-plant solar; `Est Wh/req` uses declared `draw_w * lat_p50_s / 3600`):*
+
+| # | Route | HW (`family / accel / size / ctx`) | Cold Start | Logic | Math | Coding | Business | Overall | LCB95 | Warm TTFT / p50 | Decode | Est Wh/req | Errors |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | `gpu-text:qwen4-35b-a3b` | `qwen / gpu / large / 16k` | warm | **6/7** | **5/7** | **7/7** | **4/7** | **22/28 (78.6 %)** | 60.5 % | 200 ms / 2.25 s | **147.8 tok/s** | 0.1562 | 0 |
+| 2 | `mac-code:smolswarm-9b` | `smol / apple / medium / 32k` | 31.9 s | 3/7 | 2/7 | **7/7** | 3/7 | **15/28 (53.6 %)** | 35.8 % | 1.33 s / 7.89 s | 23.8 tok/s | 0.0767 | 0 |
+| 3 | `mac-text:mlx-community/gemma-4-12B-it-4bit` | `gemma / apple / large / 8k` | 16.0 s | 3/7 | 1/7 | **7/7** | 3/7 | **14/28 (50.0 %)** | 32.6 % | 1.53 s / 19.8 s | 20.4 tok/s | 0.1926 | 0 |
+| 4 | `pi-worker-cpu:qwen4-35b-a3b-tarkh` | `qwen / cpu / large / -` | 2.7 s | 5/7 | 1/7 | 4/7 | 3/7 | **13/28 (46.4 %)** | 29.5 % | 8.22 s / 23.6 s | 11.8 tok/s | 0.1768 | 1 |
+| 5 | `jetson-text:qwen3.5-2b-unimerge` | `qwen / gpu / small / 8k` | 23.0 s | 2/7 | 2/7 | 2/7 | 1/7 | **7/28 (25.0 %)** | 12.7 % | 312 ms / 5.61 s | 30.8 tok/s | 0.0311 | 0 |
+| 6 | `t14s-npu:qwen3.5-4b` | `qwen / npu / small / 16k` | 2.8 s | 2/7 | 1/7 | 0/7 | 0/7 | **3/28 (10.7 %)** | 3.7 % | 592 ms / 6.60 s | 11.0 tok/s | 0.0275 | 16 |
+
+**Key live findings & open gaps:**
+- **100 % isolated Coding across all 3 primary lanes:** `gpu-text`, `mac-code`, and `mac-text` passed all 7/7 Coding tasks (isolated `python3 -I` + SQLite sandboxes and German tool-call schema). `--unload-local-between` cleanly evicted `:8095` and `:8090` sequentially on the 16 GiB workstation.
+- **Verbose math truncation under `thinking=off`:** Both local Mac lanes (`mac-code`, `mac-text`) and `pi-worker-cpu` missed 4–5 Math items with `unparseable_numeric_answer` after long step-by-step prose hit the completion token cap before the final answer line.
+- **Expected `text_only` refusal on `pi-worker-cpu`:** The single error on `pi-worker-cpu` was `coding_07_tool_call_de` (`unsupported_capability`, expected because Tarkh is configured `text_only=true`).
+- **Real NPU fault on `t14s-npu`:** Tasks 1–11 completed normally, `math_05_modular_arith_de` spiked to `97.5 s`, and tasks 13–28 failed with `503 model_loading` / `upstream` (16 errors — flagged for Hexagon NPU / sleep diagnostics).
+- **OPEN:** `t14s-cpu` was not advertised in the active campaign discovery list, metered wall-plug `Wh/req` under real `POWERGATE_MODE=on` solar telemetry remains open, and full external community runs (`lm_eval`, `evalplus`, `bfcl` via `--community-cmd`) remain optional follow-ups.
 
 ---
 
@@ -217,7 +233,14 @@ python3 scripts/eval_memory.py --gate
 python3 scripts/eval_memory.py --bench-prefix-cache --model fleet --turns 10 --json
 ```
 
-*Status:* The 40-case offline gate passes 40/40 (`0 W`). **OPEN:** Live `--bench-prefix-cache` hardware TTFT, `cached_tokens`, and `prefix_cache_hit_ratio` measurements (Legacy vs Carrier/Residual over 10 turns) remain open until measured per host, pack, and power mode.
+*Measured live on **2026-12-30** (`gpu-text:qwen4-35b-a3b`, ROCm `llama.cpp`, `thinking=off`, `turns=10`, `carrier_tokens_est=971`, `POWERGATE_MODE=off` development bypass):*
+
+| Arm | Unique `messages[0]` Hashes | Warm Cached Tokens (p50) | Prefix-Cache Hit Ratio (Turns 2–10) | Turn 1 TTFT | Warm TTFT (p50) | Speedup |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Legacy** (clock in `messages[0]`) | `10 / 10` | `0` | `0.0 %` | `2,971.0 ms` | `596.9 ms` | `1.00×` |
+| **M3 Carrier / Residual** | **`1 / 10`** | **`1,144`** | **`100.0 %`** | `583.1 ms` | **`151.2 ms`** | **`3.95×`** |
+
+*Status:* The 40-case offline gate passes **40/40 (`0 W`, `515.6 ms`)**, and live `llama.cpp` Carrier/Residual prefix reuse reaches **100.0 % cache hit (`3.95×` faster warm TTFT)**. **OPEN:** MLX single-slot prefix-cache reuse on `mac-text` and metered wall-plug `Wh/req` deltas under real `POWERGATE_MODE=on` solar operation remain open.
 
 ---
 
