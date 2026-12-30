@@ -41,6 +41,7 @@ from .tasks import (
     task_snapshot,
 )
 from .terminal import read_text, saved_text, show_copy_status
+from .openui import render_answer_terminal
 from .fleet import collect_fleet, render_fleet
 from .system_status import render_system_devices_summary
 from .voice_client import run_session
@@ -80,6 +81,17 @@ def _key(key: str) -> str:
 
 def _width() -> int:
     return max(24, min(76, shutil.get_terminal_size().columns))
+
+
+def _render_answer(text: str, *, width: Optional[int] = None,
+                   color: Optional[bool] = None) -> str:
+    """Render saved or interactive answers, including OpenUI blocks, for the TUI."""
+    cleaned = saved_text(text)
+    if not cleaned:
+        return ""
+    term_width = _width() if width is None else width
+    use_color = _use_color() if color is None else color
+    return render_answer_terminal(cleaned, width=term_width, color=use_color)
 
 
 def _cells(text: str) -> int:
@@ -830,7 +842,7 @@ def _tasks_menu(tasks_dir: Path = TASKS_DIR, *, on_answer=None) -> int:
             answer_to_copy = saved_text(match.get("answer", ""))
             if answer_to_copy and on_answer:
                 on_answer(answer_to_copy)
-            print(answer_to_copy or t("tasks.result.empty"))
+            print(_render_answer(answer_to_copy) if answer_to_copy else t("tasks.result.empty"))
             continue
 
         print(_wrap(t("tasks.unknown")))

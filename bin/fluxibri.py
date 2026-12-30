@@ -36,6 +36,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -321,6 +322,30 @@ def _show_saved_text(value):
     print(saved_text(value))
 
 
+def _stdout_is_tty() -> bool:
+    try:
+        return bool(sys.stdout.isatty())
+    except Exception:
+        return False
+
+
+def _format_cli_answer(value) -> str:
+    cleaned = saved_text(value)
+    if (
+        not cleaned
+        or "```" not in cleaned
+        or "openui" not in cleaned.lower()
+        or not _stdout_is_tty()
+    ):
+        return cleaned
+    from fluxibri.openui import render_answer_terminal
+
+    cols = shutil.get_terminal_size((78, 24)).columns
+    width = max(44, min(96, cols)) if cols >= 44 else max(28, cols)
+    use_color = not (os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb")
+    return render_answer_terminal(cleaned, width=width, color=use_color)
+
+
 def tasks(argv):
     parser = argparse.ArgumentParser(prog="fluxibri tasks")
     parser.add_argument("id", nargs="?", default="")
@@ -343,7 +368,7 @@ def tasks(argv):
             if data.get("detail"):
                 _show_saved_text(data["detail"])
         if data.get("answer"):
-            _show_saved_text(data["answer"])
+            print(_format_cli_answer(data["answer"]))
     else:
         _show_saved_text(data["scheduler"]["message"])
         rows = data["pending"] + data["finished"] + data.get("model3d", [])
@@ -401,7 +426,12 @@ def chats(argv):
             if failure := turn.get("failure"):
                 _show_saved_text(t("cli.chats.failed_turn", user=turn["user"], message=failure["message"]))
             else:
-                _show_saved_text(t("cli.chats.turn", **turn))
+                rendered_turn = {
+                    **turn,
+                    "user": saved_text(turn["user"]),
+                    "assistant": _format_cli_answer(turn["assistant"]),
+                }
+                print(t("cli.chats.turn", **rendered_turn))
         if data.get("unanswered"):
             _show_saved_text(t("cli.chats.unanswered", **data["unanswered"]))
         work = data.get("work_checkpoint")

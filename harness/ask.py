@@ -435,6 +435,36 @@ def friendly(status, payload, headers):
     return explain_http_reply(status, payload, headers)
 
 
+def _stdout_is_tty() -> bool:
+    try:
+        return bool(sys.stdout.isatty())
+    except Exception:
+        return False
+
+
+def _format_answer_for_stdout(answer: str) -> str:
+    """Render valid ```openui blocks on interactive TTY stdout only.
+
+    Piped stdout, --result-receipt JSON, and persisted session history always
+    retain the exact raw Markdown + ```openui block so GUI clients render it
+    natively.
+    """
+    if (
+        not answer
+        or "```" not in answer
+        or "openui" not in answer.lower()
+        or not _stdout_is_tty()
+    ):
+        return answer
+    from fluxibri.openui import render_answer_terminal
+    from fluxibri.terminal import saved_text
+
+    cols = shutil.get_terminal_size((78, 24)).columns
+    width = max(44, min(96, cols)) if cols >= 44 else max(28, cols)
+    use_color = not (os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb")
+    return render_answer_terminal(saved_text(answer), width=width, color=use_color)
+
+
 class WorkUnavailable(Exception):
     pass
 
@@ -1815,7 +1845,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             answer = answer.rstrip() + "\n\n" + claim_note
             report(claim_without_tool=unbacked)
     if not shown_by_terminal or unconfirmed_date or simulated_power:
-        print(answer, flush=truncated)
+        print(_format_answer_for_stdout(answer), flush=truncated)
     elif unverified_note or claim_note:
         for note in (unverified_note, claim_note):
             if note:

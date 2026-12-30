@@ -1681,5 +1681,71 @@ class ContinuedWorkTest(unittest.TestCase):
         self.assertEqual(logged[0]["ungrounded_measurements_count"], 0)
         self.assertEqual(logged[0]["out_of_range_citations"], [])
 
+    def test_tty_renders_openui_while_receipt_and_session_keep_raw_block(self):
+        raw_reply = (
+            "Aktuell steht reichlich Solarstrom bereit.\n\n"
+            "```openui\n"
+            "root = Stack([stats, chart])\n"
+            'stats = MetricRow([Metric("Solar Surplus", "+1.420 W", "+18%", "ok")])\n'
+            'chart = BarChart("Throughput", [Bar("gpu-text", 150, 180, "tok/s", "ok")])\n'
+            "```"
+        )
+        self.pi.prompt.return_value = {"text": raw_reply, "stop_reason": "stop"}
+        receipt = self.root / "openui_tty.json"
+
+        with mock.patch.object(ask, "_stdout_is_tty", return_value=True), \
+                mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            code, out, _ = self.ask(
+                "--record-conversation", "--result-receipt", str(receipt),
+                "Vergleiche Solar und Durchsatz kurz.",
+            )
+
+        self.assertEqual(code, 0)
+        self.assertIn("Aktuell steht reichlich Solarstrom bereit.", out)
+        self.assertIn("╭", out)
+        self.assertIn("█", out)
+        self.assertIn("+1.420 W", out)
+        self.assertNotIn("```openui", out)
+
+        saved = json.loads(receipt.read_text(encoding="utf-8"))
+        self.assertEqual(saved["answer"], raw_reply)
+        history = self.service.history(saved["session_id"])
+        self.assertEqual(history["turns"][-1]["assistant"], raw_reply)
+
+    def test_piped_stdout_preserves_raw_openui_block(self):
+        raw_reply = (
+            "Kurzer Vergleich.\n\n"
+            "```openui\n"
+            'Badge("Solar OK", "ok")\n'
+            "```"
+        )
+        self.pi.prompt.return_value = {"text": raw_reply, "stop_reason": "stop"}
+        receipt = self.root / "openui_pipe.json"
+        code, out, _ = self.ask(
+            "--no-memory", "--result-receipt", str(receipt), "Status?",
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(out.strip(), raw_reply)
+        self.assertEqual(json.loads(receipt.read_text(encoding="utf-8"))["answer"], raw_reply)
+
+    def test_tty_invalid_openui_block_falls_back_cleanly(self):
+        invalid_reply = (
+            "Antwort mit ungültigem Block.\n\n"
+            "```openui\n"
+            'root = UnknownWidget("broken")\n'
+            "```"
+        )
+        self.pi.prompt.return_value = {"text": invalid_reply, "stop_reason": "stop"}
+        with mock.patch.object(ask, "_stdout_is_tty", return_value=True), \
+                mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            code, out, _ = self.ask("--no-memory", "Test?")
+        self.assertEqual(code, 0)
+        self.assertEqual(out.strip(), invalid_reply)
+
+    def test_ask_system_prompt_carries_openui_guidance(self):
+        self.assertIn("```openui", ask.SYSTEM_PROMPT)
+        self.assertIn("MetricRow/Metric", ask.SYSTEM_PROMPT)
+
+
 if __name__ == "__main__":
     unittest.main()
