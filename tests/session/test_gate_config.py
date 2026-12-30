@@ -69,6 +69,13 @@ class GateConfigBridgeTest(unittest.TestCase):
         self.assertEqual([m.model for m in settings.swarm_members()],
                          ["mac-text:gemma-12b", "gpu-text:qwen-35b"])
 
+    def test_default_models_are_generic_tier_placeholders(self):
+        self.assertEqual(gate_config.DEFAULT_MODELS, {"small": "small", "large": "large"})
+        self.assertEqual(gate_config.DEFAULTS["MODEL_SMALL"], "small")
+        self.assertEqual(gate_config.DEFAULTS["MODEL_LARGE"], "large")
+        settings = gate_config.load({"POWERGATE_MODE": "off"})
+        self.assertEqual(settings.models, {"small": "small", "large": "large"})
+
     def test_invalid_config_and_missing_binary_fail_closed(self):
         with self.assertRaises(gate_config.ConfigError) as caught:
             gate_config.load({"POWERGATE_PORT": "not-a-port", "POWERGATE_MODE": "off"})

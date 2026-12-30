@@ -663,12 +663,12 @@ mod tests {
                 "ok": true,
                 "devices": [
                     {
-                        "name": "rocm",
+                        "name": "gpu-box",
                         "host": "10.0.0.99",
                         "port": 8088,
                         "capability": "text",
                         "state": "ready",
-                        "models": ["gemma-4-12b"],
+                        "models": ["large-12b"],
                         "inflight": 0,
                         "max_inflight": 2,
                         "draw_w": 8.0
@@ -679,7 +679,7 @@ mod tests {
                         "port": 8094,
                         "capability": "image",
                         "state": "standby",
-                        "models": ["flux2-klein-4b"],
+                        "models": ["image-pack"],
                         "inflight": 0
                     }
                 ],
@@ -697,8 +697,8 @@ mod tests {
         assert_eq!(view.headline, "☀ Full solar power · 1 active, 1 sleeping");
         assert!(view.energy.contains("Solar 1840 W · Home 420 W · Surplus +1420 W · Battery 78%"));
         assert!(view.energy.contains("Text: ready · Voice: ready · Vision: ready"));
-        assert!(view.devices.contains("● rocm — Chat & writing · Ready · gemma-4-12b · 2 slots · 8 W"));
-        assert!(view.devices.contains("○ image — Images · Sleeping (saves power) · flux2-klein-4b"));
+        assert!(view.devices.contains("● gpu-box — Chat & writing · Ready · large-12b · 2 slots · 8 W"));
+        assert!(view.devices.contains("○ image — Images · Sleeping (saves power) · image-pack"));
         assert!(view.devices.contains("Parallel pool: 4/5 nodes online"));
         assert!(view.activity.contains("Tasks: 1 waiting, 12 done · 1 open conversation"));
         assert!(!view.summary.contains("10.0.0.99"));

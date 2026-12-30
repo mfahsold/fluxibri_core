@@ -644,8 +644,8 @@ pub struct Models {
 impl Default for Models {
     fn default() -> Self {
         Self {
-            small: "qwen3.5-4b".into(),
-            large: "mlx-community/gemma-4-12B-it-4bit".into(),
+            small: "small".into(),
+            large: "large".into(),
         }
     }
 }
@@ -935,6 +935,9 @@ mod tests {
 
     #[test]
     fn test_decide_allowed_large() {
+        let defaults = Models::default();
+        assert_eq!(defaults.small, "small");
+        assert_eq!(defaults.large, "large");
         let p = Policy::default();
         let s = Signals {
             pv_w: 1000.0,
@@ -944,6 +947,7 @@ mod tests {
         let d = p.decide(&s, "interactive");
         assert!(d.allowed);
         assert_eq!(d.tier, "large");
+        assert_eq!(d.model, "large");
     }
 
     #[test]

@@ -672,7 +672,7 @@ STRINGS: Dict[str, str] = {
     "voice.asr_rejected.headline": "Speech recognition rejected the recording.",
     "voice.asr_rejected.tip": "Check the ASR worker.",
     "voice.asr_offline.headline": "Speech recognition is unreachable.",
-    "voice.asr_offline.tip": "Check the ASR worker or the local Parakeet process.",
+    "voice.asr_offline.tip": "Check the ASR worker or the local speech-recognition process.",
     "voice.asr_invalid.headline": "Speech recognition returned an invalid response.",
     "voice.asr_invalid.tip": "Check the model on the ASR worker.",
     "voice.brain_unreachable.headline": "The language model is unreachable.",

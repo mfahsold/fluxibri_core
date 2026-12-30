@@ -166,7 +166,7 @@ pub fn build_commands(ctx: &CommandContext) -> Vec<CommandItem> {
             tag: crate::MODELS_SETTINGS,
             group: "Settings & Tools",
             title: "Models & Benchmarks…".into(),
-            keywords: "models benchmarks routing fleet workers local mac mlx gguf",
+            keywords: "models benchmarks routing fleet workers local packs",
             symbol: "cpu",
             shortcut: None,
             active: false,

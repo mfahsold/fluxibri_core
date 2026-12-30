@@ -1589,6 +1589,8 @@ mod tests {
         assert_eq!(cfg.bind, "127.0.0.1");
         assert_eq!(cfg.mode, "off");
         assert_eq!(cfg.energy_endpoint, "");
+        assert_eq!(cfg.models.small, "small");
+        assert_eq!(cfg.models.large, "large");
         assert!(cfg.channels.contains_key("text"));
         assert_eq!(cfg.channels["text"].base, "http://127.0.0.1:8080/v1");
     }

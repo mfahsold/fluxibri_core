@@ -213,7 +213,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "capability": "text",
                     "energy_class": "low",
                     "host_group": "edge",
-                    "family": "qwen",
+                    "family": "family-a",
                     "accelerator": "npu",
                     "size_class": "small",
                     "base": "http://127.0.0.1:8080",
@@ -238,7 +238,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "capability": "text",
                     "energy_class": "high",
                     "host_group": "gpu",
-                    "family": "qwen",
+                    "family": "family-a",
                     "accelerator": "gpu",
                     "size_class": "medium",
                     "base": "http://127.0.0.1:8088",
@@ -263,7 +263,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "capability": "vision",
                     "energy_class": "medium",
                     "host_group": "workstation",
-                    "family": "gemma",
+                    "family": "family-b",
                     "accelerator": "apple",
                     "size_class": "large",
                     "base": "http://127.0.0.1:8090",
@@ -288,7 +288,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "capability": "text",
                     "energy_class": "low",
                     "host_group": "workstation",
-                    "family": "qwen",
+                    "family": "family-a",
                     "accelerator": "apple",
                     "size_class": "medium",
                     "base": "http://127.0.0.1:8095",
@@ -346,8 +346,8 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                     "rollback_available": true
                 },
                 {
-                    "service": "unsloth",
-                    "label": "com.fluxibri.unsloth",
+                    "service": "pilot",
+                    "label": "com.fluxibri.pilot",
                     "display_name": "Local MLX Text Pilot",
                     "port": 8099,
                     "kind": "mlx",
@@ -365,7 +365,7 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
                 {"id": "compact-9b-q4.gguf", "kind": "gguf", "path": "/models/compact-9b.gguf", "size_gb": 5.6, "verified_weights": true},
                 {"id": "fast-4b-q4.gguf", "kind": "gguf", "path": "/models/fast-4b.gguf", "size_gb": 2.7, "verified_weights": true}
             ],
-            "rollback_available": {"gate": true, "vision": true, "code": true, "unsloth": false},
+            "rollback_available": {"gate": true, "vision": true, "code": true, "pilot": false},
             "summary": "Powergate on (solar) · 4 channels (2 warm) · 3 local Mac workers · 4 verified local packs."
         },
         "history": {
@@ -795,8 +795,8 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     app.phase.stage.clear();
     app.layout();
     for (tier, model, label) in [
-        ("economy", "sanoTTS", "Economy voice"),
-        ("quality", "Phonon", "Quality voice"),
+        ("economy", "voice-eco", "Economy voice"),
+        ("quality", "voice-hd", "Quality voice"),
     ] {
         let selection = session::SpeechVoice::from_status(&json!({
             "tts_voice": {"tier": tier, "model": model}

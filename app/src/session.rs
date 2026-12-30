@@ -235,7 +235,7 @@ impl ChannelMetadata {
         }
     }
 
-    /// Clean single-line declarative subtitle (e.g. `qwen · gpu · medium · 16K`),
+    /// Clean single-line declarative subtitle (e.g. `family-a · gpu · medium · 16K`),
     /// omitting unset fields and returning `None` when no declarative tags are set.
     pub fn badge_line(&self) -> Option<String> {
         if !self.has_declarative_tags() {
@@ -625,7 +625,7 @@ mod tests {
     #[test]
     fn channel_metadata_formats_declarative_tags_and_omits_unset_fields() {
         let full_gpu = ChannelMetadata::from_value(&json!({
-            "family": "qwen",
+            "family": "family-a",
             "accelerator": "gpu",
             "size_class": "medium",
             "context_window": 16384,
@@ -635,31 +635,31 @@ mod tests {
         }));
         assert_eq!(
             full_gpu.badge_line().as_deref(),
-            Some("qwen · gpu · medium · 16K")
+            Some("family-a · gpu · medium · 16K")
         );
         assert_eq!(full_gpu.draw_w, Some(75.0));
         assert!(full_gpu.on_demand);
         assert_eq!(full_gpu.backend_running, Some(true));
 
         let apple_large = ChannelMetadata::from_value(&json!({
-            "family": "gemma",
+            "family": "family-b",
             "accelerator": "apple",
             "size_class": "large",
             "context_window": 8192
         }));
         assert_eq!(
             apple_large.badge_line().as_deref(),
-            Some("gemma · apple · large · 8K")
+            Some("family-b · apple · large · 8K")
         );
 
         let npu_partial = ChannelMetadata::from_value(&json!({
-            "family": "qwen",
+            "family": "family-a",
             "accelerator": "npu",
             "context_window": 16384
         }));
         assert_eq!(
             npu_partial.badge_line().as_deref(),
-            Some("qwen · npu · 16K")
+            Some("family-a · npu · 16K")
         );
 
         let legacy_only_ctx = ChannelMetadata::from_value(&json!({

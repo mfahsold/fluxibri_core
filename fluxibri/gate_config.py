@@ -19,7 +19,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-DEFAULT_MODELS = {"small": "qwen3.5-4b", "large": "mlx-community/gemma-4-12B-it-4bit"}
+DEFAULT_MODELS = {"small": "small", "large": "large"}
 
 DEFAULTS: Dict[str, str] = {
     "POWERGATE_BIND": "127.0.0.1",

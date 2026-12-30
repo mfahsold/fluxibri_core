@@ -1114,7 +1114,7 @@ mod tests {
             ("POWERGATE_MODE".into(), "on".into()),
             ("ENERGY_ENDPOINT".into(), "http://127.0.0.1:9100/energy".into()),
             ("MODEL_SMALL".into(), "small:tiny".into()),
-            ("MODEL_LARGE".into(), "mlx-community/gemma-4-12B-it-4bit".into()),
+            ("MODEL_LARGE".into(), "large-model".into()),
             ("MODEL_VISION".into(), "vision:vl".into()),
             ("MODEL_VOICE".into(), "voice:chain".into()),
             ("CHANNELS_JSON".into(), channels),
@@ -1182,7 +1182,7 @@ mod tests {
         assert_eq!(result.status, 200);
         assert_eq!(result.capability, "text");
         assert_eq!(result.decision.as_ref().unwrap().tier, "large");
-        assert_eq!(result.served_model, "mlx-community/gemma-4-12B-it-4bit");
+        assert_eq!(result.served_model, "large-model");
         assert_eq!(result.channel_name(), Some("text"));
 
         let cheap = route(&json!({"model": "tiny"}), true, &sunny(), "interactive", "", None, CHAT_COMPLETIONS_PATH, &[]);

@@ -3399,7 +3399,7 @@ mod tests {
             "capability": "text",
             "energy_class": "high",
             "routes": ["gpu-box:medium-9b"],
-            "family": "qwen",
+            "family": "family-a",
             "accelerator": "gpu",
             "size_class": "medium",
             "context_window": 16384,
@@ -3410,7 +3410,7 @@ mod tests {
         });
         let (head, meta, metrics, _origin) = channel_card_summary(&ch);
         assert!(head.contains("● gpu-box · text · high · Warm"));
-        assert_eq!(meta.as_deref(), Some("qwen · gpu · medium · 16K"));
+        assert_eq!(meta.as_deref(), Some("family-a · gpu · medium · 16K"));
         assert!(metrics.contains("gpu-box:medium-9b · 75 W · 0/2 slots"));
         assert!(!metrics.contains("ctx 16k"));
 
@@ -3432,7 +3432,7 @@ mod tests {
         let table =
             format_benchmark_table_with_specs(&rankings, &Value::Null, "swarm", "", &specs);
         assert!(table.contains("Profile"));
-        assert!(table.contains("qwen · gpu · medium · 16K"));
+        assert!(table.contains("family-a · gpu · medium · …"));
     }
 
     #[test]
