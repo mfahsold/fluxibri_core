@@ -80,6 +80,26 @@ async function startBrowser(binary, profile) {
     throw new Error("the dedicated Chromium profile did not start or is already open without readback");
 }
 
+function loopbackCDPAddress(value) {
+    if (typeof value !== "string" || !value) {
+        throw new Error("a loopback CDP WebSocket URL is required");
+    }
+    const parsed = new URL(value);
+    const portNum = Number(parsed.port);
+    if (parsed.protocol !== "ws:" || parsed.username || parsed.password
+            || parsed.hostname !== "127.0.0.1" || !/^\d{1,5}$/.test(parsed.port)
+            || portNum < 1 || portNum > 65535
+            || parsed.search || parsed.hash
+            || !/^\/devtools\/[A-Za-z0-9-]+(?:\/[A-Za-z0-9-]+)*$/.test(parsed.pathname)) {
+        throw new Error("only loopback 127.0.0.1 CDP WebSocket addresses are supported");
+    }
+    return `ws://127.0.0.1:${parsed.port}${parsed.pathname}`;
+}
+
+function isMethodNotFound(error) {
+    return error?.code === -32601 || /not found|not implemented/i.test(error?.message || "");
+}
+
 async function connect(address) {
     const socket = new WebSocket(address);
     const requests = new Map();
@@ -91,24 +111,33 @@ async function connect(address) {
             const request = requests.get(message.id);
             if (!request) return;
             requests.delete(message.id);
-            if (message.error) request.reject(new Error(message.error.message));
-            else request.resolve(message.result ?? {});
+            if (message.error) {
+                const err = new Error(message.error.message);
+                err.code = message.error.code;
+                request.reject(err);
+            } else {
+                request.resolve(message.result ?? {});
+            }
         } else {
             for (const listener of listeners) listener(message);
         }
     });
     socket.addEventListener("close", () => {
-        for (const request of requests.values()) request.reject(new Error("Chromium disconnected"));
+        for (const request of requests.values()) request.reject(new Error("the browser disconnected"));
         requests.clear();
+        for (const listener of listeners) listener({ method: "__closed__" });
     });
     await new Promise((resolve, reject) => {
         socket.addEventListener("open", resolve, { once: true });
-        socket.addEventListener("error", () => reject(new Error("could not connect to Chromium")), { once: true });
+        socket.addEventListener("error", () => reject(new Error("could not connect to the browser")), { once: true });
     });
     return {
         listeners,
         close: () => socket.close(),
         call(method, params = {}, sessionId) {
+            if (socket.readyState !== WebSocket.OPEN) {
+                return Promise.reject(new Error("the browser disconnected"));
+            }
             return new Promise((resolve, reject) => {
                 const id = ++lastID;
                 requests.set(id, { resolve, reject });
@@ -137,9 +166,13 @@ async function closeProvisionalTab() {
     ]);
 }
 
-async function readTab(binary, profile, requestedURL) {
-    const url = await publicURL(requestedURL);
-    const connection = await connect(await startBrowser(binary, profile));
+async function readTab(request) {
+    const url = await publicURL(request.url);
+    const isExternalCDP = Boolean(request.cdpUrl);
+    const endpoint = isExternalCDP
+        ? loopbackCDPAddress(request.cdpUrl)
+        : await startBrowser(request.binary, request.profile);
+    const connection = await connect(endpoint);
     try {
         const { targetId } = await connection.call("Target.createTarget", { url: "about:blank" });
         provisionalTab = { connection, targetId };
@@ -147,28 +180,106 @@ async function readTab(binary, profile, requestedURL) {
         const call = (method, params) => connection.call(method, params, sessionId);
         const blockedFrames = new Set();
         const responseStatus = new Map();
+        let navigating = false;
+        let domContentLoaded = false;
+        let loadFired = false;
+        let socketClosed = false;
+        const lifecycleWaiters = new Set();
+        const wakeLifecycle = () => {
+            for (const resolve of lifecycleWaiters) resolve();
+            lifecycleWaiters.clear();
+        };
+        const waitForLifecycleSignal = (ms) => new Promise((resolve) => {
+            const done = () => {
+                clearTimeout(timer);
+                lifecycleWaiters.delete(done);
+                resolve();
+            };
+            const timer = setTimeout(done, ms);
+            lifecycleWaiters.add(done);
+        });
         connection.listeners.add((event) => {
+            if (event.method === "__closed__") {
+                socketClosed = true;
+                wakeLifecycle();
+                return;
+            }
             if (event.sessionId !== sessionId) return;
-            if (event.method === "Network.responseReceived" && event.params.type === "Document") {
-                responseStatus.set(event.params.loaderId, event.params.response.status);
+            if (event.method === "Network.responseReceived" && event.params?.type === "Document") {
+                const status = event.params.response?.status;
+                if (typeof status === "number") {
+                    responseStatus.set(event.params.loaderId, status);
+                    if (status >= 400) wakeLifecycle();
+                }
+            }
+            if (navigating) {
+                if (!domContentLoaded && (event.method === "Page.domContentEventFired"
+                        || (event.method === "Page.lifecycleEvent" && event.params?.name === "DOMContentLoaded"))) {
+                    domContentLoaded = true;
+                    wakeLifecycle();
+                }
+                if (!loadFired && (event.method === "Page.loadEventFired"
+                        || (event.method === "Page.lifecycleEvent" && event.params?.name === "load"))) {
+                    domContentLoaded = true;
+                    loadFired = true;
+                    wakeLifecycle();
+                }
             }
             if (event.method !== "Fetch.requestPaused") return;
-            const { requestId, request, frameId, resourceType } = event.params;
-            publicURL(request.url).then(
+            const { requestId, request: pausedRequest, frameId, resourceType } = event.params ?? {};
+            publicURL(pausedRequest?.url).then(
                 () => call("Fetch.continueRequest", { requestId }),
                 () => {
-                    if (resourceType === "Document") blockedFrames.add(frameId);
+                    if (resourceType === "Document") {
+                        blockedFrames.add(frameId);
+                        wakeLifecycle();
+                    }
                     return call("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
                 },
             ).catch(() => { /* The tab or the CDP connection closed first. */ });
         });
         await call("Network.enable");
-        await call("Network.setBypassServiceWorker", { bypass: true });
+        await call("Page.enable");
+        if (isExternalCDP) {
+            try {
+                await call("Page.setLifecycleEventsEnabled", { enabled: true });
+            } catch (error) {
+                if (!isMethodNotFound(error)) throw error;
+            }
+        }
+        try {
+            await call("Network.setBypassServiceWorker", { bypass: true });
+        } catch (error) {
+            if (!isExternalCDP || !isMethodNotFound(error)) throw error;
+        }
         await call("Fetch.enable", { patterns: [{ requestStage: "Request" }] });
-        await call("Page.bringToFront");
+        try {
+            await call("Page.bringToFront");
+        } catch (error) {
+            if (!isExternalCDP || !isMethodNotFound(error)) throw error;
+        }
+        navigating = true;
+        domContentLoaded = false;
+        loadFired = false;
         const navigation = await call("Page.navigate", { url });
         if (blockedFrames.has(navigation.frameId)) throw new Error("the page redirects to a non-public address");
-        if (navigation.errorText || navigation.isDownload) throw new Error("Chromium could not navigate to the page");
+        if (navigation.errorText || navigation.isDownload) throw new Error("the browser could not navigate to the page");
+        if (isExternalCDP) {
+            const navDeadline = Date.now() + 5_000;
+            while (!loadFired && !socketClosed && !blockedFrames.has(navigation.frameId)) {
+                if (navigation.loaderId && responseStatus.get(navigation.loaderId) >= 400) break;
+                const remaining = navDeadline - Date.now();
+                if (remaining <= 0) break;
+                if (domContentLoaded) {
+                    await waitForLifecycleSignal(Math.min(500, remaining));
+                    break;
+                }
+                await waitForLifecycleSignal(remaining);
+            }
+            if (blockedFrames.has(navigation.frameId)) {
+                throw new Error("the page redirects to a non-public address");
+            }
+        }
         for (let attempt = 0; attempt < 30; attempt++) {
             const { frameTree: { frame } } = await call("Page.getFrameTree");
             if (blockedFrames.has(frame.id)) throw new Error("the page redirects to a non-public address");
@@ -177,12 +288,18 @@ async function readTab(binary, profile, requestedURL) {
             }
             let result;
             try {
-                const { executionContextId } = await call("Page.createIsolatedWorld", {
-                    frameId: frame.id, worldName: "Fluxibri page readback",
-                });
-                ({ result } = await call("Runtime.evaluate", {
-                    expression: SNAPSHOT, contextId: executionContextId, returnByValue: true,
-                }));
+                let evalParams = { expression: SNAPSHOT, returnByValue: true };
+                try {
+                    const { executionContextId } = await call("Page.createIsolatedWorld", {
+                        frameId: frame.id, worldName: "Fluxibri page readback",
+                    });
+                    evalParams = {
+                        expression: SNAPSHOT, contextId: executionContextId, returnByValue: true,
+                    };
+                } catch (error) {
+                    if (!isExternalCDP || !isMethodNotFound(error)) throw error;
+                }
+                ({ result } = await call("Runtime.evaluate", evalParams));
             } catch {
                 // Navigation can discard a frame's execution context mid-read.
             }
@@ -191,7 +308,8 @@ async function readTab(binary, profile, requestedURL) {
                 await publicURL(page.url);
                 return { url: page.url, title: page.title, text: page.text };
             }
-            await delay(250);
+            if (socketClosed) throw new Error("the browser disconnected");
+            await waitForLifecycleSignal(250);
         }
         throw new Error("the page did not render readable text");
     } finally {
@@ -208,7 +326,7 @@ const deadline = setTimeout(async () => {
 try {
     if (typeof WebSocket !== "function") throw new Error("Node.js 22+ is required for browser readback");
     const request = JSON.parse(readFileSync(0, "utf8"));
-    console.log(JSON.stringify(await readTab(request.binary, request.profile, request.url)));
+    console.log(JSON.stringify(await readTab(request)));
 } catch (error) {
     console.error(error.message || "the browser could not read the page");
     process.exitCode = 1;
