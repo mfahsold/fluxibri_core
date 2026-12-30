@@ -820,12 +820,15 @@ export default function fluxibriTools(pi: ExtensionAPI) {
       const messages = toolRoundComplete
         ? synthesisMessages([...payload.messages], publicLookup)
         : [...payload.messages];
-      const first = messages[0];
       if (text) {
-        if (first?.role === "system" || first?.role === "developer") {
-          messages[0] = addMessageText(first, text);
+        // Principle 1 (Carrier / Residual split): keep messages[0] byte-invariant
+        // for KV prefix-cache reuse by attaching volatile per-turn instructions
+        // to the trailing user message rather than mutating the system prompt.
+        const lastUser = messages.findLastIndex((message) => message?.role === "user");
+        if (lastUser >= 0) {
+          messages[lastUser] = addMessageText(messages[lastUser], text);
         } else {
-          messages.unshift({ role: "system", content: text });
+          messages.push({ role: "user", content: text });
         }
       }
       payload.messages = messages;

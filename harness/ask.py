@@ -60,7 +60,18 @@ from fluxibri.presentation import (
     summarize_tool_finding,
 )
 from fluxibri.gate_retry import retry_action
-from fluxibri.prompts import ask_system_prompt, turn_instructions
+from fluxibri.memory_capsule import (
+    DEFAULT_CARRIER_BUDGET_TOKENS,
+    DEFAULT_RESIDUAL_BUDGET_TOKENS,
+    verify_capsule_integrity,
+)
+from fluxibri.memory_capture import extract_user_captures
+from fluxibri.prompts import (
+    ask_system_prompt,
+    compose_carrier_prompt,
+    compose_residual_turn_block,
+    turn_instructions,
+)
 from fluxibri.search_core import (
     SOURCE_INSTRUCTIONS_SEPARATOR,
     assess_source_evidence,
@@ -137,6 +148,64 @@ def _granted_tokens(arguments):
     return decision.get("max_tokens") if decision.get("allowed") else None
 
 
+def _fetch_sessiond_capsule(
+    arguments,
+    question: str,
+    *,
+    include_private: bool = False,
+    carrier_budget: int = DEFAULT_CARRIER_BUDGET_TOKENS,
+    residual_budget: int = DEFAULT_RESIDUAL_BUDGET_TOKENS,
+):
+    """Fetch a verified sealed Context Capsule from sessiond when running against the shared store.
+
+    Returns ``None`` when ``--no-memory`` or an explicit standalone ``--memory-dir`` /
+    ``FLUXIBRI_MEMORY`` override is active, or when ``sessiond`` is unreachable.
+    """
+    if (arguments.no_memory or arguments.memory_dir
+            or os.environ.get("FLUXIBRI_MEMORY", "").strip()):
+        return None
+    try:
+        capsule = ControlClient(default_socket(), timeout=2.0).call(
+            "capsule.get",
+            user_id="default",
+            scope="household",
+            include_private=bool(include_private),
+            query=question,
+            carrier_budget_tokens=int(carrier_budget),
+            residual_budget_tokens=int(residual_budget),
+        )
+    except (ApiError, OSError, ConnectionError):
+        return None
+    if not isinstance(capsule, dict) or not verify_capsule_integrity(capsule):
+        return None
+    return capsule
+
+
+def _persist_stage1_captures(question: str, *, source_ref: str = "ask") -> None:
+    """Persist deterministic Stage-1 explicit user captures via sessiond (best-effort)."""
+    candidates = extract_user_captures(question, role="user", source_ref=source_ref)
+    if not candidates:
+        return
+    try:
+        client = ControlClient(default_socket(), timeout=2.0)
+        for cand in candidates:
+            client.call(
+                "memory.facts.add",
+                text=cand.text,
+                scope=cand.scope,
+                category=cand.category,
+                source_kind=cand.source_kind,
+                confidence=cand.confidence,
+                source_ref=source_ref,
+                source_sha256=cand.source_sha256,
+                evidence_span=cand.evidence_span(source_ref=source_ref),
+                pinned_carrier=cand.pinned_carrier,
+                actor="user",
+            )
+    except (ApiError, OSError, ConnectionError):
+        return
+
+
 def _load_memory(arguments):
     """The shared eternal memory, unless the caller opts out. Same
     resolution as scheduler: the default dir, one place."""
@@ -183,7 +252,8 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
               required_tier="", system_prompt=None, stream=False,
               max_tokens=None, thinking=None, on_headers=None, on_delta=None,
               messages=None, context_window=None, tool_round=0,
-              max_tool_rounds=0, tools=None, on_budget=None):
+              max_tool_rounds=0, tools=None, on_budget=None,
+              turn_instructions=""):
     if messages is not None:
         prepared_messages, pre_budget = prepare_chat_messages(
             messages,
@@ -192,9 +262,15 @@ def post_chat(base, question, timeout=DEFAULT_CHAT_TIMEOUT, model=None,
             max_tool_rounds=max_tool_rounds,
         )
     else:
+        user_content = question
+        if turn_instructions:
+            if isinstance(question, str):
+                user_content = append_prompt_section(turn_instructions, question)
+            elif isinstance(question, list):
+                user_content = [*question, {"type": "text", "text": turn_instructions}]
         prepared_messages = [
-            {"role": "system", "content": system_prompt or ask_system_prompt()},
-            {"role": "user", "content": question},
+            {"role": "system", "content": system_prompt or compose_carrier_prompt()},
+            {"role": "user", "content": user_content},
         ]
         effective_window = (
             DEFAULT_CONSERVATIVE_CONTEXT_WINDOW if context_window is None else context_window
@@ -1088,10 +1164,36 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                   label=message, requested_tier=plan.floor or ("vision" if visual_document else ""))
     append_note = not work and note_append_requested(intent_text(task))
     prompt = work_prompt(work) if resuming else question
-    system_prompt = ask_system_prompt()
-    system_prompt = append_prompt_section(system_prompt, _workspace_system_note())
-    if "memory_search" in plan.tools and not arguments.memory_only:
-        system_prompt = append_prompt_section(system_prompt, model_text("memory.grounding"))
+    capsule = None
+    capsule_carrier = ""
+    capsule_residual = ""
+    if not allowed_browser_url and not visual_document and not prohibits_memory(intent_text(question)):
+        cap_budget = (
+            min(DEFAULT_CARRIER_BUDGET_TOKENS, max(120, depth.budget_tokens // 2))
+            if depth is not None else DEFAULT_CARRIER_BUDGET_TOKENS
+        )
+        res_budget = (
+            max(0, depth.budget_tokens - cap_budget)
+            if depth is not None else DEFAULT_RESIDUAL_BUDGET_TOKENS
+        )
+        include_private = bool(arguments.memory_only)
+        capsule = _fetch_sessiond_capsule(
+            arguments,
+            "" if (resuming or plan.tools) else question,
+            include_private=include_private,
+            carrier_budget=cap_budget,
+            residual_budget=0 if (resuming or plan.tools) else res_budget,
+        )
+        if capsule is not None:
+            if capsule.get("carrier_fact_ids"):
+                capsule_carrier = str(capsule.get("carrier_text") or "")
+            capsule_residual = str(((capsule.get("residual") or {}).get("residual_text")) or "")
+    system_prompt = compose_carrier_prompt(
+        mode="ask",
+        workspace_note=_workspace_system_note(),
+        capsule_carrier=capsule_carrier,
+        extra_static_sections=(model_text("memory.scope"),) if arguments.memory_only else (),
+    )
     def _turn_is_private(item) -> bool:
         return bool(item.get("memory_only") or item.get("document") or item.get("private_context"))
 
@@ -1107,27 +1209,37 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             excerpt_latest_assistant=True)
         context_private = any(_turn_is_private(item) for item in selected_turns)
     if context:
-        system_prompt = append_prompt_section(system_prompt, model_text("conversation.grounding"))
         prompt = context + "\n" + question
     if arguments.memory_only:
-        try:
-            hits = FluxibriToolbox(memory=memory).memory_evidence(
-                question, question, k=depth.recall_k, max_tokens=max(0, depth.budget_tokens - 2))
-        except (OSError, ValueError):
-            answer = t("ask.memory_scope_unavailable")
-            report(error=answer, error_type="memory_unavailable")
-            print(answer)
-            return 1
-        if not hits:
-            answer = t("ask.memory_scope_no_evidence")
-            report(answer=answer)
-            print(answer)
-            return 0 if _record_answer(owner, report, answer) else 1
-        recalled = "\n".join(hit.render() for hit in hits)
-        system_prompt = append_prompt_section(
-            system_prompt, model_text("memory.grounding") + "\n" + model_text("memory.scope")
-        )
-        prompt = recalled + "\n\n---\n\n" + question
+        if capsule is not None:
+            residual_hits = (capsule.get("residual") or {}).get("hits") or []
+            if not residual_hits and not capsule.get("carrier_fact_ids"):
+                answer = t("ask.memory_scope_no_evidence")
+                report(answer=answer)
+                print(answer)
+                return 0 if _record_answer(owner, report, answer) else 1
+            recalled = capsule_residual or capsule_carrier
+            if capsule_residual:
+                prompt = capsule_residual + "\n\n---\n\n" + question
+        else:
+            try:
+                hits = FluxibriToolbox(memory=memory).memory_evidence(
+                    question, question, k=depth.recall_k, max_tokens=max(0, depth.budget_tokens - 2))
+            except (OSError, ValueError):
+                answer = t("ask.memory_scope_unavailable")
+                report(error=answer, error_type="memory_unavailable")
+                print(answer)
+                return 1
+            if not hits:
+                answer = t("ask.memory_scope_no_evidence")
+                report(answer=answer)
+                print(answer)
+                return 0 if _record_answer(owner, report, answer) else 1
+            recalled = "\n".join(hit.render() for hit in hits)
+            prompt = recalled + "\n\n---\n\n" + question
+    elif capsule is not None and not resuming and not plan.tools:
+        if capsule_residual:
+            recalled = capsule_residual
     elif memory is not None and not resuming and not plan.tools:
         # Conversation and recall share one byte-derived context budget.
         # Reserve separators too; the current question itself is never cut.
@@ -1144,7 +1256,6 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             or recall_plan["facts_selected"] > 0
         ):
             recalled = recall_plan["text"]
-            system_prompt = append_prompt_section(system_prompt, model_text("memory.grounding"))
             prompt = recalled + "\n\n---\n\n" + prompt
     plan.access.private_context = bool(recalled or previous_document or context_private)
     if arguments.memory_only or previous_document:
@@ -1163,16 +1274,22 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             print(t("ask.document_context_missing"))
             return 1
         prompt = "[Lokaler Dokumentauszug]\n" + documents.render(extracted, depth.name) + "\n\n" + question
-        system_prompt = append_prompt_section(system_prompt, model_text("ask.document_grounding"))
         confirmed_document = previous_document
         document_evidence = extracted
     loaded_skills = (None if arguments.memory_only else
                      skills_for_turn(task, plan.requirement,
                                      forced_tool=plan.tools[0] if plan.tools else ""))
-    instructions = turn_instructions(
+    instructions = compose_residual_turn_block(
         writing_note=work is not None and not tracked_dossier,
         append_note=not arguments.memory_only and append_note and arguments.runner == "pi",
-        skills=loaded_skills.text if loaded_skills else "")
+        skills=loaded_skills.text if loaded_skills else "",
+        document_grounding=bool(previous_document and not visual_document),
+        residual_recall=(
+            capsule_residual
+            if capsule is not None and not arguments.memory_only and not resuming and not plan.tools
+            else ""
+        ),
+    )
     incomplete = False
     served_model = ""
     served_channel = ""
@@ -1272,10 +1389,17 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         # Text Q&A may search, read a source and write a note in one turn;
         # managed voice keeps the single-round latency budget.
         os.environ.setdefault("FLUXIBRI_PI_TOOL_ROUNDS", "3")  # reported, see pi_adapter
+        use_sessiond_memory = (
+            not arguments.no_memory
+            and not arguments.memory_dir
+            and not os.environ.get("FLUXIBRI_MEMORY", "").strip()
+        )
         toolbox = FluxibriToolbox(gate_url=arguments.url, memory=memory,
                                   source_label="ask", source_instructions=True,
                                   browser_enabled=bool(allowed_browser_url),
                                   document_depth_fn=lambda: depth,
+                                  control_socket=default_socket() if use_sessiond_memory else None,
+                                  include_private=bool(arguments.memory_only),
                                   logger_obj=tool_diagnostics)
         pending = list(plan.tools)
         source_failed = False
@@ -1747,12 +1871,11 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         elif work and work["evidence"] and pending and arguments.progress:
             print(t("ask.source_in_memory"), file=sys.stderr, flush=True)
     else:
-        if instructions:
-            system_prompt = append_prompt_section(system_prompt, instructions)
         chat_options = {
             "model": chosen_model,
             "required_tier": plan.floor,
             "system_prompt": system_prompt,
+            "turn_instructions": instructions,
         }
         if live_events:
             chat_draft = DraftStreamFilter()
@@ -1782,8 +1905,13 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             served_model = headers.get("X-Power-Model", "")
             served_channel = headers.get("X-Fluxibri-Channel", "")
             served_tier = headers.get("X-Power-Tier", "")
+            observed_user = (
+                append_prompt_section(instructions, prompt)
+                if instructions and isinstance(prompt, str)
+                else prompt
+            )
             turn_budget = TurnBudget.observe(
-                [{"role": "system", "content": system_prompt}, {"role": "user", "content": prompt}],
+                [{"role": "system", "content": system_prompt}, {"role": "user", "content": observed_user}],
                 context_window=active_context_window,
                 tool_round=0,
                 max_tool_rounds=0,
@@ -1928,6 +2056,12 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
         # duplicate that evidence under a new timestamp.
         memory.append({"kind": "ask", "prompt": question or task,
                        "summary": "" if recalled or document_evidence else answer[:300]})
+    if (capsule is not None and not arguments.memory_only and not arguments.no_memory
+            and status == 200 and not incomplete and not truncated
+            and "memory_save" not in tools_ok
+            and not prohibits_memory(intent_text(question))
+            and not prohibits_writes(intent_text(question))):
+        _persist_stage1_captures(question, source_ref=f"ask:{turn_id}" if turn_id else "ask")
     burst_meta = None
     if burst_result is not None:
         if burst_result.queries and "web_search" not in tools_ran:

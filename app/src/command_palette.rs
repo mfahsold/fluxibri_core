@@ -163,6 +163,16 @@ pub fn build_commands(ctx: &CommandContext) -> Vec<CommandItem> {
             enabled: true,
         },
         CommandItem {
+            tag: crate::MEMORY_INSPECTOR,
+            group: "Settings & Tools",
+            title: "Memory & Context Capsule…".into(),
+            keywords: "memory context capsule facts pin forget undo inspector provenance",
+            symbol: "memorychip",
+            shortcut: None,
+            active: false,
+            enabled: true,
+        },
+        CommandItem {
             tag: crate::MODELS_SETTINGS,
             group: "Settings & Tools",
             title: "Models & Benchmarks…".into(),

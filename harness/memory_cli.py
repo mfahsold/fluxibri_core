@@ -13,6 +13,8 @@ import urllib.error
 from fluxibri.api import ApiError, ControlClient
 from fluxibri.chat_view import notes_dir
 from fluxibri.config import default_gate_url, default_socket, default_tasks_dir, repo_root
+from fluxibri.memory_capsule import build_capsule
+from fluxibri.memory_store import DEFAULT_DB_FILENAME, DEFAULT_SCOPE, MemoryStore, MemoryStoreError
 from fluxibri.presentation import explain_power_reason, format_wait
 from fluxibri.ui_strings import t
 from harness.memory import Memory, default_dir, memory_date
@@ -23,6 +25,7 @@ from harness.memory_compiler import (
     compile_review,
     validate_review,
 )
+from harness.memory_dream import consolidate_store
 from harness.scheduler import local_review_gate
 
 
@@ -179,6 +182,44 @@ def _approve(memory, proposals):
     return 0
 
 
+def _rpc_client(args, client=None):
+    """Return a ControlClient unless an explicit standalone --memory-dir was requested."""
+    if getattr(args, "memory_dir", None) is not None:
+        return None
+    if client is not None:
+        return client
+    sock = getattr(args, "socket", None) or default_socket()
+    return ControlClient(Path(sock).expanduser(), timeout=10.0)
+
+
+def _try_rpc(rpc, method, **params):
+    """Call sessiond if reachable; return (True, result) or (False, None) on fallback."""
+    if rpc is None:
+        return False, None
+    try:
+        return True, rpc.call(method, **params)
+    except ApiError as error:
+        if error.code == "method_not_found":
+            return False, None
+        raise
+    except (FileNotFoundError, ConnectionRefusedError, OSError):
+        return False, None
+
+
+def _open_standalone_store(memory_dir: Path) -> MemoryStore:
+    return MemoryStore(memory_dir / DEFAULT_DB_FILENAME, legacy_dir=memory_dir, auto_migrate=True)
+
+
+def _format_fact_row(fact: dict) -> str:
+    fid = terminal_text(fact.get("fact_id") or "")
+    scope = terminal_text(fact.get("scope") or DEFAULT_SCOPE)
+    kind = terminal_text(fact.get("source_kind") or "")
+    cat = terminal_text(fact.get("category") or "fact")
+    pin = " [pinned]" if fact.get("pinned_carrier") else ""
+    retired = " [retired]" if fact.get("valid_to") is not None else ""
+    return f"{fid} ({scope} | {kind} | {cat}{pin}{retired}): {_literal(fact.get('text', ''))}"
+
+
 def main(argv=None, *, client=None):
     parser = argparse.ArgumentParser(prog="fluxibri memory",
                                      description=t("memory_cli.help.command"))
@@ -189,27 +230,259 @@ def main(argv=None, *, client=None):
     source.add_argument("--note", metavar="NAME", help=t("memory_cli.help.note"))
     source.add_argument("--task", metavar="ID", help=t("memory_cli.help.task"))
     review.add_argument("--turn", metavar="ID", help=t("memory_cli.help.turn"))
-    review.add_argument("--socket", type=Path, default=default_socket(), help=argparse.SUPPRESS)
     review.add_argument("--tasks-dir", type=Path, default=default_tasks_dir())
     export = modes.add_parser("export", help=t("memory_cli.help.export"))
     export.add_argument("directory", type=Path)
     search = modes.add_parser("search", help=t("memory_cli.help.search"))
     search.add_argument("query")
     search.add_argument("--as-of", help=t("memory_cli.help.as_of"))
-    for mode in (review, export, search):
+    search.add_argument("--scope", default=DEFAULT_SCOPE)
+    search.add_argument("--include-private", action="store_true")
+
+    list_cmd = modes.add_parser("list", help="List stored memory facts.")
+    list_cmd.add_argument("--scope", default=None)
+    list_cmd.add_argument("--include-private", action="store_true")
+    list_cmd.add_argument("--include-retired", action="store_true")
+    list_cmd.add_argument("--category", default=None)
+    list_cmd.add_argument("--limit", type=int, default=100)
+
+    add_cmd = modes.add_parser("add", help="Add a provenanced memory fact.")
+    add_cmd.add_argument("text")
+    add_cmd.add_argument("--scope", default=DEFAULT_SCOPE)
+    add_cmd.add_argument("--category", default="fact")
+    add_cmd.add_argument("--source-kind", default="user_explicit")
+    add_cmd.add_argument("--pin", action="store_true")
+
+    pin_cmd = modes.add_parser("pin", help="Pin or unpin a fact in the Context Capsule.")
+    pin_cmd.add_argument("fact_id")
+    pin_cmd.add_argument("--unpin", action="store_true")
+
+    forget_cmd = modes.add_parser("forget", help="Soft-tombstone (or hard-delete) a fact.")
+    forget_cmd.add_argument("fact_id")
+    forget_cmd.add_argument("--reason", default="")
+    forget_cmd.add_argument("--hard-delete", action="store_true")
+
+    undo_cmd = modes.add_parser("undo", help="Undo the latest or named reversible memory event.")
+    undo_cmd.add_argument("--event-id", type=int, default=None)
+
+    inspect_cmd = modes.add_parser("inspect", help="Inspect capsule health or fact provenance.")
+    inspect_cmd.add_argument("--fact-id", default=None)
+    inspect_cmd.add_argument("--scope", default=DEFAULT_SCOPE)
+    inspect_cmd.add_argument("--include-private", action="store_true")
+    inspect_cmd.add_argument("--json", action="store_true", dest="as_json")
+
+    capsule_cmd = modes.add_parser("capsule", help="Print the sealed Context Capsule.")
+    capsule_cmd.add_argument("--scope", default=DEFAULT_SCOPE)
+    capsule_cmd.add_argument("--include-private", action="store_true")
+    capsule_cmd.add_argument("--query", default="")
+    capsule_cmd.add_argument("--json", action="store_true", dest="as_json")
+
+    dream_cmd = modes.add_parser("dream", help="Run or roll back snapshot-backed memory consolidation.")
+    dream_cmd.add_argument("--rollback", nargs="?", const="", default=None, metavar="SNAPSHOT_ID")
+    dream_cmd.add_argument("--reason", default="")
+
+    for mode in (review, export, search, list_cmd, add_cmd, pin_cmd,
+                 forget_cmd, undo_cmd, inspect_cmd, capsule_cmd, dream_cmd):
         mode.add_argument("--memory-dir", type=Path)
+        mode.add_argument("--socket", type=Path, default=default_socket(), help=argparse.SUPPRESS)
+
     args = parser.parse_args(argv)
     if args.action == "review" and args.turn is not None and args.session is None:
         review.error(t("memory_cli.help.turn_needs_session"))
     # Resolve the shared default from the checkout, even through a symlinked launcher.
     memory_dir = args.memory_dir.expanduser() if args.memory_dir else repo_root() / Path(default_dir()).expanduser()
-    mem = Memory(str(memory_dir))
+    rpc = _rpc_client(args, client=client)
     try:
         if args.action == "search":
+            used_rpc, res = _try_rpc(
+                rpc,
+                "memory.facts.search",
+                query=args.query,
+                scope=args.scope,
+                include_private=args.include_private,
+                as_of=args.as_of,
+                include_episodes=True,
+            )
+            if used_rpc:
+                hits = res.get("hits") if isinstance(res, dict) else []
+                lines = [
+                    f"- [{terminal_text(h.get('fact_id') or h.get('episode_id') or '')} "
+                    f"scope={terminal_text(h.get('scope') or '')} "
+                    f"kind={terminal_text(h.get('source_kind') or h.get('item_kind') or '')}] "
+                    f"{_literal(h.get('text', ''))}"
+                    for h in hits
+                ]
+                print("\n".join(lines) or t("memory_cli.search_empty"))
+                return 0
+            mem = Memory(str(memory_dir))
             cutoff = memory_date(args.as_of) if args.as_of is not None else None
             hits = mem.search_evidence(args.query, as_of=cutoff)
             print("\n".join(terminal_text(hit.render()) for hit in hits) or t("memory_cli.search_empty"))
             return 0
+        if args.action == "list":
+            used_rpc, res = _try_rpc(
+                rpc,
+                "memory.facts.list",
+                scope=args.scope,
+                include_private=args.include_private,
+                include_retired=args.include_retired,
+                category=args.category,
+                limit=args.limit,
+            )
+            if not used_rpc:
+                with _open_standalone_store(memory_dir) as store:
+                    res = store.list_facts(
+                        scope=args.scope,
+                        include_private=args.include_private,
+                        include_retired=args.include_retired,
+                        category=args.category,
+                        limit=args.limit,
+                    )
+            facts = res.get("facts") or []
+            if not facts:
+                print("No memory facts found.")
+            else:
+                for fact in facts:
+                    print(_format_fact_row(fact))
+                print(f"Total: {res.get('total', len(facts))} | capsule_rev={terminal_text(res.get('capsule_rev', '')[:12])}")
+            return 0
+        if args.action == "add":
+            used_rpc, res = _try_rpc(
+                rpc,
+                "memory.facts.add",
+                text=args.text,
+                scope=args.scope,
+                category=args.category,
+                source_kind=args.source_kind,
+                pinned_carrier=True if args.pin else None,
+            )
+            if not used_rpc:
+                with _open_standalone_store(memory_dir) as store:
+                    res = store.add_fact(
+                        args.text,
+                        scope=args.scope,
+                        category=args.category,
+                        source_kind=args.source_kind,
+                        pinned_carrier=True if args.pin else None,
+                    )
+            fact = res["fact"]
+            print(f"Saved {terminal_text(fact['fact_id'])} (event={res.get('event_id')}, rev={terminal_text(res['capsule_rev'][:12])})")
+            return 0
+        if args.action == "pin":
+            pinned = not args.unpin
+            used_rpc, res = _try_rpc(rpc, "memory.facts.pin", fact_id=args.fact_id, pinned=pinned)
+            if not used_rpc:
+                with _open_standalone_store(memory_dir) as store:
+                    res = store.pin_fact(args.fact_id, pinned=pinned)
+            state = "Pinned" if res["pinned_carrier"] else "Unpinned"
+            print(f"{state} {terminal_text(res['fact_id'])} (rev={terminal_text(res['capsule_rev'][:12])})")
+            return 0
+        if args.action == "forget":
+            used_rpc, res = _try_rpc(
+                rpc,
+                "memory.forget",
+                fact_id=args.fact_id,
+                reason=args.reason,
+                hard_delete=args.hard_delete,
+            )
+            if not used_rpc:
+                with _open_standalone_store(memory_dir) as store:
+                    res = store.forget_fact(args.fact_id, reason=args.reason, hard_delete=args.hard_delete)
+            mode_label = "Purged" if res.get("hard_delete") else "Forgotten"
+            print(f"{mode_label} {terminal_text(res['fact_id'])} (event={res.get('event_id')}, rev={terminal_text(res['capsule_rev'][:12])})")
+            return 0
+        if args.action == "undo":
+            used_rpc, res = _try_rpc(rpc, "memory.undo", event_id=args.event_id)
+            if not used_rpc:
+                with _open_standalone_store(memory_dir) as store:
+                    res = store.undo(event_id=args.event_id)
+            print(
+                f"Undid {terminal_text(res.get('undone_action', ''))} "
+                f"(event={res.get('undone_event_id')}, rev={terminal_text(res['capsule_rev'][:12])})"
+            )
+            return 0
+        if args.action == "inspect":
+            used_rpc, res = _try_rpc(
+                rpc,
+                "memory.inspect",
+                fact_id=args.fact_id,
+                scope=args.scope,
+                include_private=args.include_private,
+            )
+            if not used_rpc:
+                with _open_standalone_store(memory_dir) as store:
+                    res = store.inspect(
+                        fact_id=args.fact_id,
+                        scope=args.scope,
+                        include_private=args.include_private,
+                    )
+            if args.as_json:
+                print(json.dumps(res, ensure_ascii=False, indent=2))
+            else:
+                health = res.get("index_health") or {}
+                print(
+                    f"capsule_rev={terminal_text(res.get('capsule_rev', '')[:12])} "
+                    f"live={health.get('facts_live', 0)} pinned={health.get('facts_pinned', 0)} "
+                    f"mode={terminal_text(health.get('degraded_mode', 'fts5_only'))}"
+                )
+                if "fact" in res:
+                    print(_format_fact_row(res["fact"]))
+                    print(
+                        f"quote_sha256_valid={res.get('quote_sha256_valid')} "
+                        f"fact_id_valid={res.get('fact_id_valid')} "
+                        f"lineage={len(res.get('lineage') or [])}"
+                    )
+            return 0
+        if args.action == "capsule":
+            used_rpc, res = _try_rpc(
+                rpc,
+                "capsule.get",
+                scope=args.scope,
+                include_private=args.include_private,
+                query=args.query,
+            )
+            if not used_rpc:
+                with _open_standalone_store(memory_dir) as store:
+                    res = build_capsule(
+                        store,
+                        scope=args.scope,
+                        include_private=args.include_private,
+                        query=args.query,
+                    )
+            if args.as_json:
+                print(json.dumps(res, ensure_ascii=False, indent=2))
+            else:
+                print(terminal_text(res.get("carrier_text", "")))
+                residual_text = ((res.get("residual") or {}).get("residual_text")) or ""
+                if residual_text:
+                    print("\n" + terminal_text(residual_text))
+            return 0
+        if args.action == "dream":
+            if args.rollback is not None:
+                snap_id = args.rollback or None
+                used_rpc, res = _try_rpc(
+                    rpc, "memory.dream.rollback", snapshot_id=snap_id, reason=args.reason
+                )
+                if not used_rpc:
+                    with _open_standalone_store(memory_dir) as store:
+                        res = store.rollback_snapshot(snapshot_id=snap_id, reason=args.reason)
+                print(
+                    f"Rolled back to {terminal_text(res['snapshot_id'])} "
+                    f"(rev={terminal_text(res['capsule_rev'][:12])})"
+                )
+            else:
+                used_rpc, res = _try_rpc(rpc, "memory.dream.run")
+                if not used_rpc:
+                    with _open_standalone_store(memory_dir) as store:
+                        res = consolidate_store(store)
+                print(
+                    f"Dream committed={res.get('committed')} merged={res.get('facts_merged', 0)} "
+                    f"archived={res.get('episodes_archived', 0)} "
+                    f"snapshot={terminal_text(res.get('snapshot_id', ''))} "
+                    f"rev={terminal_text(res.get('capsule_rev', '')[:12])}"
+                )
+            return 0
+        mem = Memory(str(memory_dir))
         if args.action == "export":
             from harness.memory_okf import export_okf
             count = export_okf(mem, args.directory.expanduser())
@@ -231,7 +504,7 @@ def main(argv=None, *, client=None):
         with error:
             print(t("memory_cli.http_error", code=error.code), file=sys.stderr)
         return 1
-    except (ApiError, OSError, OverflowError, ValueError) as error:
+    except (ApiError, MemoryStoreError, OSError, OverflowError, ValueError) as error:
         print(t("memory_cli.failed", error=terminal_text(error)), file=sys.stderr)
         return 1
     except KeyboardInterrupt:

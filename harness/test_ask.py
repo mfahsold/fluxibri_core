@@ -484,7 +484,10 @@ class RoutingTest(unittest.TestCase):
         for call in pi.prompt.call_args_list:
             self.assertRegex(call.kwargs["turn_instructions"], r"Lokale Uhr.+\d{2}:\d{2} Uhr")
         for call in chat.call_args_list:
-            self.assertRegex(call.kwargs["system_prompt"], r"Lokale Uhr.+\d{2}:\d{2} Uhr")
+            # Principle 1 (Carrier / Residual split): clock stays out of messages[0]
+            # and rides in turn_instructions attached to the trailing user message.
+            self.assertNotRegex(call.kwargs["system_prompt"], r"Lokale Uhr")
+            self.assertRegex(call.kwargs["turn_instructions"], r"Lokale Uhr.+\d{2}:\d{2} Uhr")
 
     def test_pi_power_refusal_is_not_retried_as_direct_chat(self):
         from pi_adapter import PiError

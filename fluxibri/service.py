@@ -20,6 +20,17 @@ from .domain import (Conversation, ConversationSaveError, Failure, Lifecycle, Po
                      SessionKind, VoiceActivity)
 from .events import EventBus
 from .image_queue import ImageQueue
+from .memory_capsule import (
+    DEFAULT_CARRIER_BUDGET_TOKENS,
+    DEFAULT_RESIDUAL_BUDGET_TOKENS,
+    build_capsule,
+)
+from .memory_store import (
+    DEFAULT_DB_FILENAME,
+    DEFAULT_SCOPE,
+    DEFAULT_USER_ID,
+    MemoryStore,
+)
 from .power import PowerAdmission, PowerClient
 from .store import MAX_HISTORY_TURNS, SESSION_ID, TERMINAL_LIFECYCLES, SessionStore
 
@@ -149,6 +160,8 @@ class SessionService:
         self._global_lock = threading.RLock()
         # Acquire before any session lock when resolving work across sessions.
         self._work_lock = threading.RLock()
+        self._memory_lock = threading.RLock()
+        self._memory_store: Optional[MemoryStore] = None
         self._edgeever_cond = threading.Condition()
         self._edgeever_flights: Dict[str, _EdgeEverFlight] = {}
         self._shutting_down = False
@@ -986,6 +999,314 @@ class SessionService:
                 pass
         with self._global_lock:
             self._locks.clear()
+        with self._memory_lock:
+            if self._memory_store is not None:
+                self._memory_store.close()
+                self._memory_store = None
+
+    # -- durable memory & context capsule (single authority) -------------
+
+    def _legacy_memory_dir(self) -> Path:
+        env_dir = os.environ.get("FLUXIBRI_MEMORY", "").strip()
+        if env_dir:
+            return Path(env_dir).expanduser()
+        return self.tasks_dir / "memory"
+
+    def memory_store(self) -> MemoryStore:
+        """Lazily open the single WAL SQLite memory store for this sessiond."""
+        with self._memory_lock:
+            if self._memory_store is None:
+                self._memory_store = MemoryStore(
+                    self.state_dir / DEFAULT_DB_FILENAME,
+                    legacy_dir=self._legacy_memory_dir(),
+                    auto_migrate=True,
+                )
+            return self._memory_store
+
+    def _emit_memory_changed(
+        self,
+        *,
+        capsule_rev: str,
+        user_id: str,
+        scope: str,
+        action: str,
+        fact_id: str = "",
+    ) -> None:
+        self.events.publish("memory.changed", {
+            "capsule_rev": capsule_rev,
+            "user_id": user_id,
+            "scope": scope,
+            "action": action,
+            "fact_id": fact_id,
+        })
+
+    def capsule_get(
+        self,
+        *,
+        user_id: str = DEFAULT_USER_ID,
+        scope: str = DEFAULT_SCOPE,
+        include_private: bool = False,
+        project_id: str = "",
+        query: str = "",
+        carrier_budget_tokens: int = DEFAULT_CARRIER_BUDGET_TOKENS,
+        residual_budget_tokens: int = DEFAULT_RESIDUAL_BUDGET_TOKENS,
+        as_of: Any = None,
+        include_episodes: bool = False,
+        residual_k: int = 6,
+    ) -> Dict[str, Any]:
+        return build_capsule(
+            self.memory_store(),
+            user_id=user_id,
+            scope=scope,
+            include_private=include_private,
+            project_id=project_id,
+            query=query,
+            carrier_budget_tokens=carrier_budget_tokens,
+            residual_budget_tokens=residual_budget_tokens,
+            as_of=as_of,
+            include_episodes=include_episodes,
+            residual_k=residual_k,
+        )
+
+    def memory_facts_list(
+        self,
+        *,
+        user_id: str = DEFAULT_USER_ID,
+        scope: Optional[str] = None,
+        include_retired: bool = False,
+        include_private: Optional[bool] = None,
+        category: Optional[str] = None,
+        limit: int = 100,
+        offset: int = 0,
+        as_of: Any = None,
+    ) -> Dict[str, Any]:
+        return self.memory_store().list_facts(
+            user_id=user_id,
+            scope=scope,
+            include_retired=include_retired,
+            include_private=include_private,
+            category=category,
+            limit=limit,
+            offset=offset,
+            as_of=as_of,
+        )
+
+    def memory_facts_add(
+        self,
+        *,
+        text: str,
+        user_id: str = DEFAULT_USER_ID,
+        scope: str = DEFAULT_SCOPE,
+        category: str = "fact",
+        source_kind: str = "user_explicit",
+        trust: Optional[str] = None,
+        confidence: Optional[float] = None,
+        source_ref: str = "",
+        source_sha256: Optional[str] = None,
+        evidence_span: Optional[Mapping[str, Any]] = None,
+        pinned_carrier: Optional[bool] = None,
+        actor: str = "user",
+        supersede_fact_ids: Optional[list[str]] = None,
+        allow_heuristic_supersede: bool = True,
+    ) -> Dict[str, Any]:
+        result = self.memory_store().add_fact(
+            text,
+            user_id=user_id,
+            scope=scope,
+            category=category,
+            source_kind=source_kind,
+            trust=trust,
+            confidence=confidence,
+            source_ref=source_ref,
+            source_sha256=source_sha256,
+            evidence_span=evidence_span,
+            pinned_carrier=pinned_carrier,
+            actor=actor,
+            supersede_fact_ids=supersede_fact_ids,
+            allow_heuristic_supersede=allow_heuristic_supersede,
+        )
+        if result.get("added"):
+            fact = result["fact"]
+            if result.get("superseded"):
+                action = "correct" if source_kind == "user_correction" else "supersede"
+            else:
+                action = "add"
+            self._emit_memory_changed(
+                capsule_rev=result["capsule_rev"],
+                user_id=fact["user_id"],
+                scope=fact["scope"],
+                action=action,
+                fact_id=fact["fact_id"],
+            )
+        return result
+
+    def memory_facts_search(
+        self,
+        *,
+        query: str,
+        user_id: str = DEFAULT_USER_ID,
+        scope: str = DEFAULT_SCOPE,
+        include_private: bool = False,
+        project_id: str = "",
+        k: int = 6,
+        max_tokens: Optional[int] = None,
+        as_of: Any = None,
+        include_episodes: bool = False,
+        exclude_fact_ids: tuple[str, ...] = (),
+    ) -> Dict[str, Any]:
+        return self.memory_store().search(
+            query,
+            user_id=user_id,
+            scope=scope,
+            include_private=include_private,
+            project_id=project_id,
+            k=k,
+            max_tokens=max_tokens,
+            as_of=as_of,
+            include_episodes=include_episodes,
+            exclude_fact_ids=exclude_fact_ids,
+        )
+
+    def memory_facts_pin(
+        self,
+        *,
+        fact_id: str,
+        pinned: bool = True,
+        actor: str = "user",
+    ) -> Dict[str, Any]:
+        store = self.memory_store()
+        existing = store.get_fact(fact_id)
+        result = store.pin_fact(fact_id, pinned=pinned, actor=actor)
+        uid = existing["user_id"] if existing else DEFAULT_USER_ID
+        sc = existing["scope"] if existing else DEFAULT_SCOPE
+        self._emit_memory_changed(
+            capsule_rev=result["capsule_rev"],
+            user_id=uid,
+            scope=sc,
+            action="pin",
+            fact_id=fact_id,
+        )
+        return result
+
+    def memory_forget(
+        self,
+        *,
+        fact_id: str,
+        reason: str = "",
+        hard_delete: bool = False,
+        actor: str = "user",
+    ) -> Dict[str, Any]:
+        store = self.memory_store()
+        existing = store.get_fact(fact_id)
+        result = store.forget_fact(
+            fact_id,
+            reason=reason,
+            hard_delete=hard_delete,
+            actor=actor,
+        )
+        uid = existing["user_id"] if existing else DEFAULT_USER_ID
+        sc = existing["scope"] if existing else DEFAULT_SCOPE
+        self._emit_memory_changed(
+            capsule_rev=result["capsule_rev"],
+            user_id=uid,
+            scope=sc,
+            action="hard_delete" if hard_delete else "forget",
+            fact_id=fact_id,
+        )
+        return result
+
+    def memory_undo(
+        self,
+        *,
+        event_id: Optional[int] = None,
+        actor: str = "user",
+    ) -> Dict[str, Any]:
+        store = self.memory_store()
+        result = store.undo(event_id=event_id, actor=actor)
+        uid = DEFAULT_USER_ID
+        sc = DEFAULT_SCOPE
+        probe_id = result.get("fact_id") or (
+            (result.get("restored_fact_ids") or [None])[0]
+        )
+        if isinstance(probe_id, str) and probe_id:
+            fact = store.get_fact(probe_id)
+            if fact is not None:
+                uid = fact["user_id"]
+                sc = fact["scope"]
+        self._emit_memory_changed(
+            capsule_rev=result["capsule_rev"],
+            user_id=uid,
+            scope=sc,
+            action="undo",
+            fact_id=str(result.get("fact_id") or ""),
+        )
+        return result
+
+    def memory_inspect(
+        self,
+        *,
+        fact_id: Optional[str] = None,
+        user_id: str = DEFAULT_USER_ID,
+        scope: str = DEFAULT_SCOPE,
+        include_private: bool = False,
+        capsule_rev: Optional[str] = None,
+        event_limit: int = 50,
+    ) -> Dict[str, Any]:
+        return self.memory_store().inspect(
+            fact_id=fact_id,
+            user_id=user_id,
+            scope=scope,
+            include_private=include_private,
+            capsule_rev=capsule_rev,
+            event_limit=event_limit,
+        )
+
+    def memory_dream_run(
+        self,
+        *,
+        keep_days: int = 30,
+        actor: str = "dream",
+        label: str = "dream",
+        eval_gate: Optional[Callable[[Any], Any]] = None,
+    ) -> Dict[str, Any]:
+        from harness.memory_dream import consolidate_store
+
+        result = consolidate_store(
+            self.memory_store(),
+            keep_days=keep_days,
+            actor=actor,
+            label=label,
+            eval_gate=eval_gate,
+        )
+        self._emit_memory_changed(
+            capsule_rev=result["capsule_rev"],
+            user_id=DEFAULT_USER_ID,
+            scope=DEFAULT_SCOPE,
+            action="dream_commit" if result.get("committed") else "dream_rollback",
+            fact_id="",
+        )
+        return result
+
+    def memory_dream_rollback(
+        self,
+        *,
+        snapshot_id: Optional[str] = None,
+        actor: str = "dream",
+        reason: str = "",
+    ) -> Dict[str, Any]:
+        result = self.memory_store().rollback_snapshot(
+            snapshot_id=snapshot_id,
+            actor=actor,
+            reason=reason,
+        )
+        self._emit_memory_changed(
+            capsule_rev=result["capsule_rev"],
+            user_id=DEFAULT_USER_ID,
+            scope=DEFAULT_SCOPE,
+            action="dream_rollback",
+            fact_id="",
+        )
+        return result
 
     # -- ergonomics: cancel ask, delete conversation/task, EdgeEver RPC --
 

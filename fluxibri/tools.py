@@ -43,8 +43,15 @@ except (OSError, SyntaxError) as error:  # incompatible optional dependency
     trafilatura = None
 
 from .answer_sources import FetchedText, SourceCollector, image_preview, is_public_address, source_url
-from .config import default_memory_dir, repo_root
+from .config import default_memory_dir, default_socket, repo_root
 from .documents import document_path
+from .memory_capture import extract_user_captures
+from .memory_store import (
+    CredentialRejectedError,
+    DEFAULT_SCOPE,
+    DEFAULT_USER_ID,
+    contains_credentials,
+)
 from .power import capability_verdicts, power_source
 from .prompts import source_answer_prompt
 from .search_core import (
@@ -1393,6 +1400,11 @@ class FluxibriToolbox:
         source_instructions: bool = False,
         browser_enabled: bool = False,
         document_depth_fn: Optional[Callable[[], Any]] = None,
+        control_socket: Optional[Any] = None,
+        control_socket_fn: Optional[Callable[[], Any]] = None,
+        user_id: str = DEFAULT_USER_ID,
+        scope: str = DEFAULT_SCOPE,
+        include_private: bool = False,
     ):
         self.gate_url = str(gate_url or "").rstrip("/")
         self.notes_dir = os.path.expanduser(
@@ -1402,6 +1414,11 @@ class FluxibriToolbox:
         self._memory = memory
         self._memory_dir = memory_dir
         self._memory_factory = memory_factory
+        self._control_socket = control_socket
+        self._control_socket_fn = control_socket_fn
+        self._user_id = str(user_id or DEFAULT_USER_ID)
+        self._scope = str(scope or DEFAULT_SCOPE)
+        self._include_private = bool(include_private)
         self.model = str(model or "")
         self.source_label = source_label
         self._grant_seconds_fn = grant_seconds_fn
@@ -1474,17 +1491,73 @@ class FluxibriToolbox:
                 self._memory = default_memory_store(self._memory_dir)
         return self._memory
 
-    def memory_evidence(self, query: str, request: str, *, as_of=None, k=4, max_tokens=400):
-        """Resolve an authorized lookup against the user's time reference."""
-        from harness.memory import memory_date
+    def _memory_rpc_client(self):
+        """Return a ControlClient for sessiond memory RPCs when configured, else None.
 
+        Headless callers passing an explicit ``memory`` or ``memory_dir`` (without
+        a ``control_socket``) bypass the host socket so tests remain isolated.
+        """
+        raw_sock = (
+            self._control_socket_fn()
+            if self._control_socket_fn is not None
+            else self._control_socket
+        )
+        if raw_sock:
+            from .api import ControlClient
+            return ControlClient(Path(str(raw_sock)).expanduser(), timeout=3.0)
+        if (self._memory is not None or self._memory_dir is not None
+                or self._memory_factory is not None):
+            return None
+        if os.environ.get("FLUXIBRI_MEMORY", "").strip():
+            return None
+        from .api import ControlClient
+        return ControlClient(default_socket(), timeout=3.0)
+
+    @staticmethod
+    def _normalize_capture_compare(value: str) -> str:
+        cleaned = " ".join(str(value or "").casefold().split()).strip(' "\'„“‚‘’«»')
+        cleaned = cleaned.rstrip(".!? ").strip(' "\'„“‚‘’«»')
+        for prefix in ("dass ", "that "):
+            if cleaned.startswith(prefix):
+                cleaned = cleaned[len(prefix):].strip()
+        return cleaned
+
+    @staticmethod
+    def _format_rpc_hit(hit: Mapping[str, Any]) -> str:
+        kind = str(hit.get("item_kind") or "fact")
+        text = json.dumps(str(hit.get("text") or ""), ensure_ascii=False)
+        trust = str(hit.get("trust") or "unverified")
+        source = str(hit.get("source_ref") or "")
+        source_kind = str(hit.get("source_kind") or "")
+        scope = str(hit.get("scope") or DEFAULT_SCOPE)
+        fid = str(hit.get("fact_id") or hit.get("episode_id") or "")
+        parts = [f"trust={trust}"]
+        if source_kind:
+            parts.append(f"kind={source_kind}")
+        if scope and scope != DEFAULT_SCOPE:
+            parts.append(f"scope={scope}")
+        if source:
+            parts.append("source=" + json.dumps(source, ensure_ascii=False))
+        if fid:
+            parts.append(f"id={fid}")
+        prefix = "Fakt" if kind == "fact" else "Episode"
+        return f"- {prefix} [{', '.join(parts)}]: {text}"
+
+    def _resolve_as_of(self, request: str, as_of: Any = None) -> Optional[str]:
         dates = {day.isoformat() for day, _ in calendar_mentions(request)}
         if as_of is not None and (not isinstance(as_of, str) or as_of not in dates):
             raise ValueError(model_text("tools.memory.as_of_explicit"))
         if as_of is None and len(dates) == 1:
-            as_of = next(iter(dates))
+            return next(iter(dates))
+        return as_of
+
+    def memory_evidence(self, query: str, request: str, *, as_of=None, k=4, max_tokens=400):
+        """Resolve an authorized lookup against the user's time reference."""
+        from harness.memory import memory_date
+
+        resolved_as_of = self._resolve_as_of(request, as_of)
         try:
-            cutoff = memory_date(as_of) if as_of else None
+            cutoff = memory_date(resolved_as_of) if resolved_as_of else None
         except (OSError, OverflowError, ValueError) as error:
             raise ValueError(model_text("tools.memory.as_of_invalid")) from error
         try:
@@ -1697,37 +1770,122 @@ class FluxibriToolbox:
                 if not isinstance(text, str) or not text.strip():
                     return model_text("tools.error.memory_empty")
                 text = text.strip()
+                if contains_credentials(text):
+                    return wrap_tool_error("credential_rejected")
+                captured = None
                 if heard:
-                    from .task_profile import intent_text, write_intents
+                    try:
+                        candidates = extract_user_captures(
+                            heard,
+                            role="user",
+                            default_scope=self._scope,
+                            source_ref=self.source_label,
+                            raise_on_credential=True,
+                        )
+                    except CredentialRejectedError:
+                        return wrap_tool_error("credential_rejected")
+                    norm_text = self._normalize_capture_compare(text)
+                    for cand in candidates:
+                        if self._normalize_capture_compare(cand.text) == norm_text:
+                            captured = cand
+                            break
+                    if captured is None:
+                        from .task_profile import intent_text, write_intents
 
-                    has_request = any(tool == "memory_save" for _, tool in write_intents(intent_text(heard)))
-                    match = re.match(
-                        r"^\s*(?:bitte\s+)?(?:merk(?:e)?\s+dir|vergiss\s+nicht|"
-                        r"nicht\s+vergessen|(?:kannst|könntest)\s+du\s+(?:bitte\s+)?dir\s+merken)\s*[:,]?\s*(.*)$",
-                        heard, flags=re.IGNORECASE | re.DOTALL)
-                    def normalize(value):
-                        value = " ".join(value.casefold().split()).strip(' \"\'„“‚‘’«»')
-                        value = value.rstrip(".!? ").strip(' \"\'„“‚‘’«»')
-                        return value.removeprefix("dass ")
-                    if not has_request or not match or normalize(text) != normalize(match.group(1)):
-                        return model_text("memory.save_unconfirmed")
-                memory = self._ensure_memory()
+                        has_request = any(
+                            tool == "memory_save" for _, tool in write_intents(intent_text(heard))
+                        )
+                        legacy_match = re.match(
+                            r"^\s*(?:bitte\s+)?(?:merk(?:e)?\s+dir|vergiss\s+nicht|"
+                            r"nicht\s+vergessen|(?:kannst|könntest)\s+du\s+(?:bitte\s+)?dir\s+merken)"
+                            r"\s*[:,]?\s*(.*)$",
+                            heard,
+                            flags=re.IGNORECASE | re.DOTALL,
+                        )
+                        if (not has_request or not legacy_match
+                                or norm_text != self._normalize_capture_compare(legacy_match.group(1))):
+                            return model_text("memory.save_unconfirmed")
                 if args.get("kind", "fact") == "episode":
+                    memory = self._ensure_memory()
                     memory.append({
                         "task": self.source_label,
                         "prompt": "(gesprochen)" if self.source_label == "voice" else "(ask)",
                         "answer": text,
                         "model": self.model,
                     })
-                else:
-                    memory.add_fact(text, source=self.source_label,
-                                    trust="user" if heard else "unverified")
-                    if not heard:
-                        return model_text("memory.observation_saved")
+                    return "gemerkt"
+                rpc_client = self._memory_rpc_client()
+                if rpc_client is not None:
+                    from .api import ApiError
+
+                    rpc_params: Dict[str, Any] = {
+                        "text": text,
+                        "user_id": self._user_id,
+                        "scope": captured.scope if captured is not None else self._scope,
+                        "category": captured.category if captured is not None else "fact",
+                        "source_kind": (
+                            captured.source_kind
+                            if captured is not None
+                            else ("user_explicit" if heard else "observed")
+                        ),
+                        "trust": "user" if heard else "unverified",
+                        "confidence": captured.confidence if captured is not None else (1.0 if heard else 0.75),
+                        "source_ref": self.source_label,
+                        "actor": "user" if heard else self.source_label,
+                    }
+                    if captured is not None:
+                        rpc_params["source_sha256"] = captured.source_sha256
+                        rpc_params["evidence_span"] = captured.evidence_span(source_ref=self.source_label)
+                        rpc_params["pinned_carrier"] = captured.pinned_carrier
+                    try:
+                        rpc_client.call("memory.facts.add", **rpc_params)
+                        if not heard:
+                            return model_text("memory.observation_saved")
+                        return "gemerkt"
+                    except ApiError as error:
+                        if error.code != "method_not_found":
+                            return wrap_tool_error(f"{error.code}: {error.message}")
+                    except (OSError, ConnectionError):
+                        pass
+                memory = self._ensure_memory()
+                memory.add_fact(text, source=self.source_label,
+                                trust="user" if heard else "unverified")
+                if not heard:
+                    return model_text("memory.observation_saved")
                 return "gemerkt"
             if name == "memory_search":
+                query = str(args.get("query", ""))
                 try:
-                    hits = self.memory_evidence(str(args.get("query", "")), heard, as_of=args.get("as_of"))
+                    resolved_as_of = self._resolve_as_of(heard, args.get("as_of"))
+                except ValueError as error:
+                    return wrap_tool_error(error)
+                rpc_client = self._memory_rpc_client()
+                if rpc_client is not None:
+                    from .api import ApiError
+
+                    try:
+                        res = rpc_client.call(
+                            "memory.facts.search",
+                            query=query,
+                            user_id=self._user_id,
+                            scope=self._scope,
+                            include_private=self._include_private,
+                            k=4,
+                            max_tokens=400,
+                            as_of=resolved_as_of,
+                            include_episodes=True,
+                        )
+                        hits = res.get("hits") if isinstance(res, dict) else []
+                        return "\n".join(self._format_rpc_hit(h) for h in hits) or "nichts gefunden"
+                    except ApiError as error:
+                        if error.code == "invalid_as_of":
+                            return wrap_tool_error(model_text("tools.memory.as_of_out_of_range"))
+                        if error.code != "method_not_found":
+                            return wrap_tool_error(error.message)
+                    except (OSError, ConnectionError):
+                        pass
+                try:
+                    hits = self.memory_evidence(query, heard, as_of=args.get("as_of"))
                 except ValueError as error:
                     return wrap_tool_error(error)
                 return "\n".join(hit.render() for hit in hits) or "nichts gefunden"

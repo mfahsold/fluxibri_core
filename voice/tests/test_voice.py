@@ -636,12 +636,16 @@ class FieldBugRegressionTests(unittest.TestCase):
         self.assertEqual(answer, "Hier sind die belegten Möglichkeiten.")
         user_messages = [m["content"] for m in bodies[0]["messages"]
                          if m["role"] == "user"]
-        self.assertEqual(user_messages, [original, followup])
+        self.assertEqual(user_messages[0], original)
+        self.assertTrue(user_messages[1].endswith(followup))
+        self.assertRegex(user_messages[1], r"Lokale Uhr.+\d{2}:\d{2} Uhr")
+        self.assertNotIn("Lokale Uhr", bodies[0]["messages"][0]["content"])
+        self.assertEqual(bodies[0]["messages"][0]["content"], bodies[1]["messages"][0]["content"])
         self.assertEqual(bodies[0]["tool_choice"], {
             "type": "function", "function": {"name": "web_search"}})
         self.assertEqual([tool["function"]["name"] for tool in bodies[0]["tools"]],
                          ["web_search"])
-        self.assertIn("Erfinde keine Namen", bodies[1]["messages"][0]["content"])
+        self.assertIn("Erfinde keine Namen", bodies[1]["messages"][-1]["content"])
         # The forced search succeeded, so one free round keeps the menu:
         # a dossier may still write its note before the menu closes.
         self.assertEqual(bodies[1]["tool_choice"], "auto")
@@ -757,7 +761,10 @@ class FieldBugRegressionTests(unittest.TestCase):
         self.server.think_speak(None, echoed, 0.0)
         user_messages = [m["content"] for m in bodies[0]["messages"]
                          if m["role"] == "user"]
-        self.assertEqual(user_messages, [original, cleaned])
+        self.assertEqual(user_messages[0], original)
+        self.assertTrue(user_messages[1].endswith(cleaned))
+        self.assertNotIn("Möchtest du, dass ich das für dich suche?", user_messages[1])
+        self.assertNotIn("Lokale Uhr", bodies[0]["messages"][0]["content"])
 
     def test_ambiguous_search_can_be_clarified_by_the_model(self):
         bodies, calls = [], []

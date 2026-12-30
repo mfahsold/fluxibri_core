@@ -62,17 +62,27 @@ _REPO = Path(__file__).resolve().parents[1]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from fluxibri.config import AUTO_TEXT_MODEL, default_gate_url, default_path, default_tasks_dir, load
+from fluxibri.api import ApiError, ControlClient
+from fluxibri.config import (
+    AUTO_TEXT_MODEL,
+    default_gate_url,
+    default_path,
+    default_socket,
+    default_tasks_dir,
+    load,
+)
 from fluxibri.gate_http import extract_choice_text, local_opener, normalize_gate_url
+from fluxibri.memory_store import MemoryStore
 from fluxibri.receipt_work import KIND as RECEIPTS_KIND, ReceiptError
 from fluxibri.task_profile import (TIER_RANK as GATE_TIER_RANK,
                                    intent_text, needs_artifact_research, plan_turn,
                                    prohibits_memory, prohibits_writes)
 from fluxibri.tasks import SCHEDULER_LOCK, SCHEDULER_STATE, list_pending, write_queue_json
 from fluxibri.ui_strings import t, model_text
-from harness.memory import _FACTS_HEADING, _EPISODES_HEADING
+from harness.memory import _FACTS_HEADING, _EPISODES_HEADING, default_dir as default_memory_dir
 from harness.memory_compiler import compile_review, episode_sources
 from harness.memory_depth import depth_for_grant
+from harness.memory_dream import consolidate_store
 from harness.receipt_tasks import advance_receipts, recover_receipts
 
 # Gate tiers, ordered once in fluxibri/task_profile.py. "background" is a
@@ -253,6 +263,47 @@ def compose_prompt(mem, task, log, depth=CONTEXT_DEPTH):
     return block + "\n\n---\n\n" + prompt
 
 
+def run_memory_dream(mem=None, *, now=None, socket_path=None, eval_gate=None,
+                     keep_days=30, actor="dream"):
+    """Run snapshot-backed Stage-2 memory consolidation via sessiond or MemoryStore.
+
+    Prefers ``sessiond`` RPC (``memory.dream.run``) when ``socket_path`` is
+    explicitly supplied or when operating on the shared default household store,
+    falling back safely to ``consolidate_store`` or legacy ``Memory.consolidate``.
+    """
+    if isinstance(mem, MemoryStore):
+        return consolidate_store(mem, now=now, eval_gate=eval_gate, keep_days=keep_days, actor=actor)
+
+    use_rpc = socket_path is not None
+    if not use_rpc and mem is None:
+        use_rpc = True
+    elif not use_rpc and mem is not None and not os.environ.get("FLUXIBRI_MEMORY", "").strip():
+        try:
+            mem_root = Path(getattr(mem, "dir", "")).expanduser().resolve()
+            default_root = Path(default_memory_dir()).expanduser().resolve()
+            use_rpc = mem_root == default_root
+        except OSError:
+            use_rpc = False
+
+    rpc_report = None
+    if use_rpc:
+        try:
+            rpc_report = ControlClient(
+                Path(socket_path or default_socket()).expanduser(), timeout=15.0
+            ).call("memory.dream.run", keep_days=int(keep_days), actor=str(actor))
+        except (ApiError, OSError, ConnectionError):
+            rpc_report = None
+
+    if mem is not None:
+        legacy_report = mem.consolidate(now=now)
+        if rpc_report is not None:
+            return rpc_report
+        return legacy_report
+    if rpc_report is not None:
+        return rpc_report
+    return {"committed": False, "facts_merged": 0, "episodes_archived": 0}
+
+
 def _review_reflection(client, memory, sources, task, route, floor):
     """Run reflection without tools and leave a review in the task result."""
     result = {"tier": "", "model": "", "surplus_w": 0.0}
@@ -368,15 +419,33 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem, publish):
                 % (os.path.basename(path), requested_tier))
             continue
         if not isinstance(task["prompt"], str) or not task["prompt"].strip():
-            log("task %s needs a nonempty prompt; leaving it for the operator" % path.name)
-            continue
+            if task.get("kind") != "memory_dream":
+                log("task %s needs a nonempty prompt; leaving it for the operator" % path.name)
+                continue
         reflect = task.get("kind") == "reflect"
+        memory_dream = task.get("kind") == "memory_dream"
         compare_receipts = task.get("kind") == RECEIPTS_KIND
         standalone = runner is None or isinstance(runner, PiRunner)
-        if not (reflect or compare_receipts) and standalone and not task.get("cwd") and needs_artifact_research(task["prompt"]):
+        if not (reflect or compare_receipts or memory_dream) and standalone and not task.get("cwd") and needs_artifact_research(task["prompt"]):
             log("task %s needs current sources and a Fluxibri note. "
                 "Use Ask or managed voice for this task. The task stays pending." % path.name)
             continue
+        if memory_dream:
+            started = now()
+            publish("running", task_id=path.stem)
+            report = run_memory_dream(mem, now=started)
+            result = {
+                "kind": "memory_dream",
+                "answer": "memory dream consolidated",
+                "tier": decision.get("tier", ""),
+                "model": "",
+                "surplus_w": decision.get("surplus_w", 0),
+                **report,
+            }
+            _publish_task(tasks_dir, path, task, result, started, now())
+            log("memory_dream: merged %d fact(s), archived %d episode(s)"
+                % (report.get("facts_merged", 0), report.get("episodes_archived", 0)))
+            return 0.0
         needs_large = TIER_RANK[requested_tier] == 2 or reflect or compare_receipts
         plan = plan_turn(task["prompt"], explicit_tier="large" if needs_large else "",
                          job_class=getattr(client, "job_class", "background"))
@@ -486,9 +555,9 @@ def _run_cycle(client, tasks_dir, tasks, log, now, sleep, runner, mem, publish):
                         "tier": result.get("tier", ""),
                         "seconds": result["seconds"]})
         if reflect:
-            report = mem.consolidate(now=now())
+            report = run_memory_dream(mem, now=now())
             log("reflect: %d proposals await review; archived %d episode(s)"
-                % (len(result["memory_proposals"]), report["episodes_archived"]))
+                % (len(result["memory_proposals"]), report.get("episodes_archived", 0)))
         log("ran %s on tier %s (%s, %.0f W surplus) in %.1f s"
             % (os.path.basename(path), result["tier"], result["model"],
                result["surplus_w"], result["seconds"]))

@@ -21,6 +21,15 @@ from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from .domain import ConversationSaveError, Failure
 from .image_queue import ImageQueueError
+from .memory_capsule import (
+    DEFAULT_CARRIER_BUDGET_TOKENS,
+    DEFAULT_RESIDUAL_BUDGET_TOKENS,
+)
+from .memory_store import (
+    DEFAULT_SCOPE,
+    DEFAULT_USER_ID,
+    MemoryStoreError,
+)
 from .model3d import ID as MODEL3D_ID, Model3DTasks
 from .receipt_work import KIND as RECEIPTS_KIND
 from .tasks import (TaskActiveError, create_receipt_task, create_task,
@@ -107,6 +116,8 @@ class ControlHandler(socketserver.StreamRequestHandler):
                 result = self._dispatch(method, params)
                 self._reply(request_id, result)
             except (ApiError, ImageQueueError) as error:
+                self._reply(request_id, {"code": error.code, "message": str(error)}, ok=False)
+            except MemoryStoreError as error:
                 self._reply(request_id, {"code": error.code, "message": str(error)}, ok=False)
             except TaskActiveError as error:
                 self._reply(request_id, {"code": "task_active", "message": str(error)}, ok=False)
@@ -260,7 +271,8 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return {"protocol": PROTOCOL_VERSION, "service": "fluxibri-sessiond",
                     "pid": os.getpid(), "version": VERSION,
                     "capabilities": ["voice", "sessions", "profiles", "events",
-                                     "diagnostics", "workspace", "system_status"]}
+                                     "diagnostics", "workspace", "system_status",
+                                     "memory_capsule"]}
         if method == "system.capabilities":
             return {"voice": True, "text": False, "tasks": True,
                     "audio": True, "events": True, "text_work": True, "text_ask": True,
@@ -270,7 +282,9 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     "image_requests": True, "image_queue": True,
                     "photo_print": True, "receipt_tasks": True, "model3d": service.model3d_enabled,
                     "dossier_settings": True, "models_settings": True, "desktop": True,
-                    "system_status": True}
+                    "system_status": True, "memory_capsule": True}
+        if method == "capsule.get" or method.startswith("memory."):
+            return self._dispatch_memory(method, params, service)
         if method == "desktop.status":
             from .desktop import status as desktop_status
             profile = service.effective_config(params.get("profile"))
@@ -745,6 +759,205 @@ class ControlHandler(socketserver.StreamRequestHandler):
             return result
         raise ApiError("method_not_found", "unknown method %s" % method)
 
+    def _dispatch_memory(self, method: str, params: Dict[str, Any], service: "SessionService") -> Any:
+        def _require_fields(allowed: set[str]) -> None:
+            unknown = sorted(set(params) - allowed)
+            if unknown:
+                raise ApiError("bad_request", f"unknown {method} field(s): " + ", ".join(unknown))
+
+        def _bool(key: str, default: bool) -> bool:
+            if key not in params or params[key] is None:
+                return default
+            val = params[key]
+            if type(val) is not bool:
+                raise ApiError("bad_request", f"{key} must be a boolean")
+            return val
+
+        def _opt_bool(key: str) -> Optional[bool]:
+            if key not in params or params[key] is None:
+                return None
+            val = params[key]
+            if type(val) is not bool:
+                raise ApiError("bad_request", f"{key} must be a boolean")
+            return val
+
+        def _int(key: str, default: int, *, low: int = 0, high: int = 10000) -> int:
+            if key not in params or params[key] is None:
+                return default
+            val = params[key]
+            if type(val) is not int or not low <= val <= high:
+                raise ApiError("bad_request", f"{key} must be an integer between {low} and {high}")
+            return val
+
+        def _str(key: str, default: str = "") -> str:
+            if key not in params or params[key] is None:
+                return default
+            val = params[key]
+            if not isinstance(val, str):
+                raise ApiError("bad_request", f"{key} must be a string")
+            return val
+
+        def _opt_str(key: str) -> Optional[str]:
+            if key not in params or params[key] is None:
+                return None
+            val = params[key]
+            if not isinstance(val, str):
+                raise ApiError("bad_request", f"{key} must be a string")
+            return val
+
+        if method == "capsule.get":
+            _require_fields({
+                "user_id", "scope", "include_private", "project_id", "query",
+                "carrier_budget_tokens", "residual_budget_tokens", "as_of",
+                "include_episodes", "residual_k",
+            })
+            return service.capsule_get(
+                user_id=_str("user_id", DEFAULT_USER_ID),
+                scope=_str("scope", DEFAULT_SCOPE),
+                include_private=_bool("include_private", False),
+                project_id=_str("project_id", ""),
+                query=_str("query", ""),
+                carrier_budget_tokens=_int("carrier_budget_tokens", DEFAULT_CARRIER_BUDGET_TOKENS, low=0, high=8192),
+                residual_budget_tokens=_int("residual_budget_tokens", DEFAULT_RESIDUAL_BUDGET_TOKENS, low=0, high=8192),
+                as_of=params.get("as_of"),
+                include_episodes=_bool("include_episodes", False),
+                residual_k=_int("residual_k", 6, low=0, high=50),
+            )
+        if method == "memory.facts.list":
+            _require_fields({
+                "user_id", "scope", "include_retired", "include_private",
+                "category", "limit", "offset", "as_of",
+            })
+            return service.memory_facts_list(
+                user_id=_str("user_id", DEFAULT_USER_ID),
+                scope=_opt_str("scope"),
+                include_retired=_bool("include_retired", False),
+                include_private=_opt_bool("include_private"),
+                category=_opt_str("category"),
+                limit=_int("limit", 100, low=0, high=500),
+                offset=_int("offset", 0, low=0, high=100000),
+                as_of=params.get("as_of"),
+            )
+        if method == "memory.facts.add":
+            _require_fields({
+                "text", "user_id", "scope", "category", "source_kind", "trust",
+                "confidence", "source_ref", "source_sha256", "evidence_span",
+                "pinned_carrier", "actor", "supersede_fact_ids", "allow_heuristic_supersede",
+            })
+            text = params.get("text")
+            if not isinstance(text, str):
+                raise ApiError("bad_request", "text is required and must be a string")
+            confidence = params.get("confidence")
+            if confidence is not None and (isinstance(confidence, bool) or not isinstance(confidence, (int, float))):
+                raise ApiError("bad_request", "confidence must be a number in [0.0, 1.0]")
+            evidence_span = params.get("evidence_span")
+            if evidence_span is not None and not isinstance(evidence_span, dict):
+                raise ApiError("bad_request", "evidence_span must be an object")
+            sup_ids = params.get("supersede_fact_ids")
+            if sup_ids is not None and (
+                not isinstance(sup_ids, list) or not all(isinstance(x, str) for x in sup_ids)
+            ):
+                raise ApiError("bad_request", "supersede_fact_ids must be a list of strings")
+            return service.memory_facts_add(
+                text=text,
+                user_id=_str("user_id", DEFAULT_USER_ID),
+                scope=_str("scope", DEFAULT_SCOPE),
+                category=_str("category", "fact"),
+                source_kind=_str("source_kind", "user_explicit"),
+                trust=_opt_str("trust"),
+                confidence=float(confidence) if confidence is not None else None,
+                source_ref=_str("source_ref", ""),
+                source_sha256=_opt_str("source_sha256"),
+                evidence_span=evidence_span,
+                pinned_carrier=_opt_bool("pinned_carrier"),
+                actor=_str("actor", "user"),
+                supersede_fact_ids=sup_ids,
+                allow_heuristic_supersede=_bool("allow_heuristic_supersede", True),
+            )
+        if method == "memory.facts.search":
+            _require_fields({
+                "query", "user_id", "scope", "include_private", "project_id",
+                "k", "max_tokens", "as_of", "include_episodes", "exclude_fact_ids",
+            })
+            query = params.get("query")
+            if not isinstance(query, str):
+                raise ApiError("bad_request", "query is required and must be a string")
+            max_tokens = params.get("max_tokens")
+            if max_tokens is not None and (type(max_tokens) is not int or not 0 <= max_tokens <= 32768):
+                raise ApiError("bad_request", "max_tokens must be an integer between 0 and 32768")
+            excl = params.get("exclude_fact_ids")
+            if excl is not None and (
+                not isinstance(excl, list) or not all(isinstance(x, str) for x in excl)
+            ):
+                raise ApiError("bad_request", "exclude_fact_ids must be a list of strings")
+            return service.memory_facts_search(
+                query=query,
+                user_id=_str("user_id", DEFAULT_USER_ID),
+                scope=_str("scope", DEFAULT_SCOPE),
+                include_private=_bool("include_private", False),
+                project_id=_str("project_id", ""),
+                k=_int("k", 6, low=0, high=100),
+                max_tokens=max_tokens,
+                as_of=params.get("as_of"),
+                include_episodes=_bool("include_episodes", False),
+                exclude_fact_ids=tuple(excl or ()),
+            )
+        if method == "memory.facts.pin":
+            _require_fields({"fact_id", "pinned", "actor"})
+            fact_id = _str("fact_id")
+            if not fact_id:
+                raise ApiError("bad_request", "fact_id is required")
+            return service.memory_facts_pin(
+                fact_id=fact_id,
+                pinned=_bool("pinned", True),
+                actor=_str("actor", "user"),
+            )
+        if method == "memory.forget":
+            _require_fields({"fact_id", "reason", "hard_delete", "actor"})
+            fact_id = _str("fact_id")
+            if not fact_id:
+                raise ApiError("bad_request", "fact_id is required")
+            return service.memory_forget(
+                fact_id=fact_id,
+                reason=_str("reason", ""),
+                hard_delete=_bool("hard_delete", False),
+                actor=_str("actor", "user"),
+            )
+        if method == "memory.undo":
+            _require_fields({"event_id", "actor"})
+            event_id = params.get("event_id")
+            if event_id is not None and (type(event_id) is not int or event_id <= 0):
+                raise ApiError("bad_request", "event_id must be a positive integer")
+            return service.memory_undo(
+                event_id=event_id,
+                actor=_str("actor", "user"),
+            )
+        if method == "memory.inspect":
+            _require_fields({"fact_id", "user_id", "scope", "include_private", "capsule_rev", "event_limit"})
+            return service.memory_inspect(
+                fact_id=_opt_str("fact_id"),
+                user_id=_str("user_id", DEFAULT_USER_ID),
+                scope=_str("scope", DEFAULT_SCOPE),
+                include_private=_bool("include_private", False),
+                capsule_rev=_opt_str("capsule_rev"),
+                event_limit=_int("event_limit", 50, low=0, high=500),
+            )
+        if method == "memory.dream.run":
+            _require_fields({"keep_days", "actor", "label"})
+            return service.memory_dream_run(
+                keep_days=_int("keep_days", 30, low=0, high=3650),
+                actor=_str("actor", "dream"),
+                label=_str("label", "dream"),
+            )
+        if method == "memory.dream.rollback":
+            _require_fields({"snapshot_id", "actor", "reason"})
+            return service.memory_dream_rollback(
+                snapshot_id=_opt_str("snapshot_id"),
+                actor=_str("actor", "dream"),
+                reason=_str("reason", ""),
+            )
+        raise ApiError("method_not_found", "unknown method %s" % method)
+
     def _attach(self, params: Dict[str, Any]):
         service = self.server.service  # type: ignore[attr-defined]
         session_id = str(params.get("session_id", ""))
@@ -773,6 +986,7 @@ class ControlHandler(socketserver.StreamRequestHandler):
         service = self.server.service  # type: ignore[attr-defined]
         token, stream = service.events.subscribe()
         session_id = params.get("session_id")
+        include_memory = params.get("include_memory") is True
         try:
             while True:
                 try:
@@ -782,7 +996,8 @@ class ControlHandler(socketserver.StreamRequestHandler):
                     if readable and not self.connection.recv(1, socket.MSG_PEEK):
                         return
                     continue
-                if session_id and event["data"].get("id") != session_id \
+                if session_id and not (include_memory and event.get("event") == "memory.changed") \
+                        and event["data"].get("id") != session_id \
                         and event["data"].get("session_id") != session_id:
                     continue
                 self.wfile.write(json.dumps(event, ensure_ascii=False).encode("utf-8") + b"\n")

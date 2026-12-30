@@ -7,6 +7,7 @@ mod latex;
 mod layout_check;
 mod map;
 mod markdown;
+mod memory_inspector;
 mod model3d;
 mod models_settings;
 mod network_settings;
@@ -127,6 +128,9 @@ enum Incoming {
     ModelsBenchmarkProgress(String),
     ModelsBenchmarkDone(session::Result<Value>),
     ModelsActionDone(session::Result<Value>),
+    MemoryLoaded(session::Result<Value>),
+    MemoryInspected(session::Result<Value>),
+    MemoryMutated(String, session::Result<Value>),
     NetworkSettings(session::Result<Value>),
     NetworkMessage(session::Result<String>),
     SystemStatus(session::Result<Value>),
@@ -348,6 +352,7 @@ const DOSSIER_SETTINGS: isize = 24;
 const SYSTEM_OVERVIEW: isize = 40;
 const WORKSPACE_PANEL: isize = 45;
 const MODELS_SETTINGS: isize = 50;
+const MEMORY_INSPECTOR: isize = 90;
 const STOP_ASK: isize = 70;
 const CONTINUE_IN_ASK: isize = 71;
 const DELETE_RECORD: isize = 72;
@@ -957,6 +962,7 @@ struct App {
     window: Retained<NSWindow>,
     dossier: Option<dossier_settings::Window>,
     models: Option<models_settings::Window>,
+    memory_inspector: Option<memory_inspector::Window>,
     network: Option<network_settings::Window>,
     system: Option<system_overview::Window>,
     last_workspace_url: Option<String>,
@@ -1499,6 +1505,7 @@ impl App {
             }
             for (title, tag) in [
                 ("Command Palette…", command_palette::COMMAND_PALETTE),
+                ("Memory & Context Capsule…", MEMORY_INSPECTOR),
                 ("Getting started", GETTING_STARTED),
                 ("Workspace (EdgeEver)…", WORKSPACE_PANEL),
                 ("System overview…", SYSTEM_OVERVIEW),
@@ -1660,6 +1667,7 @@ impl App {
             window,
             dossier: None,
             models: None,
+            memory_inspector: None,
             network: None,
             system: None,
             last_workspace_url: None,
@@ -1979,6 +1987,12 @@ impl App {
     }
 
     fn on_text_focus(&self, note: &NSNotification, focused: bool) {
+        if let Some(inspector) = &self.memory_inspector
+            && inspector.is_search_notification(note)
+        {
+            inspector.set_search_focused(focused);
+            return;
+        }
         if self.is_conv_search_notification(note) {
             let active = focused && !self.conv_search.isHidden() && self.conv_search.isEnabled();
             self.conv_search_surface.set_focused(active);
@@ -1988,6 +2002,12 @@ impl App {
     }
 
     fn on_text_changed(&mut self, note: &NSNotification) {
+        if let Some(inspector) = &mut self.memory_inspector
+            && inspector.is_search_notification(note)
+        {
+            inspector.on_search_changed();
+            return;
+        }
         if self.is_conv_search_notification(note) {
             self.on_conv_search_changed();
         } else {
@@ -3321,6 +3341,20 @@ impl App {
         if models_settings::handles_action(tag) {
             if let Some(models) = &mut self.models {
                 models.action(tag, self.socket.clone());
+            }
+            return;
+        }
+        if tag == MEMORY_INSPECTOR {
+            let inspector = self.memory_inspector.get_or_insert_with(|| {
+                memory_inspector::Window::new(&self.window, target, self.mtm)
+            });
+            inspector.show(self.mtm);
+            inspector.load(self.socket.clone());
+            return;
+        }
+        if memory_inspector::handles_action(tag) {
+            if let Some(inspector) = &mut self.memory_inspector {
+                inspector.action(tag, self.socket.clone());
             }
             return;
         }
@@ -4710,6 +4744,22 @@ impl App {
             Incoming::ModelsActionDone(result) => {
                 if let Some(models) = &mut self.models {
                     models.finish_action(result);
+                }
+            }
+            Incoming::MemoryLoaded(result) => {
+                if let Some(inspector) = &mut self.memory_inspector {
+                    inspector.finish_load(result);
+                }
+            }
+            Incoming::MemoryInspected(result) => {
+                if let Some(inspector) = &mut self.memory_inspector {
+                    inspector.finish_inspect(result);
+                }
+            }
+            Incoming::MemoryMutated(action_label, result) => {
+                let socket = self.socket.clone();
+                if let Some(inspector) = &mut self.memory_inspector {
+                    inspector.finish_mutation(action_label, result, socket);
                 }
             }
             Incoming::NetworkSettings(result) => {

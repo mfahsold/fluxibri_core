@@ -78,7 +78,9 @@ from fluxibri.asr_context import (
     load_hotwords,
     parse_asr_payload,
 )
+from fluxibri.memory_capsule import verify_capsule_integrity
 from fluxibri.prompts import (
+    compose_residual_turn_block,
     compose_voice_system_prompt,
     resolve_persona as _resolve_persona_prompt,
     source_answer_prompt,
@@ -720,6 +722,8 @@ class ChainServer(ToolIntent):
             "NOTES_DIR", os.path.expanduser("~/.fluxibri/notes"))
         self.grant_seconds = 0
         self._memory = None
+        self._capsule_rev = ""
+        self._capsule_carrier = ""
         # One executor for voice and text: schemas and dispatch live in
         # fluxibri/tools.py; voice injects its own search, fetch and gate
         # helpers so measured voice behavior stays behind the same catalog.
@@ -727,6 +731,8 @@ class ChainServer(ToolIntent):
             gate_url=self.gate_url,
             notes_dir=self.notes_dir,
             memory_factory=self._memory_for_tools,
+            control_socket_fn=lambda: getattr(self, "control_socket", ""),
+            include_private=False,
             model=self.model,
             source_label="voice",
             grant_seconds_fn=lambda: self.grant_seconds,
@@ -1245,17 +1251,54 @@ class ChainServer(ToolIntent):
                     "failure": {"code": "session_owner_unreachable",
                                 "detail": repr(error)}}
 
-    def _system_prompt(self, pi_guard: bool = False) -> str:
-        """The session's system prompt, stable across turns on purpose.
+    def _load_capsule(self) -> tuple[str, str]:
+        """Fetch the shared household Context Capsule once per session from sessiond."""
+        control_sock = getattr(self, "control_socket", "")
+        if not control_sock:
+            return self._capsule_rev, self._capsule_carrier
+        try:
+            from fluxibri.api import ControlClient
 
-        It carries the date and the session-start time; recomposing it per
-        turn would invalidate the prefix cache measured as the biggest lever
-        in agent work (docs/models.md, prompt-cache experiment).
+            capsule = ControlClient(Path(control_sock), timeout=2.0).call(
+                "capsule.get",
+                scope="household",
+                include_private=False,
+            )
+        except Exception as error:
+            obs.warning(logger, "capsule.load_failed",
+                        "shared context capsule unavailable; continuing without capsule",
+                        error=repr(error))
+            return self._capsule_rev, self._capsule_carrier
+        if not isinstance(capsule, dict) or not verify_capsule_integrity(capsule):
+            obs.warning(logger, "capsule.integrity_failed",
+                        "shared context capsule failed integrity check; ignoring")
+            return self._capsule_rev, self._capsule_carrier
+        new_rev = str(capsule.get("capsule_rev") or "")
+        carrier = str(capsule.get("carrier_text") or "") if capsule.get("carrier_fact_ids") else ""
+        if new_rev != self._capsule_rev or carrier != self._capsule_carrier:
+            self._capsule_rev = new_rev
+            self._capsule_carrier = carrier
+        return self._capsule_rev, self._capsule_carrier
+
+    def on_memory_changed(self, event: dict) -> None:
+        """Refresh the cached Carrier capsule when sessiond broadcasts ``memory.changed``."""
+        if not isinstance(event, dict):
+            return
+        new_rev = str(event.get("capsule_rev") or "")
+        if new_rev and new_rev == self._capsule_rev:
+            return
+        self._load_capsule()
+
+    def _system_prompt(self, pi_guard: bool = False) -> str:
+        """The session's Carrier system prompt, keyed by ``(pi_guard, capsule_rev)``.
+
+        Strictly clock-free so recomposing per turn never invalidates the
+        model server's KV prefix cache (docs/models.md, prompt-cache lever).
         """
-        key = bool(pi_guard)
+        key = (bool(pi_guard), self._capsule_rev)
         if key not in self._prompt_cache:
             prompt = compose_voice_system_prompt(
-                os.environ.get("CHAIN_PERSONA"), include_pi_guard=key)
+                os.environ.get("CHAIN_PERSONA"), include_pi_guard=bool(pi_guard))
             try:
                 from fluxibri.edgeever_bridge import workspace_system_note
                 ws_note = workspace_system_note()
@@ -1263,6 +1306,8 @@ class ChainServer(ToolIntent):
                 ws_note = ""
             if ws_note:
                 prompt += "\n\n" + ws_note
+            if self._capsule_carrier:
+                prompt += "\n\n" + self._capsule_carrier
             if self._inherited_context:
                 prompt += "\n\n" + model_text("conversation.grounding") + "\n" + self._inherited_context
             self._prompt_cache[key] = prompt
@@ -1464,6 +1509,7 @@ class ChainServer(ToolIntent):
         self._private_tool_history = False
         self.history = self._load_session_history()
         self._private_tool_history |= self.harness == "chat" and bool(self.history)
+        self._load_capsule()
         self._prompt_cache = {}
         self.turn_count = 0
         if self.harness == "pi":
@@ -1938,6 +1984,8 @@ class ChainServer(ToolIntent):
                 if name == "document_read" and turn == self.current_turn_id:
                     self._turn_document_result = self.toolbox.document_result
         if not is_tool_error(result):
+            if name == "memory_save":
+                self._load_capsule()
             finding = summarize_tool_finding(
                 name, args, result,
                 document_result=self._turn_document_result if name == "document_read" else None)
@@ -2842,22 +2890,21 @@ class ChainServer(ToolIntent):
         document = getattr(self, "_document_followup", None)
         for speaker, words in self.history[-8:]:
             messages.append({"role": speaker, "content": words})
-        if document:
-            messages[0]["content"] += "\n\n" + model_text("ask.document_grounding")
-        messages.append({"role": "user", "content": documents.render(document) + "\n\n" + heard
-                         if document else heard})
         context = self._research_context(heard)
         self._current_heard = context
         plan = plan_turn(context, calibration=load_calibration(), tools=() if document else VOICE_TOOL_NAMES,
                          required_tool="" if document else self._tool_for_turn(context.lower()),
                          capability_only=self.capability_only(heard.lower()),
                          infer_work=context == heard, permission_text=heard)
-        instructions = turn_instructions(
+        instructions = compose_residual_turn_block(
             writing_note=bool(plan.work_steps),
             append_note=note_append_requested(intent_text(heard)),
-            asr_hint=asr_prompt_hint(getattr(self, "_last_asr_meta", {})))
-        if instructions:
-            messages[0]["content"] += "\n\n" + instructions
+            asr_hint=asr_prompt_hint(getattr(self, "_last_asr_meta", {})),
+            document_grounding=bool(document),
+        )
+        user_body = documents.render(document) + "\n\n" + heard if document else heard
+        user_content = (instructions + "\n\n" + user_body) if instructions else user_body
+        messages.append({"role": "user", "content": user_content})
         plan.access.private_context = bool(document or self._inherited_context or self._private_tool_history)
         allowed_tools = [tool for tool in TOOL_SCHEMAS
                          if tool["function"]["name"] in plan.access.allowed()]
@@ -2975,7 +3022,11 @@ class ChainServer(ToolIntent):
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""),
                                  "content": result})
             if web_was_used and not source_instructions_added:
-                messages[0]["content"] += "\n\n" + source_answer_prompt()
+                # Attach source instructions to the trailing tool output rather than
+                # mutating messages[0], preserving KV prefix-cache invariance.
+                messages[-1]["content"] = (
+                    str(messages[-1].get("content") or "") + "\n\n" + source_answer_prompt()
+                )
                 source_instructions_added = True
             obs.info(logger, "brain.tools_done", "tool round finished",
                      round=_round + 1, tools=names)

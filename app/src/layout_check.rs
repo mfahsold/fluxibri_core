@@ -189,6 +189,79 @@ pub fn run(output: Option<&Path>) -> session::Result<()> {
     snapshot(&system_view, output, "system-overview.png", false, mtm)?;
     snapshot(&system_view, output, "system-overview-dark.png", true, mtm)?;
 
+    let mut memory = crate::memory_inspector::Window::new(&app.window, &delegate, mtm);
+    memory.finish_load(Ok(json!({
+        "list": {
+            "capsule_rev": "a1b2c3d4e5f60718293a4b5c6d7e8f9011223344556677889900aabbccddeeff",
+            "total": 3,
+            "facts": [
+                {
+                    "fact_id": "f_1122334455667788",
+                    "scope": "household",
+                    "category": "preference",
+                    "text": "Keep daily replies concise and skip introductory filler.",
+                    "source_kind": "user_explicit",
+                    "trust": "user",
+                    "source_ref": "ask",
+                    "pinned_carrier": true
+                },
+                {
+                    "fact_id": "f_2233445566778899",
+                    "scope": "household",
+                    "category": "correction",
+                    "text": "Electricity tariff updated to 31 cents per kWh.",
+                    "source_kind": "user_correction",
+                    "trust": "user",
+                    "source_ref": "voice",
+                    "pinned_carrier": false
+                },
+                {
+                    "fact_id": "f_3344556677889900",
+                    "scope": "private",
+                    "category": "profile",
+                    "text": "Personal calendar notes remain restricted to private scope.",
+                    "source_kind": "user_explicit",
+                    "trust": "user",
+                    "source_ref": "ask",
+                    "pinned_carrier": true
+                }
+            ]
+        },
+        "inspect": {
+            "capsule_rev": "a1b2c3d4e5f60718293a4b5c6d7e8f9011223344556677889900aabbccddeeff",
+            "index_health": {
+                "facts_live": 3,
+                "facts_retired": 1,
+                "facts_pinned": 2,
+                "events_total": 5,
+                "snapshots_count": 2,
+                "degraded_mode": "fts5_only",
+                "fts_consistent": true
+            }
+        }
+    })));
+    memory.finish_inspect(Ok(json!({
+        "fact": {
+            "fact_id": "f_1122334455667788",
+            "text": "Keep daily replies concise and skip introductory filler.",
+            "source_ref": "ask",
+            "trust": "user"
+        },
+        "evidence_span": {
+            "quote": "Remember: Keep daily replies concise and skip introductory filler."
+        },
+        "quote_sha256_valid": true,
+        "fact_id_valid": true,
+        "lineage": [{}]
+    })));
+    memory.check_layout()?;
+    let memory_view = memory
+        .window
+        .contentView()
+        .ok_or("Memory Inspector has no content view.")?;
+    snapshot(&memory_view, output, "memory-inspector.png", false, mtm)?;
+    snapshot(&memory_view, output, "memory-inspector-dark.png", true, mtm)?;
+
     let mut models = crate::models_settings::Window::new(&app.window, delegate.as_ref(), mtm);
     models.finish_load(Ok(json!({
         "inventory": {

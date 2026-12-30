@@ -13,6 +13,7 @@ local command. All diagnostics go to stderr; stdout carries JSON-RPC only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import http.client
 import json
 import os
@@ -28,9 +29,13 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fluxibri.config import default_gate_url
+from fluxibri.api import ApiError, ControlClient
+from fluxibri.config import default_gate_url, default_socket
 from fluxibri.gate_http import local_opener
+from fluxibri.memory_capsule import verify_capsule_integrity
 from fluxibri.task_profile import plan_turn
+
+DEFAULT_CAPSULE_CARRIER_BUDGET = 300
 
 PROTOCOL_VERSION = 1
 MAX_TOOL_RESULT_CHARS = 20000
@@ -124,6 +129,41 @@ TOOLS = [
 def log(message):
     sys.stderr.write("[fluxibri-acp] " + message + "\n")
     sys.stderr.flush()
+
+
+def derive_project_id(cwd):
+    """Deterministic project scope ID: ``sha256(realpath(cwd))[:12]``."""
+    resolved = os.path.realpath(str(cwd or os.getcwd()))
+    return hashlib.sha256(resolved.encode("utf-8")).hexdigest()[:12]
+
+
+def fetch_project_carrier(cwd, *, socket_path=None,
+                          carrier_budget_tokens=DEFAULT_CAPSULE_CARRIER_BUDGET,
+                          timeout=1.5):
+    """Fetch a verified project-scoped Carrier from sessiond (``include_private=False``).
+
+    Fails safely to ``("", "")`` when sessiond is unreachable, disabled, or
+    returns an invalid capsule so ACP sessions continue on base ``SYSTEM_PROMPT``.
+    """
+    if os.environ.get("FLUXIBRI_NO_MEMORY", "").strip() == "1":
+        return "", ""
+    sock = Path(socket_path).expanduser() if socket_path else default_socket()
+    project_id = derive_project_id(cwd)
+    try:
+        capsule = ControlClient(sock, timeout=timeout).call(
+            "capsule.get",
+            scope=f"project:{project_id}",
+            include_private=False,
+            carrier_budget_tokens=int(carrier_budget_tokens),
+            residual_budget_tokens=0,
+        )
+    except (ApiError, OSError, ConnectionError):
+        return "", ""
+    if not isinstance(capsule, dict) or not verify_capsule_integrity(capsule):
+        log("ignoring project capsule that failed integrity verification")
+        return "", ""
+    carrier_text = str(capsule.get("carrier_text") or "") if capsule.get("carrier_fact_ids") else ""
+    return carrier_text, str(capsule.get("capsule_rev") or "")
 
 
 class RpcError(Exception):
@@ -549,12 +589,14 @@ class ModelClient:
 class Agent:
     def __init__(self, connection, model_client, max_steps=DEFAULT_MAX_STEPS,
                  context_chars=DEFAULT_CONTEXT_CHARS,
-                 reset_on_new_session=False):
+                 reset_on_new_session=False,
+                 session_socket=None):
         self.connection = connection
         self.model = model_client
         self.max_steps = max_steps
         self.context_chars = context_chars
         self.reset_on_new_session = reset_on_new_session
+        self.session_socket = session_socket or os.environ.get("FLUXIBRI_SESSION_SOCKET") or None
         self.sessions = {}
         self.active_requests = {}
         self._session_lock = threading.Lock()
@@ -595,15 +637,23 @@ class Agent:
             self._counter += 1
             session_id = "fluxibri-" + str(self._counter)
         cwd = params.get("cwd") or os.getcwd()
+        project_id = derive_project_id(cwd)
         system_prompt = SYSTEM_PROMPT
         extra = params.get("systemPrompt")
         if isinstance(extra, str) and extra.strip():
             system_prompt = system_prompt + "\n\n" + extra.strip()
         elif isinstance(extra, dict) and isinstance(extra.get("text"), str):
             system_prompt = system_prompt + "\n\n" + extra["text"].strip()
+        carrier_text, capsule_rev = fetch_project_carrier(
+            cwd, socket_path=self.session_socket
+        )
+        if carrier_text:
+            system_prompt = system_prompt + "\n\n" + carrier_text
         with self._session_lock:
             self.sessions[session_id] = {
                 "cwd": cwd,
+                "project_id": project_id,
+                "capsule_rev": capsule_rev,
                 "messages": [{"role": "system", "content": system_prompt}],
                 "cancel": None,
             }
@@ -1035,6 +1085,11 @@ def parse_args(argv):
         help="How often to retry while the endpoint refuses connections.",
     )
     parser.add_argument(
+        "--session-socket",
+        default=_acp_env("SESSION_SOCKET") or os.environ.get("FLUXIBRI_SESSION_SOCKET", ""),
+        help="Optional sessiond Unix socket path for project-scoped Context Capsule binding.",
+    )
+    parser.add_argument(
         "--self-test",
         action="store_true",
         help="Ask the endpoint for a one-word answer and exit.",
@@ -1107,7 +1162,8 @@ def main(argv=None):
     connection = Connection(sys.stdin, sys.stdout)
     Agent(connection, client, max_steps=arguments.max_steps,
           context_chars=arguments.context_chars,
-          reset_on_new_session=arguments.reset_on_new_session)
+          reset_on_new_session=arguments.reset_on_new_session,
+          session_socket=arguments.session_socket or None)
     log("ready: " + arguments.base_url + " model=" + arguments.model)
     connection.serve_forever()
     return 0
