@@ -49,11 +49,23 @@ from fluxibri.gate_http import (
 from fluxibri.model_output import has_tool_protocol
 from fluxibri.presentation import (
     DraftStreamFilter, explain_http_reply, format_answer_sources,
-    format_live_event, is_short_draft, summarize_tool_finding,
+    format_live_event, is_short_draft, sanitize_out_of_range_citations,
+    summarize_tool_finding,
 )
 from fluxibri.gate_retry import retry_action
 from fluxibri.prompts import ask_system_prompt, turn_instructions
-from fluxibri.search_core import dated_opening_request, single_page_url
+from fluxibri.search_core import (
+    SOURCE_INSTRUCTIONS_SEPARATOR,
+    assess_source_evidence,
+    dated_opening_request,
+    find_ungrounded_measurements,
+    grounded_repair_prompt,
+    read_source_blocks,
+    single_page_url,
+    source_quality_note,
+    tool_evidence_text,
+    ungrounded_fallback_answer,
+)
 from fluxibri.calibration import load as load_calibration
 from fluxibri.routing_evidence import append_ask_event
 from fluxibri.skills import for_turn as skills_for_turn
@@ -679,14 +691,29 @@ def _run(arguments, parser, report):
             and plan.floor == "small" and context_turns):
         from dataclasses import replace as _replace
         from fluxibri.task_profile import Requirement as _Requirement, required_tier as _req_tier
-        prev = context_turns[-1] if isinstance(context_turns[-1], dict) else {}
-        prev_user = str(prev.get("user") or "")
-        prev_assistant = str(prev.get("assistant") or "")
-        if (prev.get("sources") or len(prev_assistant) >= 240
-                or _req_tier(prev_user).tier == "large"):
+        recent = [item for item in context_turns[-2:] if isinstance(item, dict)]
+        needs_continuation_large = False
+        for prev in recent:
+            prev_user = str(prev.get("user") or "")
+            prev_assistant = str(prev.get("assistant") or "")
+            has_source_refs = bool(
+                prev.get("sources")
+                or re.search(r"\[\d{1,2}(?:\s*,\s*\d{1,2})*\]|https?://|Quelle:", prev_assistant)
+            )
+            if (has_source_refs or len(prev_assistant) >= 240
+                    or _req_tier(prev_user).tier == "large"):
+                needs_continuation_large = True
+                break
+        if needs_continuation_large:
             upgraded = _Requirement("large", "context_continuation",
                                     plan.requirement.features + ("context_continuation",))
-            plan = _replace(plan, requirement=upgraded, floor="large", model="")
+            plan = _replace(
+                plan,
+                requirement=upgraded,
+                floor="large",
+                model="",
+                tool_budget=max(plan.tool_budget, 2 if plan.access.available else 0),
+            )
     local_file = named_document or previous_document
     visual_document = (local_file if local_file and topic is None and not requested_browser_url
                        and not plan.work_steps and documents.visual_request(question, local_file) else "")
@@ -1098,6 +1125,8 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     tools_ok = []
     written = []
     unbacked_claims = []
+    web_evidence_texts = []
+    ungrounded_measurements_count = 0
     tool_diagnostics = _AskToolDiagnosticsLogger()
     turn_budget = None
     if visual_document:
@@ -1267,6 +1296,43 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         source_failed = True
                     return output
                 tools_ok.append(name)
+                if name in WEB_READ_TOOLS:
+                    ev_text = tool_evidence_text(output)
+                    if ev_text.strip():
+                        if not work:
+                            eval_query = str(args.get("query") or task)
+                            blocks = read_source_blocks(output)
+                            flagged_blocks = []
+                            substantive_blocks = []
+                            for idx_b, blk in enumerate(blocks, 1):
+                                lines_b = blk.splitlines()
+                                label_b = f"Beleg [{idx_b}]"
+                                body_start = 1
+                                if len(lines_b) > 1 and re.match(r"^Beleg\s+\[\d+\]\s*$", lines_b[1].strip()):
+                                    label_b = lines_b[1].strip()
+                                    body_start = 2
+                                body_b = "\n".join(lines_b[body_start:]).strip()
+                                assessment = assess_source_evidence(body_b, eval_query)
+                                if not assessment.substantive or assessment.evergreen_overview:
+                                    flagged_blocks.append((label_b, assessment))
+                                if assessment.substantive:
+                                    substantive_blocks.append(blk)
+                            if substantive_blocks:
+                                web_evidence_texts.append("\n\n".join(substantive_blocks))
+                            elif not blocks:
+                                web_evidence_texts.append(ev_text)
+                            q_note = source_quality_note(flagged_blocks)
+                            if q_note:
+                                if SOURCE_INSTRUCTIONS_SEPARATOR in output:
+                                    head_out, tail_out = output.split(SOURCE_INSTRUCTIONS_SEPARATOR, 1)
+                                    output = (
+                                        head_out.rstrip() + "\n\n" + q_note
+                                        + SOURCE_INSTRUCTIONS_SEPARATOR + tail_out
+                                    )
+                                else:
+                                    output = output.rstrip() + "\n\n" + q_note
+                        else:
+                            web_evidence_texts.append(ev_text)
                 if name == BROWSER_TOOL:
                     sep = "\nVisible page text:\n" if "\nVisible page text:\n" in output else "\nSichtbarer Seitentext:\n"
                     browser_receipt = output.split(sep, 1)[0]
@@ -1350,7 +1416,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                 pi_options["finish_after_tool"] = "note_write"
             deadline = time.monotonic() + arguments.timeout
 
-            def ask_model(model, options):
+            def ask_model(model, options, *, prompt_text=None):
                 draft_filter = DraftStreamFilter()
                 writing_announced = False
 
@@ -1426,7 +1492,10 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                                           tools=tool_names, tool_socket=bridge.path, system_prompt=system_prompt,
                                           binary=arguments.pi_bin, timeout=remaining,
                                           context_window=attempt_window) as session:
-                            return session.prompt(prompt, **call_options)
+                            return session.prompt(
+                                prompt if prompt_text is None else prompt_text,
+                                **call_options,
+                            )
 
                 def on_retry(action, error, delay):
                     if arguments.progress:
@@ -1497,6 +1566,54 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
                         raise
             elif limit_error is not None:
                 raise limit_error
+            if (not tracked_dossier and not work and not allowed_browser_url
+                    and result.get("stop_reason") != "length"
+                    and any(tool_name in WEB_READ_TOOLS for tool_name in tools_ran)
+                    and str(result.get("text") or "").strip()):
+                evidence_blob = "\n\n".join(web_evidence_texts)
+                grounding_context = "\n\n".join(part for part in (question, context, recalled) if part)
+                ungrounded = find_ungrounded_measurements(
+                    str(result.get("text") or ""), evidence_blob, grounding_context)
+                if ungrounded:
+                    ungrounded_measurements_count = len(ungrounded)
+                    repaired = False
+                    if time.monotonic() < deadline:
+                        emit_live(kind="draft_reset")
+                        repair_prompt = grounded_repair_prompt(
+                            question, ungrounded,
+                            evidence=evidence_blob,
+                            source_count=len(sources.cards),
+                        )
+                        repair_options = {
+                            "required_tier": plan.floor or "small",
+                            "disable_tools": True,
+                        }
+                        if instructions:
+                            repair_options["turn_instructions"] = instructions
+                        repair_model = (arguments.model or os.environ.get("FLUXIBRI_ASK_MODEL") or "").strip()
+                        if not repair_model or repair_model == AUTO_TEXT_MODEL:
+                            repair_model = AUTO_TEXT_MODEL
+                        try:
+                            repair_result = ask_model(
+                                repair_model,
+                                repair_options,
+                                prompt_text=repair_prompt,
+                            )
+                        except PiError:
+                            repair_result = None
+                        if isinstance(repair_result, dict):
+                            repaired_text = str(repair_result.get("text") or "").strip()
+                            if repaired_text and not find_ungrounded_measurements(
+                                    repaired_text, evidence_blob, grounding_context):
+                                result = repair_result
+                                repaired = True
+                    if not repaired:
+                        result = {
+                            **result,
+                            "text": ungrounded_fallback_answer(
+                                ungrounded, has_sources=bool(sources.cards)),
+                            "stop_reason": "stop",
+                        }
             status, payload, headers = 200, {
                 "choices": [{"message": {"content": result["text"]},
                              "finish_reason": result.get("stop_reason")}]}, {}
@@ -1655,6 +1772,18 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
     truncated = (status == 200 and
                  (payload.get("choices") or [{}])[0].get("finish_reason") == "length")
     cards = sources.for_answer(answer) if status == 200 and not incomplete else []
+    sanitized_out_of_range = []
+    if status == 200 and not incomplete and not truncated:
+        valid_card_numbers = {
+            int(card["number"]) for card in cards
+            if isinstance(card, dict) and type(card.get("number")) is int
+        }
+        cleaned_answer, sanitized_out_of_range = sanitize_out_of_range_citations(
+            answer, len(cards), valid_numbers=valid_card_numbers,
+        )
+        if sanitized_out_of_range:
+            answer = cleaned_answer or t("http.empty_assistant")
+            report(out_of_range_citations=sanitized_out_of_range)
     unverified_urls = []
     unverified_note = ""
     if status == 200 and not incomplete and not truncated:
@@ -1755,7 +1884,11 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             "surplus_w": burst_result.surplus_w,
             "elapsed_ms": int(burst_result.elapsed_ms),
         }
-    out_of_range = find_out_of_range_citations(answer, len(cards)) if status == 200 else []
+    out_of_range = (
+        sorted(set(sanitized_out_of_range))
+        if sanitized_out_of_range
+        else (find_out_of_range_citations(answer, len(cards)) if status == 200 else [])
+    )
     if turn_id:
         append_ask_event({
             "turn_id": turn_id,
@@ -1773,6 +1906,7 @@ def _answer(arguments, question, tool_names, plan, work, owner, resuming, report
             "sources_count": len(cards),
             "unverified_urls_count": len(unverified_urls),
             "out_of_range_citations": out_of_range,
+            "ungrounded_measurements_count": ungrounded_measurements_count,
             "workspace_note": bool(workspace_note_exported),
             "claim_without_tool": list(unbacked_claims),
             **({"tool_diagnostics": list(tool_diagnostics.entries)}

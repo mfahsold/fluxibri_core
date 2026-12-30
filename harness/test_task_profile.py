@@ -773,6 +773,62 @@ class TaskProfileTest(unittest.TestCase):
         self.assertFalse(rich_answer_requested("Wann öffnet die Werkstatt?"))
         self.assertEqual(intent._tool_for_turn("Wann öffnet die Werkstatt?"), "")
 
+    def test_time_bound_external_fact_queries_avoid_small_pin_while_preserving_small_floor(self):
+        from fluxibri.task_profile import SMALL_ROUTE, external_live_fact_query
+
+        tools = ("web_search", "web_fetch", "note_read", "power_status")
+        for request in (
+            "Wie wird denn das Wetter morgen in Sylt eigentlich?",
+            "Was kostet morgen der Strompreis in Deutschland?",
+            "Welche Züge fahren heute nach Hamburg?",
+            "Was passiert am 31.12.2026 in Berlin?",
+            "What is the ferry schedule tomorrow for Sylt?",
+        ):
+            with self.subTest(request=request):
+                self.assertTrue(external_live_fact_query(request))
+                plan = plan_turn(request, tools=tools)
+                # Keep floor="small" so Powergate still admits on low solar surplus,
+                # but leave model="" (no SMALL_ROUTE pin / prefer_small) so Powergate
+                # uses MODEL_LARGE whenever solar surplus covers it.
+                self.assertEqual(plan.floor, "small")
+                self.assertEqual(plan.model, "")
+                self.assertNotIn("prefer_small", plan.pi_options())
+
+        for local_or_small in (
+            "Hallo Fluxibri",
+            "Wie spät ist es?",
+            "Welches Datum haben wir heute?",
+            "Wie viel Solarstrom produzieren wir gerade?",
+            "Was ist der Plan für heute?",
+            "Schreib Milch in die Einkaufsnotiz",
+            "Was passiert heute in meinen Notizen?",
+        ):
+            with self.subTest(local_or_small=local_or_small):
+                self.assertFalse(external_live_fact_query(local_or_small))
+                plan = plan_turn(local_or_small, tools=tools)
+                self.assertEqual(plan.floor, "small")
+                self.assertEqual(plan.model, SMALL_ROUTE)
+                self.assertTrue(plan.pi_options().get("prefer_small"))
+
+    def test_source_critique_followups_escalate_to_large_tier(self):
+        for critique in (
+            "die quelle, die du mirgabst ist eine allgemeine beschreibung und kein bericht für morgen",
+            "Die Zahlen stimmen nicht, das steht gar nicht in der Quelle.",
+            "Das stimmt so nicht, woher hast du diese Werte?",
+            "Prüfe bitte die Quelle nochmal, die Angabe scheint erfunden.",
+            "The source you gave is generic and doesn't say that.",
+        ):
+            with self.subTest(critique=critique):
+                req = required_tier(critique)
+                self.assertEqual(req.tier, "large")
+                self.assertIn("source_critique", req.features)
+                plan = plan_turn(critique, tools=("web_search", "web_fetch"))
+                self.assertEqual(plan.floor, "large")
+                self.assertEqual(plan.model, "")
+                self.assertNotIn("prefer_small", plan.pi_options())
+
+        self.assertEqual(required_tier("Was ist eine Quelle?").tier, "small")
+
 
 class ToolAccessValidationTests(unittest.TestCase):
     def _access(self):

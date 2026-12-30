@@ -22,7 +22,9 @@ import re
 from typing import Tuple
 
 from .documents import document_path
-from .search_core import PAGE_URL, dated_opening_request, fold_text, single_page_url
+from .search_core import (
+    PAGE_URL, calendar_mentions, dated_opening_request, fold_text, single_page_url,
+)
 from .calibration import choose_tier
 from .tool_access import ToolAccess
 from .tool_catalog import (FLUXIBRI_TOOL_NAMES, PREPARATION_TOOLS, PUBLIC_TOOLS,
@@ -620,6 +622,73 @@ _STRUCTURED_OUTPUT = re.compile(
     r"(?:nur|ausschliesslich|exakt|only|strictly)\s+"
     r"(?:(?:als|in|mit|valid\w*|gueltig\w*)\s+){0,2}(?:json|yaml|toml|xml))\b"
 )
+# Domain-agnostic critique/verification of cited sources or factual claims.
+_SOURCE_EVIDENCE_NOUN = (
+    r"(?:quelle\w*|beleg\w*|link\w*|angab\w*|zahl\w*|wert\w*|behauptung\w*|"
+    r"source\w*|citation\w*|reference\w*|figure\w*|number\w*|claim\w*)"
+)
+_SOURCE_CRITIQUE_CUE = (
+    r"(?:allgemein\w*\s+(?:beschreibung\w*|uebersicht\w*|seite\w*|text\w*|info\w*)"
+    r"|stimmt\s+(?:so\s+)?nicht|falsch\w*|fehler\w*|erfund\w*|halluzin\w*|"
+    r"unbelegt\w*|nicht\s+belegt|belegt\s+(?:das\s+)?nicht|"
+    r"steht\s+(?:da|dort|darin)?\s*(?:gar\s+)?nicht|keine\s+konkret\w*|"
+    r"veraltet\w*|ungenau\w*|irrefuehr\w*|widerspr\w*|"
+    r"(?:ueber)?pruef\w*|verifizier\w*|korrigier\w*|woher\s+hast\s+du|"
+    r"generic\w*|wrong|incorrect|hallucinat\w*|made\s+up|unverified|"
+    r"doesn'?t\s+(?:say|show|match)|not\s+in\s+the\s+source|fact[- ]?check|verify)"
+)
+_SOURCE_CRITIQUE = re.compile(
+    rf"(?=\b.*{_SOURCE_EVIDENCE_NOUN}\b)(?=\b.*{_SOURCE_CRITIQUE_CUE}\b)"
+    r"|\b(?:das\s+stimmt\s+(?:so\s+)?nicht|das\s+ist\s+falsch|"
+    r"woher\s+hast\s+du\s+(?:diese|die)\s+(?:zahl\w*|wert\w*|angab\w*|info\w*)|"
+    r"das\s+steht\s+(?:gar\s+)?nicht\s+in\s+(?:der|den|deiner)\s+quelle\w*|"
+    r"that(?:'s|\s+is)\s+(?:wrong|incorrect|made\s+up)|"
+    r"where\s+did\s+you\s+get\s+(?:that|those)\s+(?:number\w*|figure\w*|data))\b"
+)
+# Domain-agnostic time-bound external lookup: relative/explicit time cue plus
+# a concrete external place/target (not local power, notes, memory, or clock).
+_LIVE_TIME_CUE = re.compile(
+    r"\b(?:heute|heutig\w*|morgen|morgig\w*|uebermorgen|gestern|aktuell\w*|"
+    r"derzeit\w*|momentan|wochenende|naechst\w*\s+(?:woche|tage?)|"
+    r"today|tomorrow|yesterday|tonight|currently|this\s+weekend|next\s+week)\b"
+)
+_EXTERNAL_TARGET_PHRASE = re.compile(
+    r"\b(?:in|auf|an|am|fuer|nach|bei|beim|rund\s+um|near|around|for)\s+"
+    r"(?:(?:der|dem|den|die|das|the)\s+)?"
+    r"(?!(?:uns|mir|dir|mein\w*|unser\w*|dein\w*|my|our|haus|wohnung|"
+    r"notiz\w*|kalender\w*|gedaechtnis|erinnerung\w*|chat|gespraech|"
+    r"film|buch|roman|text|internet|web|netz|"
+    r"heute|morgen|uebermorgen|gestern|jetzt|aktuell\w*|woche|wochenende|"
+    r"tag|tage|monat|jahr|stunde|minute|uhr|zeit|today|tomorrow|yesterday|"
+    r"allgemein\w*|detail|theorie|praxis|naehe)\b)[a-z][\w-]{2,}\b"
+)
+_PURE_CLOCK_QUESTION = re.compile(
+    r"\b(?:wie\s+viel\s+uhr|wie\s+spaet|welches\s+datum|welcher\s+wochentag|"
+    r"what\s+time\s+is\s+it|what\s+date\s+is\s+it)\b"
+)
+
+
+def external_live_fact_query(text: str) -> bool:
+    """True for a time-bound question about an external place or target.
+
+    Domain-agnostic: covers forecasts, schedules, prices, traffic, events, and
+    openings without embedding domain keywords. Excludes local power, system
+    status, personal notes/memory, pure clock queries, and offline requests.
+    """
+    raw = str(text or "")
+    folded = intent_text(raw)
+    if not folded:
+        return False
+    if (prohibits_web(folded) or local_power_requested(folded)
+            or system_status_requested(folded) or local_lookup_scope(folded)
+            or _PRIVATE_EVIDENCE.search(folded) or _PRIVATE_LOCATION.search(folded)
+            or _WORDING_REQUEST.match(folded) or _FICTIONAL_VISIT.search(folded)
+            or _PURE_CLOCK_QUESTION.search(folded)):
+        return False
+    has_time = bool(next(calendar_mentions(raw), None) or _LIVE_TIME_CUE.search(folded))
+    if not has_time:
+        return False
+    return bool(_EXTERNAL_TARGET_PHRASE.search(folded))
 
 
 def _parse_de_under_100(token: str):
@@ -786,6 +855,8 @@ def required_tier(text: str, *, explicit: str = "",
         features.append("code_file")
     if _STRUCTURED_OUTPUT.search(folded):
         features.append("structured_output")
+    if _SOURCE_CRITIQUE.search(folded):
+        features.append("source_critique")
     if is_unit_calculation(folded):
         features.append("calculation")
     try:
@@ -1131,7 +1202,14 @@ def plan_turn(text: str, *, calibration=None, explicit_tier: str = "",
             and sequence in (("workspace_list",), ("workspace_read",), ("workspace_write",))):
         requirement = Requirement("large", "workspace", requirement.features + ("workspace",))
     floor = "" if operator_model and not (planned_work or completed_work) else requirement.tier
-    model = operator_model or (SMALL_ROUTE if floor == "small" else "")
+    # Time-bound external-fact questions keep floor="small" (so Powergate still
+    # admits them under low solar surplus) but avoid pinning SMALL_ROUTE so
+    # Powergate serves the large model whenever solar surplus covers it.
+    prefer_small_route = (
+        floor == "small"
+        and not (job_class == "interactive" and not capability_only and external_live_fact_query(text))
+    )
+    model = operator_model or (SMALL_ROUTE if prefer_small_route else "")
     public_lookup = (job_class == "interactive" and not planned_work and not permitted_writes
                      and not ({"analysis", "long_output"} & set(requirement.features))
                      and (sequence == ("web_search",)

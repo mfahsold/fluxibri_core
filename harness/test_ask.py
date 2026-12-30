@@ -1452,5 +1452,234 @@ class ContinuedWorkTest(unittest.TestCase):
         self.assertEqual(logged[0]["turn_budget"]["power_tier"], "small")
         self.assertNotIn("Wie ist der Stand?", json.dumps(logged[0]["turn_budget"]))
 
+    def test_sanitize_out_of_range_citations_strips_phantoms_and_preserves_code(self):
+        from fluxibri.presentation import sanitize_out_of_range_citations
+
+        cleaned, removed = sanitize_out_of_range_citations(
+            "Es wird sonnig mit 20°C und 25°C. Die Quellenlage: [2]", 0
+        )
+        self.assertEqual(cleaned, "Es wird sonnig mit 20°C und 25°C.")
+        self.assertEqual(removed, [2])
+        self.assertEqual(sanitize_out_of_range_citations(cleaned, 0), (cleaned, []))
+
+        cleaned2, removed2 = sanitize_out_of_range_citations(
+            "Laut Bericht [1, 4] stabil (Quelle: [3]).\nQuelle: [5]", 2
+        )
+        self.assertEqual(cleaned2, "Laut Bericht [1] stabil.")
+        self.assertEqual(removed2, [3, 4, 5])
+
+        # Preserve valid Round-2 source numbers explicitly.
+        kept, removed_r2 = sanitize_out_of_range_citations(
+            "Messwert 6 °C [4] und 24 km/h [5], aber nicht [2].",
+            3,
+            valid_numbers={1, 4, 5},
+        )
+        self.assertEqual(kept, "Messwert 6 °C [4] und 24 km/h [5], aber nicht.")
+        self.assertEqual(removed_r2, [2])
+
+        # Never corrupt fenced code, inline code, or array indexing.
+        code_reply = "Nutze `arr[1]` oder:\n```python\nx = [1, 2]\ny = items[3]\n```\nEnde."
+        self.assertEqual(sanitize_out_of_range_citations(code_reply, 0), (code_reply, []))
+
+    def test_ask_sanitizes_out_of_range_citations_when_zero_sources_exist(self):
+        logged = []
+        receipt = self.root / "oor-receipt.json"
+        self.pi.prompt.return_value = {
+            "text": "Es werden 20°C und 25°C. Die Quellenlage: [2]",
+            "stop_reason": "stop",
+        }
+        with mock.patch.object(ask, "append_ask_event", side_effect=logged.append):
+            code, answer, _ = self.ask(
+                "--no-memory", "--result-receipt", str(receipt),
+                "Hallo, fasse kurz zusammen.",
+            )
+        self.assertEqual(code, 0)
+        self.assertNotIn("[2]", answer)
+        self.assertNotIn("Die Quellenlage", answer)
+        saved = json.loads(receipt.read_text(encoding="utf-8"))
+        self.assertNotIn("[2]", saved["answer"])
+        self.assertEqual(saved["out_of_range_citations"], [2])
+        self.assertEqual(len(logged), 1)
+        self.assertEqual(logged[0]["sources_count"], 0)
+        self.assertEqual(logged[0]["out_of_range_citations"], [2])
+
+    def test_short_prior_answer_with_citation_upgrades_context_followup_to_large(self):
+        r1 = self.root / "ctx1.json"
+        r2 = self.root / "ctx2.json"
+        # Short (<240 chars) prior reply containing a verified URL (no sources list)
+        # still upgrades a follow-up turn to large so synthesis/verification avoids 2B.
+        self.pi.prompt.return_value = {
+            "text": "Kurzfassung laut https://example.org/bericht.",
+            "stop_reason": "stop",
+        }
+        code, _, _ = self.ask(
+            "--record-conversation", "--result-receipt", str(r1),
+            "Prüfe https://example.org/bericht kurz.",
+        )
+        self.assertEqual(code, 0)
+        s1 = json.loads(r1.read_text(encoding="utf-8"))["session_id"]
+
+        seen_options = {}
+        seen_models = []
+
+        def followup(_prompt, **options):
+            seen_options.update(options)
+            seen_models.append(self.pi_type.call_args.kwargs["model"])
+            return {"text": "Nachprüfung erfolgt.", "stop_reason": "stop"}
+
+        self.pi.prompt.side_effect = followup
+        code, _, _ = self.ask(
+            "--context-session", s1, "--result-receipt", str(r2),
+            "Ordne das bitte nochmal genauer ein.",
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(seen_options.get("required_tier"), "large")
+        self.assertNotIn("prefer_small", seen_options)
+        self.assertEqual(seen_models, ["agent"])
+
+    def test_grounded_repair_loop_replaces_fabricated_measurements_and_logs_count(self):
+        from fluxibri.tools import FluxibriToolbox
+
+        logged = []
+        calls = []
+        empty_shell_evidence = (
+            "Quelle: https://portal.example/sylt\n"
+            "Beleg [1]\n"
+            "| 30.12.2026 | 31.12.2026 |\n"
+            "| --- | --- |\n"
+            "Detailansicht für Sylt-Ost"
+        )
+
+        def fake_search(_query, _limit, **kwargs):
+            sources = kwargs.get("sources")
+            if sources is not None:
+                sources.add("https://portal.example/sylt", "| 30.12.2026 | 31.12.2026 |")
+            return empty_shell_evidence
+
+        def run_pi(prompt, **options):
+            calls.append((prompt, options, self.pi_type.call_args.kwargs["model"]))
+            if len(calls) == 1:
+                tool_reply = self.tool("web_search", {"query": "Sylt Werte am 31.12.2026"})
+                self.assertFalse(tool_reply["is_error"])
+                self.assertIn("[Quellenprüfung]", tool_reply["result"])
+                return {
+                    "text": "Es wird sonnig mit 20°C bis 25°C. Quelle: [2]",
+                    "stop_reason": "stop",
+                }
+            # Bounded repair turn receives explicit ungrounded values and disable_tools=True.
+            self.assertTrue(options.get("disable_tools"))
+            self.assertNotIn("prefer_small", options)
+            self.assertIn("20°C", prompt)
+            self.assertIn("25°C", prompt)
+            return {
+                "text": "Die abgerufenen Seiten enthielten keine konkreten Messwerte für den 31.12.2026.",
+                "stop_reason": "stop",
+            }
+
+        self.pi.prompt.side_effect = run_pi
+        with mock.patch.object(ask, "append_ask_event", side_effect=logged.append), \
+                mock.patch.object(ask, "FluxibriToolbox", side_effect=lambda **kwargs: (
+                    FluxibriToolbox(search_with_source_fn=fake_search, **kwargs))):
+            code, answer, _ = self.ask(
+                "--no-memory", "Wie sind die Werte am 31.12.2026 auf Sylt?",
+            )
+
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[1][2], "agent")
+        self.assertNotIn("20°C", answer)
+        self.assertNotIn("25°C", answer)
+        self.assertNotIn("[2]", answer)
+        self.assertIn("keine konkreten Messwerte", answer)
+        self.assertEqual(len(logged), 1)
+        self.assertEqual(logged[0]["ungrounded_measurements_count"], 2)
+        # Telemetry must stay prompt/value-free (count only).
+        self.assertNotIn("20°C", json.dumps(logged[0]))
+
+    def test_grounded_repair_fails_honest_when_repair_still_fabricates_numbers(self):
+        from fluxibri.tools import FluxibriToolbox
+
+        logged = []
+        calls = []
+        empty_shell_evidence = (
+            "Quelle: https://portal.example/sylt\n"
+            "Beleg [1]\n"
+            "30.12.2026\n31.12.2026\nDetailansicht für Sylt-Ost"
+        )
+
+        def fake_search(_query, _limit, **kwargs):
+            sources = kwargs.get("sources")
+            if sources is not None:
+                sources.add("https://portal.example/sylt", "30.12.2026\n31.12.2026")
+            return empty_shell_evidence
+
+        def run_pi(_prompt, **_options):
+            calls.append(1)
+            if len(calls) == 1:
+                self.tool("web_search", {"query": "Sylt Daten am 31.12.2026"})
+                return {"text": "Zwischen 20°C und 25°C.", "stop_reason": "stop"}
+            # Second attempt STILL hallucinates an ungrounded measurement!
+            return {"text": "Wahrscheinlich 18°C.", "stop_reason": "stop"}
+
+        self.pi.prompt.side_effect = run_pi
+        with mock.patch.object(ask, "append_ask_event", side_effect=logged.append), \
+                mock.patch.object(ask, "FluxibriToolbox", side_effect=lambda **kwargs: (
+                    FluxibriToolbox(search_with_source_fn=fake_search, **kwargs))):
+            code, answer, _ = self.ask(
+                "--no-memory", "Wie sind die Daten am 31.12.2026 auf Sylt?",
+            )
+
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 2)
+        self.assertNotIn("18°C", answer)
+        self.assertNotIn("20°C", answer)
+        self.assertIn("nicht belastbar belegen", answer)
+        # Uncited junk source cards are suppressed on the honest refusal.
+        self.assertNotIn("https://portal.example/sylt", answer)
+        self.assertEqual(logged[0]["ungrounded_measurements_count"], 2)
+        self.assertEqual(logged[0]["sources_count"], 0)
+
+    def test_grounded_web_answer_with_verified_numbers_skips_repair_turn(self):
+        from fluxibri.tools import FluxibriToolbox
+
+        logged = []
+        calls = []
+        real_evidence = (
+            "Quelle: https://station.example/sylt\n"
+            "Beleg [1]\n"
+            "Donnerstag, 31.12.2026 | 4 °C / 1 °C | Wind 28 km/h | Anteil 80 %"
+        )
+
+        def fake_search(_query, _limit, **kwargs):
+            sources = kwargs.get("sources")
+            if sources is not None:
+                sources.add("https://station.example/sylt", "Donnerstag, 31.12.2026: 4 °C / 1 °C, 28 km/h, 80 %")
+            return real_evidence
+
+        def run_pi(_prompt, **_options):
+            calls.append(1)
+            tool_reply = self.tool("web_search", {"query": "Sylt Station am 31.12.2026"})
+            self.assertFalse(tool_reply["is_error"])
+            self.assertNotIn("[Quellenprüfung]", tool_reply["result"])
+            return {
+                "text": "Am 31.12.2026 liegen die Werte bei 4°C bis 1°C, 28 km/h und 80% [1].",
+                "stop_reason": "stop",
+            }
+
+        self.pi.prompt.side_effect = run_pi
+        with mock.patch.object(ask, "append_ask_event", side_effect=logged.append), \
+                mock.patch.object(ask, "FluxibriToolbox", side_effect=lambda **kwargs: (
+                    FluxibriToolbox(search_with_source_fn=fake_search, **kwargs))):
+            code, answer, _ = self.ask(
+                "--no-memory", "Wie sind die Messwerte am 31.12.2026 auf Sylt?",
+            )
+
+        self.assertEqual(code, 0)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("4°C", answer)
+        self.assertIn("[1]", answer)
+        self.assertEqual(logged[0]["ungrounded_measurements_count"], 0)
+        self.assertEqual(logged[0]["out_of_range_citations"], [])
+
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import re
 import time
-from typing import Any, Dict, Mapping, Optional, Tuple
+from typing import Any, Collection, Dict, List, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
 from .gate_http import CLOSED_THINK_RE as _CLOSED_THINK_RE, extract_choice_text
@@ -22,6 +22,24 @@ from .ui_strings import t
 LIVE_EVENT_PREFIX = "\x02fluxibri\t"
 _SOURCE_LINE_RE = re.compile(r"^Quelle:\s*(https?://\S+)", re.MULTILINE)
 _SURPLUS_RE = re.compile(r"UEBERSCHUSS:\s*([+-]?\d+(?:\.\d+)?)\s*W")
+_CITATION_GROUP_RE = re.compile(
+    r"(?<![A-Za-z0-9_)\]=(\[,])\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\](?!\()"
+)
+_CODE_SPAN_RE = re.compile(r"```[\s\S]*?```|`[^`\n]*`")
+_LIST_LITERAL_PREFIX_RE = re.compile(r"(?:=|return|yield)\s*$")
+_ORPHAN_PAREN_CITE_RE = re.compile(
+    r"\s*\(\s*(?:(?:die\s+)?(?:quelle|quellen|quellenlage|beleg|belege|source|sources)\s*[:\-–—]?\s*)?\)",
+    re.IGNORECASE,
+)
+_ORPHAN_INLINE_CITE_TAIL_RE = re.compile(
+    r"(?:^|(?<=[.!?\n]))\s*(?:die\s+)?(?:quelle|quellen|quellenlage|beleg|belege|source|sources)"
+    r"\s*[:\-–—]\s*[.;,]?\s*(?=\n|$)",
+    re.IGNORECASE,
+)
+_TRAILING_CITE_LABEL_RE = re.compile(
+    r"[\s,;:\-–—]+(?:die\s+)?(?:quelle|quellen|quellenlage|beleg|belege|source|sources)\s*:\s*$",
+    re.IGNORECASE,
+)
 
 
 def format_live_event(**fields: Any) -> str:
@@ -228,6 +246,89 @@ def format_answer_sources(value: Any, *, markdown: bool = False) -> str:
 def answer_with_sources(answer: str, sources: Any, *, markdown: bool = False) -> str:
     references = format_answer_sources(sources, markdown=markdown)
     return f"{answer}\n\n{references}" if references else answer
+
+
+def sanitize_out_of_range_citations(
+    answer: str,
+    max_source: int,
+    *,
+    valid_numbers: Optional[Collection[int]] = None,
+) -> Tuple[str, List[int]]:
+    """Strip phantom ``[n]`` citation brackets outside verified sources.
+
+    Pure and idempotent. Returns ``(sanitized_answer, removed_numbers)`` where
+    ``removed_numbers`` is sorted and deduplicated. Valid numbers inside a
+    mixed citation like ``[1, 4]`` are preserved as ``[1]``; orphaned lead-ins
+    such as ``Quelle: [2]`` or ``Die Quellenlage: [2].`` are cleaned cleanly.
+    """
+    text = str(answer or "")
+    if not text:
+        return "", []
+    ceiling = max(0, int(max_source or 0))
+    allowed = (
+        {int(n) for n in valid_numbers if type(n) is int and n >= 1}
+        if valid_numbers is not None
+        else set(range(1, ceiling + 1))
+    )
+    removed: set[int] = set()
+
+    def _sanitize_prose_segment(segment: str) -> str:
+        def _replace(match: re.Match[str]) -> str:
+            if _LIST_LITERAL_PREFIX_RE.search(segment[:match.start()]):
+                return match.group(0)
+            kept: List[str] = []
+            changed = False
+            for raw_num in match.group(1).split(","):
+                token = raw_num.strip()
+                if not token.isdigit():
+                    continue
+                num = int(token)
+                if num in allowed:
+                    kept.append(str(num))
+                else:
+                    removed.add(num)
+                    changed = True
+            if not changed:
+                return match.group(0)
+            return f"[{', '.join(kept)}]" if kept else ""
+
+        return _CITATION_GROUP_RE.sub(_replace, segment)
+
+    # Preserve fenced code blocks and inline code spans untouched.
+    parts: List[str] = []
+    pos = 0
+    for code_match in _CODE_SPAN_RE.finditer(text):
+        parts.append(_sanitize_prose_segment(text[pos:code_match.start()]))
+        parts.append(code_match.group(0))
+        pos = code_match.end()
+    parts.append(_sanitize_prose_segment(text[pos:]))
+    cleaned = "".join(parts)
+    if not removed:
+        return text, []
+
+    cleaned = _ORPHAN_PAREN_CITE_RE.sub("", cleaned)
+    lines: List[str] = []
+    in_fence = False
+    for raw_line in cleaned.splitlines():
+        if raw_line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            lines.append(raw_line)
+            continue
+        if in_fence:
+            lines.append(raw_line)
+            continue
+        line = _ORPHAN_INLINE_CITE_TAIL_RE.sub("", raw_line)
+        line = _TRAILING_CITE_LABEL_RE.sub("", line)
+        line = re.sub(r"[ \t]{2,}", " ", line)
+        line = re.sub(r"[ \t]+([.,;:!?])", r"\1", line)
+        line = line.strip()
+        if not line and not raw_line.strip():
+            lines.append("")
+        elif line:
+            lines.append(line)
+    # Collapse runs of >2 blank lines while preserving paragraph spacing.
+    out = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    return out, sorted(removed)
 
 
 def is_short_draft(path: Path) -> bool:
