@@ -95,11 +95,11 @@ func voiceStartPreferences(halfDuplex: Bool, answerPreviews: Bool,
 }
 
 /// Resolve the active turn detector from the server's `HELLO` payload.
-/// Honors server-side fallback to `"dsp"` when present, preserves `requested`
-/// if an older server omits the key, and fails closed to `.dsp` on unknown values.
+/// Honors server-side fallback to `"dsp"` when present, and fails closed
+/// to `.dsp` when `"turn_detector"` is omitted or contains an unknown value.
 func effectiveTurnDetector(hello: [String: Any], requested: TurnDetectorMode) -> TurnDetectorMode {
-    guard let raw = hello["turn_detector"] else { return requested }
-    guard let text = raw as? String, let parsed = TurnDetectorMode.parse(text) else {
+    guard let text = hello["turn_detector"] as? String,
+          let parsed = TurnDetectorMode.parse(text) else {
         return .dsp
     }
     return parsed

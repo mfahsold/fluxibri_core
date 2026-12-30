@@ -613,6 +613,9 @@ if activeTurnDetector != options.turnDetector {
     ])
 }
 
+// Both audio callbacks enqueue into `Connection`'s bounded non-blocking ring
+// buffer drained by its serial background writer so Core Audio's RT thread
+// never blocks on POSIX socket I/O.
 let audio = DuplexAudio(input: inDevice, output: outDevice, bufferMs: options.bufferMs,
                         marginMs: options.marginMs, frameSamples: timing.frameSamples,
                         stepMs: timing.stepMs,
@@ -946,6 +949,7 @@ var endFields: [String: Any] = [
     "latency_p95_ms": r.p95 * 1000, "latency_max_ms": r.maximum * 1000,
 ]
 if !conn.lastError.isEmpty { endFields["socket_error"] = conn.lastError }
+if conn.droppedAudioChunks > 0 { endFields["dropped_audio_chunks"] = conn.droppedAudioChunks }
 diagnostics.event("client.end", endFields)
 diagnostics.flush()
 let connectionLost = exitReason == "server_closed" || exitReason == "socket_error"

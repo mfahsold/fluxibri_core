@@ -492,8 +492,10 @@ final class DuplexAudio {
     let inLatency: Double
     let outLatency: Double
     private let onAudio: (UnsafeBufferPointer<Float>) -> Void
-    /// Called with exact 10,240-byte (5,120-sample @ 16 kHz mono Int16 LE) chunks
-    /// when `turnDetector` is `.smartTurnV3` or `.atdNano`.
+    /// Called on the Core Audio real-time input callback with exact 10,240-byte
+    /// (5,120-sample @ 16 kHz mono Int16 LE) chunks when `turnDetector` is
+    /// `.smartTurnV3` or `.atdNano`. Callbacks MUST be non-blocking (e.g.
+    /// `Connection.sendAudioChunk`, which enqueues into a bounded ring buffer).
     var onTurnChunk: (([UInt8]) -> Void)?
     /// Opt-in Core Audio VoiceProcessingIO AEC. Default `false` preserves `HALOutput`
     /// and multi-channel USB microphone selection.
@@ -505,6 +507,7 @@ final class DuplexAudio {
     var turnDetector: TurnDetectorMode = .dsp
     private var inUnit: AudioUnit?
     private var outUnit: AudioUnit?
+    private var unitLock = os_unfair_lock()
     private let buffers: UnsafeMutableAudioBufferListPointer
     private let aecBuffers: UnsafeMutableAudioBufferListPointer
     private let capacity = 8192
@@ -514,7 +517,7 @@ final class DuplexAudio {
     private var sent = 0  // 48 kHz samples sent so far
 
     // Measurements (audio and socket threads write, others read under the lock).
-    private let statsLock = NSLock()
+    private var statsLock = os_unfair_lock()
     private var adcEnd: [Int: Double] = [:]      // user frame k: ADC time of its last sample
     private var seen: [Int: Double] = [:]        // user frame k: when the input callback had it
     private var received: [Int: Double] = [:]    // model frame j: when it arrived from the server
@@ -894,73 +897,112 @@ final class DuplexAudio {
         return u
     }
 
-    private func startVoiceProcessingUnit(refCon: UnsafeMutableRawPointer) throws {
-        var desc = AudioComponentDescription(
-            componentType: kAudioUnitType_Output, componentSubType: kAudioUnitSubType_VoiceProcessingIO,
-            componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
-        guard let component = AudioComponentFindNext(nil, &desc) else {
-            throw AudioError(description: "VoiceProcessingIO audio component unavailable")
-        }
-        var unit: AudioUnit?
-        try ok(AudioComponentInstanceNew(component, &unit), "VoiceProcessingIO new")
-        let u = unit!
+    /// Own the VoiceProcessingIO unit lifecycle safely: assign `publish` ONLY
+    /// after `start` succeeds, and stop+dispose+clear in `defer` when setup fails
+    /// so a subsequent `stop()` can never double-dispose freed memory.
+    static func startUnitLifecycle<Unit>(
+        create: () throws -> Unit,
+        configure: (Unit) throws -> Void,
+        start: (Unit) throws -> Void,
+        publish: (Unit?) -> Void,
+        cleanup: (Unit) -> Void
+    ) throws {
+        let u = try create()
         var configured = false
         defer {
             if !configured {
+                publish(nil)
+                cleanup(u)
+            }
+        }
+        try configure(u)
+        try start(u)
+        publish(u)
+        configured = true
+    }
+
+    private func setInputUnit(_ unit: AudioUnit?) {
+        os_unfair_lock_lock(&unitLock)
+        inUnit = unit
+        os_unfair_lock_unlock(&unitLock)
+    }
+
+    private func startVoiceProcessingUnit(refCon: UnsafeMutableRawPointer) throws {
+        try Self.startUnitLifecycle(
+            create: {
+                var desc = AudioComponentDescription(
+                    componentType: kAudioUnitType_Output, componentSubType: kAudioUnitSubType_VoiceProcessingIO,
+                    componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
+                guard let component = AudioComponentFindNext(nil, &desc) else {
+                    throw AudioError(description: "VoiceProcessingIO audio component unavailable")
+                }
+                var unit: AudioUnit?
+                try ok(AudioComponentInstanceNew(component, &unit), "VoiceProcessingIO new")
+                return unit!
+            },
+            configure: { u in
+                var on: UInt32 = 1
+                try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Input, 1, &on, 4),
+                       "VoiceProcessingIO EnableIO input")
+                try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Output, 0, &on, 4),
+                       "VoiceProcessingIO EnableIO output")
+                var bypass: UInt32 = 0
+                try ok(AudioUnitSetProperty(u, kAUVoiceIOProperty_BypassVoiceProcessing, kAudioUnitScope_Global, 0,
+                                            &bypass, UInt32(MemoryLayout<UInt32>.size)),
+                       "VoiceProcessingIO enable AEC")
+                if input.id == output.id {
+                    var id = input.id
+                    try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                                &id, UInt32(MemoryLayout<AudioDeviceID>.size)),
+                           "VoiceProcessingIO CurrentDevice")
+                } else if input.id != defaultDevice(input: true) || output.id != defaultDevice(input: false) {
+                    throw AudioError(description: "VoiceProcessingIO requires matching or default input/output devices")
+                }
+                let size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
+                var monoFormat = Self.floatFormat(rate: rate, channels: 1)
+                try ok(AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1,
+                                            &monoFormat, size), "VoiceProcessingIO input format")
+                try ok(AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0,
+                                            &monoFormat, size), "VoiceProcessingIO output format")
+                var inCallback = AURenderCallbackStruct(inputProc: { refCon, flags, ts, bus, frames, _ in
+                    Unmanaged<DuplexAudio>.fromOpaque(refCon).takeUnretainedValue()
+                        .handleInput(flags, ts, bus, frames)
+                }, inputProcRefCon: refCon)
+                try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_SetInputCallback, kAudioUnitScope_Global, 0,
+                                            &inCallback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)),
+                       "VoiceProcessingIO input callback")
+                var outCallback = AURenderCallbackStruct(inputProc: { refCon, _, ts, _, frames, data in
+                    Unmanaged<DuplexAudio>.fromOpaque(refCon).takeUnretainedValue()
+                        .handleOutput(ts, frames, data!)
+                }, inputProcRefCon: refCon)
+                try ok(AudioUnitSetProperty(u, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0,
+                                            &outCallback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)),
+                       "VoiceProcessingIO render callback")
+                try ok(AudioUnitInitialize(u), "VoiceProcessingIO initialize")
+                resampler = Resampler(from: rate, to: rate)
+                outUnit = nil
+                aecActive = true
+            },
+            start: { u in
+                try ok(AudioOutputUnitStart(u), "VoiceProcessingIO start")
+            },
+            publish: { u in
+                self.setInputUnit(u)
+                if u == nil {
+                    self.aecActive = false
+                }
+            },
+            cleanup: { u in
                 AudioOutputUnitStop(u)
                 AudioComponentInstanceDispose(u)
             }
-        }
-        var on: UInt32 = 1
-        try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Input, 1, &on, 4),
-               "VoiceProcessingIO EnableIO input")
-        try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_EnableIO, kAudioUnitScope_Output, 0, &on, 4),
-               "VoiceProcessingIO EnableIO output")
-        var bypass: UInt32 = 0
-        try ok(AudioUnitSetProperty(u, kAUVoiceIOProperty_BypassVoiceProcessing, kAudioUnitScope_Global, 0,
-                                    &bypass, UInt32(MemoryLayout<UInt32>.size)),
-               "VoiceProcessingIO enable AEC")
-        if input.id == output.id {
-            var id = input.id
-            try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
-                                        &id, UInt32(MemoryLayout<AudioDeviceID>.size)),
-                   "VoiceProcessingIO CurrentDevice")
-        } else if input.id != defaultDevice(input: true) || output.id != defaultDevice(input: false) {
-            throw AudioError(description: "VoiceProcessingIO requires matching or default input/output devices")
-        }
-        let size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
-        var monoFormat = Self.floatFormat(rate: rate, channels: 1)
-        try ok(AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1,
-                                    &monoFormat, size), "VoiceProcessingIO input format")
-        try ok(AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0,
-                                    &monoFormat, size), "VoiceProcessingIO output format")
-        var inCallback = AURenderCallbackStruct(inputProc: { refCon, flags, ts, bus, frames, _ in
-            Unmanaged<DuplexAudio>.fromOpaque(refCon).takeUnretainedValue()
-                .handleInput(flags, ts, bus, frames)
-        }, inputProcRefCon: refCon)
-        try ok(AudioUnitSetProperty(u, kAudioOutputUnitProperty_SetInputCallback, kAudioUnitScope_Global, 0,
-                                    &inCallback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)),
-               "VoiceProcessingIO input callback")
-        var outCallback = AURenderCallbackStruct(inputProc: { refCon, _, ts, _, frames, data in
-            Unmanaged<DuplexAudio>.fromOpaque(refCon).takeUnretainedValue()
-                .handleOutput(ts, frames, data!)
-        }, inputProcRefCon: refCon)
-        try ok(AudioUnitSetProperty(u, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0,
-                                    &outCallback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)),
-               "VoiceProcessingIO render callback")
-        try ok(AudioUnitInitialize(u), "VoiceProcessingIO initialize")
-        resampler = Resampler(from: rate, to: rate)
-        inUnit = u
-        outUnit = nil
-        aecActive = true
-        try ok(AudioOutputUnitStart(u), "VoiceProcessingIO start")
-        configured = true
+        )
     }
 
     private func startHALUnits(refCon: UnsafeMutableRawPointer) throws {
         let size = UInt32(MemoryLayout<AudioStreamBasicDescription>.size)
         let inU = try Self.makeUnit(device: input.id, input: true)
-        inUnit = inU
+        setInputUnit(inU)
         var inFormat = Self.floatFormat(rate: input.rate, channels: max(1, input.inputs))
         try ok(AudioUnitSetProperty(inU, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 1,
                                     &inFormat, size), "input format")
@@ -1045,10 +1087,14 @@ final class DuplexAudio {
     }
 
     func stop() {
-        if let u = outUnit { AudioOutputUnitStop(u); AudioComponentInstanceDispose(u) }
-        if let u = inUnit { AudioOutputUnitStop(u); AudioComponentInstanceDispose(u) }
+        let outU = outUnit
         outUnit = nil
+        os_unfair_lock_lock(&unitLock)
+        let inU = inUnit
         inUnit = nil
+        os_unfair_lock_unlock(&unitLock)
+        if let u = outU { AudioOutputUnitStop(u); AudioComponentInstanceDispose(u) }
+        if let u = inU { AudioOutputUnitStop(u); AudioComponentInstanceDispose(u) }
         aecActive = false
     }
 
@@ -1072,7 +1118,11 @@ final class DuplexAudio {
         }
         let activeBuffers = aecActive ? aecBuffers : buffers
         for i in 0..<activeBuffers.count { activeBuffers[i].mDataByteSize = frames * 4 }
-        let status = AudioUnitRender(inUnit!, flags, ts, bus, frames, activeBuffers.unsafeMutablePointer)
+        guard os_unfair_lock_trylock(&unitLock) else { return noErr }
+        let renderUnit = inUnit
+        os_unfair_lock_unlock(&unitLock)
+        guard let renderUnit else { return noErr }
+        let status = AudioUnitRender(renderUnit, flags, ts, bus, frames, activeBuffers.unsafeMutablePointer)
         if status != noErr {
             publishInput(error: status)
             return status
@@ -1285,10 +1335,11 @@ final class DuplexAudio {
             var k = start / frameSamples
             while (k + 1) * frameSamples <= sent {
                 let last = (k + 1) * frameSamples - 1 - start
-                statsLock.lock()
-                adcEnd[k] = adc + Double(last) / rate
-                seen[k] = seenAt
-                statsLock.unlock()
+                if os_unfair_lock_trylock(&statsLock) {
+                    adcEnd[k] = adc + Double(last) / rate
+                    seen[k] = seenAt
+                    os_unfair_lock_unlock(&statsLock)
+                }
                 k += 1
             }
             resampled.withUnsafeBufferPointer {
@@ -1390,11 +1441,11 @@ final class DuplexAudio {
     /// A model frame from the server (`step` is the server's step time).
     func receive(index: Int, pcm: [Float], step: Double) {
         if suppressesModel { return }
-        statsLock.lock()
+        os_unfair_lock_lock(&statsLock)
         receivedFrames += 1
         received[index] = now()
         serverStep[index] = step
-        statsLock.unlock()
+        os_unfair_lock_unlock(&statsLock)
         player.push(index, pcm)
     }
 
@@ -1402,8 +1453,8 @@ final class DuplexAudio {
         os_unfair_lock_lock(&player.lock)
         let dac = player.dacStart, written = player.writtenAt
         os_unfair_lock_unlock(&player.lock)
-        statsLock.lock()
-        defer { statsLock.unlock() }
+        os_unfair_lock_lock(&statsLock)
+        defer { os_unfair_lock_unlock(&statsLock) }
         return dac.keys.sorted().filter { j in
             j >= 1 && adcEnd[j - 1] != nil && received[j] != nil && written[j] != nil
         }
@@ -1415,9 +1466,9 @@ final class DuplexAudio {
         os_unfair_lock_lock(&player.lock)
         let recent = player.recent
         os_unfair_lock_unlock(&player.lock)
-        statsLock.lock()
+        os_unfair_lock_lock(&statsLock)
         let values = recent.compactMap { j, dac in j >= 1 ? adcEnd[j - 1].map { dac - $0 } : nil }
-        statsLock.unlock()
+        os_unfair_lock_unlock(&statsLock)
         return values.isEmpty ? nil : median(values)
     }
 
@@ -1429,8 +1480,8 @@ final class DuplexAudio {
         r.underruns = player.underruns
         r.playedFrames = player.playedFrames
         os_unfair_lock_unlock(&player.lock)
-        statsLock.lock()
-        defer { statsLock.unlock() }
+        os_unfair_lock_lock(&statsLock)
+        defer { os_unfair_lock_unlock(&statsLock) }
         r.receivedFrames = receivedFrames
         let total = frames.map { dac[$0]! - adcEnd[$0 - 1]! }.sorted()
         guard !total.isEmpty else { return r }

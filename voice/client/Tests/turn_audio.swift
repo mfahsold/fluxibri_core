@@ -10,6 +10,7 @@ struct AudioTest {
         exercisePlayerClearThreadSafety()
         exerciseTurnChunkerFramingAndReset()
         try exerciseAECConfigAndSubTypeSelection()
+        exerciseVoiceProcessingLifecycleNoDoubleDispose()
         exerciseSmartTurnCommitAndFallback()
         exerciseATDNanoStreamingAndInterrupt()
         exerciseDSPDefaultUnchanged()
@@ -179,6 +180,55 @@ struct AudioTest {
         precondition((try? TurnAudioConfig.resolve(
             voiceProfile: nil, audioProfile: nil, environment: ["FLUXIBRI_AUDIO_AEC": "maybe"])
         ) == nil)
+    }
+
+    private static func exerciseVoiceProcessingLifecycleNoDoubleDispose() {
+        // Simulate AudioOutputUnitStart throwing: unit must be disposed ONCE by defer,
+        // published reference must stay nil, and a subsequent stop() must NOT double-dispose.
+        var publishedUnit: Int? = 999  // stale value must be cleared on failure
+        var disposed: [Int] = []
+        var didThrow = false
+        do {
+            try DuplexAudio.startUnitLifecycle(
+                create: { 42 },
+                configure: { _ in
+                    // Must NOT have published the unit before start() succeeds.
+                    precondition(publishedUnit == 999)
+                },
+                start: { _ in
+                    throw AudioError(description: "simulated AudioOutputUnitStart failure")
+                },
+                publish: { publishedUnit = $0 },
+                cleanup: { disposed.append($0) }
+            )
+        } catch {
+            didThrow = true
+        }
+        precondition(didThrow, "Start failure must propagate to trigger HAL fallback")
+        precondition(publishedUnit == nil, "inUnit must remain nil after failed start")
+        precondition(disposed == [42], "Unit must be disposed exactly once on start failure")
+        // Simulate start()'s catch calling stop() after cleanup.
+        if let u = publishedUnit {
+            disposed.append(u)
+            publishedUnit = nil
+        }
+        precondition(disposed == [42], "Subsequent stop() must not double-dispose")
+
+        // Success path publishes the unit ONLY after start() succeeds and does not dispose.
+        var liveUnit: Int? = nil
+        var startRan = false
+        var liveDisposed: [Int] = []
+        try! DuplexAudio.startUnitLifecycle(
+            create: { 7 },
+            configure: { _ in precondition(liveUnit == nil) },
+            start: { _ in
+                precondition(liveUnit == nil, "Unit must only be published after start succeeds")
+                startRan = true
+            },
+            publish: { liveUnit = $0 },
+            cleanup: { liveDisposed.append($0) }
+        )
+        precondition(startRan && liveUnit == 7 && liveDisposed.isEmpty)
     }
 
     private static func makeFixtureBuffers(frames: UInt32) -> UnsafeMutableAudioBufferListPointer {

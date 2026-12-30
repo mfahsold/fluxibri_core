@@ -9,12 +9,11 @@ Everything here is advisory on one axis only: if ``GATE_URL`` is unset the
 harness runs standalone (development), which is the whole point of putting
 the gate in front rather than inside.
 
-    GATE_URL=http://127.0.0.1:8090
+    GATE_URL=http://127.0.0.1:8091
     FLUXIBRI_GATE_MODEL=voice:chain  (the gate's VOICE_ALIAS; falls back to
-                                      GATE_MODEL and legacy HARU_GATE_MODEL —
-                                      the voice path is a chain of workers
-                                      since 2026-12-01, the alias names a
-                                      session, not a model)
+                                      GATE_MODEL — the voice path is a chain of
+                                      workers since 2026-12-01, the alias names
+                                      a session, not a model)
 
 Only the standard library; no dependency on fluxibri_core at runtime.
 """
@@ -120,15 +119,25 @@ class Grant:
                                          "http_status": status}})
         return False, reason
 
-    def end(self) -> None:
-        if self.grant_id:
-            grant_id = self.grant_id
-            status, body = self._post("/v1/session/end", {"grant_id": grant_id})
+    def end(self) -> bool:
+        """Release the active voice grant.
+
+        Clears ``grant_id`` only once Powergate confirms release (200/204) or
+        reports the grant is already gone (404/410); preserves ``grant_id`` on
+        transient transport or 5xx errors so a retry can still release it.
+        """
+        if not self.grant_id:
+            return True
+        grant_id = self.grant_id
+        status, body = self._post("/v1/session/end", {"grant_id": grant_id})
+        if status in (200, 204, 404, 410):
             self.grant_id = ""
-            if status != 200:
-                logger.warning("gate release failed", extra={
-                    "event": "gate.release_failed",
-                    "fields": {"grant_id": grant_id,
-                               "http_status": status,
-                               "reason": (body.get("error") or {}).get("message")
-                                         or "gate HTTP %s" % status}})
+            self.seconds_left = 0
+            return True
+        logger.warning("gate release failed", extra={
+            "event": "gate.release_failed",
+            "fields": {"grant_id": grant_id,
+                       "http_status": status,
+                       "reason": (body.get("error") or {}).get("message")
+                                 or "gate HTTP %s" % status}})
+        return False

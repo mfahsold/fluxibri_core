@@ -102,10 +102,10 @@ class AsrContextTests(unittest.TestCase):
         })
 
     def test_apply_hotwords_restores_canonical_casing_without_partial_matches(self):
-        heard = "frag fluxibri und powergate nach pxltshirt und thinkpad"
+        heard = "frag fluxibri und powergate nach deskdive und tailscale"
         self.assertEqual(
             apply_hotwords(heard),
-            "frag Fluxibri und Powergate nach PxlTshirt und ThinkPad",
+            "frag Fluxibri und Powergate nach DeskDive und Tailscale",
         )
         with patch.dict(os.environ, {"FLUXIBRI_ASR_HOTWORDS": "Wallbox, KellerPi"}):
             words = load_hotwords()

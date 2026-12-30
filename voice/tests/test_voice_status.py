@@ -549,7 +549,7 @@ class SystemStatusPresentationTuiAndAskTests(unittest.TestCase):
 
         menu = tui._render_menu(status, {"pending": 0, "finished": 0}, [], "Fluxibri Voice", "", False)
         self.assertIn("[f]", menu)
-        self.assertIn("Devices", menu)
+        self.assertIn("Fleet", menu)
 
     def test_ask_post_chat_and_finding_events_include_warm_surplus_and_text(self):
         fake_response = _FakeHttpResponse(

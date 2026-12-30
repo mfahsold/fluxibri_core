@@ -74,10 +74,10 @@ final class DiagnosticLog {
     }
 }
 
-func errorLine(_ body: [String: Any], fallback: String = "Unbekannter Serverfehler") -> String {
+func errorLine(_ body: [String: Any], fallback: String = "Unknown server error") -> String {
     let code = body["code"] as? String ?? body["reason"] as? String ?? "server_error"
     let message = body["message"] as? String ?? fallback
-    return "⚠ FEHLER [\(code)]: \(message)"
+    return "⚠ ERROR [\(code)]: \(message)"
 }
 
 func errorDetail(_ body: [String: Any]) -> String? {
@@ -95,7 +95,7 @@ let diagnostics = DiagnosticLog()
 
 func fail(_ message: String, code: String = "client_start_failed",
          detail: String = "", hint: String = "") -> Never {
-    var text = "⚠ FEHLER [\(code)]: \(message)\n"
+    var text = "⚠ ERROR [\(code)]: \(message)\n"
     if !detail.isEmpty { text += "  " + detail + "\n" }
     if !hint.isEmpty { text += "  Tip: " + hint + "\n" }
     diagnostics.error("client.fatal", code: code, message: message,

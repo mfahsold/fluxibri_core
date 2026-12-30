@@ -51,9 +51,121 @@ func decodeMessage(_ bytes: [UInt8]) throws -> (kind: UInt8, payload: [UInt8]) {
     return (bytes[0], Array(bytes[5...]))
 }
 
+/// Fixed-capacity FIFO ring buffer for outbound real-time audio frames.
+/// Protected strictly by `os_unfair_lock` for O(1) slot updates (never held
+/// across socket I/O) and drops the oldest buffered frame on overflow so
+/// Core Audio's real-time input callback never blocks on a stalled Unix socket.
+final class AudioSendQueue {
+    static let defaultMaxChunks = 128
+    static let defaultMaxBytes = 512 * 1024
+    static let maxFrameBytes = 8 * 1024 * 1024
+
+    let maxChunks: Int
+    let maxBytes: Int
+
+    private var lock = os_unfair_lock()
+    private var slots: [[UInt8]?]
+    private var head = 0
+    private var tail = 0
+    private var count = 0
+    private var bufferedBytes = 0
+    private var _droppedChunks = 0
+    private var closed = false
+
+    init(maxChunks: Int = AudioSendQueue.defaultMaxChunks,
+         maxBytes: Int = AudioSendQueue.defaultMaxBytes) {
+        self.maxChunks = max(1, maxChunks)
+        self.maxBytes = max(1, maxBytes)
+        self.slots = Array(repeating: nil, count: self.maxChunks)
+    }
+
+    var droppedChunks: Int {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        return _droppedChunks
+    }
+
+    var pendingChunks: Int {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        return count
+    }
+
+    var pendingBytes: Int {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        return bufferedBytes
+    }
+
+    /// Enqueue one audio payload without blocking. Drops the oldest queued
+    /// frame(s) whenever the chunk count or byte budget would be exceeded.
+    @discardableResult
+    func enqueue(_ payload: [UInt8]) -> Bool {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        guard !closed else { return false }
+        if payload.count > maxBytes {
+            guard payload.count <= Self.maxFrameBytes else {
+                _droppedChunks += 1
+                return false
+            }
+            while count > 0 {
+                evictOldestLocked()
+            }
+        } else {
+            while count >= maxChunks || (count > 0 && bufferedBytes + payload.count > maxBytes) {
+                evictOldestLocked()
+            }
+        }
+        slots[tail] = payload
+        tail = (tail + 1) % maxChunks
+        count += 1
+        bufferedBytes += payload.count
+        return true
+    }
+
+    func dequeue() -> [UInt8]? {
+        os_unfair_lock_lock(&lock)
+        defer { os_unfair_lock_unlock(&lock) }
+        guard count > 0, !closed else { return nil }
+        let payload = slots[head]
+        slots[head] = nil
+        head = (head + 1) % maxChunks
+        count -= 1
+        if let payload { bufferedBytes -= payload.count }
+        return payload
+    }
+
+    func close() {
+        os_unfair_lock_lock(&lock)
+        closed = true
+        while count > 0 {
+            slots[head] = nil
+            head = (head + 1) % maxChunks
+            count -= 1
+        }
+        head = 0
+        tail = 0
+        bufferedBytes = 0
+        os_unfair_lock_unlock(&lock)
+    }
+
+    private func evictOldestLocked() {
+        if let dropped = slots[head] {
+            bufferedBytes -= dropped.count
+        }
+        slots[head] = nil
+        head = (head + 1) % maxChunks
+        count -= 1
+        _droppedChunks += 1
+    }
+}
+
 final class Connection {
     let fd: Int32
-    private let writeLock = NSLock()
+    private let audioQueue: AudioSendQueue
+    private let writerQueue = DispatchQueue(label: "fluxibri.connection.writer", qos: .userInitiated)
+    private let writerSource: DispatchSourceUserDataAdd
     private let stateLock = NSLock()
     private var _lastError = ""
     private var closing = false
@@ -61,10 +173,16 @@ final class Connection {
     var onInterrupt: ((VoiceInterrupt) -> Void)?
     var onTurnCommit: ((VoiceStatusUpdate) -> Void)?
     var onInterrupted: ((VoiceStatusUpdate) -> Void)?
+    /// Count of real-time audio chunks evicted due to socket backpressure.
+    var droppedAudioChunks: Int { audioQueue.droppedChunks }
     /// Why the socket last failed, for a useful end-of-session message.
     var lastError: String {
         stateLock.lock(); defer { stateLock.unlock() }
         return _lastError
+    }
+    private var isClosing: Bool {
+        stateLock.lock(); defer { stateLock.unlock() }
+        return closing
     }
     private func recordError(_ text: String) -> Bool {
         stateLock.lock(); defer { stateLock.unlock() }
@@ -77,23 +195,32 @@ final class Connection {
         var one: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         // macOS AF_UNIX defaults to an 8 KiB send buffer; raise to 64 KiB so
-        // 10,240-byte 320 ms turn chunks do not stall the audio callback.
+        // 10,240-byte 320 ms turn chunks drain smoothly on the background writer.
         var bufferBytes: Int32 = 65_536
         let size = socklen_t(MemoryLayout<Int32>.size)
         setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &bufferBytes, size)
         setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &bufferBytes, size)
     }
 
-    init(fd: Int32) {
+    init(fd: Int32,
+         maxAudioChunks: Int = AudioSendQueue.defaultMaxChunks,
+         maxAudioBytes: Int = AudioSendQueue.defaultMaxBytes) {
         self.fd = fd
+        self.audioQueue = AudioSendQueue(maxChunks: maxAudioChunks, maxBytes: maxAudioBytes)
+        self.writerSource = DispatchSource.makeUserDataAddSource(queue: writerQueue)
         Self.configureSocket(fd)
+        writerSource.setEventHandler { [weak self] in
+            self?.drainAudioQueueOnWriter()
+        }
+        writerSource.resume()
     }
 
-    init?(path: String) {
+    convenience init?(path: String) {
         guard path.utf8CString.count <= MemoryLayout.size(ofValue: sockaddr_un().sun_path) else {
             return nil
         }
-        fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        let sock = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard sock >= 0 else { return nil }
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
         withUnsafeMutableBytes(of: &addr.sun_path) { raw in
@@ -103,11 +230,14 @@ final class Connection {
         }
         let status = withUnsafePointer(to: &addr) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                connect(sock, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
-        if status != 0 { return nil }  // deinit closes the fd
-        Self.configureSocket(fd)
+        if status != 0 {
+            Darwin.close(sock)
+            return nil
+        }
+        self.init(fd: sock)
     }
 
     func setReadTimeout(seconds: Int) {
@@ -116,17 +246,25 @@ final class Connection {
                    socklen_t(MemoryLayout<timeval>.size))
     }
 
-    /// Wake any reader with EOF. The fd itself is closed in deinit, once no
-    /// thread can still read it: closing it here would let the next connection
-    /// reuse the number while a reader of this one is between reads.
+    /// Wake any reader or blocked writer with EOF/EPIPE. The fd itself is closed
+    /// in deinit, once no thread or writer handler holds a reference to `self`.
     func close() {
         stateLock.lock()
+        let alreadyClosing = closing
         closing = true
         stateLock.unlock()
+        audioQueue.close()
+        if !alreadyClosing {
+            writerSource.cancel()
+        }
         shutdown(fd, SHUT_RDWR)
     }
 
     deinit {
+        audioQueue.close()
+        if !writerSource.isCancelled {
+            writerSource.cancel()
+        }
         Darwin.close(fd)
     }
 
@@ -179,14 +317,50 @@ final class Connection {
         return (header[0], payload)
     }
 
-    private func send(_ kind: Message, _ bytes: UnsafeRawBufferPointer) {
+    /// All socket writes execute strictly on `writerQueue` so frames never
+    /// interleave bytes and audio/control ordering stays deterministic.
+    private func writeFrameOnWriter(_ kind: Message, _ bytes: UnsafeRawBufferPointer) -> Bool {
+        guard !isClosing else { return false }
         var header = [UInt8](repeating: 0, count: 5)
         header[0] = kind.rawValue
         let length = UInt32(bytes.count)
         for i in 0..<4 { header[1 + i] = UInt8((length >> (8 * UInt32(i))) & 0xff) }
-        writeLock.lock()
-        defer { writeLock.unlock() }
-        if header.withUnsafeBytes(writeFully) { _ = writeFully(bytes) }
+        if header.withUnsafeBytes(writeFully) {
+            return writeFully(bytes)
+        }
+        return false
+    }
+
+    private func drainAudioQueueOnWriter() {
+        while !isClosing, let payload = audioQueue.dequeue() {
+            let wrote = payload.withUnsafeBytes { writeFrameOnWriter(.audio, $0) }
+            if !wrote {
+                audioQueue.close()
+                return
+            }
+        }
+    }
+
+    private func sendSync(_ kind: Message, _ bytes: UnsafeRawBufferPointer) -> Bool {
+        let copy = Array(bytes)
+        return writerQueue.sync {
+            self.drainAudioQueueOnWriter()
+            return copy.withUnsafeBytes { self.writeFrameOnWriter(kind, $0) }
+        }
+    }
+
+    private func enqueueAudio(_ payload: [UInt8]) {
+        if audioQueue.enqueue(payload) {
+            writerSource.add(data: 1)
+        }
+    }
+
+    /// Wait for previously queued audio frames to finish draining on the
+    /// background writer queue (intended for tests and clean shutdown).
+    func flushAudio() {
+        writerQueue.sync {
+            self.drainAudioQueueOnWriter()
+        }
     }
 
     private func writeFully(_ bytes: UnsafeRawBufferPointer) -> Bool {
@@ -211,34 +385,38 @@ final class Connection {
         return true
     }
 
+    /// Enqueue 48 kHz float32 audio samples without blocking the Core Audio RT callback.
     func sendAudio(_ samples: UnsafeBufferPointer<Float>) {
-        send(.audio, UnsafeRawBufferPointer(samples))
+        enqueueAudio(Array(UnsafeRawBufferPointer(samples)))
     }
 
-    /// Send raw 16 kHz mono Int16 LE PCM audio bytes (e.g. 10,240-byte 320 ms turn chunks).
+    /// Enqueue raw 16 kHz mono Int16 LE PCM audio bytes (e.g. 10,240-byte 320 ms turn chunks)
+    /// without blocking the Core Audio RT callback.
     func sendAudioBytes(_ bytes: UnsafeRawBufferPointer) {
-        send(.audio, bytes)
+        enqueueAudio(Array(bytes))
     }
 
+    /// Enqueue a 10,240-byte 320 ms turn audio chunk without blocking the Core Audio RT callback.
     func sendAudioChunk(_ bytes: [UInt8]) {
-        bytes.withUnsafeBytes { send(.audio, $0) }
+        enqueueAudio(bytes)
     }
 
-    /// 48 kHz little-endian float32 PCM of the user's just-finished turn. The
-    /// kind byte tells the server to transcribe it (with parakeet, on a side
-    /// thread) instead of feeding the model.
+    /// 48 kHz little-endian float32 PCM of the user's just-finished turn. Called
+    /// off the audio callback thread; drains any queued audio before writing so
+    /// wire framing and turn order remain intact.
     func sendUtterance(_ samples: UnsafeBufferPointer<Float>) {
-        send(.utterance, UnsafeRawBufferPointer(samples))
+        _ = sendSync(.utterance, UnsafeRawBufferPointer(samples))
     }
 
     /// Send a bidirectional INTERRUPT (0x05) frame with optional JSON reason or empty payload.
+    /// Serialized through `writerQueue` after queued audio so framing and ordering stay intact.
     func sendInterrupt(reason: String? = nil) throws {
         if let reason, !reason.isEmpty {
             try sendJSON(.interrupt, ["reason": reason])
             return
         }
-        [UInt8]().withUnsafeBytes { send(.interrupt, $0) }
-        if !lastError.isEmpty { throw VoiceProtocolError.sendFailed }
+        let ok = [UInt8]().withUnsafeBytes { sendSync(.interrupt, $0) }
+        if !ok || !lastError.isEmpty { throw VoiceProtocolError.sendFailed }
     }
 
     func sendJSON(_ kind: Message, _ object: [String: Any]) throws {
@@ -246,8 +424,8 @@ final class Connection {
               let data = try? JSONSerialization.data(withJSONObject: object) else {
             throw VoiceProtocolError.invalidJSON
         }
-        data.withUnsafeBytes { send(kind, $0) }
-        if !lastError.isEmpty { throw VoiceProtocolError.sendFailed }
+        let ok = data.withUnsafeBytes { sendSync(kind, $0) }
+        if !ok || !lastError.isEmpty { throw VoiceProtocolError.sendFailed }
     }
 
     /// Dispatch incoming turn-control and interrupt events to registered callbacks.

@@ -39,6 +39,7 @@ STATUS = 0x18
 START = 0x02
 UTTERANCE = 0x04
 SAMPLE_RATE = 48_000
+MAX_FRAME_BYTES = 8 * 1024 * 1024  # 8 MiB, matches voice/client/Shared/Connection.swift
 MESSAGE_HEADER = struct.Struct("<BI")
 FRAME_HEADER = struct.Struct("<If")
 
@@ -66,11 +67,19 @@ def recvn(sock: socket.socket, n: int, deadline: float | None = None) -> bytes:
 
 
 def send(sock: socket.socket, kind: int, payload: bytes) -> None:
+    if len(payload) > MAX_FRAME_BYTES:
+        raise ValueError(
+            "oversized outgoing frame: %d bytes (limit %d)" % (len(payload), MAX_FRAME_BYTES)
+        )
     sock.sendall(MESSAGE_HEADER.pack(kind, len(payload)) + payload)
 
 
 def receive(sock: socket.socket, deadline: float) -> tuple[int, bytes]:
     kind, length = MESSAGE_HEADER.unpack(recvn(sock, MESSAGE_HEADER.size, deadline))
+    if length > MAX_FRAME_BYTES:
+        raise ValueError(
+            "oversized frame: %d bytes (limit %d)" % (length, MAX_FRAME_BYTES)
+        )
     payload = recvn(sock, length, deadline)
     if kind == ERROR_KIND:
         raise ValueError("server error: " + payload.decode("utf-8", "replace"))
@@ -179,6 +188,12 @@ def main(argv: list[str] | None = None) -> int:
     pcm = args.turn.read_bytes()
     if not pcm or len(pcm) % 4:
         print("Input must contain whole float32 samples.", file=sys.stderr)
+        return 2
+    if len(pcm) > MAX_FRAME_BYTES:
+        print(
+            "Input exceeds maximum frame size (%d > %d bytes)." % (len(pcm), MAX_FRAME_BYTES),
+            file=sys.stderr,
+        )
         return 2
     if not args.socket.exists():
         print("Listening audio socket not found: %s" % args.socket, file=sys.stderr)

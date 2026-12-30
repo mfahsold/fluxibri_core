@@ -439,6 +439,8 @@ class VoiceTurnCancellationAndStreamingTests(unittest.TestCase):
             )
             received = []
 
+            done_received = threading.Event()
+
             def _drain_client():
                 while (msg := server.read_message(left)) is not None:
                     received.append(msg)
@@ -446,6 +448,8 @@ class VoiceTurnCancellationAndStreamingTests(unittest.TestCase):
                         frames_seen.append(len(msg[1]))
                         if len(frames_seen) == 2:
                             first_frame_sent.set()
+                    elif msg[0] == chain.STATUS and json.loads(msg[1]).get("stage") == "done":
+                        done_received.set()
 
             with mock.patch.dict(os.environ, {"CHAIN_EXTERNAL_GRANT_ID": ""}), \
                     mock.patch.object(chain.Grant, "from_env", return_value=None):
@@ -464,6 +468,7 @@ class VoiceTurnCancellationAndStreamingTests(unittest.TestCase):
                 left.sendall(_frame(chain.UTTERANCE, b"\x00\x00\x00\x00" * 64))
                 self.assertTrue(first_frame_sent.wait(timeout=2.0), "TTS never started pacing")
                 left.sendall(_frame(chain.INTERRUPT, json.dumps({"reason": "user_barge_in"}).encode("utf-8")))
+                self.assertTrue(done_received.wait(timeout=2.0), "Interrupted done status never arrived")
                 left.shutdown(socket.SHUT_WR)
                 reader.join(timeout=3.0)
             thread.join(timeout=3.0)
@@ -511,11 +516,15 @@ class VoiceTurnCancellationAndStreamingTests(unittest.TestCase):
             thread = threading.Thread(target=lambda: server.serve_client(right), daemon=True)
             received = []
 
+            done_received = threading.Event()
+
             def _drain_client():
                 while (msg := server.read_message(left)) is not None:
                     received.append(msg)
                     if msg[0] == chain.FRAME:
                         playing_started.set()
+                    elif msg[0] == chain.STATUS and json.loads(msg[1]).get("stage") == "done":
+                        done_received.set()
 
             with mock.patch.dict(os.environ, {"CHAIN_EXTERNAL_GRANT_ID": ""}), \
                     mock.patch.object(chain.Grant, "from_env", return_value=None):
@@ -529,6 +538,7 @@ class VoiceTurnCancellationAndStreamingTests(unittest.TestCase):
                 self.assertTrue(playing_started.wait(timeout=2.0))
                 # Send one 320 ms 16 kHz Int16 AUDIO chunk while assistant is playing.
                 left.sendall(_frame(chain.AUDIO, _pcm16_tone()))
+                self.assertTrue(done_received.wait(timeout=2.0), "Interrupted done status never arrived")
                 left.shutdown(socket.SHUT_WR)
                 reader.join(timeout=3.0)
             thread.join(timeout=3.0)
@@ -606,8 +616,12 @@ class VoiceTurnCancellationAndStreamingTests(unittest.TestCase):
                     + _frame(chain.AUDIO, _pcm16_silence())
                     + _frame(chain.UTTERANCE, b"\x00\x00\x00\x00" * 64)
                 )
-                left.shutdown(socket.SHUT_WR)
                 received = []
+                while (msg := server.read_message(left)) is not None:
+                    received.append(msg)
+                    if msg[0] == chain.STATUS and json.loads(msg[1]).get("stage") == "done":
+                        left.shutdown(socket.SHUT_WR)
+                        break
                 while (msg := server.read_message(left)) is not None:
                     received.append(msg)
             thread.join(timeout=3.0)
@@ -660,8 +674,12 @@ class VoiceTurnCancellationAndStreamingTests(unittest.TestCase):
                     + _frame(chain.AUDIO, _pcm16_silence())
                     + _frame(chain.UTTERANCE, b"\x00\x00\x00\x00" * 64)
                 )
-                left.shutdown(socket.SHUT_WR)
                 received = []
+                while (msg := server.read_message(left)) is not None:
+                    received.append(msg)
+                    if msg[0] == chain.STATUS and json.loads(msg[1]).get("stage") == "done":
+                        left.shutdown(socket.SHUT_WR)
+                        break
                 while (msg := server.read_message(left)) is not None:
                     received.append(msg)
             thread.join(timeout=3.0)

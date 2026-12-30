@@ -27,6 +27,7 @@ import sys
 
 SAMPLE_RATE = 48_000
 TARGET_RATE = 16_000
+MAX_FRAME_BYTES = 8 * 1024 * 1024  # 8 MiB, matches voice/client/Shared/Connection.swift
 import os
 
 def _asr_env(suffix: str, default: str = "") -> str:
@@ -68,6 +69,17 @@ def read_exactly(stream, count):
             return None
         buf += chunk
     return buf
+
+
+def read_frame(stream, max_bytes: int = MAX_FRAME_BYTES) -> bytes | None:
+    """Read one length-prefixed PCM frame, rejecting payloads above ``max_bytes``."""
+    head = read_exactly(stream, 4)
+    if head is None:
+        return None
+    (length,) = struct.unpack("<I", head)
+    if length > max_bytes:
+        raise ValueError("oversized ASR frame: %d bytes (limit %d)" % (length, max_bytes))
+    return read_exactly(stream, length)
 
 
 def downsample(pcm, model_hop):
@@ -153,13 +165,21 @@ def main(argv=None):
     stdin = sys.stdin.buffer
     stdout = sys.stdout
     while True:
-        head = read_exactly(stdin, 4)
-        if head is None:
-            return 0  # the server closed the pipe: exit quietly
-        (length,) = struct.unpack("<I", head)
-        raw = read_exactly(stdin, length)
+        try:
+            raw = read_frame(stdin, MAX_FRAME_BYTES)
+        except ValueError as error:
+            sys.stderr.write("asr_worker: %s\n" % error)
+            sys.stderr.flush()
+            stdout.write(json.dumps({
+                "text": "",
+                "error": "frame_too_large",
+                "backend": BACKEND,
+                "model": model_name,
+            }, ensure_ascii=False) + "\n")
+            stdout.flush()
+            return 1
         if raw is None:
-            return 0
+            return 0  # the server closed the pipe: exit quietly
         # a WebSocket client can send an empty/no-frame utterance; keep the
         # worker alive instead of dying on a numpy shape error.
         payload = {"text": "", "backend": BACKEND, "model": model_name}

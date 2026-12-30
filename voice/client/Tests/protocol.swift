@@ -7,9 +7,12 @@ struct ProtocolTest {
         exerciseOpcodesAndFraming()
         try exerciseInterruptDecodeAndStatus()
         try exerciseSocketRoundTrip()
+        exerciseAudioSendQueueBoundedDropOldest()
+        try exerciseNonBlockingAudioBackpressureAndInterruptOrdering()
         exerciseStartPreferences()
         exerciseEffectiveTurnDetector()
-        print("protocol ok: INTERRUPT (0x05) framing, JSON/empty round-trip, STATUS turn_commit/interrupted dispatch, HELLO turn_detector fallback, backward compatibility")
+        exerciseDiagnosticsEnglish()
+        print("protocol ok: INTERRUPT (0x05) framing, async bounded audio writer & backpressure, JSON/empty round-trip, STATUS turn_commit/interrupted dispatch, HELLO turn_detector fail-closed, English diagnostics")
     }
 
     private static func exerciseOpcodesAndFraming() {
@@ -184,14 +187,116 @@ struct ProtocolTest {
         precondition(effectiveTurnDetector(
             hello: ["turn_detector": "dsp"], requested: .smartTurnV3) == .dsp)
 
-        // Legacy server omitting "turn_detector" preserves client request.
+        // Server omitting "turn_detector" MUST fail closed to .dsp to prevent 16 kHz/48 kHz mismatch.
         precondition(effectiveTurnDetector(
-            hello: ["frame_samples": 4800, "step_ms": 100.0], requested: .smartTurnV3) == .smartTurnV3)
+            hello: ["frame_samples": 4800, "step_ms": 100.0], requested: .smartTurnV3) == .dsp)
+        precondition(effectiveTurnDetector(
+            hello: ["frame_samples": 4800, "step_ms": 100.0], requested: .atdNano) == .dsp)
 
         // Unknown or non-string server value fails closed to .dsp.
         precondition(effectiveTurnDetector(
             hello: ["turn_detector": "unknown_backend"], requested: .atdNano) == .dsp)
         precondition(effectiveTurnDetector(
             hello: ["turn_detector": 42], requested: .atdNano) == .dsp)
+    }
+
+    private static func exerciseAudioSendQueueBoundedDropOldest() {
+        let queue = AudioSendQueue(maxChunks: 3, maxBytes: 10)
+        precondition(queue.enqueue([1, 2, 3, 4]))
+        precondition(queue.enqueue([5, 6, 7, 8]))
+        precondition(queue.pendingChunks == 2 && queue.pendingBytes == 8 && queue.droppedChunks == 0)
+
+        // Exceeds byte budget (8 + 4 > 10): drops oldest chunk [1,2,3,4].
+        precondition(queue.enqueue([9, 10, 11, 12]))
+        precondition(queue.pendingChunks == 2 && queue.pendingBytes == 8 && queue.droppedChunks == 1)
+        precondition(queue.dequeue() == [5, 6, 7, 8])
+        precondition(queue.dequeue() == [9, 10, 11, 12])
+        precondition(queue.dequeue() == nil)
+
+        // Exceeds chunk count limit (maxChunks = 3): drops oldest.
+        precondition(queue.enqueue([1]))
+        precondition(queue.enqueue([2]))
+        precondition(queue.enqueue([3]))
+        precondition(queue.enqueue([4]))
+        precondition(queue.pendingChunks == 3 && queue.droppedChunks == 2)
+        precondition(queue.dequeue() == [2])
+        precondition(queue.dequeue() == [3])
+        precondition(queue.dequeue() == [4])
+        precondition(queue.dequeue() == nil)
+
+        // Closed queue refuses new chunks and drains empty.
+        precondition(queue.enqueue([42]))
+        queue.close()
+        precondition(queue.pendingChunks == 0 && queue.dequeue() == nil)
+        precondition(!queue.enqueue([99]))
+    }
+
+    private static func exerciseNonBlockingAudioBackpressureAndInterruptOrdering() throws {
+        // 1. Audio chunks followed by INTERRUPT preserve atomic framing and FIFO order.
+        var orderFds: [Int32] = [-1, -1]
+        precondition(socketpair(AF_UNIX, SOCK_STREAM, 0, &orderFds) == 0)
+        let sender = Connection(fd: orderFds[0])
+        let receiver = Connection(fd: orderFds[1])
+        defer {
+            sender.close()
+            receiver.close()
+        }
+        receiver.setReadTimeout(seconds: 5)
+
+        let chunkA = [UInt8](repeating: 0x11, count: TurnChunker.chunkBytes)
+        let chunkB = [UInt8](repeating: 0x22, count: TurnChunker.chunkBytes)
+        sender.sendAudioChunk(chunkA)
+        sender.sendAudioChunk(chunkB)
+
+        let interruptDone = DispatchGroup()
+        interruptDone.enter()
+        var interruptError: Error?
+        DispatchQueue.global().async {
+            do {
+                try sender.sendInterrupt(reason: "atd_barge_in")
+            } catch {
+                interruptError = error
+            }
+            interruptDone.leave()
+        }
+
+        guard let (k1, p1) = receiver.readMessage(),
+              let (k2, p2) = receiver.readMessage(),
+              let (k3, p3) = receiver.readMessage() else {
+            preconditionFailure("Expected 2 AUDIO frames followed by INTERRUPT")
+        }
+        interruptDone.wait()
+        precondition(interruptError == nil)
+        precondition(k1 == Message.audio.rawValue && p1 == chunkA)
+        precondition(k2 == Message.audio.rawValue && p2 == chunkB)
+        precondition(k3 == Message.interrupt.rawValue)
+        let parsedInterrupt = try decodeInterrupt(p3)
+        precondition(parsedInterrupt.reason == "atd_barge_in")
+
+        // 2. Stalled peer: pumping >2 MiB of audio chunks never blocks the RT caller
+        //    and evicts oldest chunks instead of growing unboundedly.
+        var stallFds: [Int32] = [-1, -1]
+        precondition(socketpair(AF_UNIX, SOCK_STREAM, 0, &stallFds) == 0)
+        let stalledClient = Connection(fd: stallFds[0], maxAudioChunks: 8, maxAudioBytes: 8 * TurnChunker.chunkBytes)
+        let silentPeer = Connection(fd: stallFds[1])
+        let bigChunk = [UInt8](repeating: 0x5A, count: TurnChunker.chunkBytes)
+        let started = now()
+        for _ in 0..<250 {
+            stalledClient.sendAudioChunk(bigChunk)
+        }
+        let elapsed = now() - started
+        precondition(elapsed < 1.0, "sendAudioChunk must never block on a stalled socket (took \(elapsed)s)")
+        precondition(stalledClient.droppedAudioChunks > 0, "Bounded audio ring buffer must drop oldest chunks under backpressure")
+        stalledClient.close()
+        silentPeer.close()
+    }
+
+    private static func exerciseDiagnosticsEnglish() {
+        let defaultLine = errorLine([:])
+        precondition(defaultLine == "⚠ ERROR [server_error]: Unknown server error",
+                     "Unexpected default error line: \(defaultLine)")
+        precondition(!defaultLine.contains("FEHLER") && !defaultLine.contains("Unbekannter"))
+        let customLine = errorLine(["code": "power_busy", "message": "Voice slot busy"])
+        precondition(customLine == "⚠ ERROR [power_busy]: Voice slot busy")
     }
 }

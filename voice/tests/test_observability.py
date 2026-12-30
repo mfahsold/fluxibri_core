@@ -242,7 +242,9 @@ class LoggingTransparencySourceTests(unittest.TestCase):
         main = (root / "CLI" / "main.swift").read_text()
         diagnostics = (root / "Shared" / "Diagnostics.swift").read_text()
         self.assertIn("errorLine(body", main)
-        self.assertIn("FEHLER", diagnostics)
+        self.assertIn("ERROR", diagnostics)
+        self.assertNotIn("FEHLER", diagnostics)
+        self.assertNotIn("Unbekannter Serverfehler", diagnostics)
         self.assertIn("server.error", main)
         self.assertIn("audio.utterance_captured", main)
 

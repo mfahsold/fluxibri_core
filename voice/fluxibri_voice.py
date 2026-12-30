@@ -109,7 +109,7 @@ from fluxibri.presentation import (
     strip_model_thought_tags,
     summarize_tool_finding,
 )
-from fluxibri.i18n import is_tool_error, wrap_tool_error
+from fluxibri.i18n import active_household_locale, is_tool_error, wrap_tool_error
 from fluxibri.ui_strings import fail, model_text, speak, t
 from fluxibri.skills import for_turn as skills_for_turn
 from fluxibri.task_profile import (SMALL_ROUTE, answer_map_allowed, intent_text, note_append_requested,
@@ -143,6 +143,15 @@ ASR_RATE = 16000                # what Vosk wants to hear
 AUDIO, START, PREPARE, UTTERANCE, INTERRUPT = 0x01, 0x02, 0x03, 0x04, 0x05
 HELLO, FRAME, TEXT, ASSETS, ERROR, READY, TRANSCRIPT, GRANT_MSG, STATUS, ACTIVITY = (
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19)
+MAX_FRAME_BYTES = 8 * 1024 * 1024  # 8 MiB, matches voice/client/Shared/Connection.swift
+
+
+def _spoken_length_unit(unit: str) -> str:
+    """Format a dossier length unit in the active household language."""
+    primary = active_household_locale().split("-", 1)[0]
+    if primary == "de":
+        return "Wörtern" if unit == "words" else "Zeichen"
+    return "words" if unit == "words" else "characters"
 
 TURN_BUFFER_MAX_SECONDS = 20.0
 TURN_BUFFER_MAX_BYTES = int(TURN_BUFFER_MAX_SECONDS * ASR_RATE) * 2   # 640 KB @ 16 kHz Int16
@@ -455,6 +464,7 @@ class LocalEar:
     # turn. The Pi is the working ear; retry the local one only after a
     # cooldown so one bad boot does not tax the whole conversation.
     RETRY_SECONDS = 60.0
+    MAX_CONSECUTIVE_CRASHES = 2
 
     def __init__(self, timeout: float = 10.0):
         self.timeout = timeout
@@ -464,13 +474,18 @@ class LocalEar:
         self.backend = ""
         self.model = ""
         self.last_meta = {}
+        self._lock = threading.Lock()
+        self._consecutive_crashes = 0
 
     def _line(self, seconds: float) -> dict | None:
+        proc = self.proc
+        if proc is None or proc.stdout is None:
+            return None
         answer = {}
 
         def read():
             try:
-                line = self.proc.stdout.readline()
+                line = proc.stdout.readline()
                 answer["obj"] = json.loads(line) if line else None
             except (ValueError, OSError):
                 answer["obj"] = None
@@ -483,12 +498,16 @@ class LocalEar:
         return answer.get("obj")
 
     def _ensure(self) -> bool:
+        with self._lock:
+            return self._ensure_locked()
+
+    def _ensure_locked(self) -> bool:
         if self.dead:
             return False
         if self.proc is not None:
             if self.proc.poll() is None:
                 return True
-            self._kill()
+            self._kill_locked()
         if time.monotonic() < self.retry_at:
             return False
         try:
@@ -513,7 +532,7 @@ class LocalEar:
                         timeout_s=self.LOAD_SECONDS,
                         duration_ms=round((time.monotonic() - started) * 1000),
                         retry_in_s=self.RETRY_SECONDS)
-            self._kill()
+            self._kill_locked()
             self.retry_at = time.monotonic() + self.RETRY_SECONDS
             return False
         if isinstance(ready, dict):
@@ -528,6 +547,10 @@ class LocalEar:
         return True
 
     def _kill(self) -> None:
+        with self._lock:
+            self._kill_locked()
+
+    def _kill_locked(self) -> None:
         proc, self.proc = self.proc, None
         if proc is None:
             return
@@ -584,45 +607,72 @@ class LocalEar:
                     pass
 
     def close(self) -> None:
-        self._kill()
+        with self._lock:
+            self.dead = True
+            self._kill_locked()
 
     def transcribe(self, float_bytes: bytes) -> str | None:
         """None means: no words from this ear this turn — caller decides."""
-        self.last_meta = {}
-        if not self._ensure():
+        if len(float_bytes) > MAX_FRAME_BYTES:
+            obs.warning(logger, "asr.local_oversized_audio",
+                        "utterance exceeds local ASR frame limit; using Pi",
+                        bytes=len(float_bytes), max_bytes=MAX_FRAME_BYTES)
             return None
-        try:
-            self.proc.stdin.write(struct.pack("<I", len(float_bytes)) + float_bytes)
-            self.proc.stdin.flush()
-        except OSError:
-            self._kill()
-            return self.transcribe(float_bytes) if not self.dead else None
-        obj = self._line(self.timeout)
-        if obj is None:
-            obs.warning(logger, "asr.local_timeout",
-                        "local ASR exceeded deadline; turn goes to Pi",
-                        timeout_s=self.timeout,
-                        retry_in_s=self.RETRY_SECONDS)
-            self._kill()
-            self.retry_at = time.monotonic() + self.RETRY_SECONDS
-            return None
-        if obj.get("error"):
-            obs.warning(logger, "asr.local_worker_error",
-                        "local ASR worker returned an error",
-                        error=obj.get("error"))
-        text, meta = parse_asr_payload(obj)
-        if isinstance(obj.get("backend"), str) and obj["backend"].strip():
-            meta["backend"] = obj["backend"].strip()[:64]
-            self.backend = meta["backend"]
-        elif self.backend:
-            meta["backend"] = self.backend
-        if isinstance(obj.get("model"), str) and obj["model"].strip():
-            meta["model"] = obj["model"].strip()[:120]
-            self.model = meta["model"]
-        elif self.model:
-            meta["model"] = self.model
-        self.last_meta = meta
-        return text
+        with self._lock:
+            self.last_meta = {}
+            if self.dead:
+                return None
+            obj = None
+            for attempt in range(2):
+                if not self._ensure_locked():
+                    return None
+                try:
+                    self.proc.stdin.write(struct.pack("<I", len(float_bytes)) + float_bytes)
+                    self.proc.stdin.flush()
+                except OSError as error:
+                    self._kill_locked()
+                    if attempt == 0:
+                        continue
+                    self._consecutive_crashes += 1
+                    self.retry_at = time.monotonic() + self.RETRY_SECONDS
+                    if self._consecutive_crashes >= self.MAX_CONSECUTIVE_CRASHES:
+                        self.dead = True
+                    obs.warning(logger, "asr.local_write_failed",
+                                "local ASR worker crashed repeatedly; using Pi",
+                                error=repr(error),
+                                retry_in_s=self.RETRY_SECONDS,
+                                dead=self.dead)
+                    return None
+                obj = self._line(self.timeout)
+                if obj is None:
+                    obs.warning(logger, "asr.local_timeout",
+                                "local ASR exceeded deadline; turn goes to Pi",
+                                timeout_s=self.timeout,
+                                retry_in_s=self.RETRY_SECONDS)
+                    self._kill_locked()
+                    self.retry_at = time.monotonic() + self.RETRY_SECONDS
+                    return None
+                break
+            if obj is None:
+                return None
+            self._consecutive_crashes = 0
+            if obj.get("error"):
+                obs.warning(logger, "asr.local_worker_error",
+                            "local ASR worker returned an error",
+                            error=obj.get("error"))
+            text, meta = parse_asr_payload(obj)
+            if isinstance(obj.get("backend"), str) and obj["backend"].strip():
+                meta["backend"] = obj["backend"].strip()[:64]
+                self.backend = meta["backend"]
+            elif self.backend:
+                meta["backend"] = self.backend
+            if isinstance(obj.get("model"), str) and obj["model"].strip():
+                meta["model"] = obj["model"].strip()[:120]
+                self.model = meta["model"]
+            elif self.model:
+                meta["model"] = self.model
+            self.last_meta = meta
+            return text
 
 
 class ChainServer(ToolIntent):
@@ -708,6 +758,7 @@ class ChainServer(ToolIntent):
             raise ValueError("CHAIN_HARNESS must be 'pi' or 'chat'")
         self.pi_session = None
         self.pi_tool_bridge = None
+        self._pi_lock = threading.RLock()
         self._successful_tools = set()
         self.work_checkpoint = None
         self._work_choices = []
@@ -857,10 +908,12 @@ class ChainServer(ToolIntent):
     def _resolve_worker_model(self, kind: str, url: str) -> str:
         """Read cached worker model metadata from ``/health`` (never hardcoded)."""
         target = str(url or "").strip()
-        if target in self._worker_models:
-            return self._worker_models[target]
-        if kind in self._worker_models:
-            return self._worker_models[kind]
+        cached = self._worker_models.get(target)
+        if cached:
+            return cached
+        cached_kind = self._worker_models.get(kind)
+        if cached_kind:
+            return cached_kind
         if not target:
             return ""
         model = ""
@@ -875,9 +928,13 @@ class ChainServer(ToolIntent):
                         data = json.loads(response.read(8192).decode("utf-8", "replace"))
                         if isinstance(data, dict) and isinstance(data.get("model"), str):
                             model = data["model"].strip()[:120]
-        except Exception:
+        except Exception as error:
+            obs.debug(logger, "worker.model_probe_failed",
+                      "worker /health model lookup failed; will retry later",
+                      kind=kind, url=target, error=repr(error))
             model = ""
-        self._worker_models[target] = model
+        if model:
+            self._worker_models[target] = model
         return model
 
     def send_interrupt(self, conn, reason: str = "atd_barge_in") -> None:
@@ -911,7 +968,8 @@ class ChainServer(ToolIntent):
                 self._abort_pi_session()
 
     def _abort_pi_session(self) -> None:
-        session = getattr(self, "pi_session", None)
+        with self._pi_lock:
+            session = getattr(self, "pi_session", None)
         if session is None:
             return
         abort_fn = getattr(session, "abort", None)
@@ -991,17 +1049,33 @@ class ChainServer(ToolIntent):
         with self._queued_turns_lock:
             return self._turn_active or self._queued_turns > 0
 
-    def _enqueue_turn(self, turn_queue: "queue.Queue", raw_audio: bytes) -> None:
+    def _enqueue_turn(self, turn_queue: "queue.Queue", raw_audio: bytes) -> bool:
         with self._queued_turns_lock:
             self._queued_turns += 1
-        self._turn_active = True
-        turn_queue.put(("utterance", raw_audio))
+            self._turn_active = True
+        try:
+            turn_queue.put_nowait(("utterance", raw_audio))
+            return True
+        except queue.Full:
+            with self._queued_turns_lock:
+                self._queued_turns = max(0, self._queued_turns - 1)
+                if self._queued_turns == 0:
+                    self._turn_active = False
+            obs.warning(logger, "turn.queue_full",
+                        "turn queue full; dropping utterance to keep reader responsive",
+                        backend=self.active_turn_detector)
+            return False
 
     def _dispatch_turn_commit(self, conn, turn_queue: "queue.Queue",
                               *, latency_ms: float | None = None,
                               probability: float | None = None) -> bool:
         pcm16 = self._turn_buffer.take_and_clear()
         if len(pcm16) < TURN_MIN_UTTERANCE_BYTES:
+            return False
+        if turn_queue.full():
+            obs.warning(logger, "turn.queue_full",
+                        "turn queue full; dropping committed turn to keep reader responsive",
+                        backend=self.active_turn_detector)
             return False
         self._last_turn_commit_at = time.monotonic()
         self._saw_post_commit_audio = False
@@ -1017,8 +1091,7 @@ class ChainServer(ToolIntent):
             fields["probability"] = probability
         obs.info(logger, "turn.action", "turn detector committed utterance", **fields)
         float48 = resample_to_48k(pcm16, ASR_RATE)
-        self._enqueue_turn(turn_queue, float48)
-        return True
+        return self._enqueue_turn(turn_queue, float48)
 
     def _is_duplicate_utterance(self, now_mono: float) -> bool:
         if self._last_turn_commit_at <= 0.0:
@@ -1132,6 +1205,16 @@ class ChainServer(ToolIntent):
         try:
             header = self._recv_exact(conn, 5)
             kind, length = struct.unpack("<BI", header)
+            if length > MAX_FRAME_BYTES:
+                obs.warning(logger, "protocol.oversized_frame",
+                            "rejecting oversized IPC frame",
+                            kind=kind, length=length, max_bytes=MAX_FRAME_BYTES)
+                if hasattr(conn, "shutdown"):
+                    try:
+                        conn.shutdown(socket.SHUT_RDWR)
+                    except OSError:
+                        pass
+                return None
             return kind, self._recv_exact(conn, length)
         except (ConnectionError, OSError):
             # A reset/refused socket is a disconnect, not a server failure.
@@ -1451,6 +1534,37 @@ class ChainServer(ToolIntent):
         session_stop = threading.Event()
         session_ctx = obs.context()
 
+        def _drain_and_stop_turn_queue() -> None:
+            drained = 0
+            while True:
+                try:
+                    pending = turn_queue.get_nowait()
+                except queue.Empty:
+                    break
+                if pending is not None:
+                    drained += 1
+                turn_queue.task_done()
+            if drained:
+                with self._queued_turns_lock:
+                    self._queued_turns = max(0, self._queued_turns - drained)
+                    if self._queued_turns == 0:
+                        self._turn_active = False
+            while True:
+                try:
+                    turn_queue.put_nowait(None)
+                    return
+                except queue.Full:
+                    try:
+                        pending = turn_queue.get_nowait()
+                    except queue.Empty:
+                        continue
+                    if pending is not None:
+                        with self._queued_turns_lock:
+                            self._queued_turns = max(0, self._queued_turns - 1)
+                            if self._queued_turns == 0:
+                                self._turn_active = False
+                    turn_queue.task_done()
+
         def _turn_worker() -> None:
             with obs.bind(**session_ctx):
                 while True:
@@ -1471,6 +1585,15 @@ class ChainServer(ToolIntent):
                                 pass
                             continue
                         _finish_turn_status()
+                    except Exception as error:
+                        obs.error(logger, "turn.worker_failed",
+                                  "unhandled error in voice turn worker",
+                                  error=repr(error))
+                        session_stop.set()
+                        try:
+                            conn.shutdown(socket.SHUT_RD)
+                        except OSError:
+                            pass
                     finally:
                         with self._queued_turns_lock:
                             self._queued_turns = max(0, self._queued_turns - 1)
@@ -1490,6 +1613,8 @@ class ChainServer(ToolIntent):
                 if message is None:
                     obs.info(logger, "session.client_closed",
                              "client closed the socket")
+                    session_stop.set()
+                    self.request_interrupt(conn, reason="client_closed", notify_client=False)
                     break
                 kind, payload = message
                 if kind == INTERRUPT:
@@ -1509,10 +1634,19 @@ class ChainServer(ToolIntent):
                     obs.warning(logger, "client.error_message",
                                 "client reported an error",
                                 payload=payload[:300].decode("utf-8", "replace"))
+                    session_stop.set()
+                    self.request_interrupt(conn, reason="client_error", notify_client=False)
                     break
         finally:
-            turn_queue.put(None)
+            session_stop.set()
+            _drain_and_stop_turn_queue()
             worker.join(timeout=30.0)
+            if worker.is_alive():
+                obs.warning(logger, "turn.worker_stop_timeout",
+                            "turn worker did not exit cleanly on disconnect; aborting Pi",
+                            backend=self.active_turn_detector)
+                self._abort_pi_session()
+                worker.join(timeout=5.0)
 
     def handle_utterance(self, conn, raw: bytes, grant) -> bool:
         """Ear -> brain -> mouth, one turn. False ends the session.
@@ -2207,9 +2341,10 @@ class ChainServer(ToolIntent):
             except OSError:
                 pass
             raise
-        self.pi_tool_bridge = bridge
-        self.pi_bridge_dir = bridge_dir
-        self.pi_session = session
+        with self._pi_lock:
+            self.pi_tool_bridge = bridge
+            self.pi_bridge_dir = bridge_dir
+            self.pi_session = session
         obs.info(logger, "pi.session_started", "interactive Pi session started",
                  provider="fluxibri", model=self.model,
                  tool_count=len(tool_names), durable=bool(session_id))
@@ -2279,14 +2414,23 @@ class ChainServer(ToolIntent):
         return result
 
     def _stop_pi(self) -> None:
-        session, self.pi_session = self.pi_session, None
-        bridge, self.pi_tool_bridge = self.pi_tool_bridge, None
+        with self._pi_lock:
+            session, self.pi_session = self.pi_session, None
+            bridge, self.pi_tool_bridge = self.pi_tool_bridge, None
+            directory = getattr(self, "pi_bridge_dir", None)
+            self.pi_bridge_dir = None
         if session is not None:
-            session.close()
+            try:
+                session.close()
+            except Exception as error:
+                obs.warning(logger, "pi.close_failed",
+                            "interactive Pi session close failed", error=repr(error))
         if bridge is not None:
-            bridge.close()
-        directory = getattr(self, "pi_bridge_dir", None)
-        self.pi_bridge_dir = None
+            try:
+                bridge.close()
+            except Exception as error:
+                obs.warning(logger, "pi.bridge_close_failed",
+                            "Pi tool bridge close failed", error=repr(error))
         if directory is not None:
             try:
                 directory.rmdir()
@@ -2344,9 +2488,8 @@ class ChainServer(ToolIntent):
                 if error.reason == "inverted_range":
                     reply = speak("work.dossier_range_inverted")
                 elif error.reason == "exceeds_max" and error.limit:
-                    unit_de = "Wörtern" if error.unit == "words" else "Zeichen"
                     reply = speak("work.dossier_length_exceeds", requested=error.requested,
-                                  limit=error.limit, unit=unit_de)
+                                  limit=error.limit, unit=_spoken_length_unit(error.unit))
                 else:
                     reply = speak("work.dossier_length_unsupported")
                 return self._speak_work_reply(conn, reply, t_start)
@@ -2373,8 +2516,10 @@ class ChainServer(ToolIntent):
         self._successful_tools = set()
         self._simulated_power = False
         needs_research = tracked_dossier and forced in WEB_READ_TOOLS
-        if self.pi_session is None and (not tracked_dossier or needs_research):
-            self._start_pi()
+        with self._pi_lock:
+            if self.pi_session is None and (not tracked_dossier or needs_research):
+                self._start_pi()
+            active_pi_session = self.pi_session
         capability_only = plan.tools_disabled
         obs.info(logger, "brain.route", "tool route selected",
                  forced_tool=forced or None, capability_only=capability_only,
@@ -2455,7 +2600,7 @@ class ChainServer(ToolIntent):
                 self.send_status(conn, "tool", tool=tool)
                 if tool in WEB_READ_TOOLS and tool not in announced:
                     announced.add(tool)
-                    speak_progress("Ich schaue kurz im Netz.")
+                    speak_progress(speak("work.searching"))
             elif event.get("type") == "tool_execution_end":
                 tool = event.get("toolName", "")
                 if (tracking and tool == "note_write" and not event.get("isError")
@@ -2495,7 +2640,7 @@ class ChainServer(ToolIntent):
                     pi_options["finish_after_tool"] = forced
                     try:
                         with self._inflight_poller(conn):
-                            self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
+                            active_pi_session.prompt(prompt, on_event=on_event, **pi_options)
                     except PiAborted:
                         if not self.work_checkpoint["evidence"]:
                             raise
@@ -2521,7 +2666,7 @@ class ChainServer(ToolIntent):
                 result = {"text": ""}
             else:
                 with self._inflight_poller(conn):
-                    result = self.pi_session.prompt(prompt, on_event=on_event, **pi_options)
+                    result = active_pi_session.prompt(prompt, on_event=on_event, **pi_options)
         except DossierError as error:
             return self._speak_work_reply(conn, speak(str(error)) + " " + dossier_status(),
                                           t_start)
@@ -2772,7 +2917,7 @@ class ChainServer(ToolIntent):
                 if name in WEB_READ_TOOLS and not announced:
                     # Spoken once, after the model has committed to the real
                     # call. It is stage direction and stays out of the answer.
-                    self.say(conn, "Ich schaue kurz im Netz.", rounds, counter, t_start,
+                    self.say(conn, speak("work.searching"), rounds, counter, t_start,
                              record=False)
                     announced.append(name)
 
@@ -3095,12 +3240,18 @@ class ChainServer(ToolIntent):
             self.send(conn, TEXT, prefix + text.encode("utf-8"))
         rounds["said"] = True
         voice = self.tts_profiles.get(self.tts_tier)
+        primary_url = (voice.get("url") if isinstance(voice, dict) else None) or self.tts_url
         tts_fallback = False
         try:
-            float_bytes, rate = self._synthesize_speech(
-                voice["url"] if voice else self.tts_url, speech, timeout_s)
+            float_bytes, rate = self._synthesize_speech(primary_url, speech, timeout_s)
         except VoiceFailure as failure:
             if self.tts_tier != "quality" or self.turn_tts_voice is not None:
+                raise
+            fallback_voice = self.tts_profiles.get("economy")
+            fallback_url = (
+                fallback_voice.get("url") if isinstance(fallback_voice, dict) else None
+            ) or self.tts_url
+            if not fallback_url or fallback_url == primary_url:
                 raise
             obs.warning(logger, "tts.quality_unavailable",
                         "Quality voice did not produce audio; using economy for this turn",
@@ -3114,8 +3265,8 @@ class ChainServer(ToolIntent):
                 detail="Quality voice unavailable; using economy voice",
             )
             self.tts_tier = "economy"
-            voice = self.tts_profiles[self.tts_tier]
-            float_bytes, rate = self._synthesize_speech(voice["url"], speech, timeout_s)
+            voice = fallback_voice if isinstance(fallback_voice, dict) else None
+            float_bytes, rate = self._synthesize_speech(fallback_url, speech, timeout_s)
         if record and self.turn_tts_voice is None:
             tts_model = (
                 str(voice.get("model") or "")
@@ -3306,25 +3457,36 @@ def serve_forever(path: str) -> None:
         if url:
             threading.Thread(target=probe_dependency,
                              args=(dependency, url), daemon=True).start()
-    if server.asr_mode == "local":
-        # pay the cold-start (model load + warm-up) at boot, not inside the
-        # user's first turn — measured 2.56 s vs 0.5 s when it was pre-paid
-        threading.Thread(target=server.ear._ensure, daemon=True).start()
-    while True:
-        conn, _ = listener.accept()
-        with conn:
-            try:
-                server.serve_client(conn)
-            except (ConnectionError, OSError) as error:
-                obs.warning(logger, "server.client_dropped",
-                            "client connection failed",
-                            error=repr(error))
-            except Exception as error:
-                obs.error(logger, "server.internal_error",
-                          "unhandled voice server error", error=repr(error))
-                logger.exception("unhandled voice server error")
-        if os.environ.get("FLUXIBRI_SINGLE_SESSION") == "1":
-            return
+    try:
+        if server.asr_mode == "local":
+            # pay the cold-start (model load + warm-up) at boot, not inside the
+            # user's first turn — measured 2.56 s vs 0.5 s when it was pre-paid
+            threading.Thread(target=server.ear._ensure, daemon=True).start()
+        while True:
+            conn, _ = listener.accept()
+            with conn:
+                try:
+                    server.serve_client(conn)
+                except (ConnectionError, OSError) as error:
+                    obs.warning(logger, "server.client_dropped",
+                                "client connection failed",
+                                error=repr(error))
+                except Exception as error:
+                    obs.error(logger, "server.internal_error",
+                              "unhandled voice server error", error=repr(error))
+                    logger.exception("unhandled voice server error")
+            if os.environ.get("FLUXIBRI_SINGLE_SESSION") == "1":
+                return
+    finally:
+        server.ear.close()
+        try:
+            listener.close()
+        except OSError:
+            pass
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
 
 
 def main(argv=None) -> None:
