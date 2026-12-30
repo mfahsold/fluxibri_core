@@ -1,6 +1,6 @@
 //! Bare-metal Rust `/energy` v2 renewable-grid exporter for Powergate.
 //!
-//! Full contract parity with `scripts/grid_energy_exporter.py`:
+//! Contract guarantees:
 //! - Pure injected-clock parsers for Fraunhofer Energy-Charts, Bundesnetzagentur
 //!   SMARD (renewable share + day-ahead wholesale price), aWATTar, and local `evcc`.
 //! - Fail-closed hybrid merge and TTL cache (`GridEnergyCache`): every configured

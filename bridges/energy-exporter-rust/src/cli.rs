@@ -1,4 +1,4 @@
-//! CLI argument parsing and source resolution with exact parity to `scripts/grid_energy_exporter.py`.
+//! CLI argument parsing and source resolution for `fluxibri-energy-exporter`.
 
 use crate::cache::{SourceKind, SourceSpec};
 use crate::url_util::{validate_bind_host, validate_upstream_url};
