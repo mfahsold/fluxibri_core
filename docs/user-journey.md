@@ -1,7 +1,7 @@
 ---
 title: "User journey"
 description: "How household members start Fluxibri, speak or type, resume conversations, and check which tests cover each user flow."
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero">
@@ -17,29 +17,29 @@ updated: 2026-12-27
 
 On a Mac with Fluxibri set up, click **Fluxibri** in the menu bar or open
 Terminal and run `fluxibri`. Both surfaces show whether the house has enough
-energy to answer now and open saved conversations, notes, and tasks. See the
-[household guide](guide.md) for the full control quick-reference and the
-[harness contract](harness-contract.md) to integrate another client.
+energy to answer right now and open saved conversations, notes, and tasks. Use
+the [household guide](guide.md) for controls (`⌘K` palette, Ask `Stop`, theme
+switching) and the [harness contract](harness-contract.md) for custom clients.
 
 ## The conversation record
 
 A saved conversation stores its turns, transcript, and links to confirmed
-notes. Permission to use the microphone and voice pipeline lasts only for the
-active session and is released when the client closes. If the session service
-restarts unexpectedly, an interrupted voice session is marked failed while the
-transcript remains readable; resuming voice requests a fresh grant under the
-current energy policy. [Session ownership](architecture.md)
+notes. Microphone and voice-pipeline permission lasts only for the active
+session and ends when the client closes. If the session service restarts
+unexpectedly, it marks an interrupted voice session as failed while keeping the
+transcript readable. Resuming voice requests a fresh grant under the current
+energy policy. [Session ownership](architecture.md)
 
 ## One voice turn, as the person experiences it
 
-1. Wait for the microphone prompt, speak, and pause — in the default mode, the
+1. Wait for the microphone prompt, speak, and pause. In the default mode, the
    pause ends your turn.
 2. Watch live progress while the house answers (thinking, searching, or reading
    a source as reported).
 3. Listen to the reply. By default the microphone stays muted between sentences
    until playback completes.
 4. Ask a follow-up when the microphone reopens, or press `Ctrl+C` to finish.
-   Starting from the menu returns to the menu; starting directly returns to the
+   Starting from the menu returns to the menu. Starting directly returns to the
    shell. Label the last turn with `fluxibri feedback gut` or `fluxibri feedback schlecht`.
 
 ## Where a request decides
@@ -57,8 +57,8 @@ when the background scheduler retries them.
 ### A. Morning with sun
 
 Open the menu and press `3` to view solar production, battery level, and voice
-availability. If voice is admitted, return and press Enter to speak. Press
-`Ctrl+C` when finished; the saved conversation appears under `r` with an
+availability. If Powergate admits voice, return and press Enter to speak. Press
+`Ctrl+C` when finished. The saved conversation appears under `r` with an
 excerpt so you can recognize it later.
 
 ### B. Evening, battery low
@@ -66,7 +66,9 @@ excerpt so you can recognize it later.
 Speaking and typing can have different verdicts. Check `3` for the reason. If a
 request must wait, press `4`, then `n`, describe the job, and note its task
 number. With the scheduler running, the task waits for a background energy
-grant; return to `4` and select its number to read the finished result.
+grant. Return to `4` and select its number to read the finished result. In the
+Mac app, you can also click **Cancel** on a queued task or **Remove** to clear
+it from the list.
 
 ### C. The local service is not running
 
@@ -84,41 +86,44 @@ can start voice again once energy returns.
 
 ### E. Resume after a restart
 
-Press `r` to continue a recent conversation (newest first). An unanswered
-question can be edited before retrying as text. An interrupted research-and-write
-request resumes from its last saved checkpoint — for example, writing the note
-directly if the source page was already read. Starting voice again acquires a
-fresh lease.
+Press `r` to continue a recent conversation (newest first). In the Mac app,
+pick any saved chat in Conversations and click **Continue in Ask**. You can
+edit an unanswered question before retrying it as text. An interrupted
+research-and-write request resumes from its last saved checkpoint, such as
+writing the note directly if it already read the source page. Starting voice
+again acquires a fresh lease.
 
 ### F. Review a saved conversation
 
 Press `v` to open a saved voice or text conversation. Confirmed notes appear
-below the turn that created them. Use `/copy-message` to copy one message,
-`/results` to read, copy, or open a saved note in the default app, and `/back`
-to return to the menu. Reviewing saved turns and notes needs no inference call
-or voice lease.
+below the turn that created them. Use `/copy-message` to copy one message, or
+`/results` to read, copy, or open a saved note in the default app. Enter `/back`
+to return to the menu. In the Mac app, each reply bubble has inline Copy and
+Share buttons, while Conversations adds **Continue in Ask** and **Delete**.
+Reviewing saved turns and notes needs no inference call or voice lease.
 
 ### G. Wait while a text question runs
 
 Choose `2` (or type a question directly at the menu) to run a turn with a live
-elapsed-time indicator. Paste multi-line blocks and press Enter once to send
-them together; press `k` afterward to copy the latest reply with original line
-breaks. If a read-only turn hits a smaller tier's output ceiling with no tool
-executed, Ask can retry once on a larger tier within the same time budget — or
-show partial output with an explicit warning and exclude it from recall.
+elapsed-time indicator. In the Mac app, press `⌘.` or click **Stop** to cancel
+an in-flight Ask turn cleanly. Paste multi-line blocks and press Enter once to
+send them together. Press `k` afterward to copy the latest reply with original
+line breaks.
 
-Follow-up clarifications stay in the same conversation, confirmed notes open
-with Enter or `o`, and everyday local tools (current time, solar readings,
-shopping-list updates, saved memory lookup, public research, and code examples)
-all run through the same local policy seam.
+If a read-only turn hits a smaller tier's output ceiling with no tool run, Ask
+can retry once on a larger tier within the same time budget. Otherwise it shows
+partial output with a clear warning and excludes it from recall. Follow-up
+clarifications stay in the same conversation, and confirmed notes open with
+Enter or `o`. Everyday local tools (current time, solar readings, shopping-list
+updates, saved memory lookup, public research, and code examples) all run
+through the same local policy seam.
 
 ### H. Text question with a search
 
 Select `2` and ask for current public information. Ask displays when it
 searches or reads a page and cites the supporting source. For dated questions
-such as holiday opening hours, Ask checks the fetched page text for both
-regular hours and date-specific closures rather than trusting a search snippet
-alone.
+like holiday hours, Ask checks the fetched page for both regular hours and
+date-specific closures instead of trusting a search snippet alone.
 
 When you supply an explicit URL, Ask reads that page directly. Research-and-write
 requests checkpoint after reading sources so an interrupted run can resume
@@ -126,21 +131,28 @@ cleanly without overwriting an existing note or repeating finished reads.
 
 ### I. Inspect the same page in the browser
 
-Provide a public URL and ask Fluxibri to open it and read the page title — or
+Provide a public URL and ask Fluxibri to open it and read the page title, or
 run `fluxibri browser https://example.com/` directly. The tab stays open in a
-dedicated local browser profile (requiring Chromium and Node.js 22+); close
-that browser instance when done to shut down its local debugging listener.
+dedicated local browser profile (requiring Chromium and Node.js 22+). Close that
+browser instance when done to shut down its local debugging listener.
 
 ### J. Hand over a document from disk
 
-To check a due date on a letter or bill, press `2` and include its file path
-(or drag the file from Finder into Terminal). Fluxibri extracts text locally
-on the host that holds the file — supporting plain text, selectable-text PDFs
-(with `pdftotext`), and images (with optional OCR or a vision-capable worker).
+To check a due date on a letter or bill, press `2` and include its file path.
+You can also drag the file from Finder into Terminal or onto the Mac app's
+dropzone overlay. Fluxibri extracts text locally on the host that holds the
+file:
+
+- Out of the box (zero extra installs): plain text, `CSV`, `Markdown`, and
+  `.docx`, `.xlsx`, and `.odt` files via Python stdlib (with zip-bomb and
+  XML/XXE limits).
+- Local converters: selectable-text PDFs with `pdftotext`, scanned PDFs and
+  images with optional local OCR (`pdftoppm` and `tesseract`) or a vision
+  worker, and optional `.pptx` via `oa-convert`.
 
 Every document turn includes a receipt naming the extraction method and how
-much text was available under the current energy grant. Always verify key dates
-or amounts against the original when only an excerpt was read. Missing files,
+much text fit under the current energy grant. Verify key dates or amounts
+against the original when Fluxibri reads only an excerpt. Missing files,
 missing converters, or paths outside approved folders return a clear reason.
 [Document requirements](prd.md#43-text-and-vision)
 
@@ -148,25 +160,28 @@ missing converters, or paths outside approved folders return a clear reason.
 
 Run the four automated end-to-end journeys with `make test-session`. They
 exercise the real session socket, Ask, scheduler, and Powergate against
-scripted boundary fixtures with isolated local files and endpoints. Live user
-observation on a real household installation is tracked separately.
+scripted boundary fixtures with isolated local files and endpoints. Ergonomics
+RPCs (Ask cancel, conversation delete, task delete, and EdgeEver RPCs) run in
+`tests/session/test_ergonomics_rpc.py`, while stdlib Office reading and export
+fallbacks run in `harness/test_documents.py` and `tests/session/test_exports.py`.
+Live household observation on a real installation stays separate.
 
 | Person and situation | What makes the automated journey pass |
 |---|---|
-| Household member supplying a follow-up detail | A `clarification_reply` appends the clarification to the original question in `session.ask`, and the answer is persisted in the conversation. |
-| Hands-free user interrupted by a cloud | Powergate revokes voice at renewal; the saved transcript stays readable, the next session obtains a fresh lease, and ending releases it. |
-| Solar operator leaving a task overnight | The task stays pending during refusal; after scheduler restart into surplus, the task number resolves to one result with one upstream call. |
+| Household member supplying a follow-up detail | A `clarification_reply` appends the clarification to the original question in `session.ask`, and the session store persists the answer in the conversation. |
+| Hands-free user interrupted by a cloud | Powergate revokes voice at renewal. The saved transcript stays readable, the next session gets a fresh lease, and ending releases it. |
+| Solar operator leaving a task overnight | The task stays pending during refusal. After scheduler restart into surplus, the task number resolves to one result with one upstream call. |
 | Developer integrating a local script | After the meter sample expires, interactive and background requests receive configured retry delays, and the worker receives only the post-recovery call. |
 
 | What the person experiences | Automated repository checks | Live installation check |
 |---|---|---|
-| Menu, text questions, energy view, resume | `scripts/test_launcher.py` checks key routing, status wording, cancellation, copy, and resume | Installed `fluxibri` opens outside the checkout and matches the live energy source |
-| Speak and listen | `voice/tests/test_voice.py` covers progress, refusals, and disconnect release; session tests cover fresh-grant resume | Speak through the real microphone, listen on the speaker, and confirm reopen after playback |
+| Menu, text questions, energy view, resume, delete | `scripts/test_launcher.py` and `tests/session/test_ergonomics_rpc.py` check routing, wording, cancel, copy, resume, and deletion | Installed `fluxibri` opens outside the checkout and matches the live energy source |
+| Speak and listen | `voice/tests/test_voice.py` covers progress, refusals, and disconnect release. Session tests cover fresh-grant resume. | Speak through the real microphone, listen on the speaker, and confirm reopen after playback |
 | Save research and return to it | Voice and terminal tests verify resume by work ID after a timeout and reading the confirmed note in the conversation | Interrupt after source read, resume, and verify the note contents against the source |
-| Queue a job during an energy pause | Scheduler tests cover refusals, failed writes, and archiving; menu tests queue and read results | Track one task number across a real energy pause and later background grant |
-| Ask about a local file | `harness/test_documents.py` covers paths, local extraction, missing converters, and excerpt caps | Drop a real file into Terminal and check a known detail against the original |
-| Understand a refusal | Gate tests cover stale signals, tiers, and retry guidance; menu tests cover banners and status | Confirm refusal explanations on the real client, including when the gate is unreachable |
+| Queue a job during an energy pause | Scheduler tests cover refusals, failed writes, cancellation, and archiving. Menu tests queue and read results. | Track one task number across a real energy pause and later background grant |
+| Ask about or export a local file | `harness/test_documents.py` and `tests/session/test_exports.py` cover stdlib `.docx`/`.xlsx`/`.odt`, zip/XXE limits, PDF 1.4 fallback, formula neutralization, and excerpt caps | Drop a real file into the Mac app or Terminal and verify a known detail against the original |
+| Understand a refusal | Gate tests cover stale signals, tiers, and retry guidance. Menu tests cover banners and status. | Confirm refusal explanations on the real client, including when the gate is unreachable |
 
 A passing automated test or simulated-power run never proves that real
-microphones, speakers, or a live inverter participated.
+microphones, speakers, or a live `POWERGATE_MODE=on` inverter participated.
 [Acceptance evidence](operations.md#acceptance-evidence)
