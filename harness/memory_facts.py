@@ -16,6 +16,7 @@ import time
 from memory_base import atomic_lines, exclusive, words
 
 TRUST_ORDER = {"unverified": 0, "legacy": 1, "reviewed": 2, "user": 3, "operator": 3}
+SOURCE_KIND_ORDER = {"inferred": 1, "observed": 2, "user_explicit": 3, "user_correction": 4}
 
 
 def fact_trust(fact):
@@ -27,6 +28,19 @@ def fact_trust(fact):
     if isinstance(source, str) and source.startswith(("swarm:", "harness-adjust:")):
         return "unverified"
     return "legacy"
+
+
+def fact_source_kind(fact):
+    """Resolve the M3 provenance authority tier for a legacy or store fact dict."""
+    value = fact.get("source_kind") if isinstance(fact, dict) else None
+    if isinstance(value, str) and value in SOURCE_KIND_ORDER:
+        return value
+    trust = fact_trust(fact)
+    if trust in ("user", "operator"):
+        return "user_explicit"
+    if trust in ("reviewed", "legacy"):
+        return "observed"
+    return "inferred"
 
 
 class Facts:

@@ -32,6 +32,7 @@ from memory_base import (  # noqa: F401 - re-exported for callers
 from memory_dream import (  # noqa: F401 - re-exported for callers
     JOURNAL_KEEP_DAYS,
     consolidate as dream_consolidate,
+    consolidate_store as dream_consolidate_store,
 )
 from memory_facts import Facts
 from memory_journal import Journal
@@ -111,6 +112,13 @@ class Memory:
         """The dream pass; see memory_dream for the invariants."""
         return dream_consolidate(self.facts_store, self.journal_store,
                                  now or time.time(), keep_days=keep_days)
+
+    def open_sqlite_store(self, db_path=None, **kwargs):
+        """Open a WAL SQLite ``MemoryStore`` auto-migrated losslessly from this directory."""
+        from fluxibri.memory_store import DEFAULT_DB_FILENAME, MemoryStore
+
+        target = db_path if db_path is not None else os.path.join(self.root, DEFAULT_DB_FILENAME)
+        return MemoryStore(target, legacy_dir=self.root, **kwargs)
 
     # ----------------------------------------------------------------- read
 

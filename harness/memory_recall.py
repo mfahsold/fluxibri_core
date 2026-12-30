@@ -10,11 +10,16 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import re
 import time
+import unicodedata
 
 from memory_base import CHARS_PER_TOKEN, episode_text, est_tokens, words
 from memory_facts import TRUST_ORDER, fact_trust
 from fluxibri.task_profile import intent_text, local_lookup_scope
+
+_SYMBOL_TOKEN_RE = re.compile(r"[^\s,;!?()\[\]{}\"\'<>]+")
+_INFLECTION_SUFFIXES = ("innen", "ungen", "ern", "ten", "nen", "en", "er", "es", "em", "te", "st", "e", "n", "s")
 
 RECENCY_HALF_LIFE_S = 14 * 86400.0  # two weeks until an episode is half as interesting
 _MAX_TIMESTAMP = 253402300800  # exclusive, beginning of year 10000 (UTC)
@@ -148,20 +153,91 @@ def _text(value):
     return value.strip() if isinstance(value, str) else ""
 
 
+def _fold_umlauts(text):
+    folded = unicodedata.normalize("NFC", _text(text)).casefold()
+    for src, dst in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        folded = folded.replace(src, dst)
+    return folded
+
+
+def _strip_diacritics(text):
+    decomposed = unicodedata.normalize("NFD", _text(text)).casefold().replace("ß", "ss")
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
+def _symbol_tokens(text):
+    tokens = set()
+    for raw in _SYMBOL_TOKEN_RE.findall(_text(text)):
+        cleaned = raw.rstrip(".,;:!?")
+        if cleaned.startswith("~/") and len(cleaned) > 2:
+            cleaned = cleaned[2:]
+        if any(ch in cleaned for ch in "._-:/") or cleaned.isdigit():
+            tokens.add(cleaned.casefold())
+    return tokens
+
+
 def _keywords(text):
     return set(words(_text(text).casefold())) - _STOP_WORDS
 
 
+def _folded_keywords(text):
+    raw_words = _keywords(text)
+    folded = set()
+    for tok in raw_words:
+        folded.add(tok)
+        folded.add(_fold_umlauts(tok))
+        folded.add(_strip_diacritics(tok))
+    return folded - _STOP_WORDS
+
+
+def _stem(token):
+    if not token.isalpha() or len(token) < 4:
+        return token
+    for suffix in _INFLECTION_SUFFIXES:
+        if token.endswith(suffix) and len(token) - len(suffix) >= 3:
+            return token[:-len(suffix)]
+    return token
+
+
+def _compound_match_count(query_words, evidence_words):
+    """Count query terms that match an evidence term via compound substring or inflection stem."""
+    matches = 0
+    ev_list = [tok for tok in evidence_words if len(tok) >= 4]
+    ev_stems = {_stem(tok) for tok in ev_list}
+    for q in query_words:
+        if len(q) < 4 or q in evidence_words:
+            continue
+        q_stem = _stem(q)
+        if (q_stem in ev_stems
+                or any(q in ev or (len(ev) >= 4 and ev in q) for ev in ev_list)):
+            matches += 1
+    return matches
+
+
 def _rank_evidence(items, query):
     query_words = _keywords(query)
-    if not query_words:
+    query_folded = _folded_keywords(query)
+    query_symbols = _symbol_tokens(query)
+    if not query_words and not query_symbols:
         return []
     ranked = {}
     for item in items:
         evidence_words = _keywords(item.text)
-        overlap = len(query_words & evidence_words)
-        if overlap:
-            score = (-TRUST_ORDER.get(item.trust, 0), -overlap, len(evidence_words), -(item.ts or 0), item.reference)
+        evidence_folded = _folded_keywords(item.text)
+        evidence_symbols = _symbol_tokens(item.text)
+        exact_overlap = len(query_words & evidence_words) + len(query_symbols & evidence_symbols)
+        folded_overlap = len(query_folded & evidence_folded)
+        compound_overlap = _compound_match_count(query_folded, evidence_folded)
+        if exact_overlap or folded_overlap or compound_overlap:
+            score = (
+                -TRUST_ORDER.get(item.trust, 0),
+                -exact_overlap,
+                -folded_overlap,
+                -compound_overlap,
+                len(evidence_words),
+                -(item.ts or 0),
+                item.reference,
+            )
             ranked[item.reference] = (score, item)
     return [item for _, item in sorted(ranked.values(), key=lambda row: row[0])]
 

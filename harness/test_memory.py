@@ -10,6 +10,10 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import patch
 
+_HARNESS_DIR = str(Path(__file__).resolve().parent)
+if _HARNESS_DIR not in sys.path:
+    sys.path.insert(0, _HARNESS_DIR)
+
 from memory import Memory, est_tokens, _tfidf_rank, default_dir
 
 
@@ -344,6 +348,28 @@ class MemoryTest(unittest.TestCase):
             text = handle.read()
             self.assertIn("kaputt{", text)
             self.assertIn("null ts", text)
+
+    def test_recall_handles_german_compounds_umlauts_and_symbols(self):
+        self.m.add_fact("Der Batteriespeicher im Keller hat 10 kWh.", now=1.0)
+        self.m.add_fact("Die Öffnungszeiten der Ärzte sind Mo-Fr 9-17 Uhr.", now=2.0)
+        self.m.add_fact("Config lives at ~/.fluxibri/powergate.env on port 8091.", now=3.0)
+        self.assertTrue(any("Batteriespeicher" in h for h in self.m.search("Speicher")))
+        self.assertTrue(any("Öffnungszeiten" in h for h in self.m.search("oeffnungszeit")))
+        self.assertTrue(any("Ärzte" in h for h in self.m.search("Arzt")))
+        self.assertTrue(any("8091" in h for h in self.m.search("8091")))
+        self.assertTrue(any("powergate.env" in h for h in self.m.search("~/.fluxibri/powergate.env")))
+
+    def test_open_sqlite_store_migrates_without_modifying_jsonl(self):
+        self.m.add_fact("Der Solarwechselrichter stammt von Fronius.", now=10.0)
+        self.m.append({"ts": 20.0, "prompt": "PV Status", "summary": "Ertrag gut"})
+        before = Path(self.m.facts_path).read_bytes()
+        db_file = Path(self.dir) / "sqlite" / "memory.db"
+        store = self.m.open_sqlite_store(db_path=db_file)
+        self.addCleanup(store.close)
+        self.assertEqual(Path(self.m.facts_path).read_bytes(), before)
+        res = store.search("Wechselrichter")
+        self.assertEqual(len(res["hits"]), 1)
+        self.assertIn("Solarwechselrichter", res["hits"][0]["text"])
 
 
 if __name__ == "__main__":

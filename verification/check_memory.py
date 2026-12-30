@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import subprocess
 
+from fluxibri.memory_store import fact_is_active_at, select_budgeted_items
 from harness.memory import select_evidence
 from memory_recall import fact_is_active
 
@@ -25,8 +26,14 @@ def packing_cases():
             items = [Candidate(length - index, cost) for index, cost in enumerate(costs)]
             candidates = [vars(item) for item in items]
             for max_items, budget in product(range(5), range(11)):
-                yield ({"candidates": candidates, "maxItems": max_items, "budget": budget},
-                       [item.id for item in select_evidence(items, max_items, budget)])
+                legacy = [item.id for item in select_evidence(items, max_items, budget)]
+                store = [item.id for item in select_budgeted_items(items, max_items, budget, lambda x: x.cost)]
+                if legacy != store:
+                    raise SystemExit(
+                        f"MemoryStore select_budgeted_items mismatch for {candidates} "
+                        f"(max_items={max_items}, budget={budget}): legacy={legacy}, store={store}"
+                    )
+                yield ({"candidates": candidates, "maxItems": max_items, "budget": budget}, legacy)
 
 
 def temporal_cases():
@@ -37,8 +44,14 @@ def temporal_cases():
             fact["valid_from"] = start
         if finish is not None:
             fact["valid_to"] = finish
-        yield ({"start": start, "finish": finish, "now": now, "historical": historical},
-               fact_is_active(fact, now=now, historical=historical))
+        legacy = fact_is_active(fact, now=now, historical=historical)
+        store = fact_is_active_at(start, finish, now, historical=historical)
+        if legacy != store:
+            raise SystemExit(
+                f"MemoryStore fact_is_active_at mismatch for start={start} finish={finish} "
+                f"now={now} historical={historical}: legacy={legacy}, store={store}"
+            )
+        yield ({"start": start, "finish": finish, "now": now, "historical": historical}, legacy)
 
 
 def main():

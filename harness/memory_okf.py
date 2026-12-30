@@ -36,10 +36,20 @@ def _source_descriptor(evidence):
     return f"Fluxibri {kind} {ref}"
 
 
+def _fact_evidence(fact):
+    evidence = fact.get("evidence")
+    if isinstance(evidence, dict):
+        return evidence
+    span = fact.get("evidence_span")
+    if isinstance(span, dict):
+        return span
+    return None
+
+
 def _render_fact(fact, title):
     metadata = (f'type: "Fact"\ntitle: {_yaml_string(title)}\n'
                 f'fluxibri_trust: {_yaml_string(fact_trust(fact))}\n')
-    source = _source_descriptor(fact.get("evidence"))
+    source = _source_descriptor(_fact_evidence(fact))
     if source:
         metadata += f"sources:\n  - resource: {_yaml_string(source)}\n"
 
@@ -59,23 +69,47 @@ def _write_private(path, content):
 
 def _validate_facts(facts):
     for fact in facts:
-        text, evidence = fact.get("text"), fact.get("evidence")
+        text = fact.get("text")
+        evidence = _fact_evidence(fact)
         if not isinstance(text, str) or not text.strip():
             raise ValueError("A live fact has no text to export.")
         ref = evidence.get("ref") if isinstance(evidence, dict) else None
-        if contains_credentials(text) or (isinstance(ref, str) and contains_credentials(ref)):
+        source_ref = fact.get("source_ref")
+        if (contains_credentials(text)
+                or (isinstance(ref, str) and contains_credentials(ref))
+                or (isinstance(source_ref, str) and contains_credentials(source_ref))):
             raise ValueError("A live fact or its source reference contains a credential marker.")
 
 
-def export_okf(memory, destination) -> int:
-    """Export a live fact snapshot to a new directory and return its size."""
+def export_okf(memory, destination, *, user_id="default", scope=None, include_private=False) -> int:
+    """Export a live fact snapshot to a new directory and return its size.
+
+    Accepts both legacy ``harness.memory.Memory`` and SQLite ``fluxibri.memory_store.MemoryStore``.
+    """
     destination = Path(destination).expanduser()
     destination = destination.parent.resolve(strict=True) / destination.name
-    if destination.is_relative_to(Path(memory.root).resolve()):
+    if hasattr(memory, "root"):
+        protected_root = Path(memory.root).resolve()
+    elif hasattr(memory, "db_path"):
+        protected_root = Path(memory.db_path).parent.resolve()
+    else:
+        protected_root = None
+    if protected_root is not None and destination.is_relative_to(protected_root):
         raise ValueError("Export the bundle outside the memory directory.")
 
     # Observations are not exported as confirmed facts. They remain in memory.
-    facts = [fact for fact in memory.facts() if fact_trust(fact) != "unverified"]
+    if hasattr(memory, "list_facts") and not hasattr(memory, "facts"):
+        raw_facts = memory.list_facts(
+            user_id=user_id,
+            scope=scope,
+            include_retired=False,
+            include_private=include_private,
+            limit=100_000,
+            offset=0,
+        )["facts"]
+    else:
+        raw_facts = memory.facts()
+    facts = [fact for fact in raw_facts if fact_trust(fact) != "unverified"]
     _validate_facts(facts)
     destination.mkdir(mode=0o700)
     try:
