@@ -134,7 +134,12 @@ class UnslothWorkerContractTest(unittest.TestCase):
         choice = body["choices"][0]
         self.assertEqual(choice["message"], {"role": "assistant", "content": "Hallo Welt"})
         self.assertEqual(choice["finish_reason"], "stop")
-        self.assertEqual(body["usage"], {"prompt_tokens": 12, "completion_tokens": 4, "total_tokens": 16})
+        self.assertEqual(body["usage"], {
+            "prompt_tokens": 12,
+            "completion_tokens": 4,
+            "total_tokens": 16,
+            "prompt_tokens_details": {"cached_tokens": 0},
+        })
         call = self.engine.calls[0]
         self.assertEqual(call[0], "generate")
         self.assertEqual(call[2]["max_tokens"], 32)
