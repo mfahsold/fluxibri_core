@@ -1,7 +1,7 @@
 ---
 title: "Models"
 description: "Local model packs, installation details, and dated Fluxibri measurements for Apple MLX, Jetson CUDA, Hexagon NPU, and Raspberry Pi."
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 <div class="fx-page-hero" markdown>
@@ -35,12 +35,12 @@ below record the exact host, runtime, pack, and measurements.
 
 | Tier / Channel | Host & Runtime | Model | Weights | Why |
 |---|---|---|---|---|
-| `gpu-text` (burst `large` / `code` / swarm) | GPU Server (`fluxibri-server`, RX 7900 XT 20 GiB, ROCm `llama-server` `:8088`) | `Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0` (`qwen3.5-9b-unimerge`) | ~10.1 GiB | Two 16K `q8_0` KV slots (`--ctx-size 32768 --parallel 2`, `-fa on`, `--reasoning off`); 73.5 tok/s decode, 3,038 tok/s prefill, 18/24 eval, 0.0359 Wh/req (~6 W idle; `gemma-4-12B-it-Q8_0` retained on disk for rollback) |
+| `gpu-text` (burst `large` / `code` / swarm) | GPU Server (`fluxibri-server`, RX 7900 XT 20 GiB, ROCm `llama-server` `:8088`) | `unsloth/Qwen4-35B-A3B-GGUF` `UD-IQ3_S` (`qwen4-35b-a3b`, Apache 2.0) | 27.83 GiB (17.10 GiB core in VRAM + 10.73 GiB lazy PLE mmap) | Two 16K `q8_0` KV slots (`--ctx-size 32768 --parallel 2`, `-fa on`, `-ot per_layer_token_embd=CPU`, built-in `--spec-type draft-mtp --spec-draft-n-max 2`); **5/5 (5.00/5.00)** realistic dev suite, **118–180 tok/s** decode (89.7 % MTP accept), 2.6 s load, 18.03 GiB VRAM / 1.01 GiB RAM (~6 W idle; hardware rail `Wh/req` OPEN) |
 | `mac-text` (`default: true`) & `mac-vision` (unified) | Mac (M2 Pro 16 GB, Unsloth Core MLX `:8090`) | `mlx-community/gemma-4-12B-it-4bit` (`gemma4_unified`, Apache 2.0) | 6.77 GB | Unified multimodal model: strong German reasoning, native `gemma4` tool calling, and vision in one resident MLX process (replaces separate `bonsai-27b` + `Qwen2.5-VL-3B`) |
 | `mac-code` (`code` / swarm GGUF) | Mac (M2 Pro 16 GB, Metal `llama-server` `:8095`, `com.fluxibri.code`) | `SmolSwarm-9B-Mixed-Q4_K_XL` (`smolswarm-9b`) | 5.97 GB | 32K Apple Silicon fallback with native tools and clean refactoring (24.4 tok/s decode) |
 | `jetson-text` (`small` / voice brain) | Jetson Orin Nano Super (8 GB, CUDA `llama-server` `:8080`) | `Uni-Merge-Qwen3.5-2B-DomainMix-16in1-Q8_0` (`qwen3.5-2b-unimerge`) | ~2.1 GiB | Two 8K `q8_0` KV slots (`--ctx-size 16384 --parallel 2`, `-fa on`, `--reasoning off`); 36.1 tok/s decode, 1,479 tok/s prefill, 0.0081 Wh/req, ~3.1 GiB RAM (`unsloth/Qwen3.5-4B-GGUF:UD-Q4_K_XL` retained on disk for rollback) |
 | `t14s-npu` (fast NPU 4B) | ThinkPad T14s (Snapdragon X Elite, Hexagon HTP v73 3-HTP `:8087`, `fluxibri-worker@npu.service`) | `Qwen3.5-4B-Q4_0` (`qwen3.5-4b`, Apache 2.0) | 2.5 GiB | Three virtual HTP sessions (`-ts 3,3,2 -sm layer`); 11.1 tok/s decode, 148–204 tok/s prefill, 16K context, native tool calling (4-HTP 9B `:8098` retired as Pareto-dominated) |
-| `t14s-cpu` (on-demand 35B MoE) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy PLE mmap `:8089`, `fluxibri-worker@cpu.service`) | `AtomicChat/Qwen4-35B-A3B-AD-IQ2-Quality-v3` (`qwen4-35b-a3b`, Apache 2.0) | 22.4 GiB (17 GiB core + 5.4 GiB lazy PLE) | Stopped at boot; 85.75 % top-1 agreement vs BF16, 12.86 tok/s decode and 47.3 tok/s prefill with role-aware thinking enabled. See [benchmark](#qwen4-pack-benchmark-across-the-fleet-2026-12-11) |
+| `t14s-cpu` (on-demand 35B MoE) | ThinkPad T14s (Oryon ARM64 CPU + NVMe lazy PLE mmap `:8089`, `fluxibri-worker@cpu.service`) | `unsloth/Qwen4-35B-A3B-GGUF` `UD-IQ3_S` (`qwen4-35b-a3b`, Apache 2.0) | 27.83 GiB (17.10 GiB core + 10.73 GiB lazy PLE mmap) | Stopped at boot; built-in `--spec-type draft-mtp --spec-draft-n-max 1` (91.2 % accept); **4/5 (4.60/5.00)** realistic dev suite (including valid T4 PM DAG in 817 tokens), 11.1–15.8 tok/s decode, 6.25 s warm load, 21.8 GiB RSS (replaces `AD-IQ2-Quality-v3`; hardware rail `Wh/req` OPEN) |
 | `t14s-3d` (on-demand 3D model) | ThinkPad T14s (Oryon ARM64 CPU `llama-cpp` `:8096`, `fluxibri-worker@3d.service`) | `dust-research-v1-9b` (`Q4_K_M` + `mmproj-Q8_0`) | ~5.8 GiB | On-demand `model3d` lane tunneled on workstation loopback `:8097` (`host_group: "t14s"`) |
 | `pi-worker-cpu` (on-demand 35B MoE) | Dedicated Raspberry Pi 5 (16 GB, Tarkh v2.4.1 `:8191`, `fluxibri-cpu.service`) | `Qwen4-35B-A3B-Tarkh-v2-M` + `DFlash2 prexon-v9 sel-q4` (`qwen4-35b-a3b-tarkh`) | 13.3 GiB (8.0 GiB core + 5.1 GiB PLE + 213 MiB draft) | Adaptive speculative decoding (`--spec-adaptive`); 9.1–18.3 tok/s decode on Cortex-A76 CPU at 27 W |
 | `pi-voice` (released split chain) | Pi 5 (CPU `:8086` / `:8085`, `io_host_group: "pi"`) → Jetson (`:8080`) | Vosk `de-0.21` (ASR) → `jetson-text:qwen3.5-2b-unimerge` (brain via gate; `qwen3.5-4b` rollback) → `tiny-voca-de` v0.1.2 + Vocos big (TTS) | 3.2 GB + 2.1 GiB + 19.5 MB | The workstation coordinates this placement. Powergate grants the voice session. |
@@ -54,6 +54,36 @@ below record the exact host, runtime, pack, and measurements.
 > remain documented below for historical measurements. **Ollama cannot serve
 > ternary Bonsai GGUFs** — it loads the tensors and emits gibberish instead of
 > failing. Always use a ternary-capable `llama.cpp` build or MLX.
+
+## Qwen4-35B-A3B Unsloth Dynamic v3.5 (`UD-IQ3_S` + built-in MTP) A/B benchmark (2026-12-30)
+
+Measured sequentially (`concurrency=1`, `temperature=0`, SSE streaming,
+`enable_thinking=false`) on **2026-12-30** against the same five deterministic
+dev tasks (`T1`–`T5`, `max_tokens=2048` matching production
+`large_max_tokens=4096`) with isolated per-host `llama-server` probes (`--load-mode mmap --lazy-mode on -ot per_layer_token_embd=CPU`). **Hardware rail energy (`Wh/req`) remains OPEN** (no electrical rail metering attached during these runs).
+
+### Speculative decoding & memory footprint (`UD-IQ3_S`)
+
+| Host & runtime | Spec mode | Load time | VRAM / RSS | Code probe decode | Draft accept | Decision |
+|---|---|---:|---:|---:|---:|---|
+| `fluxibri-server` (RX 7900 XT 20 GiB, ROCm `llama-server` 1.2.0-dev `5090ef2`, 1×16K) | none | 2.63 s | 17.08 GiB VRAM / 0.90 GiB RAM | 80.3 tok/s | — | Baseline |
+| `fluxibri-server` (RX 7900 XT 20 GiB, ROCm, 1×16K) | built-in `draft-mtp` (`n_max=2`) | 3.38 s | 17.68 GiB VRAM / 0.98 GiB RAM | 153.8 tok/s | 192 / 214 (89.7 %) | Best VRAM headroom, 0 extra files |
+| `fluxibri-server` (RX 7900 XT 20 GiB, ROCm, 1×16K) | external `draft-dflash` Q8_0 (412 MiB) | 2.69 s | 18.00 GiB VRAM / 1.03 GiB RAM | 158.2 tok/s | 211 / 350 (60.3 %) | +2.8 % faster, +348 MiB VRAM & extra file |
+| `fluxibri-server` (RX 7900 XT 20 GiB, ROCm, **2×16K** `--parallel 2`) | **built-in `draft-mtp` (`n_max=2`)** | **2.60 s** | **18.03 GiB VRAM / 1.01 GiB RAM** | **118–180 tok/s** (T1–T5) | — | **Promoted to `rocm-llama.service`** (1.97 GiB VRAM free) |
+| `t14s` (Oryon ARM64 CPU, 30 GiB RAM, `llama-server` `b13146`, 1×8K) | none | 15.23 s (cold) | 20.73 GiB RSS | 13.9 tok/s | — | Baseline |
+| `t14s` (Oryon ARM64 CPU, 1×8K) | **built-in `draft-mtp` (`n_max=1`)** | **6.25 s** (warm) | **21.81 GiB RSS** | **15.8 tok/s** | **104 / 114 (91.2 %)** | **Promoted to `t14s/workers/cpu.json`** (+19 % vs old IQ2) |
+| `t14s` (Oryon ARM64 CPU, 1×8K) | built-in `draft-mtp` (`n_max=2`) | 6.25 s (warm) | 21.97 GiB RSS | 15.8 tok/s | 138 / 160 (86.3 %) | Equivalent speed, slightly more RAM |
+
+### 5-task realistic dev & PM results (`UD-IQ3_S` + built-in MTP, `max_tokens=2048`)
+
+| Host & promoted config | Pass | Weighted | T1 Bugfix (6 tests) | T2 Security Review | T3 SoC Refactor (AST+5) | T4 PM DAG | T5 Native Tool |
+|---|---:|---:|---|---|---|---|---|
+| `fluxibri-server` (`gpu-text`, 2×16K `draft-mtp n=2`) | **5/5** | **5.00 / 5.00** | PASS 6/6 (156.5 tok/s, 3.52 s) | PASS 4/4 (132.1 tok/s, 5.12 s) | PASS 5/5 (152.5 tok/s, 6.50 s) | PASS valid DAG (118.4 tok/s, 12.85 s) | PASS exact (179.9 tok/s, 0.69 s) |
+| `t14s` (`t14s-cpu`, 1×8K `draft-mtp n=1`) | **4/5** | **4.60 / 5.00** | PASS 6/6 (14.3 tok/s, 45.7 s) | PASS 4/4 (12.5 tok/s, 71.8 s) | 0.60 (3/5 tests, 13.1 tok/s) | PASS valid DAG in 817 tok (11.1 tok/s) | PASS exact (14.9 tok/s, 17.4 s) |
+
+Retired after passing A/B qualification (inventoried in ignored `~/.fluxibri/model-inventory.json` before deletion):
+- `fluxibri-server`: `Uni-Merge-Qwen3.5-9B-DomainMix-16in1-Q8_0.gguf` (9.2 GiB; strictly dominated: 3/5 at 73.9 tok/s vs 5/5 at 118–180 tok/s) plus unused external draft trials (`dflash`/`mtp`, 1.9 GiB).
+- `t14s`: `qwen4-ad-iq2-quality-v3` (22.6 GiB; superseded by `UD-IQ3_S` 4.60/5.00 at 15.8 tok/s with T4 passing in 817 tokens), unused external `mtp` draft (1.5 GiB), and unreferenced legacy `llama.cpp` backups (4.7 GiB).
 
 ## Live 8-lane realistic dev & PM benchmark (2026-12-29)
 
