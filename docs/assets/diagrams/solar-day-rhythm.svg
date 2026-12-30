@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="960" height="340" role="img" aria-labelledby="t-day d-day">
+  <title id="t-day">24-Hour Solar and Green-Grid Operating Rhythm</title>
+  <desc id="d-day">24-hour energy operating chart from 00:00 to 24:00 showing house load baseline, smooth solar PV curve with a passing cloud dip, and four operating bands: Night/Low Battery (503 Retry-After), Morning/Clouds (5-20 W Edge NPU), Midday Surplus (500 W+ Full Fleet Burst), and Optional Green Grid (75%+ renewable with CO2 veto).</desc>
+  <defs>
+    <style>
+      .sans { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; }
+    </style>
+    <clipPath id="day-clip">
+      <rect x="1" y="1" width="958" height="338" rx="20"/>
+    </clipPath>
+    <clipPath id="plot-clip">
+      <rect x="76" y="66" width="848" height="162"/>
+    </clipPath>
+    <linearGradient id="day-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141823"/>
+      <stop offset="52%" stop-color="#0c0f16"/>
+      <stop offset="100%" stop-color="#0c0f16"/>
+    </linearGradient>
+    <linearGradient id="day-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f8fb" stop-opacity="0.065"/>
+      <stop offset="100%" stop-color="#f7f8fb" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="day-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d49a2a" stop-opacity="0.58"/>
+      <stop offset="48%" stop-color="#24a676" stop-opacity="0.62"/>
+      <stop offset="100%" stop-color="#1e9bc2" stop-opacity="0.60"/>
+    </linearGradient>
+    <linearGradient id="solar-area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#24a676" stop-opacity="0.42"/>
+      <stop offset="65%" stop-color="#1e9bc2" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#1e9bc2" stop-opacity="0.01"/>
+    </linearGradient>
+    <linearGradient id="solar-stroke" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d49a2a"/>
+      <stop offset="28%" stop-color="#24a676"/>
+      <stop offset="72%" stop-color="#24a676"/>
+      <stop offset="100%" stop-color="#d49a2a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <g clip-path="url(#day-clip)">
+    <rect x="0" y="0" width="960" height="340" fill="url(#day-bg)"/>
+    <rect x="0" y="0" width="960" height="106" fill="url(#day-sheen)"/>
+  </g>
+  <rect x="1" y="1" width="958" height="338" rx="20" fill="none" stroke="url(#day-rim)" stroke-width="1.5"/>
+
+  <!-- Header & Compact Inline Legend -->
+  <text x="24" y="38" class="sans" font-size="18" font-weight="700" fill="#f7f8fb" letter-spacing="-0.02em">24-Hour Solar &amp; Green-Grid Rhythm</text>
+
+  <g>
+    <line x1="484" y1="33" x2="504" y2="33" stroke="#24a676" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="511" y="38" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Solar PV</text>
+
+    <line x1="580" y1="33" x2="600" y2="33" stroke="#d49a2a" stroke-width="2.2" stroke-dasharray="5 3" stroke-linecap="round"/>
+    <text x="607" y="38" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Cloud Dip</text>
+
+    <line x1="686" y1="33" x2="706" y2="33" stroke="#f7f8fb" stroke-opacity="0.62" stroke-width="2" stroke-linecap="round"/>
+    <text x="713" y="38" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">House Load</text>
+
+    <rect x="802" y="27" width="12" height="12" rx="3" fill="#1e9bc2" fill-opacity="0.32" stroke="#1e9bc2" stroke-width="1"/>
+    <text x="821" y="38" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Green Grid</text>
+  </g>
+  <line x1="24" y1="54" x2="936" y2="54" stroke="#f7f8fb" stroke-opacity="0.09" stroke-width="1"/>
+
+  <!-- Chart Background & Operating Zone Bands (x=76..924, y=66..228) -->
+  <!-- 1h = 35.333px: 00=76, 05.5=270.3, 09.5=411.7, 16.5=659.0, 19.5=765.0, 24=924 -->
+  <g clip-path="url(#plot-clip)">
+    <!-- Band 1: Night / Low Battery (00:00-05:30) -->
+    <rect x="76" y="66" width="194" height="162" fill="#d8487f" fill-opacity="0.09"/>
+    <!-- Band 2: Morning / Clouds (05:30-09:30) -->
+    <rect x="270" y="66" width="142" height="162" fill="#d49a2a" fill-opacity="0.09"/>
+    <!-- Band 3: Midday Surplus (09:30-16:30) -->
+    <rect x="412" y="66" width="247" height="162" fill="#24a676" fill-opacity="0.11"/>
+    <!-- Evening shoulder (16:30-19:30) -->
+    <rect x="659" y="66" width="106" height="162" fill="#d49a2a" fill-opacity="0.06"/>
+    <!-- Band 4: Optional Green Grid (19:30-24:00) -->
+    <rect x="765" y="66" width="159" height="162" fill="#1e9bc2" fill-opacity="0.12"/>
+
+    <!-- Horizontal Gridlines (0W=228, 1kW=174, 2kW=120, 3kW=66 -> 54px per kW) -->
+    <line x1="76" y1="174" x2="924" y2="174" stroke="#f7f8fb" stroke-opacity="0.10" stroke-dasharray="3 4"/>
+    <line x1="76" y1="120" x2="924" y2="120" stroke="#f7f8fb" stroke-opacity="0.10" stroke-dasharray="3 4"/>
+    <line x1="76" y1="66"  x2="924" y2="66"  stroke="#f7f8fb" stroke-opacity="0.08"/>
+
+    <!-- Vertical Zone Dividers -->
+    <line x1="270" y1="66" x2="270" y2="228" stroke="#f7f8fb" stroke-opacity="0.12" stroke-dasharray="3 3"/>
+    <line x1="412" y1="66" x2="412" y2="228" stroke="#24a676" stroke-opacity="0.32" stroke-dasharray="3 3"/>
+    <line x1="659" y1="66" x2="659" y2="228" stroke="#24a676" stroke-opacity="0.32" stroke-dasharray="3 3"/>
+    <line x1="765" y1="66" x2="765" y2="228" stroke="#1e9bc2" stroke-opacity="0.35" stroke-dasharray="3 3"/>
+
+    <!-- Smooth Solar PV Area Fill & Curve (05:30=270 -> peak 13:00=535 @ 2650W -> 19:30=765) -->
+    <!-- 2650W = 228 - 2.65*54 = 84.9 -->
+    <path d="M 270 228 C 325 224, 376 168, 428 122 C 472 86, 510 82, 535 84 C 570 86, 610 108, 659 156 C 700 196, 732 222, 765 228 Z"
+          fill="url(#solar-area)"/>
+    <path d="M 270 228 C 325 224, 376 168, 428 122 C 472 86, 510 82, 535 84 C 570 86, 610 108, 659 156 C 700 196, 732 222, 765 228"
+          fill="none" stroke="url(#solar-stroke)" stroke-width="2.75" stroke-linecap="round"/>
+
+    <!-- Dashed Passing-Cloud Dip (13:30=553 to 15:15=614, dipping cleanly to ~800W = y 182) -->
+    <path d="M 548 86 C 562 96, 567 176, 581 180 C 594 184, 599 124, 616 116"
+          fill="none" stroke="#d49a2a" stroke-width="2.3" stroke-dasharray="6 4" stroke-linecap="round"/>
+    <circle cx="581" cy="180" r="3.5" fill="#d49a2a"/>
+
+    <!-- House Load Baseline (~400W=206 overnight, ~520W=200 morning, ~460W=203 midday, ~600W=196 evening) -->
+    <path d="M 76 208 C 160 208, 220 207, 288 202 C 350 198, 412 203, 500 203 C 588 203, 660 197, 740 194 C 815 192, 870 202, 924 206"
+          fill="none" stroke="#f7f8fb" stroke-opacity="0.62" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Chart Axes Frame -->
+  <line x1="76" y1="66"  x2="76"  y2="228" stroke="#f7f8fb" stroke-opacity="0.22" stroke-width="1"/>
+  <line x1="76" y1="228" x2="924" y2="228" stroke="#f7f8fb" stroke-opacity="0.22" stroke-width="1"/>
+
+  <!-- In-Chart Minimal Pill Markers (zero overlap with curves!) -->
+  <rect x="116" y="82" width="114" height="24" rx="12" fill="#0c0f16" fill-opacity="0.82" stroke="#d8487f" stroke-opacity="0.62" stroke-width="1"/>
+  <text x="173" y="98.5" text-anchor="middle" class="mono" font-size="13" font-weight="600" fill="#d8487f">503 CLOSED</text>
+
+  <rect x="284" y="82" width="114" height="24" rx="12" fill="#0c0f16" fill-opacity="0.82" stroke="#d49a2a" stroke-opacity="0.62" stroke-width="1"/>
+  <text x="341" y="98.5" text-anchor="middle" class="mono" font-size="13" font-weight="600" fill="#d49a2a">5–20 W NPU</text>
+
+  <rect x="440" y="136" width="102" height="24" rx="12" fill="#0c0f16" fill-opacity="0.86" stroke="#24a676" stroke-opacity="0.72" stroke-width="1"/>
+  <text x="491" y="152.5" text-anchor="middle" class="mono" font-size="13" font-weight="600" fill="#24a676">BURST OK</text>
+
+  <!-- Cloud Dip Annotation (clean open sky to right of shoulder, leader to dip) -->
+  <path d="M 636 94 L 618 94 L 601 138" fill="none" stroke="#d49a2a" stroke-opacity="0.88" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="601" cy="138" r="2.75" fill="#d49a2a"/>
+  <rect x="636" y="82" width="100" height="24" rx="12" fill="#0c0f16" fill-opacity="0.88" stroke="#d49a2a" stroke-opacity="0.65" stroke-width="1"/>
+  <text x="686" y="98.5" text-anchor="middle" class="sans" font-size="13" font-weight="600" fill="#d49a2a">Cloud dip</text>
+
+  <rect x="786" y="82" width="118" height="24" rx="12" fill="#0c0f16" fill-opacity="0.82" stroke="#1e9bc2" stroke-opacity="0.65" stroke-width="1"/>
+  <text x="845" y="98.5" text-anchor="middle" class="mono" font-size="13" font-weight="600" fill="#1e9bc2">≥75% GRID</text>
+
+  <!-- Y-Axis Labels -->
+  <text x="66" y="232" text-anchor="end" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.62">0 W</text>
+  <text x="66" y="178" text-anchor="end" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.62">1 kW</text>
+  <text x="66" y="124" text-anchor="end" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.62">2 kW</text>
+  <text x="66" y="72"  text-anchor="end" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.62">3 kW</text>
+
+  <!-- X-Axis Time Labels (every 4 hours = 141.33px) -->
+  <text x="76"  y="247" text-anchor="start"  class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.68">00:00</text>
+  <text x="217" y="247" text-anchor="middle" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.68">04:00</text>
+  <text x="359" y="247" text-anchor="middle" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.68">08:00</text>
+  <text x="500" y="247" text-anchor="middle" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.68">12:00</text>
+  <text x="641" y="247" text-anchor="middle" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.68">16:00</text>
+  <text x="783" y="247" text-anchor="middle" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.68">20:00</text>
+  <text x="924" y="247" text-anchor="end"    class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.68">24:00</text>
+
+  <!-- 4 Bottom Operating-Band Cards (4 x 219px + 3 x 12px = 912px, x=24..936) -->
+  <!-- Card 1: Night / Low Battery -->
+  <g>
+    <rect x="24" y="262" width="219" height="60" rx="12" fill="#141823" stroke="#d8487f" stroke-opacity="0.50" stroke-width="1.15"/>
+    <rect x="36" y="262" width="195" height="2.5" rx="1.25" fill="#d8487f"/>
+    <text x="38" y="285" class="sans" font-size="13.5" font-weight="700" fill="#d8487f">Night · Low Battery</text>
+    <text x="38" y="307" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">503 Retry-After (no cloud)</text>
+  </g>
+
+  <!-- Card 2: Morning / Clouds -->
+  <g>
+    <rect x="255" y="262" width="219" height="60" rx="12" fill="#141823" stroke="#d49a2a" stroke-opacity="0.50" stroke-width="1.15"/>
+    <rect x="267" y="262" width="195" height="2.5" rx="1.25" fill="#d49a2a"/>
+    <text x="269" y="285" class="sans" font-size="13.5" font-weight="700" fill="#d49a2a">Morning / Clouds</text>
+    <text x="269" y="307" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">5–20 W NPU · small turns</text>
+  </g>
+
+  <!-- Card 3: Midday Surplus -->
+  <g>
+    <rect x="486" y="262" width="219" height="60" rx="12" fill="#141823" stroke="#24a676" stroke-opacity="0.55" stroke-width="1.15"/>
+    <rect x="498" y="262" width="195" height="2.5" rx="1.25" fill="#24a676"/>
+    <text x="500" y="285" class="sans" font-size="13.5" font-weight="700" fill="#24a676">Midday Surplus (≥500 W)</text>
+    <text x="500" y="307" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Full Burst · GPU &amp; Swarm</text>
+  </g>
+
+  <!-- Card 4: Optional Green Grid -->
+  <g>
+    <rect x="717" y="262" width="219" height="60" rx="12" fill="#141823" stroke="#1e9bc2" stroke-opacity="0.55" stroke-width="1.15"/>
+    <rect x="729" y="262" width="195" height="2.5" rx="1.25" fill="#1e9bc2"/>
+    <text x="731" y="285" class="sans" font-size="13.5" font-weight="700" fill="#1e9bc2">Green Grid (Opt-In)</text>
+    <text x="731" y="307" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">≥75% renewable · CO₂ veto</text>
+  </g>
+</svg>

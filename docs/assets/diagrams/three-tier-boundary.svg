@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="960" height="340" role="img" aria-labelledby="t-tier d-tier">
+  <title id="t-tier">Fluxibri Three-Tier Scope Boundary</title>
+  <desc id="d-tier">Three-tier architectural focus boundary: Tier 1 Core Engine (Rust Powergate, /energy v2 Rust exporter, fluxibri-on-demand proxies, heterogeneous workers, Lean 4 proofs), Tier 2 Lean Reference Clients (open contracts, sessiond, CLI/TUI, native macOS app, DSP split voice, bounded tools), and Tier 3 BYO Harnesses and frozen optional extras.</desc>
+  <defs>
+    <style>
+      .sans { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; }
+    </style>
+    <clipPath id="tier-clip">
+      <rect x="1" y="1" width="958" height="338" rx="20"/>
+    </clipPath>
+    <linearGradient id="tier-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141823"/>
+      <stop offset="52%" stop-color="#0c0f16"/>
+      <stop offset="100%" stop-color="#0c0f16"/>
+    </linearGradient>
+    <linearGradient id="tier-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f8fb" stop-opacity="0.065"/>
+      <stop offset="100%" stop-color="#f7f8fb" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="tier-outer-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#24a676" stop-opacity="0.60"/>
+      <stop offset="48%" stop-color="#1e9bc2" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#7b6cd8" stop-opacity="0.58"/>
+    </linearGradient>
+    <linearGradient id="t1-border" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#24a676"/>
+      <stop offset="100%" stop-color="#1e9bc2"/>
+    </linearGradient>
+    <linearGradient id="t1-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#24a676" stop-opacity="0.14"/>
+      <stop offset="65%" stop-color="#24a676" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#24a676" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="t2-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7b6cd8" stop-opacity="0.13"/>
+      <stop offset="65%" stop-color="#7b6cd8" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#7b6cd8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="card-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f8fb" stop-opacity="0.05"/>
+      <stop offset="45%" stop-color="#f7f8fb" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <g clip-path="url(#tier-clip)">
+    <rect x="0" y="0" width="960" height="340" fill="url(#tier-bg)"/>
+    <rect x="0" y="0" width="960" height="114" fill="url(#tier-sheen)"/>
+  </g>
+  <rect x="1" y="1" width="958" height="338" rx="20" fill="none" stroke="url(#tier-outer-rim)" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="24" y="39" class="sans" font-size="18" font-weight="700" fill="#f7f8fb" letter-spacing="-0.02em">Three-Tier Scope Boundary</text>
+  <text x="272" y="39" class="sans" font-size="13.5" fill="#f7f8fb" fill-opacity="0.64">Core energy engine first · minimal reference layer · BYO seams</text>
+  <rect x="752" y="21" width="184" height="26" rx="13" fill="#1e9bc2" fill-opacity="0.14" stroke="#1e9bc2" stroke-opacity="0.55" stroke-width="1"/>
+  <text x="844" y="38.5" text-anchor="middle" class="mono" font-size="13" font-weight="600" fill="#1e9bc2">OPEN CONTRACTS</text>
+  <line x1="24" y1="56" x2="936" y2="56" stroke="#f7f8fb" stroke-opacity="0.09" stroke-width="1"/>
+
+  <!-- TIER 1: Core Engine (x=24..342, w=318) -->
+  <g>
+    <rect x="24" y="70" width="318" height="248" rx="16" fill="#141823" stroke="url(#t1-border)" stroke-width="1.75"/>
+    <rect x="25" y="71" width="316" height="246" rx="15" fill="url(#t1-fill)"/>
+    <rect x="25" y="71" width="316" height="82" rx="15" fill="url(#card-gloss)"/>
+    <rect x="42" y="86" width="234" height="24" rx="12" fill="#24a676" fill-opacity="0.16" stroke="#24a676" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="159" y="102.5" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#24a676">TIER 1 · PRIMARY FOCUS</text>
+    <text x="42" y="136" class="sans" font-size="17.5" font-weight="700" fill="#f7f8fb">Core Engine</text>
+
+    <circle cx="48" cy="164" r="4" fill="#24a676"/>
+    <text x="62" y="168.5" class="sans" font-size="13.5" fill="#f7f8fb">Rust Powergate (<tspan class="mono" fill="#1e9bc2">:8091</tspan>)</text>
+
+    <circle cx="48" cy="194" r="4" fill="#24a676"/>
+    <text x="62" y="198.5" class="sans" font-size="13.5" fill="#f7f8fb"><tspan class="mono" fill="#24a676">/energy v2</tspan> Rust Exporter</text>
+
+    <circle cx="48" cy="224" r="4" fill="#1e9bc2"/>
+    <text x="62" y="228.5" class="sans" font-size="13.5" fill="#f7f8fb"><tspan class="mono" fill="#1e9bc2">fluxibri-on-demand</tspan> Proxies</text>
+
+    <circle cx="48" cy="254" r="4" fill="#1e9bc2"/>
+    <text x="62" y="258.5" class="sans" font-size="13.5" fill="#f7f8fb">Heterogeneous Bare-Metal Workers</text>
+
+    <circle cx="48" cy="284" r="4" fill="#24a676"/>
+    <text x="62" y="288.5" class="sans" font-size="13.5" fill="#f7f8fb">Lean 4 Formal Proofs &amp; Wh/req</text>
+  </g>
+
+  <!-- TIER 2: Lean Reference Clients (x=360..646, w=286) -->
+  <g>
+    <rect x="360" y="70" width="286" height="248" rx="16" fill="#141823" stroke="#7b6cd8" stroke-opacity="0.60" stroke-width="1.35"/>
+    <rect x="361" y="71" width="284" height="246" rx="15" fill="url(#t2-fill)"/>
+    <rect x="361" y="71" width="284" height="82" rx="15" fill="url(#card-gloss)"/>
+    <rect x="378" y="86" width="234" height="24" rx="12" fill="#7b6cd8" fill-opacity="0.16" stroke="#7b6cd8" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="495" y="102.5" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#7b6cd8">TIER 2 · MINIMAL &amp; STABLE</text>
+    <text x="378" y="136" class="sans" font-size="17.5" font-weight="700" fill="#f7f8fb">Reference Clients</text>
+
+    <circle cx="384" cy="164" r="4" fill="#7b6cd8"/>
+    <text x="398" y="168.5" class="sans" font-size="13.5" fill="#f7f8fb">OpenAI · MCP · ACP Contracts</text>
+
+    <circle cx="384" cy="194" r="4" fill="#7b6cd8"/>
+    <text x="398" y="198.5" class="sans" font-size="13.5" fill="#f7f8fb"><tspan class="mono" fill="#7b6cd8">fluxibri-sessiond</tspan> Service</text>
+
+    <circle cx="384" cy="224" r="4" fill="#7b6cd8"/>
+    <text x="398" y="228.5" class="sans" font-size="13.5" fill="#f7f8fb">CLI / TUI &amp; Native macOS App</text>
+
+    <circle cx="384" cy="254" r="4" fill="#7b6cd8"/>
+    <text x="398" y="258.5" class="sans" font-size="13.5" fill="#f7f8fb">DSP Split Voice Runtime</text>
+
+    <circle cx="384" cy="284" r="4" fill="#7b6cd8"/>
+    <text x="398" y="288.5" class="sans" font-size="13.5" fill="#f7f8fb">Bounded Household Tools</text>
+  </g>
+
+  <!-- TIER 3: BYO Harness & Frozen Extras (x=664..936, w=272) -->
+  <g>
+    <rect x="664" y="70" width="272" height="248" rx="16" fill="#141823" fill-opacity="0.72" stroke="#d49a2a" stroke-opacity="0.60" stroke-width="1.35" stroke-dasharray="6 4"/>
+    <rect x="682" y="86" width="204" height="24" rx="12" fill="#d49a2a" fill-opacity="0.14" stroke="#d49a2a" stroke-opacity="0.55" stroke-width="1"/>
+    <text x="784" y="102.5" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#d49a2a">TIER 3 · BYO &amp; FROZEN</text>
+    <text x="682" y="136" class="sans" font-size="17.5" font-weight="700" fill="#f7f8fb">External &amp; Extras</text>
+
+    <!-- Sub-card A: BYO Harnesses -->
+    <rect x="682" y="150" width="236" height="76" rx="12" fill="#0c0f16" fill-opacity="0.72" stroke="#1e9bc2" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="698" y="174" class="sans" font-size="13.5" font-weight="700" fill="#1e9bc2">BYO Coding Harnesses</text>
+    <text x="698" y="195" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.86">OpenCode · Aider · Zed</text>
+    <text x="698" y="214" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.74">model="fleet" → :8091/v1</text>
+
+    <!-- Sub-card B: Frozen Optional Extras -->
+    <rect x="682" y="238" width="236" height="64" rx="12" fill="#0c0f16" fill-opacity="0.55" stroke="#d49a2a" stroke-opacity="0.38" stroke-width="1"/>
+    <text x="698" y="262" class="sans" font-size="13.5" font-weight="700" fill="#d49a2a">Frozen Optional Extras</text>
+    <text x="698" y="284" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.78">Media · 3D · EdgeEver</text>
+  </g>
+</svg>

@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" role="img" aria-labelledby="t-topo d-topo">
+  <title id="t-topo">Fluxibri System Topology</title>
+  <desc id="d-topo">Rust Powergate on loopback 127.0.0.1:8091 acts as the single fail-closed authority between the Rust /energy v2 exporter, local clients and BYO harnesses, on-demand heterogeneous local workers, fluxibri-sessiond, and the split voice runtime.</desc>
+  <defs>
+    <style>
+      .sans { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; }
+    </style>
+    <clipPath id="card-clip">
+      <rect x="1" y="1" width="958" height="458" rx="20"/>
+    </clipPath>
+    <linearGradient id="canvas-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141823"/>
+      <stop offset="52%" stop-color="#0c0f16"/>
+      <stop offset="100%" stop-color="#0c0f16"/>
+    </linearGradient>
+    <linearGradient id="top-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f8fb" stop-opacity="0.065"/>
+      <stop offset="100%" stop-color="#f7f8fb" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="outer-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d8487f" stop-opacity="0.55"/>
+      <stop offset="34%" stop-color="#7b6cd8" stop-opacity="0.62"/>
+      <stop offset="68%" stop-color="#1e9bc2" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#24a676" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="gate-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d8487f"/>
+      <stop offset="33%" stop-color="#7b6cd8"/>
+      <stop offset="67%" stop-color="#1e9bc2"/>
+      <stop offset="100%" stop-color="#24a676"/>
+    </linearGradient>
+    <linearGradient id="gate-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7b6cd8" stop-opacity="0.16"/>
+      <stop offset="65%" stop-color="#7b6cd8" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#7b6cd8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="node-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f8fb" stop-opacity="0.05"/>
+      <stop offset="45%" stop-color="#f7f8fb" stop-opacity="0"/>
+    </linearGradient>
+    <marker id="arr-lime" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#24a676"/>
+    </marker>
+    <marker id="arr-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#7b6cd8"/>
+    </marker>
+    <marker id="arr-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1e9bc2"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d96c36"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Studio Glossy Dark Canvas -->
+  <g clip-path="url(#card-clip)">
+    <rect x="0" y="0" width="960" height="460" fill="url(#canvas-bg)"/>
+    <rect x="0" y="0" width="960" height="128" fill="url(#top-sheen)"/>
+  </g>
+  <rect x="1" y="1" width="958" height="458" rx="20" fill="none" stroke="url(#outer-rim)" stroke-width="1.5"/>
+
+  <!-- Header Strip -->
+  <text x="28" y="39" class="sans" font-size="18" font-weight="700" fill="#f7f8fb" letter-spacing="-0.02em">Fluxibri System Topology</text>
+  <text x="256" y="39" class="sans" font-size="13.5" fill="#f7f8fb" fill-opacity="0.64">Single Rust authority · open local contracts · zero cloud fallback</text>
+  <rect x="760" y="21" width="172" height="26" rx="13" fill="#24a676" fill-opacity="0.14" stroke="#24a676" stroke-opacity="0.55" stroke-width="1"/>
+  <circle cx="776" cy="34" r="3.5" fill="#24a676"/>
+  <text x="787" y="38.5" class="mono" font-size="13" font-weight="600" fill="#24a676">LOOPBACK :8091</text>
+  <line x1="28" y1="57" x2="932" y2="57" stroke="#f7f8fb" stroke-opacity="0.09" stroke-width="1"/>
+
+  <!-- COLUMN 1: Top-Left Energy Exporter -->
+  <g>
+    <rect x="28" y="72" width="254" height="156" rx="14" fill="#141823" stroke="#24a676" stroke-opacity="0.45" stroke-width="1.25"/>
+    <rect x="28" y="72" width="254" height="156" rx="14" fill="url(#node-gloss)"/>
+    <rect x="44" y="72" width="222" height="3" rx="1.5" fill="#24a676"/>
+    <text x="44" y="99" class="mono" font-size="13" font-weight="600" fill="#24a676">RUST EXPORTER</text>
+    <rect x="172" y="83" width="94" height="22" rx="11" fill="#24a676" fill-opacity="0.14" stroke="#24a676" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="219" y="98.5" text-anchor="middle" class="mono" font-size="13" font-weight="600" fill="#24a676">/energy v2</text>
+    <text x="44" y="128" class="sans" font-size="16" font-weight="700" fill="#f7f8fb">Energy Exporter</text>
+    <text x="44" y="154" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">• Solar PV · Load · Battery SOC</text>
+    <text x="44" y="177" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">• Renewable Grid % · Spot Price</text>
+    <text x="44" y="200" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">• CO₂ Intensity Veto (Opt-In)</text>
+  </g>
+
+  <!-- COLUMN 1: Bottom-Left Clients & BYO Harnesses -->
+  <g>
+    <rect x="28" y="246" width="254" height="156" rx="14" fill="#141823" stroke="#7b6cd8" stroke-opacity="0.48" stroke-width="1.25"/>
+    <rect x="28" y="246" width="254" height="156" rx="14" fill="url(#node-gloss)"/>
+    <rect x="44" y="246" width="222" height="3" rx="1.5" fill="#7b6cd8"/>
+    <text x="44" y="273" class="mono" font-size="13" font-weight="600" fill="#7b6cd8">OPEN CONTRACTS</text>
+    <text x="44" y="301" class="sans" font-size="16" font-weight="700" fill="#f7f8fb">Clients &amp; BYO Harnesses</text>
+    <text x="44" y="327" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">• CLI / TUI · Native macOS App</text>
+    <text x="44" y="350" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">• OpenCode · Aider · Zed</text>
+    <text x="56" y="374" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82"><tspan class="mono" fill="#1e9bc2">model="fleet"</tspan> · ACP · MCP</text>
+  </g>
+
+  <!-- COLUMN 2: Center Authority — Rust Powergate -->
+  <g>
+    <rect x="354" y="72" width="252" height="330" rx="18" fill="#141823" stroke="url(#gate-rim)" stroke-width="2"/>
+    <rect x="355" y="73" width="250" height="328" rx="17" fill="url(#gate-fill)"/>
+    <rect x="355" y="73" width="250" height="90" rx="17" fill="url(#node-gloss)"/>
+    <rect x="378" y="88" width="204" height="24" rx="12" fill="#7b6cd8" fill-opacity="0.20" stroke="#7b6cd8" stroke-opacity="0.60" stroke-width="1"/>
+    <text x="480" y="104.5" text-anchor="middle" class="sans" font-size="13" font-weight="700" fill="#f7f8fb" letter-spacing="0.03em">FAIL-CLOSED AUTHORITY</text>
+
+    <text x="480" y="138" text-anchor="middle" class="sans" font-size="19" font-weight="700" fill="#f7f8fb" letter-spacing="-0.02em">Rust Powergate</text>
+    <rect x="404" y="148" width="152" height="26" rx="13" fill="#1e9bc2" fill-opacity="0.16" stroke="#1e9bc2" stroke-opacity="0.65" stroke-width="1"/>
+    <text x="480" y="165.5" text-anchor="middle" class="mono" font-size="13.5" font-weight="600" fill="#1e9bc2">127.0.0.1:8091</text>
+
+    <!-- 5 Core Responsibilities inside Powergate -->
+    <g>
+      <rect x="370" y="188" width="220" height="34" rx="9" fill="#0c0f16" fill-opacity="0.72" stroke="#f7f8fb" stroke-opacity="0.11" stroke-width="1"/>
+      <circle cx="385" cy="205" r="4" fill="#24a676"/>
+      <text x="398" y="209.5" class="sans" font-size="13.5" font-weight="600" fill="#f7f8fb">Validate</text>
+      <text x="577" y="209.5" text-anchor="end" class="mono" font-size="13" fill="#24a676">0 wakes</text>
+
+      <rect x="370" y="228" width="220" height="34" rx="9" fill="#0c0f16" fill-opacity="0.72" stroke="#f7f8fb" stroke-opacity="0.11" stroke-width="1"/>
+      <circle cx="385" cy="245" r="4" fill="#d49a2a"/>
+      <text x="398" y="249.5" class="sans" font-size="13.5" font-weight="600" fill="#f7f8fb">Policy Tiers</text>
+      <text x="577" y="249.5" text-anchor="end" class="mono" font-size="13" fill="#d49a2a">solar/grid</text>
+
+      <rect x="370" y="268" width="220" height="34" rx="9" fill="#0c0f16" fill-opacity="0.72" stroke="#f7f8fb" stroke-opacity="0.11" stroke-width="1"/>
+      <circle cx="385" cy="285" r="4" fill="#1e9bc2"/>
+      <text x="398" y="289.5" class="sans" font-size="13.5" font-weight="600" fill="#f7f8fb">Fleet Score</text>
+      <text x="577" y="289.5" text-anchor="end" class="mono" font-size="13" fill="#1e9bc2">Lean 4</text>
+
+      <rect x="370" y="308" width="220" height="34" rx="9" fill="#0c0f16" fill-opacity="0.72" stroke="#f7f8fb" stroke-opacity="0.11" stroke-width="1"/>
+      <circle cx="385" cy="325" r="4" fill="#7b6cd8"/>
+      <text x="398" y="329.5" class="sans" font-size="13.5" font-weight="600" fill="#f7f8fb">Reservations</text>
+      <text x="577" y="329.5" text-anchor="end" class="mono" font-size="13" fill="#7b6cd8">slots &amp; W</text>
+
+      <rect x="370" y="348" width="220" height="34" rx="9" fill="#0c0f16" fill-opacity="0.72" stroke="#f7f8fb" stroke-opacity="0.11" stroke-width="1"/>
+      <circle cx="385" cy="365" r="4" fill="#d8487f"/>
+      <text x="398" y="369.5" class="sans" font-size="13.5" font-weight="600" fill="#f7f8fb">Trace &amp; Meter</text>
+      <text x="577" y="369.5" text-anchor="end" class="mono" font-size="13" fill="#d8487f">Wh/req</text>
+    </g>
+  </g>
+
+  <!-- COLUMN 3: Right Stacked Lanes -->
+  <!-- Lane 1: Heterogeneous Local Workers -->
+  <g>
+    <rect x="678" y="72" width="254" height="102" rx="14" fill="#141823" stroke="#1e9bc2" stroke-opacity="0.48" stroke-width="1.25"/>
+    <rect x="678" y="72" width="254" height="102" rx="14" fill="url(#node-gloss)"/>
+    <rect x="694" y="72" width="222" height="3" rx="1.5" fill="#1e9bc2"/>
+    <text x="694" y="98" class="sans" font-size="15.5" font-weight="700" fill="#f7f8fb">Local Workers</text>
+    <text x="694" y="119" class="mono" font-size="13" fill="#1e9bc2">fluxibri-on-demand</text>
+    <text x="694" y="142" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">GPU Burst · Edge NPU</text>
+    <text x="694" y="161" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Apple Silicon MLX · CPU MoE</text>
+  </g>
+
+  <!-- Lane 2: Session Service -->
+  <g>
+    <rect x="678" y="186" width="254" height="102" rx="14" fill="#141823" stroke="#7b6cd8" stroke-opacity="0.48" stroke-width="1.25"/>
+    <rect x="678" y="186" width="254" height="102" rx="14" fill="url(#node-gloss)"/>
+    <rect x="694" y="186" width="222" height="3" rx="1.5" fill="#7b6cd8"/>
+    <text x="694" y="212" class="sans" font-size="15.5" font-weight="700" fill="#f7f8fb">Session Service</text>
+    <text x="694" y="233" class="mono" font-size="13" fill="#7b6cd8">fluxibri-sessiond · Unix</text>
+    <text x="694" y="256" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Conversations · Checkpoints</text>
+    <text x="694" y="275" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Voice Leases · Task Queue</text>
+  </g>
+
+  <!-- Lane 3: Split Voice Runtime -->
+  <g>
+    <rect x="678" y="300" width="254" height="102" rx="14" fill="#141823" stroke="#d96c36" stroke-opacity="0.48" stroke-width="1.25"/>
+    <rect x="678" y="300" width="254" height="102" rx="14" fill="url(#node-gloss)"/>
+    <rect x="694" y="300" width="222" height="3" rx="1.5" fill="#d96c36"/>
+    <text x="694" y="326" class="sans" font-size="15.5" font-weight="700" fill="#f7f8fb">Split Voice Runtime</text>
+    <text x="694" y="347" class="mono" font-size="13" fill="#d96c36">ASR → Brain → TTS</text>
+    <text x="694" y="370" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Direct binary audio socket</text>
+    <text x="694" y="389" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">Brain routes via Powergate</text>
+  </g>
+
+  <!-- CONNECTORS: Left -> Center -->
+  <line x1="282" y1="150" x2="348" y2="150" stroke="#24a676" stroke-width="2" marker-end="url(#arr-lime)"/>
+  <text x="317" y="137" text-anchor="middle" class="mono" font-size="13" fill="#24a676">JSON</text>
+  <text x="317" y="170" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.70">cached</text>
+
+  <line x1="282" y1="324" x2="348" y2="324" stroke="#7b6cd8" stroke-width="2" marker-end="url(#arr-violet)"/>
+  <text x="317" y="311" text-anchor="middle" class="mono" font-size="13" fill="#7b6cd8">/v1</text>
+  <text x="317" y="344" text-anchor="middle" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.70">/power</text>
+
+  <!-- CONNECTORS: Center -> Right -->
+  <line x1="606" y1="123" x2="672" y2="123" stroke="#1e9bc2" stroke-width="2" marker-end="url(#arr-cyan)"/>
+  <text x="641" y="110" text-anchor="middle" class="mono" font-size="13" fill="#1e9bc2">HTTP</text>
+  <text x="641" y="143" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.70">wake</text>
+
+  <line x1="612" y1="237" x2="672" y2="237" stroke="#7b6cd8" stroke-width="2" marker-start="url(#arr-violet)" marker-end="url(#arr-violet)"/>
+  <text x="642" y="224" text-anchor="middle" class="sans" font-size="13" fill="#7b6cd8">grants</text>
+  <text x="642" y="257" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.70">&amp; ask</text>
+
+  <line x1="606" y1="351" x2="672" y2="351" stroke="#d96c36" stroke-width="2" marker-end="url(#arr-orange)"/>
+  <text x="641" y="338" text-anchor="middle" class="sans" font-size="13" fill="#d96c36">lease</text>
+  <text x="641" y="371" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.70">grant</text>
+
+  <!-- BOTTOM DIRECT BINARY AUDIO SOCKET BYPASS -->
+  <path d="M 155 408 L 155 430 L 805 430 L 805 408" fill="none" stroke="#d96c36" stroke-width="1.75" stroke-dasharray="6 4" marker-start="url(#arr-orange)" marker-end="url(#arr-orange)"/>
+  <rect x="206" y="416" width="548" height="28" rx="14" fill="#0c0f16" stroke="#d96c36" stroke-opacity="0.55" stroke-width="1"/>
+  <text x="480" y="434.5" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.88"><tspan font-weight="600" fill="#d96c36">Direct local audio socket</tspan> · Powergate grants &amp; meters without proxying audio</text>
+</svg>

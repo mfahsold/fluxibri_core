@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="t-pipe d-pipe">
+  <title id="t-pipe">Powergate Request Routing Pipeline</title>
+  <desc id="d-pipe">Five-stage fail-closed admission pipeline in Rust Powergate: Validate, Sample Energy, Policy Tier, Fleet Score, and Stream &amp; Meter, with explicit refusal branches at each gate.</desc>
+  <defs>
+    <style>
+      .sans { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace; }
+    </style>
+    <clipPath id="pipe-clip">
+      <rect x="1" y="1" width="958" height="298" rx="20"/>
+    </clipPath>
+    <linearGradient id="pipe-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#141823"/>
+      <stop offset="55%" stop-color="#0c0f16"/>
+      <stop offset="100%" stop-color="#0c0f16"/>
+    </linearGradient>
+    <linearGradient id="pipe-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f8fb" stop-opacity="0.065"/>
+      <stop offset="100%" stop-color="#f7f8fb" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pipe-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7b6cd8" stop-opacity="0.60"/>
+      <stop offset="50%" stop-color="#1e9bc2" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#24a676" stop-opacity="0.58"/>
+    </linearGradient>
+    <linearGradient id="stage-gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f8fb" stop-opacity="0.05"/>
+      <stop offset="48%" stop-color="#f7f8fb" stop-opacity="0"/>
+    </linearGradient>
+    <marker id="p-arr-flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#f7f8fb" fill-opacity="0.72"/>
+    </marker>
+    <marker id="p-arr-pink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d8487f"/>
+    </marker>
+    <marker id="p-arr-orange" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d96c36"/>
+    </marker>
+    <marker id="p-arr-yellow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d49a2a"/>
+    </marker>
+    <marker id="p-arr-lime" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#24a676"/>
+    </marker>
+  </defs>
+
+  <!-- Outer Canvas -->
+  <g clip-path="url(#pipe-clip)">
+    <rect x="0" y="0" width="960" height="300" fill="url(#pipe-bg)"/>
+    <rect x="0" y="0" width="960" height="106" fill="url(#pipe-sheen)"/>
+  </g>
+  <rect x="1" y="1" width="958" height="298" rx="20" fill="none" stroke="url(#pipe-rim)" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="24" y="39" class="sans" font-size="18" font-weight="700" fill="#f7f8fb" letter-spacing="-0.02em">Powergate Request Pipeline</text>
+  <text x="282" y="39" class="sans" font-size="13.5" fill="#f7f8fb" fill-opacity="0.64">5-stage fail-closed admission &amp; dispatch on :8091</text>
+  <rect x="742" y="21" width="194" height="26" rx="13" fill="#d8487f" fill-opacity="0.14" stroke="#d8487f" stroke-opacity="0.55" stroke-width="1"/>
+  <text x="839" y="38.5" text-anchor="middle" class="mono" font-size="13" font-weight="600" fill="#d8487f">0 SILENT FALLBACKS</text>
+  <line x1="24" y1="56" x2="936" y2="56" stroke="#f7f8fb" stroke-opacity="0.09" stroke-width="1"/>
+
+  <!-- STAGE 1: Validate (x=24..188, center=106) -->
+  <g>
+    <rect x="24" y="70" width="164" height="114" rx="14" fill="#141823" stroke="#7b6cd8" stroke-opacity="0.55" stroke-width="1.25"/>
+    <rect x="24" y="70" width="164" height="114" rx="14" fill="url(#stage-gloss)"/>
+    <rect x="38" y="70" width="136" height="3" rx="1.5" fill="#7b6cd8"/>
+    <text x="40" y="95" class="mono" font-size="13" font-weight="600" fill="#7b6cd8">01 · INPUT</text>
+    <text x="40" y="119" class="sans" font-size="15.5" font-weight="700" fill="#f7f8fb">Validate</text>
+    <text x="40" y="143" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.80">OpenAI path,</text>
+    <text x="40" y="163" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.80">headers &amp; JSON</text>
+  </g>
+
+  <!-- STAGE 2: Sample Energy (x=211..375, center=293) -->
+  <g>
+    <rect x="211" y="70" width="164" height="114" rx="14" fill="#141823" stroke="#24a676" stroke-opacity="0.55" stroke-width="1.25"/>
+    <rect x="211" y="70" width="164" height="114" rx="14" fill="url(#stage-gloss)"/>
+    <rect x="225" y="70" width="136" height="3" rx="1.5" fill="#24a676"/>
+    <text x="227" y="95" class="mono" font-size="13" font-weight="600" fill="#24a676">02 · SIGNAL</text>
+    <text x="227" y="119" class="sans" font-size="15.5" font-weight="700" fill="#f7f8fb">Sample Energy</text>
+    <text x="227" y="143" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.84">/energy v2</text>
+    <text x="227" y="163" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.80">cache &amp; CO₂ guard</text>
+  </g>
+
+  <!-- STAGE 3: Policy Tier (x=398..562, center=480) -->
+  <g>
+    <rect x="398" y="70" width="164" height="114" rx="14" fill="#141823" stroke="#d49a2a" stroke-opacity="0.55" stroke-width="1.25"/>
+    <rect x="398" y="70" width="164" height="114" rx="14" fill="url(#stage-gloss)"/>
+    <rect x="412" y="70" width="136" height="3" rx="1.5" fill="#d49a2a"/>
+    <text x="414" y="95" class="mono" font-size="13" font-weight="600" fill="#d49a2a">03 · BUDGET</text>
+    <text x="414" y="119" class="sans" font-size="15.5" font-weight="700" fill="#f7f8fb">Policy Tier</text>
+    <text x="414" y="143" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.80">Solar · Battery · Grid</text>
+    <text x="414" y="163" class="mono" font-size="13" fill="#d49a2a">small|large|batch</text>
+  </g>
+
+  <!-- STAGE 4: Fleet Score (x=585..749, center=667) -->
+  <g>
+    <rect x="585" y="70" width="164" height="114" rx="14" fill="#141823" stroke="#1e9bc2" stroke-opacity="0.55" stroke-width="1.25"/>
+    <rect x="585" y="70" width="164" height="114" rx="14" fill="url(#stage-gloss)"/>
+    <rect x="599" y="70" width="136" height="3" rx="1.5" fill="#1e9bc2"/>
+    <text x="601" y="95" class="mono" font-size="13" font-weight="600" fill="#1e9bc2">04 · LEAN 4</text>
+    <text x="601" y="119" class="sans" font-size="15.5" font-weight="700" fill="#f7f8fb">Fleet Score</text>
+    <text x="601" y="143" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.80">Warmth · Quality</text>
+    <text x="601" y="163" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.80">Watts · Host Lock</text>
+  </g>
+
+  <!-- STAGE 5: Stream & Meter (x=772..936, center=854) -->
+  <g>
+    <rect x="772" y="70" width="164" height="114" rx="14" fill="#141823" stroke="#24a676" stroke-opacity="0.72" stroke-width="1.5"/>
+    <rect x="772" y="70" width="164" height="114" rx="14" fill="url(#stage-gloss)"/>
+    <rect x="786" y="70" width="136" height="3" rx="1.5" fill="#24a676"/>
+    <text x="788" y="95" class="mono" font-size="13" font-weight="600" fill="#24a676">05 · DISPATCH</text>
+    <text x="788" y="119" class="sans" font-size="15.5" font-weight="700" fill="#f7f8fb">Stream &amp; Meter</text>
+    <text x="788" y="143" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.80">Wake · SSE Stream</text>
+    <text x="788" y="163" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.80">Trace · tok &amp; Wh</text>
+  </g>
+
+  <!-- Horizontal Flow Arrows -->
+  <line x1="188" y1="127" x2="206" y2="127" stroke="#f7f8fb" stroke-opacity="0.65" stroke-width="2" marker-end="url(#p-arr-flow)"/>
+  <line x1="375" y1="127" x2="393" y2="127" stroke="#f7f8fb" stroke-opacity="0.65" stroke-width="2" marker-end="url(#p-arr-flow)"/>
+  <line x1="562" y1="127" x2="580" y2="127" stroke="#f7f8fb" stroke-opacity="0.65" stroke-width="2" marker-end="url(#p-arr-flow)"/>
+  <line x1="749" y1="127" x2="767" y2="127" stroke="#f7f8fb" stroke-opacity="0.65" stroke-width="2" marker-end="url(#p-arr-flow)"/>
+
+  <!-- Fail-Closed Branches (Stages 1-4) & Success Output (Stage 5) -->
+  <!-- Exit 1 -->
+  <line x1="106" y1="184" x2="106" y2="218" stroke="#d8487f" stroke-width="1.75" stroke-dasharray="4 3" marker-end="url(#p-arr-pink)"/>
+  <rect x="24" y="224" width="164" height="54" rx="12" fill="#d8487f" fill-opacity="0.11" stroke="#d8487f" stroke-opacity="0.55" stroke-width="1.15"/>
+  <text x="106" y="246" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" fill="#d8487f">400 / 404</text>
+  <text x="106" y="266" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">0 cold wakes</text>
+
+  <!-- Exit 2 -->
+  <line x1="293" y1="184" x2="293" y2="218" stroke="#d8487f" stroke-width="1.75" stroke-dasharray="4 3" marker-end="url(#p-arr-pink)"/>
+  <rect x="211" y="224" width="164" height="54" rx="12" fill="#d8487f" fill-opacity="0.11" stroke="#d8487f" stroke-opacity="0.55" stroke-width="1.15"/>
+  <text x="293" y="246" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#d8487f">503 stale_signal</text>
+  <text x="293" y="266" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">stale or CO₂ veto</text>
+
+  <!-- Exit 3 -->
+  <line x1="480" y1="184" x2="480" y2="218" stroke="#d96c36" stroke-width="1.75" stroke-dasharray="4 3" marker-end="url(#p-arr-orange)"/>
+  <rect x="398" y="224" width="164" height="54" rx="12" fill="#d96c36" fill-opacity="0.11" stroke="#d96c36" stroke-opacity="0.55" stroke-width="1.15"/>
+  <text x="480" y="246" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#d96c36">503 + Retry-After</text>
+  <text x="480" y="266" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">no cloud fallback</text>
+
+  <!-- Exit 4 -->
+  <line x1="667" y1="184" x2="667" y2="218" stroke="#d49a2a" stroke-width="1.75" stroke-dasharray="4 3" marker-end="url(#p-arr-yellow)"/>
+  <rect x="585" y="224" width="164" height="54" rx="12" fill="#d49a2a" fill-opacity="0.11" stroke="#d49a2a" stroke-opacity="0.55" stroke-width="1.15"/>
+  <text x="667" y="246" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" fill="#d49a2a">429 busy</text>
+  <text x="667" y="266" text-anchor="middle" class="sans" font-size="13" fill="#f7f8fb" fill-opacity="0.82">bounded retry</text>
+
+  <!-- Success Output 5 -->
+  <line x1="854" y1="184" x2="854" y2="218" stroke="#24a676" stroke-width="2" marker-end="url(#p-arr-lime)"/>
+  <rect x="772" y="224" width="164" height="54" rx="12" fill="#24a676" fill-opacity="0.14" stroke="#24a676" stroke-opacity="0.72" stroke-width="1.25"/>
+  <text x="854" y="246" text-anchor="middle" class="mono" font-size="13.5" font-weight="700" fill="#24a676">200 OK · SSE</text>
+  <text x="854" y="266" text-anchor="middle" class="mono" font-size="13" fill="#f7f8fb" fill-opacity="0.86">X-Fluxibri-Trace</text>
+</svg>
