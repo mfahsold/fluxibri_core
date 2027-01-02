@@ -977,6 +977,7 @@
     "system_tool.cluster": "Devices ({devices}): {ready} ready, {busy} busy, {standby} standby, {offline} offline.",
     "system_tool.device": "- {name} ({capability}): {state}{details}",
     "system_tool.device_models": "models: {models}",
+    "system_tool.device_power": "draw {watts:.0f} W",
     "system_tool.device_active": "{inflight} of {max} slots in use",
     "system_tool.device_standby": "starts on demand",
     "system_tool.state.ready": "ready",

@@ -254,6 +254,7 @@
     "system_tool.cluster": "Geräte ({devices}): {ready} bereit, {busy} beschäftigt, {standby} im Standby, {offline} nicht erreichbar.",
     "system_tool.device": "- {name} ({capability}): {state}{details}",
     "system_tool.device_models": "Modelle: {models}",
+    "system_tool.device_power": "Last {watts:.0f} W",
     "system_tool.device_active": "{inflight} von {max} Plätzen belegt",
     "system_tool.device_standby": "startet bei Bedarf",
     "system_tool.state.ready": "bereit",

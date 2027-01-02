@@ -72,7 +72,7 @@ design/tokens.json
 
 ### 2.3 Derived Surface & Radius Discipline
 
-- **AppKit surfaces ([app/src/views.rs](app/src/views.rs)):** Derive all glass fills, bevels, and borders from `crate::theme::*` via `mix_rgb(...)` and `NeonStyle::{Chrome, AssistantBubble, UserBubble, TabPill, Rainbow, Solar, Waiting, Refusal}`. Use nested corner radii matching surface scale:
+- **AppKit surfaces ([app/src/views/surface.rs](app/src/views/surface.rs), [app/src/views/theme_paint.rs](app/src/views/theme_paint.rs)):** Derive all glass fills, bevels, and borders from `crate::theme::*` via `mix_rgb(...)` and `NeonStyle::{Chrome, AssistantBubble, UserBubble, TabPill, Rainbow, Solar, Waiting, Refusal}`. Use nested corner radii matching surface scale:
   - `18 pt`: Conversation chat bubbles (`UserBubble`, `AssistantBubble`, live draft)
   - `16 pt`: Primary window cards (composer, voice card, settings panels, system overview cards)
   - `14 pt`: Compact bars and inputs (`energy_bar`, `ActivityCard`, `More` trigger, compact settings rows)
@@ -116,7 +116,7 @@ Fluxibri uses a unified `4/8` spatial base refined with IBM Carbon's dense telem
 ### Layout Grid & Alignment Rules
 
 - **Native macOS (`Fluxibri.app`):**
-  - Single centered fluid column computed by `column_frame(window_width)` in [app/src/views.rs](app/src/views.rs): outer inset `adaptive_inset(w)` (`16 pt` at `456 pt`, smoothly expanding to `20 pt` at `>= 540 pt`), content column capped at `MAX_CONTENT_WIDTH = 820 pt` and horizontally centered on wide/fullscreen displays.
+  - Single centered fluid column computed by `column_frame(window_width)` in [app/src/views/mod.rs](app/src/views/mod.rs): outer inset `adaptive_inset(w)` (`16 pt` at `456 pt`, smoothly expanding to `20 pt` at `>= 540 pt`), content column capped at `MAX_CONTENT_WIDTH = 820 pt` and horizontally centered on wide/fullscreen displays.
   - Reserve `TITLEBAR_INSET` (`28–30 pt`) at the top of every neon window; center the window title cleanly outside macOS traffic lights (`x >= 80 pt`).
   - Align horizontal action bars with `ControlRow` (leading secondary actions left, single primary CTA trailing right, `GAP = 8 pt`, `CONTROL_HEIGHT = 28 pt`).
   - Conversation bubbles align to opposite edges for scan rhythm: User bubbles right-aligned (`<= 72%` of `inline_w`, min `92 pt`), Assistant bubbles left-aligned (`<= 92%` of `inline_w`, min `220 pt`), separated by `BUBBLE_GAP = 14 pt`.
@@ -173,7 +173,7 @@ Fluxibri uses a unified `4/8` spatial base refined with IBM Carbon's dense telem
 - **Web Buttons (`.fx-btn`):** Capsule `border-radius: var(--fx-pill)`, `padding: 0.58rem 1.32rem`, bold `0.76rem` label, subtle pointer magnet (`<= 2.5 px`) and specular sweep on fine pointers only; mobile actions wrap cleanly in balanced 2-up rows maintaining comfortable touch/click targets (`>= 40–44 px` tap height with `>= 8 px` separation; macOS desktop pointer buttons maintain `28 pt` height and `>= 32 pt` width).
 
 ### 5.4 Dense Telemetry & Benchmark Tables (Carbon Discipline)
-- **AppKit Fleet Channels ([app/src/models_settings.rs](app/src/models_settings.rs)):** Scrollable list of `12 pt`-radius `NeonStyle::Chrome` (or `Refusal` when circuit open) cards, `56 pt` height (`68 pt` when metadata badge is shown), `6 pt` vertical gap, `14 pt` horizontal padding. Left column: channel & model title (`12.5 pt Semibold`), optional metadata tag (`11 pt Medium`, `link_color()`), and `tabular_digits` metrics (`W`, `ctx`, `ms`, slots at `11 pt`). Right column: `Enable thinking` toggle and origin/status badge.
+- **AppKit Fleet Channels ([app/src/models_settings/lists.rs](app/src/models_settings/lists.rs)):** Scrollable list of `12 pt`-radius `NeonStyle::Chrome` (or `Refusal` when circuit open) cards, `56 pt` height (`68 pt` when metadata badge is shown), `6 pt` vertical gap, `14 pt` horizontal padding. Left column: channel & model title (`12.5 pt Semibold`), optional metadata tag (`11 pt Medium`, `link_color()`), and `tabular_digits` metrics (`W`, `ctx`, `ms`, slots at `11 pt`). Right column: `Enable thinking` toggle and origin/status badge.
 - **AppKit Benchmark Comparison Table:** Monospaced `10.5 pt` horizontal-scrollable `NSTextView` inside a `16 pt` glass card displaying `EB% · LCB95 · tok/s · p50 · Wh/req · Pareto · P(win)`, paired with a `SpectrumMeter` progress cylinder (`8 pt` height) during runs.
 - **Web Tables:** Elevated porcelain/obsidian card (`1rem` radius, `1px` border, `--fx-th-bg` header), cell padding `0.8rem 1.05rem` (`th`) and `0.76rem 1.05rem` (`td`), `overflow-x: auto` so wide comparison tables stay readable on narrow viewports without breaking page layout.
 
