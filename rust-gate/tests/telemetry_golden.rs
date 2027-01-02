@@ -100,7 +100,8 @@ fn timestamp_decoding_golden_contract() {
 
 #[test]
 fn forecast_estimates_golden_contract() {
-    let cases: Vec<(Vec<(f64, f64)>, f64, Option<f64>, Value)> = vec![
+    type ForecastCase = (Vec<(f64, f64)>, f64, Option<f64>, Value);
+    let cases: Vec<ForecastCase> = vec![
         (vec![], 10.0, Some(100.0), json!({"trend": {"w_per_min": null, "samples": 0, "window_s": 0}, "start": null, "length": null})),
         (vec![(0.0, 100.0), (10.0, 120.0)], 20.0, Some(150.0), json!({"trend": {"w_per_min": null, "samples": 2, "window_s": 0}, "start": null, "length": null})),
         (vec![(0.0, 100.0), (60.0, 160.0), (120.0, 220.0)], 180.0, Some(350.0), json!({"trend": {"w_per_min": 60.0, "samples": 3, "window_s": 120}, "start": 70.0, "length": null})),
