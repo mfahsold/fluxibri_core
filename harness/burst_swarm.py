@@ -5,13 +5,13 @@ without altering Powergate's Lean-4-matched ``FleetDispatch.score()``:
 
 1. Parallel fan-out: up to 3 focused ``web_search`` calls (filling the shared
    thread-safe ``SourceCollector``) alongside a structural draft on a fast
-   large worker (e.g. ``rocm`` or a 35B MoE node).
-2. Cross-family verifier: a model from a *different* family (e.g. Gemma 4 12B
-   checking a Qwen draft) audits geography, names, figures, and unsupported
-   claims strictly against the retrieved web excerpts.
-3. Synthesis: a high-context or strong MoE worker (e.g. ``smolswarm`` 32k or
-   35B MoE) merges the verified evidence, verifier corrections, and draft into
-   one grounded answer with ``[1]..[n]`` citations.
+   large worker selected via declarative ``/channels`` metadata.
+2. Cross-family verifier: a worker from a *different* declared model family
+   audits geography, names, figures, and unsupported claims strictly against
+   the retrieved web excerpts.
+3. Synthesis: a high-context or fast large worker merges the verified evidence,
+   verifier corrections, and draft into one grounded answer with ``[1]..[n]``
+   citations.
 """
 
 from __future__ import annotations
@@ -42,18 +42,11 @@ _VALID_ACCELERATORS = frozenset(("gpu", "npu", "cpu", "apple"))
 _VALID_SIZE_CLASSES = frozenset(("small", "medium", "large"))
 _SIZE_CLASS_SCORE = {"small": 1, "medium": 2, "large": 3}
 _ACCELERATOR_RANK = {"gpu": 0, "apple": 1, "cpu": 2, "npu": 3}
-# Minimal legacy fallbacks for older gates that omit declarative /channels metadata.
-_SMALL_MODEL_RE = re.compile(r"(?:^|[-_/:])(?:0\.5|1|1\.5|2|3|4)b(?:$|[-_/:])", re.IGNORECASE)
-_MOE_OR_LARGE_RE = re.compile(r"(?:35b|32b|30b|27b|24b|14b|12b)", re.IGNORECASE)
-_FAMILY_PATTERNS: Tuple[Tuple[str, re.Pattern[str]], ...] = (
-    ("gemma", re.compile(r"gemma", re.IGNORECASE)),
-    ("qwen", re.compile(r"qwen", re.IGNORECASE)),
-    ("llama", re.compile(r"llama", re.IGNORECASE)),
-    ("mistral", re.compile(r"mistral|mixtral", re.IGNORECASE)),
-    ("deepseek", re.compile(r"deepseek", re.IGNORECASE)),
-    ("phi", re.compile(r"(?:^|[-_/:])phi[-_\d]", re.IGNORECASE)),
-    ("smol", re.compile(r"smol", re.IGNORECASE)),
-)
+# Purely structural fallbacks used only when an older gate omits declarative
+# /channels metadata (family, accelerator, size_class, host_group).
+_PARAM_BILLIONS_RE = re.compile(r"(?:^|[-_/:])(\d+(?:\.\d+)?)b(?:$|[-_/:])", re.IGNORECASE)
+_SIZE_TAG_RE = re.compile(r"^(?:\d+(?:\.\d+)?[bm]|q\d+[\w-]*|fp\d+|bf\d+|latest)$", re.IGNORECASE)
+_LEADING_FAMILY_TOKEN_RE = re.compile(r"^[a-z]+")
 _NOISE_WORDS = frozenset(
     "wir ich du ihr sie es ein eine einer einem einen der die das den dem des "
     "und oder aber mit ohne fuer von vom aus bei nach zur zum ueber unter "
@@ -114,9 +107,12 @@ class BurstWorker:
     def size_score(self) -> int:
         if self.size_class in _SIZE_CLASS_SCORE:
             return _SIZE_CLASS_SCORE[self.size_class]
-        if _MOE_OR_LARGE_RE.search(self.model):
+        params_b = _inferred_param_billions(self.model)
+        if params_b is None:
+            return 1
+        if params_b >= 12.0:
             return 3
-        if "9b" in self.model.lower() or "8b" in self.model.lower() or "7b" in self.model.lower():
+        if params_b >= 7.0:
             return 2
         return 1
 
@@ -152,12 +148,31 @@ class BurstResult:
     elapsed_ms: int = 0
 
 
+def _inferred_param_billions(model: str) -> Optional[float]:
+    """Extract the largest structural ``<N>b`` parameter count from a model ID."""
+    matches = _PARAM_BILLIONS_RE.findall(str(model or ""))
+    if not matches:
+        return None
+    return max(float(value) for value in matches)
+
+
 def model_family(model: str) -> str:
-    raw = str(model or "")
-    for family, pattern in _FAMILY_PATTERNS:
-        if pattern.search(raw):
-            return family
-    return raw.split("/")[-1].split("-")[0].lower() or "unknown"
+    """Derive a structural family token when ``/channels`` omits ``family``."""
+    raw = str(model or "").strip()
+    if not raw:
+        return "unknown"
+    segment = raw.rsplit("/", 1)[-1]
+    if ":" in segment:
+        left, right = segment.split(":", 1)
+        segment = right if (right and not _SIZE_TAG_RE.match(right)) else left
+    head = re.split(r"[-_.:/\s]+", segment.lower(), maxsplit=1)[0]
+    match = _LEADING_FAMILY_TOKEN_RE.match(head)
+    if match and len(match.group(0)) >= 2:
+        return match.group(0)
+    for token in re.findall(r"[a-z]+", segment.lower()):
+        if len(token) >= 2:
+            return token
+    return head or "unknown"
 
 
 def _parse_workers(channels_payload: Dict[str, Any]) -> List[BurstWorker]:
@@ -179,8 +194,10 @@ def _parse_workers(channels_payload: Dict[str, Any]) -> List[BurstWorker]:
         if size_class:
             if size_class == "small":
                 continue
-        elif _SMALL_MODEL_RE.search(model):
-            continue
+        else:
+            params_b = _inferred_param_billions(model)
+            if params_b is not None and params_b <= 4.0:
+                continue
         raw_family = item.get("family")
         family = (
             str(raw_family).strip().lower()
@@ -621,6 +638,7 @@ def run_burst_swarm(
 
     run_search = search_fn or _default_search
     workers_used: List[Dict[str, Any]] = []
+    family_by_channel = {w.channel: w.family for w in plan.candidates}
 
     emit(
         kind="stage",
@@ -680,7 +698,7 @@ def run_burst_swarm(
                     "stage": "draft",
                     "channel": d_chan,
                     "model": d_model,
-                    "family": plan.draft.family if d_chan == plan.draft.channel else model_family(d_model),
+                    "family": family_by_channel.get(d_chan) or model_family(d_model),
                     "duration_ms": round((time.monotonic() - draft_started) * 1000),
                 })
         except Exception:
@@ -720,7 +738,7 @@ def run_burst_swarm(
                     "stage": "verify",
                     "channel": v_chan,
                     "model": v_model,
-                    "family": plan.verifier.family if v_chan == plan.verifier.channel else model_family(v_model),
+                    "family": family_by_channel.get(v_chan) or model_family(v_model),
                     "duration_ms": round((time.monotonic() - v_started) * 1000),
                 })
             else:
@@ -766,7 +784,7 @@ def run_burst_swarm(
                 "stage": "synth",
                 "channel": s_chan,
                 "model": s_model,
-                "family": plan.synth.family if s_chan == plan.synth.channel else model_family(s_model),
+                "family": family_by_channel.get(s_chan) or model_family(s_model),
                 "duration_ms": round((time.monotonic() - s_started) * 1000),
             })
     except Exception:

@@ -14,6 +14,7 @@ Used by `harness/test_swarm.py` and by the developer workflow:
 
 import json
 import logging
+import math
 import os
 import re
 import signal
@@ -25,6 +26,7 @@ import time
 import urllib.request
 
 from fluxibri.config import DEFAULT_GATE_URL
+from fluxibri.gate_http import local_opener
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
@@ -41,6 +43,13 @@ except Exception:  # pragma: no cover - defensive
     _MEMORY_AVAILABLE = False
 
 from harness.pi_adapter import DEFAULT_PI, PiProfile
+from harness.swarm_budget import (
+    Limits as BudgetLimits,
+    State as BudgetState,
+    finish as finish_budget_stage,
+    try_start as try_start_budget_stage,
+    validate_fork_join,
+)
 from harness.turn_budget import (
     DEFAULT_CONSERVATIVE_CONTEXT_WINDOW,
     DEFAULT_KEEP_RECENT_TOOL_RESULTS,
@@ -329,35 +338,129 @@ def load_plan(path: Path) -> Dict[str, Any]:
         names.append(name)
     if len(set(names)) != len(names):
         raise SwarmError("plan needs unique member ids")
+    if not any(str(m.get("role")) == "worker" for m in members):
+        raise SwarmError("the plan needs at least one worker")
     if not any(str(m.get("role")) == "verifier" for m in members):
         # Without a verifier no sign-off can arrive and the run never ends.
         raise SwarmError("the plan needs a verifier")
     return plan
 
 
+def check_plan_budget(
+    plan: Mapping[str, Any],
+    budget_s: float,
+    *,
+    fresh_signal: bool = True,
+) -> BudgetState:
+    """Validate fork-and-join plan feasibility via Lean-checked ``swarm_budget``."""
+    if (isinstance(budget_s, bool)
+            or not isinstance(budget_s, (int, float))
+            or not math.isfinite(budget_s)
+            or budget_s <= 0):
+        raise SwarmError("swarm budget must be a positive finite number of seconds")
+    members = plan.get("members") if isinstance(plan, Mapping) else None
+    if not isinstance(members, list):
+        raise SwarmError("plan needs a list of members")
+    worker_count = sum(1 for m in members if isinstance(m, Mapping) and str(m.get("role")) == "worker")
+    budget_ms = int(round(float(budget_s) * 1000.0))
+    limits = BudgetLimits(shards=worker_count, slots=max(1, worker_count), budget=budget_ms)
+    settled = validate_fork_join(
+        limits,
+        shard_costs=[1] * worker_count,
+        join_cost=1,
+        fresh_signal=fresh_signal,
+    )
+    if settled is None:
+        raise SwarmError(
+            "swarm plan failed budget admission (%d worker shard(s), budget=%.3fs)"
+            % (worker_count, float(budget_s))
+        )
+    return settled
+
+
+def account_run_budget(
+    run: SwarmRun,
+    *,
+    budget: Optional[int] = None,
+    fresh_signal: bool = True,
+) -> Optional[BudgetState]:
+    """Replay a recorded run's shard/verifier progress through ``swarm_budget``."""
+    workers = [
+        member for name, member in sorted(run.members.items())
+        if name not in ("coordinator", "verifier")
+    ]
+    if not workers:
+        return None
+    shard_costs = [max(1, int(member.tokens)) for member in workers]
+    verifier = run.members.get("verifier")
+    join_cost = max(1, int(verifier.tokens)) if verifier is not None else 1
+    total_budget = sum(shard_costs) + join_cost if budget is None else int(budget)
+    limits = BudgetLimits(shards=len(workers), slots=len(workers), budget=total_budget)
+    state = BudgetState()
+    for stage, (member, cost) in enumerate(zip(workers, shard_costs)):
+        started = try_start_budget_stage(limits, state, stage, cost, fresh_signal=fresh_signal)
+        if started is None:
+            return None
+        settled = finish_budget_stage(started, stage, success=member.posts > 0)
+        if settled is None:
+            return None
+        state = settled
+    if verifier is not None or run.signed_off:
+        joined = try_start_budget_stage(
+            limits, state, limits.shards, join_cost, fresh_signal=fresh_signal
+        )
+        if joined is not None:
+            settled_join = finish_budget_stage(joined, limits.shards, success=run.signed_off)
+            if settled_join is not None:
+                state = settled_join
+    return state
+
+
 def run_folder(folder: Path) -> Path:
     return Path(folder) / ".pi" / "swarms"
 
 
-def read_run(folder: Path, run_id: str = "", after: float = 0.0) -> SwarmRun:
+def read_run(
+    folder: Path,
+    run_id: str = "",
+    after: float = 0.0,
+    *,
+    exclude_runs: Iterable[str] = (),
+) -> SwarmRun:
     """Read one run's board and result from the swarm directory.
 
-    `after` is a timestamp: only runs that started later are considered.
-    Without it a finished run from an earlier session would be read back
-    as the result of the new one.
+    ``after`` filters runs by mtime; ``exclude_runs`` excludes pre-existing
+    run directory names so coarse filesystem mtimes or clock skew on older
+    runs can neither hide a new run nor replay a stale run.
     """
     base = run_folder(folder)
     if not base.is_dir():
         raise SwarmError("no swarm runs in %s" % base)
     if run_id:
+        if "/" in run_id or "\\" in run_id or run_id in (".", ".."):
+            raise SwarmError("invalid swarm run id %r" % run_id)
+        base_resolved = base.resolve()
         run = base / run_id
+        if not run.resolve().is_relative_to(base_resolved) or run.resolve() == base_resolved:
+            raise SwarmError("invalid swarm run id %r" % run_id)
     else:
-        runs = sorted((p for p in base.iterdir() if p.is_dir()),
-                      key=lambda p: p.stat().st_mtime)
-        runs = [p for p in runs if p.stat().st_mtime >= after]
-        if not runs:
+        excluded = set(exclude_runs)
+        candidates: List[Tuple[float, Path]] = []
+        for entry in base.iterdir():
+            if entry.name in excluded:
+                continue
+            try:
+                if not entry.is_dir():
+                    continue
+                mtime = entry.stat().st_mtime
+            except OSError:
+                continue
+            if mtime >= after:
+                candidates.append((mtime, entry))
+        candidates.sort(key=lambda item: (item[0], item[1].name))
+        if not candidates:
             raise SwarmError("no swarm runs in %s" % base)
-        run = runs[-1]
+        run = candidates[-1][1]
     if not run.is_dir():
         raise SwarmError("unknown swarm run %s" % run.name)
     result = SwarmRun(run_id=run.name, folder=str(run))
@@ -487,22 +590,26 @@ class _SwarmProcess:
 
     def pump(self, *args, **kwargs) -> None:
         """Read the process output and answer questions until it ends."""
-        if self.process.stdout is None:
+        stdout = self.process.stdout
+        if stdout is None:
             return
-        for line in self.process.stdout:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                record = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(record, dict):
-                continue
-            self._observe_record(record)
-            if (record.get("type") == "extension_ui_request"
-                    and record.get("method") != "setStatus"):
-                self.answer(record)
+        try:
+            for line in stdout:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(record, dict):
+                    continue
+                self._observe_record(record)
+                if (record.get("type") == "extension_ui_request"
+                        and record.get("method") != "setStatus"):
+                    self.answer(record)
+        except (OSError, ValueError):
+            return
 
     def send(self, message: str) -> None:
         with self._lock:
@@ -612,7 +719,7 @@ def plan_pieces(goal: str, files: Tuple[str, ...], *, gate_url: str,
     request = urllib.request.Request(url, data=body,
                                      headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with local_opener().open(request, timeout=timeout) as response:
             response_headers = {
                 "X-Power-Tier": response.headers.get("X-Power-Tier", ""),
                 "X-Power-Tokens": response.headers.get("X-Power-Tokens", ""),
@@ -939,17 +1046,18 @@ def probe(goal: str, folder: Path, *, variant_a: str, variant_b: str,
                          variant_a=variant_a, variant_b=variant_b)
     env_backup = os.environ.get("PI_SWARM_MD")
     try:
-        os.environ["PI_SWARM_MD"] = str(Path(variant_a).expanduser())
-        result.run_a = run_swarm(None, folder, gate_url=gate_url, model=model,
-                                 provider=provider, budget_s=budget_s, goal=goal)
-    except SwarmError:
-        result.run_a = None
-    try:
-        os.environ["PI_SWARM_MD"] = str(Path(variant_b).expanduser())
-        result.run_b = run_swarm(None, folder, gate_url=gate_url, model=model,
-                                 provider=provider, budget_s=budget_s, goal=goal)
-    except SwarmError:
-        result.run_b = None
+        try:
+            os.environ["PI_SWARM_MD"] = str(Path(variant_a).expanduser())
+            result.run_a = run_swarm(None, folder, gate_url=gate_url, model=model,
+                                     provider=provider, budget_s=budget_s, goal=goal)
+        except SwarmError:
+            result.run_a = None
+        try:
+            os.environ["PI_SWARM_MD"] = str(Path(variant_b).expanduser())
+            result.run_b = run_swarm(None, folder, gate_url=gate_url, model=model,
+                                     provider=provider, budget_s=budget_s, goal=goal)
+        except SwarmError:
+            result.run_b = None
     finally:
         if env_backup is None:
             os.environ.pop("PI_SWARM_MD", None)
@@ -970,9 +1078,13 @@ def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
     folder = Path(folder).resolve()
     if not (folder / ".git").exists():
         raise SwarmError("%s is not a git repository" % folder)
+    if not goal and not plan_path:
+        raise SwarmError("run needs a plan file or a goal")
     temp_plan_dir: Optional[tempfile.TemporaryDirectory] = None
     profile: Optional[PiProfile] = None
     process: Optional[_SwarmProcess] = None
+    reader: Optional[threading.Thread] = None
+    prior_runs: frozenset[str] = frozenset()
     try:
         if goal:
             files = named_files(goal)
@@ -990,6 +1102,7 @@ def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
             plan_file.chmod(0o600)
             plan_path = plan_file
         plan = load_plan(Path(plan_path))
+        check_plan_budget(plan, budget_s)
         profile = PiProfile(gate_url=gate_url, job_class="interactive", model=model,
                             provider=provider, extension=find_extension(extension),
                             load_fluxibri_tools=False, binary=binary or DEFAULT_PI)
@@ -997,19 +1110,16 @@ def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
         reader = threading.Thread(target=process.pump, daemon=True)
         reader.start()
         time.sleep(1.5)
-        started_at = time.time()
         base_dir = run_folder(folder)
         if base_dir.is_dir():
-            prior_mtimes = [p.stat().st_mtime for p in base_dir.iterdir() if p.is_dir()]
-            if prior_mtimes:
-                started_at = max(started_at, max(prior_mtimes) + 1e-6)
+            prior_runs = frozenset(p.name for p in base_dir.iterdir() if p.is_dir())
         process.send("/swarm plan %s" % Path(plan_path).expanduser())
         deadline = time.monotonic() + float(budget_s)
         while time.monotonic() < deadline:
             if process.process.poll() is not None:
                 break
             try:
-                result = read_run(folder, after=started_at)
+                result = read_run(folder, exclude_runs=prior_runs)
                 if result.finished or result.signed_off:
                     break
             except SwarmError:
@@ -1018,12 +1128,14 @@ def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
     finally:
         if process is not None:
             process.close()
+        if reader is not None and reader.is_alive():
+            reader.join(timeout=2.0)
         if profile is not None:
             profile.close()
         if temp_plan_dir is not None:
             temp_plan_dir.cleanup()
     try:
-        result = read_run(folder, after=started_at)
+        result = read_run(folder, exclude_runs=prior_runs)
     except SwarmError as error:
         raise SwarmError("the run left no board: %s" % error) from error
     # Record reflection after the run
@@ -1032,6 +1144,22 @@ def run_swarm(plan_path, folder, *, gate_url: str, model: str = "fleet",
     except Exception:
         pass
     return result
+
+
+def _pop_option_value(args: List[str], option: str) -> str:
+    if not args:
+        raise ValueError("%s requires a value" % option)
+    return args.pop(0)
+
+
+def _parse_budget_option(raw: str) -> float:
+    try:
+        value = float(raw)
+    except ValueError as error:
+        raise ValueError("--budget must be a positive number") from error
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError("--budget must be a positive number")
+    return value
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -1044,7 +1172,8 @@ def main(argv: Optional[List[str]] = None) -> int:
               "       python3 -m harness.swarm read <folder> [--run <id>]\n"
               "       python3 -m harness.swarm list <folder>\n"
               "       python3 -m harness.swarm reflect <folder> [--run <id>]\n"
-              "       python3 -m harness.swarm adjust [--root <dir>] [--apply]\n"
+              "       python3 -m harness.swarm adjust [--root <dir>] [--apply]  "
+              "(preview only; --apply fails closed when recommendations exist)\n"
               "       python3 -m harness.swarm probe --goal \"<task>\" "
               "--variant-a <md> --variant-b <md> [--folder .] [--budget 900]",
               file=sys.stderr)
@@ -1053,18 +1182,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     if action == "adjust":
         root_arg = ""
         dry = True
-        while args:
-            option = args.pop(0)
-            if option == "--root":
-                if not args:
-                    print("--root needs a directory", file=sys.stderr)
-                    return 2
-                root_arg = args.pop(0)
-            elif option == "--apply":
-                dry = False
-            else:
-                print("unknown option %s" % option, file=sys.stderr)
-                return 2
+        try:
+            while args:
+                option = args.pop(0)
+                if option == "--root":
+                    root_arg = _pop_option_value(args, "--root")
+                elif option == "--apply":
+                    dry = False
+                else:
+                    raise ValueError("unknown option %s" % option)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 2
         try:
             adjustments = harness_adjust(root=root_arg or None)
             for action_text in apply_adjustments(adjustments, dry_run=dry):
@@ -1100,10 +1229,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
 
     if action in ("read", "reflect"):
-        folder = Path(args.pop(0) if args else ".")
+        folder = Path(".")
         run_id = ""
-        if "--run" in args:
-            run_id = args[args.index("--run") + 1]
+        try:
+            if args and not args[0].startswith("--"):
+                folder = Path(args.pop(0))
+            while args:
+                option = args.pop(0)
+                if option == "--run":
+                    run_id = _pop_option_value(args, "--run")
+                else:
+                    raise ValueError("unknown option %s" % option)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 2
         try:
             result = read_run(folder, run_id)
             print(result.summary())
@@ -1125,25 +1264,28 @@ def main(argv: Optional[List[str]] = None) -> int:
         budget = 900.0
         model = "fleet"
         provider = "fluxibri"
-        while args:
-            option = args.pop(0)
-            if option == "--goal":
-                goal = args.pop(0)
-            elif option == "--variant-a":
-                variant_a = args.pop(0)
-            elif option == "--variant-b":
-                variant_b = args.pop(0)
-            elif option == "--folder":
-                folder = Path(args.pop(0))
-            elif option == "--budget":
-                budget = float(args.pop(0))
-            elif option == "--model":
-                model = args.pop(0)
-            elif option == "--provider":
-                provider = args.pop(0)
-            else:
-                print("unknown option %s" % option, file=sys.stderr)
-                return 2
+        try:
+            while args:
+                option = args.pop(0)
+                if option == "--goal":
+                    goal = _pop_option_value(args, "--goal")
+                elif option == "--variant-a":
+                    variant_a = _pop_option_value(args, "--variant-a")
+                elif option == "--variant-b":
+                    variant_b = _pop_option_value(args, "--variant-b")
+                elif option == "--folder":
+                    folder = Path(_pop_option_value(args, "--folder"))
+                elif option == "--budget":
+                    budget = _parse_budget_option(_pop_option_value(args, "--budget"))
+                elif option == "--model":
+                    model = _pop_option_value(args, "--model")
+                elif option == "--provider":
+                    provider = _pop_option_value(args, "--provider")
+                else:
+                    raise ValueError("unknown option %s" % option)
+        except ValueError as error:
+            print(str(error), file=sys.stderr)
+            return 2
         if not goal or not variant_a or not variant_b:
             print("probe needs --goal, --variant-a and --variant-b", file=sys.stderr)
             return 2
@@ -1156,37 +1298,41 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 1
         print(result.summary())
         return 0 if result.winner else 1
+
     goal = ""
     force = False
-    if args and args[0].startswith("--goal"):
-        args.pop(0)
-        goal = args.pop(0)
-    if "--force" in args:
-        args.remove("--force")
-        force = True
-    if not args and not goal:
-        print("run needs a plan file or --goal <task>", file=sys.stderr)
-        return 2
-    plan_path = None
-    if not goal and args:
-        plan_path = Path(args.pop(0))
+    plan_path: Optional[Path] = None
     folder = Path(".")
     budget = 1800.0
     model = "fleet"
     provider = "fluxibri"
-    while args:
-        option = args.pop(0)
-        if option == "--folder":
-            folder = Path(args.pop(0))
-        elif option == "--budget":
-            budget = float(args.pop(0))
-        elif option == "--model":
-            model = args.pop(0)
-        elif option == "--provider":
-            provider = args.pop(0)
-        else:
-            print("unknown option %s" % option, file=sys.stderr)
-            return 2
+    try:
+        while args:
+            option = args.pop(0)
+            if option == "--goal":
+                goal = _pop_option_value(args, "--goal")
+            elif option.startswith("--goal="):
+                goal = option.split("=", 1)[1]
+            elif option == "--force":
+                force = True
+            elif option == "--folder":
+                folder = Path(_pop_option_value(args, "--folder"))
+            elif option == "--budget":
+                budget = _parse_budget_option(_pop_option_value(args, "--budget"))
+            elif option == "--model":
+                model = _pop_option_value(args, "--model")
+            elif option == "--provider":
+                provider = _pop_option_value(args, "--provider")
+            elif not option.startswith("--") and plan_path is None:
+                plan_path = Path(option)
+            else:
+                raise ValueError("unknown option %s" % option)
+    except ValueError as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    if not plan_path and not goal:
+        print("run needs a plan file or --goal <task>", file=sys.stderr)
+        return 2
     try:
         result = run_swarm(plan_path, folder, gate_url=DEFAULT_GATE_URL,
                            model=model, provider=provider, budget_s=budget,

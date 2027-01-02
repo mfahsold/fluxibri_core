@@ -8,7 +8,7 @@ failed stage. Powergate owns live admission separately.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Optional, Tuple
+from typing import Optional, Sequence, Tuple
 
 
 @dataclass(frozen=True)
@@ -62,3 +62,28 @@ def finish(state: State, stage: int, *, success: bool) -> Optional[State]:
                 failed=state.failed if success else (stage, *state.failed),
             )
     return None
+
+
+def validate_fork_join(
+    limits: Limits,
+    *,
+    shard_costs: Sequence[int],
+    join_cost: int,
+    fresh_signal: bool = True,
+) -> Optional[State]:
+    """Check whether all shards and the final join admit and settle within ``limits``."""
+    if len(shard_costs) != limits.shards:
+        return None
+    state = State()
+    for stage, cost in enumerate(shard_costs):
+        started = try_start(limits, state, stage, cost, fresh_signal=fresh_signal)
+        if started is None:
+            return None
+        settled = finish(started, stage, success=True)
+        if settled is None:
+            return None
+        state = settled
+    joined = try_start(limits, state, limits.shards, join_cost, fresh_signal=fresh_signal)
+    if joined is None:
+        return None
+    return finish(joined, limits.shards, success=True)

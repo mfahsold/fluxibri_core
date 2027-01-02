@@ -149,10 +149,87 @@ class BurstSwarmTest(unittest.TestCase):
         self.assertTrue(npu_worker.is_npu)
         self.assertEqual(npu_worker.size_score, 2)
 
-    def test_model_family_distinguishes_major_families(self):
-        self.assertEqual(model_family("mlx-community/gemma-4-12B-it-4bit"), "gemma")
-        self.assertEqual(model_family("qwen3.5-9b-unimerge"), "qwen")
-        self.assertEqual(model_family("smolswarm-9b"), "smol")
+    def test_model_family_uses_structural_token_fallback_without_hardcoded_vendors(self):
+        import harness.burst_swarm as burst_mod
+
+        self.assertFalse(hasattr(burst_mod, "_FAMILY_PATTERNS"))
+        source = Path(burst_mod.__file__).read_text(encoding="utf-8").lower()
+        for vendor in ("gemma", "qwen", "llama", "mistral", "mixtral", "deepseek", "smolswarm"):
+            self.assertNotIn(vendor, source)
+
+        self.assertEqual(model_family("mlx-community/alpha-4-12B-it-4bit"), "alpha")
+        self.assertEqual(model_family("beta3.5-9b-unimerge"), "beta")
+        self.assertEqual(model_family("gamma-9b"), "gamma")
+        self.assertEqual(model_family("gpu-text:delta4-35b-a3b"), "delta")
+        self.assertEqual(model_family("epsilon3:8b"), "epsilon")
+        self.assertEqual(model_family("org/v2-zeta-14b"), "zeta")
+        self.assertEqual(model_family(""), "unknown")
+
+    def test_declarative_family_overrides_structural_token_and_failover_lookup(self):
+        channels = {
+            "channels": [
+                {"name": "fast-a", "host_group": "box-a", "capability": "text", "circuit_open": False,
+                 "draw_w": 180.0, "context_window": 16384, "max_inflight": 2, "backend_running": False,
+                 "models": ["shared-prefix-24b"], "family": "fam-a", "accelerator": "gpu", "size_class": "large"},
+                {"name": "peer-same", "host_group": "box-b", "capability": "text", "circuit_open": False,
+                 "draw_w": 40.0, "context_window": 16384, "max_inflight": 1, "backend_running": False,
+                 "models": ["other-name-24b"], "family": "fam-a", "accelerator": "apple", "size_class": "large"},
+                {"name": "peer-diff", "host_group": "box-c", "capability": "text", "circuit_open": False,
+                 "draw_w": 35.0, "context_window": 16384, "max_inflight": 1, "backend_running": False,
+                 "models": ["shared-prefix-12b"], "family": "fam-b", "accelerator": "cpu", "size_class": "large"},
+            ]
+        }
+        power = {
+            "mode": "on",
+            "decision": {"allowed": True, "surplus_w": 1500.0, "tier": "large"},
+            "burst": {"allowed": True, "min_surplus_w": 500.0},
+        }
+        plan = select_burst_plan(power, channels)
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan.draft.channel, "fast-a")
+        # Even though peer-same has a faster accelerator and different model string,
+        # declarative family="fam-b" wins cross-family verifier selection over "fam-a".
+        self.assertEqual(plan.verifier.channel, "peer-diff")
+        self.assertEqual(plan.verifier.family, "fam-b")
+
+        # Failover during execution still reports declarative family for the served channel.
+        def fake_fetch(url):
+            return power if url.endswith("/power") else channels
+
+        def fake_search(query, collector):
+            idx = collector.add("https://example.org/item", f"Fakten zu {query}.")
+            return f"Quelle: https://example.org/item\nBeleg [{idx}]\nGeprüfte Fakten."
+
+        def fake_post(_base, content, *, model="", **_kw):
+            if model.startswith("fast-a:") and "VERIFIZIERTE WEB-BELEGE" not in content:
+                return 200, {"choices": [{"message": {"content": "Entwurf"}}]}, {
+                    "X-Fluxibri-Channel": "peer-same",
+                    "X-Power-Model": "other-name-24b",
+                }
+            if model.startswith("peer-diff:"):
+                return 200, {"choices": [{"message": {"content": "Geprüft [1]."}}]}, {
+                    "X-Fluxibri-Channel": "peer-diff",
+                    "X-Power-Model": "shared-prefix-12b",
+                }
+            return 200, {"choices": [{"message": {"content": "Finale Antwort [1]."}}]}, {
+                "X-Fluxibri-Channel": "fast-a",
+                "X-Power-Model": "shared-prefix-24b",
+            }
+
+        collector = SourceCollector(rich=False, previews=False)
+        result = run_burst_swarm(
+            "http://127.0.0.1:8091",
+            "Vergleiche Wärmepumpen Luft-Wasser Erdwärme Förderung Stromverbrauch Lautstärke.",
+            sources=collector,
+            post_chat_fn=fake_post,
+            search_fn=fake_search,
+            fetch_json_fn=fake_fetch,
+        )
+        self.assertIsNotNone(result)
+        by_stage = {row["stage"]: row for row in result.workers_used}
+        self.assertEqual(by_stage["draft"]["channel"], "peer-same")
+        self.assertEqual(by_stage["draft"]["family"], "fam-a")
+        self.assertEqual(by_stage["verify"]["family"], "fam-b")
 
     def test_decompose_search_queries_builds_focused_subqueries(self):
         question = (

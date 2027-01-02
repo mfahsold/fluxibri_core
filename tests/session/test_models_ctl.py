@@ -1487,6 +1487,37 @@ class CliSmokeTests(unittest.TestCase):
                 self.assertTrue(lock_file.is_file())
                 self.assertEqual(lock_file.stat().st_mode & 0o777, 0o600)
 
+    def test_models_ctl_facade_reexports_all_submodules_and_dynamic_cli_choices(self):
+        from fluxibri import models_bench, models_common, models_inventory, models_launchd
+
+        self.assertIs(models_ctl.ModelsControlError, models_common.ModelsControlError)
+        self.assertIs(models_ctl.collect_inventory, models_inventory.collect_inventory)
+        self.assertIs(models_ctl.discover_local_packs, models_inventory.discover_local_packs)
+        self.assertIs(models_ctl.verify_pack_weights, models_inventory.verify_pack_weights)
+        self.assertIs(models_ctl.run_benchmark, models_bench.run_benchmark)
+        self.assertIs(models_ctl.benchmark_history, models_bench.benchmark_history)
+        self.assertIs(models_ctl.save_and_apply_routing, models_launchd.save_and_apply_routing)
+        self.assertIs(models_ctl.unload_local_worker, models_launchd.unload_local_worker)
+        self.assertIs(models_ctl.swap_local_worker, models_launchd.swap_local_worker)
+        self.assertIs(models_ctl.rollback_target, models_launchd.rollback_target)
+        for name in models_ctl.__all__:
+            self.assertTrue(hasattr(models_ctl, name), f"missing __all__ symbol: {name}")
+
+        parser = models_ctl._build_parser()
+        subparsers = next(
+            action for action in parser._actions if getattr(action, "choices", None) and "swap" in action.choices
+        )
+        swap_action = next(a for a in subparsers.choices["swap"]._actions if a.dest == "service")
+        unload_action = next(a for a in subparsers.choices["unload"]._actions if a.dest == "service")
+        rb_action = next(a for a in subparsers.choices["rollback"]._actions if a.dest == "target")
+        expected_swappable = (*models_ctl.SWAPPABLE_WORKERS, *models_ctl.LEGACY_SERVICE_ALIASES)
+        self.assertEqual(tuple(swap_action.choices), expected_swappable)
+        self.assertEqual(
+            tuple(unload_action.choices),
+            tuple(sorted((*models_ctl.LOCAL_SERVICE_PORTS, *models_ctl.LEGACY_SERVICE_ALIASES))),
+        )
+        self.assertEqual(tuple(rb_action.choices), ("gate", *expected_swappable))
+
 
 if __name__ == "__main__":
     unittest.main()

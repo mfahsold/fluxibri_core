@@ -1,6 +1,9 @@
 """The swarm tool: plan checking and reading a board back."""
 
+import io
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,10 +13,12 @@ from unittest import mock
 from pathlib import Path
 
 from harness.swarm import (SwarmError, SwarmPost, ProbeResult,
+                           account_run_budget, check_plan_budget,
                            harness_adjust, apply_adjustments, harness_lessons,
-                           is_team_task, load_plan, named_files, plan_from_packets,
-                           plan_pieces, read_run, record_reflection,
-                           reflect, run_folder)
+                           is_team_task, load_plan, main as swarm_main,
+                           named_files, plan_from_packets, plan_pieces,
+                           probe, read_run, record_reflection, reflect,
+                           run_folder, run_swarm)
 
 PLAN = {
     "id": "demo",
@@ -26,42 +31,51 @@ PLAN = {
 }
 
 
-def write_plan(plan):
-    handle = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
-    with handle:
-        json.dump(plan, handle)
-    return Path(handle.name)
+def write_plan(plan, directory: Path) -> Path:
+    path = directory / "plan.json"
+    path.write_text(json.dumps(plan), encoding="utf-8")
+    return path
 
 
 class LoadPlanTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+
     def test_accepts_a_plan_with_a_verifier(self):
-        self.assertEqual("demo", load_plan(write_plan(PLAN))["id"])
+        self.assertEqual("demo", load_plan(write_plan(PLAN, self.tmp))["id"])
 
     def test_rejects_a_plan_without_a_verifier(self):
         """Without a sign-off the run can never end."""
         plan = dict(PLAN, members=[m for m in PLAN["members"] if m["role"] != "verifier"])
         with self.assertRaises(SwarmError):
-            load_plan(write_plan(plan))
+            load_plan(write_plan(plan, self.tmp))
+
+    def test_rejects_a_plan_without_a_worker(self):
+        plan = dict(PLAN, members=[m for m in PLAN["members"] if m["role"] == "verifier"])
+        with self.assertRaises(SwarmError):
+            load_plan(write_plan(plan, self.tmp))
 
     def test_rejects_duplicate_member_ids(self):
         plan = dict(PLAN, members=[PLAN["members"][0], PLAN["members"][0],
                                     PLAN["members"][2]])
         with self.assertRaises(SwarmError):
-            load_plan(write_plan(plan))
+            load_plan(write_plan(plan, self.tmp))
 
     def test_rejects_an_unknown_role(self):
         plan = dict(PLAN, members=[dict(PLAN["members"][0], role="captain")])
         with self.assertRaises(SwarmError):
-            load_plan(write_plan(plan))
+            load_plan(write_plan(plan, self.tmp))
 
     def test_rejects_a_member_without_a_brief(self):
         plan = dict(PLAN, members=[dict(PLAN["members"][0], brief="")])
         with self.assertRaises(SwarmError):
-            load_plan(write_plan(plan))
+            load_plan(write_plan(plan, self.tmp))
 
     def test_rejects_a_plan_without_a_goal(self):
         with self.assertRaises(SwarmError):
-            load_plan(write_plan(dict(PLAN, goal="")))
+            load_plan(write_plan(dict(PLAN, goal=""), self.tmp))
 
     def test_rejects_a_missing_file(self):
         with self.assertRaises(SwarmError):
@@ -71,6 +85,7 @@ class LoadPlanTest(unittest.TestCase):
 class BoardTest(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
         self.run = run_folder(self.folder) / "demo-1"
         self.run.mkdir(parents=True)
         (self.run / "board.jsonl").write_text(
@@ -137,8 +152,14 @@ class BoardTest(unittest.TestCase):
             read_run(self.folder, "no-such-run")
 
     def test_a_folder_without_runs_is_reported(self):
-        with self.assertRaises(SwarmError):
-            read_run(Path(tempfile.mkdtemp()))
+        with tempfile.TemporaryDirectory() as empty_dir:
+            with self.assertRaises(SwarmError):
+                read_run(Path(empty_dir))
+
+    def test_rejects_path_traversal_run_ids(self):
+        for bad in ("../outside", "a/b", "..", "."):
+            with self.subTest(run_id=bad), self.assertRaises(SwarmError):
+                read_run(self.folder, bad)
 
     def test_a_run_without_an_outcome_is_not_finished(self):
         """The board exists as soon as the run starts, not when it ends."""
@@ -186,7 +207,8 @@ class PlanFromPacketsTest(unittest.TestCase):
 
     def test_the_plan_passes_the_check(self):
         plan = plan_from_packets("Make it work", [("alpha.py", "It doubles.")])
-        self.assertEqual("auto", load_plan(write_plan(plan))["id"])
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual("auto", load_plan(write_plan(plan, Path(tmp)))["id"])
 
 
 class NamedFilesTest(unittest.TestCase):
@@ -304,6 +326,7 @@ class HarnessLessonsTest(unittest.TestCase):
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
 
     def seed(self, text, source="swarm:run-1"):
         from harness.memory import Memory
@@ -367,6 +390,7 @@ class ReflectionTest(unittest.TestCase):
 
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
         self.run = run_folder(self.folder) / "demo-1"
         self.run.mkdir(parents=True)
         (self.run / "board.jsonl").write_text(
@@ -401,32 +425,32 @@ class ReflectionTest(unittest.TestCase):
         self.assertTrue(any("did not finish" in lesson for lesson in lessons))
 
     def test_reflection_writes_facts_with_the_run_as_source(self):
-        root = tempfile.mkdtemp()
-        written = record_reflection(read_run(self.folder), root=root)
-        self.assertTrue(written)
-        from harness.memory import Memory
-        facts = Memory(root).facts()
-        self.assertTrue(all(fact["source"] == "swarm:demo-1" for fact in facts))
+        with tempfile.TemporaryDirectory() as root:
+            written = record_reflection(read_run(self.folder), root=root)
+            self.assertTrue(written)
+            from harness.memory import Memory
+            facts = Memory(root).facts()
+            self.assertTrue(all(fact["source"] == "swarm:demo-1" for fact in facts))
 
     def test_a_second_reflection_adds_nothing(self):
         from harness.memory import Memory
-        root = tempfile.mkdtemp()
-        first = record_reflection(read_run(self.folder), root=root)
-        second = record_reflection(read_run(self.folder), root=root)
-        self.assertTrue(first)
-        self.assertEqual([], second)
-        self.assertEqual(len(first), len(Memory(root).facts()))
+        with tempfile.TemporaryDirectory() as root:
+            first = record_reflection(read_run(self.folder), root=root)
+            second = record_reflection(read_run(self.folder), root=root)
+            self.assertTrue(first)
+            self.assertEqual([], second)
+            self.assertEqual(len(first), len(Memory(root).facts()))
 
     def test_adjustment_failure_is_diagnostic_without_disclosing_lessons(self):
-        root = tempfile.mkdtemp()
-        with mock.patch("harness.swarm.harness_adjust", side_effect=RuntimeError("private lesson")):
-            with self.assertLogs("harness.swarm", level="WARNING") as captured:
-                written = record_reflection(read_run(self.folder), root=root)
-        self.assertTrue(written)
-        self.assertIn("RuntimeError", captured.output[0])
-        self.assertNotIn("private lesson", captured.output[0])
-        from harness.memory import Memory
-        self.assertTrue(Memory(root).facts())
+        with tempfile.TemporaryDirectory() as root:
+            with mock.patch("harness.swarm.harness_adjust", side_effect=RuntimeError("private lesson")):
+                with self.assertLogs("harness.swarm", level="WARNING") as captured:
+                    written = record_reflection(read_run(self.folder), root=root)
+            self.assertTrue(written)
+            self.assertIn("RuntimeError", captured.output[0])
+            self.assertNotIn("private lesson", captured.output[0])
+            from harness.memory import Memory
+            self.assertTrue(Memory(root).facts())
 
 
 
@@ -435,6 +459,7 @@ class HarnessAdjustTest(unittest.TestCase):
 
     def setUp(self):
         self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
         from harness.memory import Memory
         self.memory = Memory(self.root)
 
@@ -788,6 +813,125 @@ class RunSwarmReliabilityTest(unittest.TestCase):
             _SwarmProcess(profile, Path(tmp))
         env = popen.call_args.kwargs["env"]
         self.assertEqual(env["PI_SWARM_MD"], "/tmp/variant-a.md")
+
+    def test_run_swarm_ignores_future_mtime_stale_run_and_detects_new_run(self):
+        """A stale run with a skewed future mtime must neither replay nor hide the new run."""
+        import time
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / ".git").mkdir(parents=True)
+            stale_dir = run_folder(repo) / "skewed-stale-run"
+            stale_dir.mkdir(parents=True)
+            (stale_dir / "results.json").write_text(
+                json.dumps({"runId": "skewed-stale-run", "outcome": "done", "wallMs": 1000}),
+                encoding="utf-8",
+            )
+            future = time.time() + 3600.0
+            os.utime(stale_dir, (future, future))
+
+            plan_path = Path(tmp) / "plan.json"
+            plan_path.write_text(json.dumps(PLAN), encoding="utf-8")
+            ext_file = Path(tmp) / "ext.ts"
+            ext_file.write_text("export default function() {}\n", encoding="utf-8")
+
+            class FakeProcNewRun:
+                def __init__(self, profile, cwd):
+                    self.cwd = cwd
+                    self.process = mock.Mock()
+                    self.process.poll.return_value = None
+
+                def pump(self):
+                    return None
+
+                def send(self, message):
+                    new_dir = run_folder(self.cwd) / "actual-new-run"
+                    new_dir.mkdir(parents=True)
+                    (new_dir / "results.json").write_text(
+                        json.dumps({"runId": "actual-new-run", "outcome": "done", "wallMs": 500}),
+                        encoding="utf-8",
+                    )
+
+                def close(self):
+                    return None
+
+            with mock.patch("harness.swarm._SwarmProcess", FakeProcNewRun), \
+                    mock.patch("harness.swarm.record_reflection", return_value=[]), \
+                    mock.patch("harness.swarm.time.sleep", return_value=None):
+                result = run_swarm(
+                    plan_path,
+                    repo,
+                    gate_url="http://127.0.0.1:8091",
+                    extension=str(ext_file),
+                    budget_s=5.0,
+                )
+            self.assertEqual(result.run_id, "actual-new-run")
+
+    def test_run_swarm_fails_closed_on_invalid_budget_before_spawning_pi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / ".git").mkdir(parents=True)
+            plan_path = Path(tmp) / "plan.json"
+            plan_path.write_text(json.dumps(PLAN), encoding="utf-8")
+            for bad_budget in (0.0, -10.0, float("nan"), float("inf")):
+                with self.subTest(budget_s=bad_budget), \
+                        mock.patch("harness.swarm.PiProfile") as pi_profile:
+                    with self.assertRaises(SwarmError):
+                        run_swarm(plan_path, repo, gate_url="http://127.0.0.1:8091", budget_s=bad_budget)
+                    pi_profile.assert_not_called()
+
+    def test_probe_restores_pi_swarm_md_even_on_unexpected_error(self):
+        with mock.patch.dict(os.environ, {"PI_SWARM_MD": "/tmp/original.md"}, clear=False):
+            with mock.patch("harness.swarm.run_swarm", side_effect=RuntimeError("boom")):
+                with self.assertRaises(RuntimeError):
+                    probe("goal", Path("."), variant_a="/tmp/a.md", variant_b="/tmp/b.md")
+            self.assertEqual(os.environ.get("PI_SWARM_MD"), "/tmp/original.md")
+
+    def test_cli_rejects_missing_option_values_and_bad_budget_cleanly(self):
+        for argv in (
+            ["read", ".", "--run"],
+            ["probe", "--goal"],
+            ["probe", "--goal", "g", "--variant-a", "a", "--variant-b", "b", "--budget", "nan"],
+            ["run", "--folder", ".", "--budget", "not-a-number"],
+            ["run", "--goal"],
+            ["adjust", "--root"],
+        ):
+            with self.subTest(argv=argv), mock.patch("sys.stderr", io.StringIO()) as err:
+                rc = swarm_main(argv)
+            self.assertEqual(rc, 2)
+            self.assertTrue(err.getvalue().strip())
+
+    def test_check_plan_budget_and_account_run_budget_use_swarm_budget(self):
+        settled = check_plan_budget(PLAN, budget_s=10.0)
+        self.assertEqual(settled.spent, 3)  # 2 worker shards + 1 verifier join
+        self.assertEqual(len(settled.succeeded), 3)
+        self.assertEqual(settled.failed, ())
+
+        with self.assertRaises(SwarmError):
+            check_plan_budget(PLAN, budget_s=10.0, fresh_signal=False)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            run_dir = run_folder(folder) / "demo-acc"
+            run_dir.mkdir(parents=True)
+            (run_dir / "board.jsonl").write_text(
+                json.dumps({"seq": 1, "from": "verifier", "to": ["coordinator"],
+                            "kind": "result", "text": "Sign-off: abc"}) + "\n",
+                encoding="utf-8",
+            )
+            (run_dir / "results.json").write_text(json.dumps({
+                "runId": "demo-acc", "outcome": "done", "wallMs": 5000,
+                "members": {
+                    "impl": {"posts": 1, "input": 10, "output": 5},
+                    "tests": {"posts": 1, "input": 6, "output": 4},
+                    "verifier": {"posts": 1, "input": 3, "output": 2},
+                },
+            }), encoding="utf-8")
+            state = account_run_budget(read_run(folder))
+            self.assertIsNotNone(state)
+            self.assertEqual(state.spent, 30)
+            self.assertEqual(set(state.succeeded), {0, 1, 2})
+            self.assertEqual(state.failed, ())
 
 
 if __name__ == "__main__":
