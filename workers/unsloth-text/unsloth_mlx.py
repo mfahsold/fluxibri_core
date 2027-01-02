@@ -621,6 +621,9 @@ class UnslothEngine:
         self._vlm_batch_adds_special_tokens = getattr(
             unsloth_generate, "vlm_batch_adds_special_tokens", None
         )
+        self._keeps_what_it_prepared = getattr(
+            unsloth_generate, "_keeps_what_it_prepared", None
+        )
         self._lock = threading.Lock()
         self.model, self.tokenizer = FastLanguageModel.from_pretrained(
             model_name=model_id,
@@ -654,24 +657,92 @@ class UnslothEngine:
         self.version = self._package_version("unsloth")
         self._prefix_cache_enabled = False
         self._prefix_cache_disabled_reason: Optional[str] = None
+        self._prefix_cache_backend = "none"
         self._prefix_cache: Optional[SingleSlotPrefixCache] = None
+        self._apc_manager: Any = None
+        self._vlm_stream_generate: Any = None
+        self._APCManager: Any = None
+        self._APCCoordinator: Any = None
         self._prefix_cache_warned = False
         self._init_prefix_cache()
+        sys.stderr.write(
+            "[unsloth-text] prefix_cache enabled=%s backend=%s reason=%s\n"
+            % (
+                self._prefix_cache_enabled,
+                self._prefix_cache_backend,
+                self._prefix_cache_disabled_reason or "ok",
+            )
+        )
+        sys.stderr.flush()
+
+    def _init_vlm_apc_prefix_cache(self) -> bool:
+        vlm_stream = getattr(self, "_vlm_stream_generate", None)
+        apc_cls = getattr(self, "_APCManager", None)
+        coord_cls = getattr(self, "_APCCoordinator", None)
+        if vlm_stream is None or apc_cls is None or coord_cls is None:
+            try:
+                from mlx_vlm.apc import APCManager
+                from mlx_vlm.apc_coordinator import APCCoordinator
+                from mlx_vlm.generate import stream_generate
+            except Exception as error:  # noqa: BLE001 - optional VLM APC seam
+                self._prefix_cache_disabled_reason = "vlm_apc_unavailable:%s" % type(error).__name__
+                return False
+            vlm_stream = vlm_stream or stream_generate
+            apc_cls = apc_cls or APCManager
+            coord_cls = coord_cls or APCCoordinator
+        block_size = 64
+        num_blocks = max(16, min(64, compute_max_cached_tokens(self.max_kv_size) // block_size))
+        overrides: Dict[str, Any] = {
+            "checkpoint_entries": 2,
+            "checkpoint_interval_tokens": 256,
+            "memory_max_gb": 2.0,
+            "memory_reserve_gb": 0.1,
+        }
+        try:
+            manager = apc_cls(
+                num_blocks=num_blocks,
+                block_size=block_size,
+                disk=None,
+                overrides=overrides,
+            )
+            language_model = getattr(self.model, "language_model", self.model)
+            coordinator = coord_cls(manager, language_model)
+            if not getattr(coordinator, "enabled", False):
+                self._prefix_cache_disabled_reason = "vlm_apc_unrestorable"
+                return False
+        except Exception as error:  # noqa: BLE001 - fail closed on APC init
+            self._prefix_cache_disabled_reason = "vlm_apc_init_failed:%s" % type(error).__name__
+            return False
+        self._apc_manager = manager
+        self._vlm_stream_generate = vlm_stream
+        self._prefix_cache_backend = "mlx_vlm_apc"
+        self._prefix_cache_enabled = True
+        return True
 
     def _init_prefix_cache(self) -> None:
         self._prefix_cache_enabled = False
         self._prefix_cache_disabled_reason = None
+        self._prefix_cache_backend = "none"
         self._prefix_cache = None
+        self._apc_manager = None
         if not prefix_cache_enabled_by_env():
             self._prefix_cache_disabled_reason = "disabled_by_env"
             return
+        if not bool(getattr(self.model, "_is_vlm_model", False)):
+            self._prefix_cache_disabled_reason = "model_not_vlm"
+            return
+        keeps_fn = getattr(self, "_keeps_what_it_prepared", None)
+        if callable(keeps_fn):
+            try:
+                if bool(keeps_fn(self.model)):
+                    self._init_vlm_apc_prefix_cache()
+                    return
+            except Exception:
+                pass
         if not callable(getattr(self, "_BatchStream", None)) or not callable(
             getattr(self, "_row_prompt_cache_unavailable_reason", None)
         ):
             self._prefix_cache_disabled_reason = "batch_stream_unavailable"
-            return
-        if not bool(getattr(self.model, "_is_vlm_model", False)):
-            self._prefix_cache_disabled_reason = "model_not_vlm"
             return
         try:
             unavailable_reason = self._row_prompt_cache_unavailable_reason()
@@ -685,6 +756,7 @@ class UnslothEngine:
             self._make_prompt_cache,
             max_kv_size=self.max_kv_size,
         )
+        self._prefix_cache_backend = "batch_stream"
         self._prefix_cache_enabled = True
 
     def _make_prompt_cache(self) -> List[Any]:
@@ -847,6 +919,16 @@ class UnslothEngine:
             return None, prompt_ids
         return boundary, prompt_ids
 
+    def _should_use_vlm_apc(self, *, image: Any, stop: Tuple[str, ...]) -> bool:
+        if image is not None or stop:
+            return False
+        return (
+            bool(getattr(self, "_prefix_cache_enabled", False))
+            and getattr(self, "_prefix_cache_backend", "none") == "mlx_vlm_apc"
+            and getattr(self, "_apc_manager", None) is not None
+            and callable(getattr(self, "_vlm_stream_generate", None))
+        )
+
     def _should_use_prefix_cache(self, *, image: Any, stop: Tuple[str, ...]) -> bool:
         if image is not None:
             return False
@@ -854,16 +936,116 @@ class UnslothEngine:
             return False
         if not getattr(self, "_prefix_cache_enabled", False):
             return False
+        if getattr(self, "_prefix_cache_backend", "batch_stream") != "batch_stream":
+            return False
         if getattr(self, "_prefix_cache", None) is None:
             return False
         return callable(getattr(self, "_BatchStream", None))
 
+    def _clear_active_prefix_cache(self) -> None:
+        if getattr(self, "_prefix_cache", None) is not None:
+            self._prefix_cache.clear()
+        apc = getattr(self, "_apc_manager", None)
+        if apc is not None:
+            clear_fn = getattr(apc, "clear", None)
+            if callable(clear_fn):
+                try:
+                    clear_fn()
+                except Exception:
+                    pass
+            _default_clear_mlx_cache()
+
+    def _iter_vlm_apc(
+        self,
+        prompt: str,
+        *,
+        max_tokens: int,
+        temperature: float,
+        top_p: float,
+        top_k: int,
+        logit_bias: Optional[Mapping[int, float]] = None,
+    ) -> Iterable[StreamUpdate]:
+        processor = getattr(self.model, "_processor", None) or self.tokenizer
+        kwargs: Dict[str, Any] = {
+            "apc_manager": self._apc_manager,
+            "max_tokens": int(max_tokens),
+            "temperature": float(temperature),
+            "top_p": float(top_p),
+            "top_k": int(top_k),
+            "max_kv_size": self.max_kv_size,
+            "prefill_step_size": self.prefill_step_size or 512,
+        }
+        if logit_bias:
+            kwargs["logit_bias"] = {int(key): float(val) for key, val in logit_bias.items()}
+        parts: List[str] = []
+        last_chunk: Any = None
+        emitted_final = False
+        for chunk in self._vlm_stream_generate(self.model, processor, prompt, **kwargs):
+            last_chunk = chunk
+            delta = getattr(chunk, "text", "") or ""
+            if delta:
+                parts.append(delta)
+                yield StreamUpdate(delta=delta)
+            finish_reason = getattr(chunk, "finish_reason", None)
+            if finish_reason is not None:
+                prompt_tokens = max(0, int(getattr(chunk, "prompt_tokens", 0) or 0))
+                gen_tokens = max(0, int(getattr(chunk, "generation_tokens", 0) or 0))
+                cached = max(0, int(getattr(chunk, "cached_tokens", 0) or 0))
+                if prompt_tokens > 0:
+                    cached = min(cached, prompt_tokens)
+                emitted_final = True
+                yield StreamUpdate(
+                    result=Completion(
+                        text="".join(parts),
+                        finish_reason=str(finish_reason or "stop"),
+                        prompt_tokens=prompt_tokens,
+                        completion_tokens=gen_tokens,
+                        cached_tokens=cached,
+                    )
+                )
+        if not emitted_final and last_chunk is not None:
+            prompt_tokens = max(0, int(getattr(last_chunk, "prompt_tokens", 0) or 0))
+            gen_tokens = max(0, int(getattr(last_chunk, "generation_tokens", 0) or 0))
+            cached = max(0, int(getattr(last_chunk, "cached_tokens", 0) or 0))
+            if prompt_tokens > 0:
+                cached = min(cached, prompt_tokens)
+            yield StreamUpdate(
+                result=Completion(
+                    text="".join(parts),
+                    finish_reason=str(getattr(last_chunk, "finish_reason", None) or "stop"),
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=gen_tokens,
+                    cached_tokens=cached,
+                )
+            )
+        if os.environ.get("FLUXIBRI_DEBUG_APC") == "1" and not getattr(self, "_apc_stats_logged", False):
+            stats_fn = getattr(self._apc_manager, "stats_snapshot", None)
+            if callable(stats_fn):
+                try:
+                    snap = stats_fn()
+                    sys.stderr.write(
+                        "[unsloth-text] apc_stats exact_stores=%s exact_hits=%s memory_skips=%s resident_mb=%.1f rejects=%s\n"
+                        % (
+                            snap.get("exact_stores"),
+                            snap.get("exact_hits"),
+                            snap.get("memory_skips"),
+                            float(snap.get("resident_bytes", 0) or 0) / (1024 * 1024),
+                            snap.get("reject_counts"),
+                        )
+                    )
+                    sys.stderr.flush()
+                    if int(snap.get("exact_hits", 0) or 0) > 0:
+                        self._apc_stats_logged = True
+                except Exception:
+                    pass
+
     def _warn_prefix_cache_fallback(self, error: BaseException) -> None:
         if not getattr(self, "_prefix_cache_warned", False):
             self._prefix_cache_warned = True
+            detail = " ".join(str(error).split())[:160]
             sys.stderr.write(
-                "[unsloth-text] prefix cache error (%s); clearing cache and falling back to uncached batch\n"
-                % type(error).__name__
+                "[unsloth-text] prefix cache error (%s: %s); clearing cache and falling back to uncached batch\n"
+                % (type(error).__name__, detail or "no detail")
             )
             sys.stderr.flush()
 
@@ -964,6 +1146,25 @@ class UnslothEngine:
              template_messages, template_args) = self._prepare_full(
                 messages, tools, chat_template_kwargs)
             processor = self._logit_processor(logit_bias)
+            if self._should_use_vlm_apc(image=image, stop=stop):
+                try:
+                    final_completion: Optional[Completion] = None
+                    for update in self._iter_vlm_apc(
+                        prompt,
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                        top_p=top_p,
+                        top_k=top_k,
+                        logit_bias=logit_bias,
+                    ):
+                        if update.result is not None:
+                            final_completion = update.result
+                    if final_completion is None:
+                        raise RuntimeError("mlx_vlm APC stream returned no completion")
+                    return final_completion
+                except Exception as error:  # noqa: BLE001 - fail safe to uncached path
+                    self._clear_active_prefix_cache()
+                    self._warn_prefix_cache_fallback(error)
             if self._should_use_prefix_cache(image=image, stop=stop):
                 hint_len, expected_ids = self._compute_prefix_boundary(
                     template_messages, normalized_tools, template_args, prompt
@@ -1036,6 +1237,34 @@ class UnslothEngine:
                  template_messages, template_args) = self._prepare_full(
                     messages, tools, chat_template_kwargs)
                 processor = self._logit_processor(logit_bias)
+                if self._should_use_vlm_apc(image=image, stop=stop):
+                    emitted_any = False
+                    finished = False
+                    try:
+                        for update in self._iter_vlm_apc(
+                            prompt,
+                            max_tokens=max_tokens,
+                            temperature=temperature,
+                            top_p=top_p,
+                            top_k=top_k,
+                            logit_bias=logit_bias,
+                        ):
+                            if update.delta:
+                                emitted_any = True
+                            if update.result is not None:
+                                emitted_any = True
+                                finished = True
+                            yield update
+                        if finished:
+                            return
+                        if not emitted_any:
+                            raise RuntimeError("mlx_vlm APC stream yielded no completion")
+                        return
+                    except Exception as error:  # noqa: BLE001 - fail safe to uncached path
+                        self._clear_active_prefix_cache()
+                        self._warn_prefix_cache_fallback(error)
+                        if emitted_any:
+                            raise
                 if self._should_use_prefix_cache(image=image, stop=stop):
                     hint_len, expected_ids = self._compute_prefix_boundary(
                         template_messages, normalized_tools, template_args, prompt

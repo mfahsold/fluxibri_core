@@ -231,7 +231,8 @@ def split_openui_segments(text: str) -> List[Segment]:
                 if char == "`" and "`" in info:
                     md_lines.append(line)
                     continue
-                if char == "`" and info.lower() == "openui":
+                info_token = info.split(None, 1)[0].lower() if info else ""
+                if char == "`" and info_token in ("openui", "openui-lang"):
                     flush_markdown()
                     mode = "openui_fence"
                     fence_char = char
@@ -327,9 +328,9 @@ class _Lexer:
             if ch in (" ", "\t", "\r"):
                 self.pos += 1
                 continue
-            if ch == "\n":
+            if ch in ("\n", ";"):
                 self.pos += 1
-                return _Token("NEWLINE", "\n")
+                return _Token("NEWLINE", ch)
             if ch == "#":
                 self._skip_comment()
                 continue
@@ -358,8 +359,8 @@ class _Lexer:
             if ch == "=":
                 self.pos += 1
                 return _Token("EQUALS", "=")
-            if ch == '"':
-                return self._read_string()
+            if ch in ('"', "'"):
+                return self._read_string(ch)
             if ch == "-" or ("0" <= ch <= "9"):
                 return self._read_number()
             if ch == "_" or ("A" <= ch <= "Z") or ("a" <= ch <= "z"):
@@ -371,14 +372,14 @@ class _Lexer:
         while self.pos < self.n and self.src[self.pos] != "\n":
             self.pos += 1
 
-    def _read_string(self) -> _Token:
+    def _read_string(self, quote: str = '"') -> _Token:
         src = self.src
         n = self.n
-        self.pos += 1  # consume opening '"'
+        self.pos += 1  # consume opening quote
         chars: List[str] = []
         while self.pos < n:
             ch = src[self.pos]
-            if ch == '"':
+            if ch == quote:
                 self.pos += 1
                 return _Token("STRING", "".join(chars))
             if ch == "\n" or ch == "\r":
@@ -391,6 +392,8 @@ class _Lexer:
                 self.pos += 1
                 if esc == '"':
                     chars.append('"')
+                elif esc == "'":
+                    chars.append("'")
                 elif esc == "\\":
                     chars.append("\\")
                 elif esc == "/":
@@ -588,6 +591,10 @@ class _Parser:
             ident = self._advance().value
             if ident in ("null", "None"):
                 return _NullExpr()
+            if ident in ("true", "True"):
+                return "true"
+            if ident in ("false", "False"):
+                return "false"
             return _RefExpr(ident)
         raise _ParseSyntaxError(f"unexpected token {tok.kind} in expression")
 
@@ -724,7 +731,29 @@ def _as_number(value: Any) -> float:
         num = float(value)
         if math.isfinite(num):
             return num
+    if isinstance(value, str):
+        raw = value.strip()
+        if raw:
+            try:
+                num = float(raw)
+            except ValueError:
+                pass
+            else:
+                if math.isfinite(num):
+                    return num
     raise _ParseSyntaxError("expected finite number")
+
+
+_TONE_ALIASES: Dict[str, str] = {
+    "err": "error",
+    "danger": "error",
+    "fail": "error",
+    "warning": "warn",
+    "caution": "warn",
+    "success": "ok",
+    "good": "ok",
+    "neutral": "default",
+}
 
 
 def _as_tone(value: Any) -> str:
@@ -733,6 +762,7 @@ def _as_tone(value: Any) -> str:
     if not isinstance(value, str):
         raise _ParseSyntaxError("tone must be a string")
     normalized = value.strip().lower()
+    normalized = _TONE_ALIASES.get(normalized, normalized)
     return normalized if normalized in VALID_TONES else "default"
 
 
@@ -860,15 +890,21 @@ class _Resolver:
         name = expr.name
 
         if name == "Stack":
-            args = _bind_args(expr, (("children", True),))
-            children = self._resolve_child_nodes(args["children"], visiting, depth + 1)
+            if len(expr.pos_args) > 1 and not expr.kw_args:
+                raw_children: Any = list(expr.pos_args)
+            else:
+                args = _bind_args(expr, (("children", True),), aliases={"items": "children"})
+                raw_children = args["children"]
+            children = self._resolve_child_nodes(raw_children, visiting, depth + 1)
             if not children:
                 raise _ParseSyntaxError("Stack requires at least one child")
             return Stack(children=children)
 
         if name == "Card":
             args = _bind_args(
-                expr, (("title", True), ("children", True), ("subtitle", False))
+                expr,
+                (("title", True), ("children", True), ("subtitle", False)),
+                aliases={"items": "children"},
             )
             title = _as_text(self.resolve_value(args["title"], visiting, depth + 1))
             subtitle = _as_optional_text(
@@ -882,9 +918,13 @@ class _Resolver:
             return Card(title=title, children=children, subtitle=subtitle)
 
         if name == "MetricRow":
-            args = _bind_args(expr, (("items", True),))
+            if len(expr.pos_args) > 1 and not expr.kw_args:
+                raw_items: Any = list(expr.pos_args)
+            else:
+                args = _bind_args(expr, (("items", True),), aliases={"children": "items"})
+                raw_items = args["items"]
             items = self._resolve_child_nodes(
-                args["items"], visiting, depth + 1, expected_type=Metric
+                raw_items, visiting, depth + 1, expected_type=Metric
             )
             if not items:
                 raise _ParseSyntaxError("MetricRow requires at least one Metric")
@@ -921,7 +961,11 @@ class _Resolver:
             return Metric(label=label, value=value, delta=delta, tone=tone)
 
         if name == "Table":
-            args = _bind_args(expr, (("columns", True), ("rows", True)))
+            args = _bind_args(
+                expr,
+                (("columns", True), ("rows", True)),
+                aliases={"headers": "columns"},
+            )
             raw_cols = self.resolve_value(args["columns"], visiting, depth + 1)
             if not isinstance(raw_cols, list) or not raw_cols:
                 raise _ParseSyntaxError("Table columns must be a non-empty list")
@@ -941,7 +985,11 @@ class _Resolver:
             return Table(columns=columns, rows=tuple(rows))
 
         if name == "BarChart":
-            args = _bind_args(expr, (("title", True), ("items", True)))
+            args = _bind_args(
+                expr,
+                (("title", True), ("items", True)),
+                aliases={"bars": "items", "children": "items"},
+            )
             title = _as_text(self.resolve_value(args["title"], visiting, depth + 1))
             items = self._resolve_child_nodes(
                 args["items"], visiting, depth + 1, expected_type=Bar
@@ -990,7 +1038,9 @@ class _Resolver:
 
         if name == "Callout":
             args = _bind_args(
-                expr, (("title", True), ("text", True), ("tone", False))
+                expr,
+                (("title", True), ("text", True), ("tone", False)),
+                aliases={"body": "text", "message": "text"},
             )
             title = _as_text(self.resolve_value(args["title"], visiting, depth + 1))
             text = _as_text(self.resolve_value(args["text"], visiting, depth + 1))
@@ -1002,7 +1052,11 @@ class _Resolver:
             return Callout(title=title, text=text, tone=tone)
 
         if name == "Badge":
-            args = _bind_args(expr, (("text", True), ("tone", False)))
+            args = _bind_args(
+                expr,
+                (("text", True), ("tone", False)),
+                aliases={"label": "text"},
+            )
             text = _as_text(
                 self.resolve_value(args["text"], visiting, depth + 1),
                 allow_number=True,
@@ -1015,9 +1069,13 @@ class _Resolver:
             return Badge(text=text, tone=tone)
 
         if name == "BadgeRow":
-            args = _bind_args(expr, (("items", True),))
+            if len(expr.pos_args) > 1 and not expr.kw_args:
+                raw_badges: Any = list(expr.pos_args)
+            else:
+                args = _bind_args(expr, (("items", True),), aliases={"children": "items"})
+                raw_badges = args["items"]
             items = self._resolve_child_nodes(
-                args["items"],
+                raw_badges,
                 visiting,
                 depth + 1,
                 expected_type=Badge,
@@ -1028,7 +1086,7 @@ class _Resolver:
             return BadgeRow(items=items)
 
         if name == "List":
-            args = _bind_args(expr, (("items", True),))
+            args = _bind_args(expr, (("items", True),), aliases={"children": "items"})
             raw_items = self.resolve_value(args["items"], visiting, depth + 1)
             if not isinstance(raw_items, list) or not raw_items:
                 raise _ParseSyntaxError("List items must be a non-empty list")

@@ -447,6 +447,40 @@ class FleetTest(unittest.TestCase):
         self.assertEqual(devices["pi-voice"]["host_group"], "local")
         self.assertEqual(devices["pi-voice"]["io_host_group"], "pi")
 
+    def test_format_system_status_text_includes_power_and_hardware_metadata_without_mid_fleet_truncation(self):
+        from fluxibri import system_status
+
+        channels = [
+            {
+                "name": f"lane-{idx:02d}",
+                "capability": "text",
+                "accelerator": "gpu" if idx == 0 else "npu",
+                "size_class": "large" if idx == 0 else "small",
+                "context_window": 16384 if idx == 0 else 8192,
+                "base": f"http://127.0.0.1:{8100 + idx}/v1",
+                "draw_w": 180.0 if idx == 0 else 15.0,
+                "on_demand": True,
+                "backend_running": idx == 0,
+                "max_inflight": 2,
+                "models": [f"model-{idx:02d}"],
+            }
+            for idx in range(14)
+        ]
+        power = {
+            "mode": "off",
+            "source": "development",
+            "decision": {"allowed": True, "tier": "large", "surplus_w": 9900.0},
+            "vision": {"allowed": True},
+            "voice": {"allowed": True, "busy": False, "seconds": 7200},
+        }
+        snap = system_status.build_system_status(power, {"channels": channels})
+        rendered = system_status.format_system_status_text(snap)
+        self.assertIn("180 W", rendered)
+        self.assertIn("15 W", rendered)
+        self.assertIn("gpu, large, 16k ctx", rendered)
+        self.assertIn("lane-13", rendered)
+        self.assertIn("Freigaben:", rendered)
+
 
 class ConfigResolversTest(unittest.TestCase):
     def test_second_session_daemon_cannot_recover_the_live_owners_state(self):

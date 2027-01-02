@@ -1207,6 +1207,62 @@ class UnslothEnginePrefixCacheTests(unittest.TestCase):
         self.assertEqual(c1[0].offset, 0)
         self.assertEqual(c1_again[0].offset, 0)
 
+    def test_stateful_vlm_uses_native_mlx_vlm_apc_backend_and_clears_on_error(self):
+        engine, recorder = _build_mock_engine(is_vlm=True)
+        cleared = []
+
+        class FakeAPCManager:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                self.seen_prefix = 0
+
+            def clear(self):
+                cleared.append(1)
+                self.seen_prefix = 0
+
+        class FakeCoordinator:
+            def __init__(self, manager, model):
+                self.enabled = True
+
+        apc_calls = []
+
+        def fake_vlm_stream(_model, _proc, prompt, **kwargs):
+            apc_calls.append(kwargs)
+            mgr = kwargs["apc_manager"]
+            cached = mgr.seen_prefix
+            mgr.seen_prefix = 96
+            yield SimpleNamespace(text="Ok", prompt_tokens=110, generation_tokens=1, cached_tokens=cached, finish_reason=None)
+            yield SimpleNamespace(text="!", prompt_tokens=110, generation_tokens=2, cached_tokens=cached, finish_reason="stop")
+
+        engine._keeps_what_it_prepared = lambda _m: True
+        engine._APCManager = FakeAPCManager
+        engine._APCCoordinator = FakeCoordinator
+        engine._vlm_stream_generate = fake_vlm_stream
+        engine._init_prefix_cache()
+
+        self.assertTrue(engine._prefix_cache_enabled)
+        self.assertEqual(engine._prefix_cache_backend, "mlx_vlm_apc")
+        self.assertIsNone(engine._apc_manager.kwargs["disk"])
+
+        r1 = engine.generate([{"role": "system", "content": _carrier_text()}, {"role": "user", "content": "One"}], max_tokens=16)
+        r2 = engine.generate([{"role": "system", "content": _carrier_text()}, {"role": "user", "content": "Two"}], max_tokens=16)
+        self.assertEqual(r1.text, "Ok!")
+        self.assertEqual(r1.cached_tokens, 0)
+        self.assertEqual(r2.cached_tokens, 96)
+        self.assertEqual(len(apc_calls), 2)
+        self.assertEqual(len(recorder), 0)
+
+        # Error before emitting tokens clears APC and falls back cleanly to uncached batch.
+        def failing_vlm_stream(_model, _proc, _prompt, **_kwargs):
+            raise RuntimeError("boom")
+            yield  # pragma: no cover
+
+        engine._vlm_stream_generate = failing_vlm_stream
+        r3 = engine.generate([{"role": "system", "content": _carrier_text()}, {"role": "user", "content": "Three"}], max_tokens=16)
+        self.assertEqual(r3.text, "Fallback.")
+        self.assertEqual(len(cleared), 1)
+        self.assertEqual(recorder[-1][0], "generate_batch")
+
 
 if __name__ == "__main__":
     unittest.main()

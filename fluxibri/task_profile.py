@@ -620,7 +620,9 @@ _STRUCTURED_OUTPUT = re.compile(
     r"\b(?:json[- ]?schema|(?:strict|streng\w*|valid\w*|gueltig\w*|rein\w*)\s+"
     r"(?:json|yaml|toml|xml)|"
     r"(?:nur|ausschliesslich|exakt|only|strictly)\s+"
-    r"(?:(?:als|in|mit|valid\w*|gueltig\w*)\s+){0,2}(?:json|yaml|toml|xml))\b"
+    r"(?:(?:als|in|mit|valid\w*|gueltig\w*)\s+){0,2}(?:json|yaml|toml|xml)|"
+    r"(?:structured|struktur\w*|with|using|mit|als|in)\s+(?:an?\s+|ein\w*\s+)?openui\b|"
+    r"openui[- ]?(?:summary|uebersicht|dashboard|block|ansicht|report|vergleich))\b"
 )
 # Domain-agnostic critique/verification of cited sources or factual claims.
 _SOURCE_EVIDENCE_NOUN = (
@@ -879,45 +881,54 @@ def exceeds(required: str, granted: str) -> bool:
     return need > (have or 0)
 
 
-_SOLAR_SUPPLY = r"(?:(?:solar)?ueberschuss|sonnenstrom|sonnenenergie|pv(?:-anlage)?|solarstrom|balkonkraftwerk)"
+_SOLAR_SUPPLY = (
+    r"(?:(?:solar)?ueberschuss|sonnenstrom|sonnenenergie|pv(?:-anlage)?|solarstrom|balkonkraftwerk|"
+    r"solar(?:\s+(?:surplus|generation|power|production|energy))?|pv\s+(?:generation|power|output)|"
+    r"green\s+grid)")
 _GATE_STATUS = (
-    r"(?:powergate(?:[- ]?(?:status|modus|mode|freigabe\w*|budget|tier))?|"
-    r"(?:power|solar|energie|strom)[- ]?(?:status|budget))")
+    r"(?:powergate(?:[- ]?(?:status|modus|mode|freigabe\w*|budget|tier|verdict|grant))?|"
+    r"(?:power|solar|energie|energy|strom)[- ]?(?:status|budget|surplus|generation))")
 _METER_TOPIC = (
-    rf"(?:{_SOLAR_SUPPLY}|{_GATE_STATUS}|watt|kwh|akku|hausakku|akkustand|batterie|heimbatterie|"
-    r"batteriestand|energiestatus|stromstatus|strom|netzstrom|energie|wechselrichter|freigabe\w*)")
+    rf"(?:{_SOLAR_SUPPLY}|{_GATE_STATUS}|watt|watts|kwh|akku|hausakku|akkustand|batterie|heimbatterie|"
+    r"batteriestand|energiestatus|stromstatus|strom|netzstrom|energie|energy|wechselrichter|inverter|"
+    r"freigabe\w*|surplus|battery|soc|grid|solar)")
 _POWER_WORD = re.compile(rf"\b{_METER_TOPIC}\b")
 _LOCAL_METER = re.compile(
-    r"\b(?:bei uns|hier im haus|hier vor ort|haben wir|ziehen wir|produzieren wir)\b|"
-    rf"\b(?:unser|mein)(?:e[mnrs]?)?\s+{_METER_TOPIC}\b")
+    r"\b(?:bei uns|hier im haus|hier vor ort|haben wir|ziehen wir|produzieren wir|at home|here)\b|"
+    rf"\b(?:unser|mein|our|my|current|live|local|active)(?:e[mnrs]?)?\s+"
+    rf"(?:(?:local|active|current)\s+){{0,2}}{_METER_TOPIC}\b")
 _METER_STATE = (
     rf"(?:akku(?:stand)?|batteriestand|hausakku|heimbatterie|(?:solar)?ueberschuss|"
-    rf"{_GATE_STATUS}|energiestatus|stromstatus|pv-leistung|freigabe\w*)")
+    rf"{_GATE_STATUS}|energiestatus|stromstatus|pv-leistung|freigabe\w*|"
+    r"solar\s+(?:surplus|generation|power)|battery\s+(?:soc|level|state)|energy\s+(?:status|budget|efficiency))")
 _NAMED_METER_STATE = re.compile(
-    rf"\b(?:der|die|das|den|dem) {_METER_STATE}"
-    r"(?:\s+(?:gerade|aktuell|jetzt|momentan|denn|bitte))*\s*$")
-_LIVE_NOW = re.compile(r"\b(?:gerade|aktuell|jetzt|momentan)\b")
+    rf"\b(?:der|die|das|den|dem|the) {_METER_STATE}"
+    r"(?:\s+(?:gerade|aktuell|jetzt|momentan|denn|bitte|now|currently|right now))*\s*$")
+_LIVE_NOW = re.compile(r"\b(?:gerade|aktuell|jetzt|momentan|currently|now|live)\b")
 _METER_QUESTION = re.compile(
     r"\b(?:wie\s*viel|wie voll|wie hoch|wie steht|wie ist|status|zeig(?:e)?|"
-    r"was zeigt|was liefert|was sagt|welches tier|wie lange)\b")
+    r"was zeigt|was liefert|was sagt|welches tier|wie lange|"
+    r"check|show|report|list|compare|summarize|summary|overview|what(?:'s|\s+is)|how\s+(?:much|full|high))\b")
 _POWERGATE_META = re.compile(
-    r"\b(?:wie funktioniert|erklaer\w*|beschreib\w*|was ist (?:ein |das )?powergate)\b")
+    r"\b(?:wie funktioniert|erklaer\w*|beschreib\w*|was ist (?:ein |das )?powergate|"
+    r"how does\b[^.!?]*\bpowergate|explain\b[^.!?]*\bpowergate|what is\b[^.!?]*\bpowergate)\b")
 _POWERGATE_LIVE = re.compile(
-    r"\b(?:powergate\b[^.!?]*\b(?:gerade|aktuell|jetzt|momentan|status|freigabe\w*|frei|tier|budget|modus|mode)|"
-    r"(?:status|freigabe\w*|tier|budget)\b[^.!?]*\bpowergate)\b")
+    r"\b(?:powergate\b[^.!?]*\b(?:gerade|aktuell|jetzt|momentan|currently|now|live|status|freigabe\w*|frei|tier|budget|modus|mode|verdict|grant)|"
+    r"(?:status|freigabe\w*|tier|budget|verdict|grant)\b[^.!?]*\bpowergate)\b")
 _SOLAR_DEVICE_QUESTION = re.compile(
-    rf"\b(?:(?:reicht|ist genug|haben wir(?: gerade| jetzt| aktuell)? genug)\b"
+    rf"\b(?:(?:reicht|ist genug|haben wir(?: gerade| jetzt| aktuell)? genug|is there enough|do we have enough)\b"
     rf"[^.!?]*\b{_SOLAR_SUPPLY}\b|"
-    rf"(?:kann ich|koennen wir)\b(?=[^.!?]*\b{_SOLAR_SUPPLY}\b)"
-    r"[^.!?]*\b(?:betreiben|anschalten|einschalten|starten|laufen lassen|nutzen|waschen)\b)")
+    rf"(?:kann ich|koennen wir|can (?:i|we))\b(?=[^.!?]*\b{_SOLAR_SUPPLY}\b)"
+    r"[^.!?]*\b(?:betreiben|anschalten|einschalten|starten|laufen lassen|nutzen|waschen|run|start|use)\b)")
 _BARE_METER = re.compile(
     rf"^(?:energiestatus|stromstatus|akkustand|batteriestand|ueberschuss|"
-    rf"{_GATE_STATUS}|solar(?:ueberschuss|leistung)|sonne|pv(?:-leistung)?|akku)[?.! ]*$")
+    rf"{_GATE_STATUS}|solar(?:ueberschuss|leistung|\s+(?:status|surplus|generation))?|"
+    r"sonne|pv(?:-leistung)?|akku|power(?:\s+status)?|energy(?:\s+status)?|battery(?:\s+soc)?)[?.! ]*$")
 
 
 def local_power_requested(folded: str) -> bool:
     """Recognize a request for this installation's live readings."""
-    for clause in re.split(r"[?!;]|\.(?:\s|$)|\bund (?:dann |danach )?", folded):
+    for clause in re.split(r"[?!;]|\.(?:\s|$)|\bund (?:dann |danach )?|\band (?:then )?", folded):
         stripped = clause.strip()
         if _BARE_METER.fullmatch(stripped):
             return True
@@ -936,23 +947,31 @@ def local_power_requested(folded: str) -> bool:
 
 
 _SYSTEM_STRONG = re.compile(
-    r"\b(?:system|cluster|flotte|fleet|hardware|geraet\w*|rechner\w*|"
-    r"maschine\w*|knoten|node\w*|worker\w*|gpu\w*|npu\w*|auslastung|kapazitaet\w*)\b")
-_SYSTEM_MODELS = re.compile(r"\bmodell\w*\b")
+    r"\b(?:system|cluster|flotte|fleet|hardware|geraet\w*|device\w*|rechner\w*|"
+    r"maschine\w*|host\w*|knoten|node\w*|worker\w*|channel\w*|lane\w*|gpu\w*|npu\w*|"
+    r"accelerator\w*|auslastung|kapazitaet\w*|capabilit\w*|capacity|utilization)\b")
+_SYSTEM_MODELS = re.compile(r"\bmodell?\w*\b")
 _SYSTEM_STATUS_WORD = re.compile(
     r"\b(?:status|uebersicht|zustand|zeig\w*|liste|nenne|welche\w*|wer|was|"
     r"wie viele|wie geht|wie ist|wie steht|wie hoch|wie voll|gibt es|laeuft|laufen|"
-    r"erreichbar|online|offline|verfuegbar|belegt|ausgelastet|frei|bereit|aktiv|da)\b")
+    r"erreichbar|online|offline|verfuegbar|belegt|ausgelastet|frei|bereit|aktiv|da|"
+    r"check|show|list|compare|overview|summary|summarize|report|inspect|efficiency|"
+    r"active|running|ready|available|idle|standby|busy|warm|cold|loaded|reachable|"
+    r"free|slots?|draw|power|energy|solar|surplus|which|what|how\s+many|currently|live|local)\b")
 _SYSTEM_MODEL_WORD = re.compile(
     r"\b(?:welche\w*|laufen|laeuft|geladen|verfuegbar|bereit|aktiv|im haus|"
-    r"bei uns|gerade|aktuell|jetzt|status|uebersicht|zeig\w*)\b")
+    r"bei uns|gerade|aktuell|jetzt|status|uebersicht|zeig\w*|"
+    r"which|running|loaded|available|ready|active|local|currently|live|now|"
+    r"overview|summary|compare|list|show|check)\b")
 _SYSTEM_META = re.compile(
     r"\b(?:was ist (?:ein|eine|einer|einen|einem)|was sind|wie funktioniert|"
-    r"erklaer\w*|beschreib\w*)\b")
+    r"erklaer\w*|beschreib\w*|"
+    r"what (?:is|are) (?:a|an|the)?|how (?:does|do)|explain|describe)\b")
 _SYSTEM_BARE = re.compile(
-    r"^(?:(?:der|die|das) )?(?:system(?:status|uebersicht|zustand)?|"
-    r"cluster(?:status)?|geraete(?:status|uebersicht)?|flotte|fleet|hardware|"
-    r"auslastung|modelle?|was laeuft(?: gerade)?|wer ist (?:da|online)|"
+    r"^(?:(?:der|die|das|the) )?(?:system(?:\s*status|\s*uebersicht|\s*zustand|\s*overview)?|"
+    r"cluster(?:\s*status)?|geraete(?:status|uebersicht)?|devices?|flotte|fleet(?:\s*status|\s*overview)?|"
+    r"hardware|workers?|auslastung|modelle?|models?|was laeuft(?: gerade)?|"
+    r"what(?:'s|\s+is)\s+running|wer ist (?:da|online)|"
     r"laeuft alles(?: rund)?|alles (?:ok|okay|gut))[?.! ]*$")
 
 
@@ -1030,7 +1049,7 @@ def workspace_tool_for_turn(text: str) -> str:
 
 def system_status_requested(folded: str) -> bool:
     """Recognize a request for a plain overview of devices, models and load."""
-    for clause in re.split(r"[?!;]|\.(?:\s|$)|\bund\b", folded):
+    for clause in re.split(r"[?!;]|\.(?:\s|$)|\bund\b|\band\b", folded):
         stripped = clause.strip()
         if not stripped:
             continue

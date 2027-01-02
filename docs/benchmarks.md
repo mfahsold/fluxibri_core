@@ -240,7 +240,14 @@ python3 scripts/eval_memory.py --bench-prefix-cache --model fleet --turns 10 --j
 | **Legacy** (clock in `messages[0]`) | `10 / 10` | `0` | `0.0 %` | `2,971.0 ms` | `596.9 ms` | `1.00×` |
 | **M3 Carrier / Residual** | **`1 / 10`** | **`1,144`** | **`100.0 %`** | `583.1 ms` | **`151.2 ms`** | **`3.95×`** |
 
-*Status:* The 40-case offline gate passes **40/40 (`0 W`, `515.6 ms`)**, and live `llama.cpp` Carrier/Residual prefix reuse reaches **100.0 % cache hit (`3.95×` faster warm TTFT)**. **OPEN:** MLX single-slot prefix-cache reuse on `mac-text` and metered wall-plug `Wh/req` deltas under real `POWERGATE_MODE=on` solar operation remain open.
+*Measured live on **2026-12-31** (`mac-text:mlx-community/gemma-4-12B-it-4bit`, Apple Silicon M2 Pro 16 GiB, `workers/unsloth-text` native `mlx_vlm` APC checkpoint cache bounded to `<= 2.0 GiB`, `thinking=off`, `turns=6`, `carrier_tokens_est=971`, `POWERGATE_MODE=off` development bypass):*
+
+| Arm | Unique `messages[0]` Hashes | Warm Cached Tokens (p50 / peak) | Warm TTFT (p50) | Best Cached Turn TTFT | Turn 1 TTFT | Speedup (p50) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Legacy** (clock in `messages[0]`) | `6 / 6` | `0 / 23` | `7,216.9 ms` | `7,076.0 ms` | `25,900.2 ms` *(cold)* | `1.00×` |
+| **M3 Carrier / Residual** | **`1 / 6`** | **`1,024 / 1,203`** | **`1,773.0 ms`** | **`556.5 ms` (`13.0×`)** | `6,727.2 ms` *(warm)* | **`4.07×`** |
+
+*Status:* The 40-case offline gate passes **40/40 (`0 W`, `515.6 ms`)**, live `llama.cpp` Carrier/Residual prefix reuse reaches **100.0 % cache hit (`3.95×` faster warm TTFT)**, and live Apple Silicon MLX APC checkpoint caching reaches **`4.07×` faster warm TTFT p50** (`556.5 ms` peak cached turn, `1,203` cached tokens; because `checkpoint_entries=2` is bounded to `<= 2.0 GiB` on 16 GiB unified RAM, alternating turns can occasionally trigger LRU eviction and cold prefill without risking OS swap). **OPEN:** Metered wall-plug `Wh/req` deltas under real `POWERGATE_MODE=on` solar operation remain open.
 
 ---
 

@@ -59,9 +59,9 @@ impl Tone {
     pub fn parse(raw: &str) -> Self {
         match raw.trim().to_ascii_lowercase().as_str() {
             "accent" => Self::Accent,
-            "ok" => Self::Ok,
-            "warn" => Self::Warn,
-            "error" => Self::Error,
+            "ok" | "success" | "good" => Self::Ok,
+            "warn" | "warning" | "caution" => Self::Warn,
+            "error" | "err" | "danger" | "fail" => Self::Error,
             "info" => Self::Info,
             _ => Self::Default,
         }

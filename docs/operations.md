@@ -2118,6 +2118,22 @@ headless browser/layout target; run DeskDive there as an ordinary host with
 its own config. Fluxibri intentionally does not add a cluster or VM control
 plane for it.
 
+## Optional Obscura browser backend (`bridges/browser/`)
+
+`browser_open` defaults to local Chrome/Chromium (`FLUXIBRI_BROWSER_BACKEND=chrome`).
+Operators who stage the Apache-2.0 Rust/V8 **Obscura** binary (`v0.3.0+`) offline
+can opt in without changing Powergate or tool schemas:
+
+- `FLUXIBRI_BROWSER_BACKEND=chrome` *(default)*: uses local Chrome/Chromium.
+- `FLUXIBRI_BROWSER_BACKEND=obscura`: spawns `obscura serve` on an ephemeral
+  `127.0.0.1` loopback port, attaches `bridges/browser/read-tab.mjs` over CDP
+  with the identical all-resource-type SSRF `Fetch.enable` guard, and reaps the
+  child process on exit or error. Fails closed if the binary is absent.
+- `FLUXIBRI_BROWSER_BACKEND=auto`: prefers a verified local `obscura` binary and
+  falls back cleanly to Chrome/Chromium when absent.
+- `FLUXIBRI_OBSCURA_BIN=/abs/path/to/obscura`: explicit absolute executable path
+  (relative paths, `..`, and shell metacharacters are rejected fail-closed).
+
 ## What is not automated
 
 Choose the model pack and approve any download during setup. Configure a

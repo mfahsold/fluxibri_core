@@ -3437,7 +3437,7 @@ impl App {
             }
             STARTER_OPENUI if self.tab == Tab::Ask => {
                 self.input.setStringValue(&string(
-                    "Compare our active local fleet capabilities and energy efficiency using a structured OpenUI summary with KPI metrics, a bar chart, and a table.",
+                    "Compare our active Fluxibri fleet devices, models, and energy efficiency using a structured OpenUI summary with KPI metrics, a bar chart, and a table.",
                 ));
                 self.send(target);
             }

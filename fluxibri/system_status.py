@@ -64,6 +64,7 @@ def _device(channel: Mapping[str, Any]) -> Dict[str, Any]:
     state = channel_state(channel)
     models = [str(item) for item in (channel.get("models") or []) if isinstance(item, str)]
     max_inflight = _finite(channel.get("max_inflight"))
+    context_window = _finite(channel.get("context_window"))
     return {
         "name": str(channel.get("name") or "?"),
         "host": parsed.hostname or "",
@@ -71,6 +72,12 @@ def _device(channel: Mapping[str, Any]) -> Dict[str, Any]:
         "io_host_group": str(channel.get("io_host_group") or ""),
         "port": parsed.port,
         "capability": str(channel.get("capability") or "unknown"),
+        "accelerator": str(channel.get("accelerator") or ""),
+        "family": str(channel.get("family") or ""),
+        "size_class": str(channel.get("size_class") or ""),
+        "energy_class": str(channel.get("energy_class") or ""),
+        "context_window": int(context_window) if context_window and context_window > 0 else None,
+        "text_only": channel.get("text_only") is True,
         "state": state,
         "on_demand": channel.get("on_demand") is True,
         "backend_running": (channel.get("backend_running")
@@ -585,6 +592,13 @@ def format_system_status_text(snapshot: Optional[Mapping[str, Any]]) -> str:
         lines.append(model_text("system_tool.energy_unavailable"))
     elif energy.get("development"):
         lines.append(model_text("system_tool.energy_dev"))
+        allowed = energy.get("allowed") or {}
+        lines.append(model_text(
+            "system_tool.available",
+            text=_tool_verdict(allowed.get("text"), energy.get("retry_after_s")),
+            voice=_tool_verdict(allowed.get("voice")),
+            vision=_tool_verdict(allowed.get("vision"), energy.get("retry_after_s")),
+        ))
     else:
         allowed = energy.get("allowed") or {}
         if allowed.get("text") is True and allowed.get("voice") is True:
@@ -636,6 +650,21 @@ def format_system_status_text(snapshot: Optional[Mapping[str, Any]]) -> str:
             if models:
                 details.append(model_text("system_tool.device_models",
                                           models=", ".join(str(model) for model in models)))
+            hw_parts: List[str] = []
+            accel = str(device.get("accelerator") or "").strip()
+            size_class = str(device.get("size_class") or "").strip()
+            ctx = device.get("context_window")
+            if accel:
+                hw_parts.append(accel)
+            if size_class:
+                hw_parts.append(size_class)
+            if isinstance(ctx, int) and ctx > 0:
+                hw_parts.append(f"{ctx // 1024}k ctx" if ctx >= 1024 and ctx % 1024 == 0 else f"{ctx} ctx")
+            if hw_parts:
+                details.append(", ".join(hw_parts))
+            if device.get("draw_w") is not None:
+                details.append(model_text("system_tool.device_power",
+                                          watts=float(device["draw_w"])))
             if state not in ("offline", "unknown"):
                 maximum = device.get("max_inflight") or 1
                 details.append(model_text(
@@ -660,4 +689,4 @@ def format_system_status_text(snapshot: Optional[Mapping[str, Any]]) -> str:
         notes = snapshot.get("notes") if isinstance(snapshot.get("notes"), list) else []
         if "development_mode" in notes:
             lines.append(model_text("system_tool.note.development"))
-    return "\n".join(lines)[:1400] or model_text("system_tool.unavailable")
+    return "\n".join(lines)[:3600] or model_text("system_tool.unavailable")

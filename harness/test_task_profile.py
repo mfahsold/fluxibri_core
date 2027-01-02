@@ -888,5 +888,44 @@ class ToolAccessValidationTests(unittest.TestCase):
                 )
 
 
+    def test_english_starter_prompts_unlock_system_status_and_large_openui_tier(self):
+        from fluxibri.task_profile import select_tools
+        from fluxibri.tool_catalog import FLUXIBRI_TOOL_NAMES
+
+        intent = ToolIntent()
+        openui_prompt = (
+            "Compare our active local fleet capabilities and energy efficiency "
+            "using a structured OpenUI summary with KPI metrics, a bar chart, and a table."
+        )
+        solar_prompt = "Check current solar generation, surplus, and active local fleet devices."
+        for request, expected_tier in (
+            (openui_prompt, "large"),
+            (solar_prompt, "small"),
+            ("Show active fleet models and power draw.", "small"),
+            ("Check current fleet status.", "small"),
+        ):
+            with self.subTest(request=request):
+                tool = intent._tool_for_turn(request.lower())
+                self.assertEqual(tool, "system_status")
+                plan = plan_turn(request, tools=FLUXIBRI_TOOL_NAMES, required_tool=tool)
+                self.assertEqual(plan.tools, ("system_status",))
+                self.assertNotIn("system_status", plan.denied_tools)
+                self.assertEqual(plan.floor, expected_tier)
+                self.assertIn("system_status", select_tools(request, available=FLUXIBRI_TOOL_NAMES))
+
+        # English solar-only requests unlock power_status while meta questions stay talk.
+        self.assertEqual(intent._tool_for_turn("check our current solar surplus"), "power_status")
+        for meta in (
+            "What is Powergate?",
+            "How does Powergate work?",
+            "Explain what a GPU cluster is.",
+            "What is OpenUI?",
+        ):
+            with self.subTest(meta=meta):
+                self.assertEqual(intent._tool_for_turn(meta.lower()), "")
+                self.assertNotIn("system_status", select_tools(meta, available=FLUXIBRI_TOOL_NAMES))
+                self.assertNotIn("power_status", select_tools(meta, available=FLUXIBRI_TOOL_NAMES))
+
+
 if __name__ == "__main__":
     unittest.main()

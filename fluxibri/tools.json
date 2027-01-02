@@ -85,7 +85,7 @@
     "effect": "local_read",
     "private_result": true,
     "preparation": true,
-    "description": "Überblick über Energie, Freigaben, Geräte, Modelle und Auslastung im Haus (ohne interne Schalter; schlafende On-Demand-Geräte nur aus der Übersicht).",
+    "description": "Überblick über lokale Fluxibri-Flotte (fleet), Geräte, Worker, Modelle, Leistungsaufnahme (W), Energieeffizienz, Auslastung und Solarstatus (schlafende On-Demand-Geräte nur passiv aus der Übersicht).",
     "parameters": {
       "type": "object",
       "properties": {}

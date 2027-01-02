@@ -764,6 +764,31 @@ class OpenUIChatViewCompletenessTest(unittest.TestCase):
         self.assertIn("[ Burst Ready ]", out_fallback.getvalue())
         self.assertNotIn("```openui", out_fallback.getvalue())
 
+    def test_rust_parity_accepts_openui_lang_single_quotes_semicolons_and_aliases(self):
+        raw = (
+            "Summary:\n\n"
+            "```openui-lang\n"
+            "root = Stack(kpis, chart, tbl, note);\n"
+            "kpis = MetricRow(Metric('Devices', 13, '+2', 'ok'), Metric('Mode', 'Solar', None, 'accent'));\n"
+            "chart = BarChart('Power', bars=[Bar('edge', '15', '250', 'W', 'ok')]);\n"
+            "tbl = Table(headers=['Node', 'Draw'], rows=[['edge', '15 W']]);\n"
+            "note = Callout('Hint', body='All local.', tone='info')\n"
+            "```"
+        )
+        segs = split_openui_segments(raw)
+        self.assertEqual([s.kind for s in segs], ["markdown", "openui"])
+        doc = parse_openui_block(segs[1].text)
+        self.assertIsNotNone(doc)
+        assert doc is not None
+        self.assertIsInstance(doc.root, Stack)
+        assert isinstance(doc.root, Stack)
+        self.assertEqual(len(doc.root.children), 4)
+        chart = doc.root.children[1]
+        self.assertIsInstance(chart, BarChart)
+        assert isinstance(chart, BarChart)
+        self.assertEqual(chart.items[0].value, 15.0)
+        self.assertEqual(chart.items[0].max_value, 250.0)
+
 
 if __name__ == "__main__":
     unittest.main()
